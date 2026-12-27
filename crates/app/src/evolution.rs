@@ -11,7 +11,7 @@ use tauri::{State, command};
 
 use crate::{
     ApiError, Portfolio,
-    data::{currency as parse_currency, decimal_text, parse},
+    data::{currency as parse_currency, decimal_text, parse, rounded},
     overview::{PeriodChoice, period_of},
 };
 
@@ -56,9 +56,19 @@ pub struct PriceEvolution {
 #[serde(rename_all = "camelCase")]
 struct TradeData {
     date: String,
+    time: Option<String>,
     kind: &'static str,
     quantity: String,
-    unit_price: String,
+    /// In the currency of the asset. `None` without the exchange rate that converts it.
+    unit_price: Option<String>,
+    /// What the user entered, if it was in the other currency.
+    entered: Option<EnteredData>,
+}
+
+#[derive(Debug, Serialize)]
+struct EnteredData {
+    price: String,
+    currency: &'static str,
 }
 
 impl From<Performance> for ResultData {
@@ -76,9 +86,20 @@ impl From<Trade> for TradeData {
     fn from(trade: Trade) -> Self {
         Self {
             date: trade.date.to_string(),
+            time: trade.time.map(|time| time.to_string()),
             kind: trade.kind.code(),
             quantity: decimal_text(trade.quantity),
-            unit_price: decimal_text(trade.unit_price),
+            unit_price: trade.unit_price.map(|price| {
+                decimal_text(if trade.entered.is_some() {
+                    rounded(price)
+                } else {
+                    price
+                })
+            }),
+            entered: trade.entered.map(|(price, currency)| EnteredData {
+                price: decimal_text(price.get()),
+                currency: currency.code(),
+            }),
         }
     }
 }

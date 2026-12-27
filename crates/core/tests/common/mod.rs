@@ -60,9 +60,12 @@ pub fn buy(
         asset: asset.id,
         kind: TransactionKind::Buy,
         date: date(day),
+        time: None,
         quantity: Quantity::new(dec(quantity)).unwrap(),
         unit_price: Amount::new(dec(price)).unwrap(),
+        price_currency: asset.currency,
         fee: Amount::new(dec("0")).unwrap(),
+        fee_currency: asset.currency,
         note: None,
     }
 }

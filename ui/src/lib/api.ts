@@ -36,9 +36,13 @@ export interface Transaction {
   kind: TransactionKind;
   /** YYYY-MM-DD */
   date: string;
+  /** HH:MM, where the user was. */
+  time: string | null;
   quantity: string;
   unitPrice: string;
+  priceCurrency: Currency;
   fee: string;
+  feeCurrency: Currency;
   note: string | null;
 }
 
@@ -164,9 +168,13 @@ export interface Series<T> {
 /** A purchase or sale counted in the units of today, like the prices. */
 export interface Trade {
   date: string;
+  time: string | null;
   kind: TransactionKind;
   quantity: string;
-  unitPrice: string;
+  /** In the currency of the asset. `null` without the exchange rate that converts it. */
+  unitPrice: string | null;
+  /** What the user entered, if it was in the other currency. */
+  entered: { price: string; currency: Currency } | null;
 }
 
 export interface PriceEvolution {

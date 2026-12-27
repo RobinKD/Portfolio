@@ -258,7 +258,7 @@ fn a_file_of_the_first_pre_release_keeps_its_rows_and_results() {
         db.pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap()
     };
-    assert_eq!((version(&kept), version(&path)), (1, 2));
+    assert_eq!((version(&kept), version(&path)), (1, 3));
 
     // A backup made by the pre-release can be read too.
     let old = Backup::read(&content[..], folder.path()).unwrap();
@@ -314,11 +314,25 @@ fn a_file_of_the_second_schema_keeps_its_rows_and_results() {
     };
     results(&Store::open(&path, clock()).unwrap());
     assert_eq!(dump_columns(&path, &columns), rows);
+    // Deleted transactions too take the currency of their asset, which can be deleted.
+    let currencies = |path: &Path| -> Vec<String> {
+        let db = Connection::open(path).unwrap();
+        let sql = "SELECT asset.currency || price_currency || fee_currency || ifnull(time, '')
+                   FROM \"transaction\" JOIN asset ON asset.id = asset_id
+                   ORDER BY \"transaction\".rowid";
+        let mut statement = db.prepare(sql).unwrap();
+        let rows = statement.query_map([], |row| row.get(0)).unwrap();
+        rows.map(rusqlite::Result::unwrap).collect()
+    };
+    let (euros, dollars) = ("EUREUREUR", "USDUSDUSD");
+    let expected = [euros, euros, dollars, dollars, dollars, dollars, dollars];
+    assert_eq!(currencies(&path), expected);
 
     let old = Backup::read(&content[..], folder.path()).unwrap();
     let restored = folder.path().join("restored.db");
     results(&Store::restore(&restored, &old, clock()).unwrap());
     assert_eq!(dump_columns(&restored, &columns), rows);
+    assert_eq!(currencies(&restored), expected);
 }
 
 #[test]
@@ -486,6 +500,10 @@ fn values_the_application_cannot_write_are_refused() {
         "UPDATE \"transaction\" SET quantity = '1e5'",
         "UPDATE \"transaction\" SET date = '2024-1-2'",
         "UPDATE \"transaction\" SET fee = 'NaN' WHERE deleted_at IS NOT NULL",
+        "UPDATE \"transaction\" SET time = '9:30'",
+        "UPDATE \"transaction\" SET time = '09:30:00'",
+        "UPDATE \"transaction\" SET price_currency = 'GBP'",
+        "UPDATE \"transaction\" SET fee_currency = 'eur' WHERE deleted_at IS NOT NULL",
         "UPDATE split SET denominator = 0",
         "UPDATE price SET price = ''",
         "UPDATE exchange_rate SET usd_per_eur = '0'",

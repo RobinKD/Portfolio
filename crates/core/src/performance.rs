@@ -1,18 +1,16 @@
 //! Performance of holdings over a period, in one reporting currency.
 
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    ops::Range,
-};
+use std::{collections::BTreeSet, ops::Range};
 
 use jiff::civil::Date;
 use rust_decimal::Decimal;
 
 use crate::{
     Error, Missing, Result,
-    domain::{Asset, Currency, PricePoint, Rate, Split, Transaction},
+    domain::{Asset, Currency, PricePoint, Split, Transaction},
     math::{add, div, mul, sub},
     position::{Event, Position, timeline},
+    rates::Rates,
 };
 
 /// Days covered by a calculation, first and last day included.
@@ -142,7 +140,7 @@ pub(crate) struct Computed {
 /// Decimal additions round, so their order matters: each end adds up exactly what it would alone.
 pub(crate) fn compute(
     holdings: &[Holding<'_>],
-    rates: &BTreeMap<Date, Rate>,
+    rates: &Rates,
     start: Date,
     ends: &[Date],
     currency: Currency,
@@ -182,7 +180,7 @@ struct Calculation<'a> {
     ends: &'a [Date],
     currency: Currency,
     single_asset: bool,
-    rates: &'a BTreeMap<Date, Rate>,
+    rates: &'a Rates,
     /// Data the last end needs and that was not found so far. A placeholder stands in for it, and
     /// the totals that include one are incomplete.
     missing: BTreeSet<Missing>,
@@ -200,8 +198,7 @@ impl Calculation<'_> {
         let (before, during) = events.split_at(first);
 
         let every_end = 0..self.ends.len();
-        let (position, purchase) =
-            self.open_position(before, data.asset.currency, every_end.clone())?;
+        let (position, purchase) = self.open_position(before, every_end.clone())?;
         let opening_day = opening_day(self.start);
         let price = data.opening_price;
         let start_value = self.value(position, data, price, opening_day, every_end)?;
@@ -224,7 +221,7 @@ impl Calculation<'_> {
             if next_end == self.ends.len() {
                 return Ok(());
             }
-            self.run_day(&mut state, day, date, data.asset.currency, next_end)?;
+            self.run_day(&mut state, day, date, next_end)?;
         }
         self.close_ends(&state, data, next_end, |_| true)?;
         Ok(())
@@ -236,7 +233,6 @@ impl Calculation<'_> {
         state: &mut State,
         day: &[Event<'_>],
         date: Date,
-        currency: Currency,
         first_end: usize,
     ) -> Result<()> {
         let ends = first_end..self.ends.len();
@@ -247,7 +243,7 @@ impl Calculation<'_> {
         for event in splits_and_buys {
             state.position.apply(*event, Decimal::ZERO)?;
             if let Event::Buy(buy) = event {
-                let (amount, fee) = self.convert_transaction(buy, currency, ends.clone())?;
+                let (amount, fee) = self.convert_transaction(buy, ends.clone())?;
                 state.purchase = add(state.purchase, amount)?;
                 state.capital = add(state.capital, amount)?;
                 for totals in self.totals.iter_mut().skip(first_end) {
@@ -265,7 +261,7 @@ impl Calculation<'_> {
             let cost = state.position.apply(*event, state.purchase)?;
             state.purchase = sub(state.purchase, cost)?;
             if let Event::Sell(sale) = event {
-                let (amount, fee) = self.convert_transaction(sale, currency, ends.clone())?;
+                let (amount, fee) = self.convert_transaction(sale, ends.clone())?;
                 let gain = sub(amount, cost)?;
                 for totals in self.totals.iter_mut().skip(first_end) {
                     totals.fees = add(totals.fees, fee)?;
@@ -325,20 +321,24 @@ impl Calculation<'_> {
     fn convert_transaction(
         &mut self,
         transaction: &Transaction,
-        currency: Currency,
         ends: Range<usize>,
     ) -> Result<(Decimal, Decimal)> {
-        let date = transaction.date;
-        let fee = self.convert(transaction.fee.get(), currency, date, ends.clone())?;
-        let amount = self.convert(gross_amount(transaction)?, currency, date, ends)?;
-        Ok((amount, fee))
+        let (fee, currency) = (transaction.fee.get(), transaction.fee_currency);
+        let fee = self.convert(fee, currency, transaction.date, ends.clone())?;
+        Ok((self.convert_amount(transaction, ends)?, fee))
+    }
+
+    /// The amount without fee. One in the reporting currency is used exactly as it was entered.
+    fn convert_amount(&mut self, transaction: &Transaction, ends: Range<usize>) -> Result<Decimal> {
+        let (quantity, price) = (transaction.quantity.get(), transaction.unit_price.get());
+        let amount = mul(quantity, price)?;
+        self.convert(amount, transaction.price_currency, transaction.date, ends)
     }
 
     /// The units held after the events before the period, and their weighted average purchase cost.
     fn open_position(
         &mut self,
         events: &[Event<'_>],
-        currency: Currency,
         ends: Range<usize>,
     ) -> Result<(Position, Decimal)> {
         // Purchases before the position was last empty no longer matter, and neither do their
@@ -360,8 +360,7 @@ impl Calculation<'_> {
         for event in events.iter().skip(reopened) {
             cost = sub(cost, position.apply(*event, cost)?)?;
             if let Event::Buy(buy) = event {
-                let amount = self.convert(gross_amount(buy)?, currency, buy.date, ends.clone())?;
-                cost = add(cost, amount)?;
+                cost = add(cost, self.convert_amount(buy, ends.clone())?)?;
             }
         }
         Ok((position, cost))
@@ -401,17 +400,11 @@ impl Calculation<'_> {
         date: Date,
         ends: Range<usize>,
     ) -> Result<Decimal> {
-        if from == self.currency || amount.is_zero() {
-            return Ok(amount);
-        }
-        let Some((_, rate)) = self.rates.range(..=date).next_back() else {
+        let converted = self.rates.convert(amount, from, self.currency, date)?;
+        if converted.is_none() {
             self.miss(Missing::ExchangeRate { date }, ends);
-            return Ok(Decimal::ZERO);
-        };
-        match from {
-            Currency::Eur => mul(amount, rate.get()),
-            Currency::Usd => div(amount, rate.get()),
         }
+        Ok(converted.unwrap_or_default())
     }
 
     /// Notes data these ends need.
@@ -499,10 +492,6 @@ impl Totals {
             return_percent,
         })
     }
-}
-
-fn gross_amount(transaction: &Transaction) -> Result<Decimal> {
-    mul(transaction.quantity.get(), transaction.unit_price.get())
 }
 
 /// Days since a fixed day, to count and compare days as integers.

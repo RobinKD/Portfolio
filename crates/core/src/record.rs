@@ -368,9 +368,12 @@ impl Record for Transaction {
         "asset_id",
         "kind",
         "date",
+        "time",
         "quantity",
         "unit_price",
+        "price_currency",
         "fee",
+        "fee_currency",
         "note",
     ];
 
@@ -381,24 +384,31 @@ impl Record for Transaction {
             text(self.asset),
             text(self.kind.code()),
             text(self.date),
+            self.time.map(|time| time.to_string()).into(),
             text(self.quantity.get()),
             text(self.unit_price.get()),
+            text(self.price_currency.code()),
             text(self.fee.get()),
+            text(self.fee_currency.code()),
             self.note.clone().into(),
         ]
     }
 
     fn read(fields: &Fields<'_>) -> Result<Self> {
+        let time: Option<String> = fields.row.get(5)?;
         Ok(Self {
             id: fields.id(0)?,
             account: fields.id(1)?,
             asset: fields.id(2)?,
             kind: fields.get(3, TransactionKind::from_code)?,
             date: fields.date(4)?,
-            quantity: fields.decimal(5, Quantity::new)?,
-            unit_price: fields.decimal(6, Amount::new)?,
-            fee: fields.decimal(7, Amount::new)?,
-            note: fields.row.get(8)?,
+            time: time.map(|_| fields.id(5)).transpose()?,
+            quantity: fields.decimal(6, Quantity::new)?,
+            unit_price: fields.decimal(7, Amount::new)?,
+            price_currency: fields.get(8, Currency::from_code)?,
+            fee: fields.decimal(9, Amount::new)?,
+            fee_currency: fields.get(10, Currency::from_code)?,
+            note: fields.row.get(11)?,
         })
     }
 }

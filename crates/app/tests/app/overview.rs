@@ -12,7 +12,9 @@ fn trade(app: &App, kind: &str, asset: &Value, date: &str, quantity: &str, price
         "date": date,
         "quantity": quantity,
         "unitPrice": price,
+        "priceCurrency": asset["currency"],
         "fee": "1",
+        "feeCurrency": asset["currency"],
         "note": null,
     });
     app.ok("save_transaction", json!({ "transaction": transaction }));
@@ -271,10 +273,38 @@ fn an_evolution_has_gaps_where_a_price_is_missing() {
     assert_eq!(evolution["prices"]["points"][1]["value"], Value::Null);
     assert_eq!(evolution["prices"]["points"][2]["value"], "25");
     let trades = json!([
-        { "date": "2025-03-29", "kind": "buy", "quantity": "10", "unitPrice": "20" },
+        {
+            "date": "2025-03-29", "time": null, "kind": "buy", "quantity": "10",
+            "unitPrice": "20", "entered": null,
+        },
     ]);
     assert_eq!(evolution["trades"], trades);
     assert_eq!(evolution["adjusted"], false);
+}
+
+#[test]
+fn a_purchase_in_the_other_currency_is_placed_with_its_rate() {
+    let app = App::with_holding();
+    let account = &app.ok("accounts", json!({}))[0]["id"];
+    let asset = &app.ok("assets", json!({}))[0]["id"];
+    for date in ["2025-03-28", "2025-03-29"] {
+        let purchase = json!({
+            "account": account, "asset": asset, "kind": "buy", "date": date, "time": "10:30",
+            "quantity": "1", "unitPrice": "100", "priceCurrency": "USD",
+            "fee": "0", "feeCurrency": "EUR", "note": null,
+        });
+        app.ok("save_transaction", json!({ "transaction": purchase }));
+    }
+    let rate = json!({ "date": "2025-03-29", "usdPerEur": "1.0823" });
+    app.ok("set_exchange_rate", json!({ "rate": rate }));
+    let period = json!({ "asset": asset, "period": { "kind": "all" } });
+    let trades = app.ok("price_evolution", period)["trades"].clone();
+    let entered = json!({ "price": "100", "currency": "USD" });
+    let placed = |index: usize| (&trades[index]["unitPrice"], &trades[index]["entered"]);
+    assert_eq!(placed(0), (&Value::Null, &entered));
+    // 92.39582...
+    assert_eq!(placed(1), (&json!("92.3958"), &entered));
+    assert_eq!(trades[1]["time"], "10:30");
 }
 
 #[test]

@@ -48,6 +48,7 @@ export const fr: Messages = {
     quantity: "Quantité",
     rate: "Dollars pour un euro",
     symbol: "Symbole",
+    time: "Heure",
     transaction: "Transaction",
     unit_price: "Prix unitaire",
   },
@@ -125,6 +126,9 @@ export const fr: Messages = {
     trades: "Achats et ventes",
     trade: (kind, date, quantity, price) =>
       `${kind}, ${date} : ${quantity} × ${price}`,
+    converted: (price, entered) => `${price} (converti ; saisi : ${entered})`,
+    tradeWithoutRate: (kind, date, quantity, entered) =>
+      `${kind}, ${date} : ${quantity} unités, prix saisi : ${entered}. Absent du graphique, car le taux de change de ce jour manque.`,
     others: (count) => `, et ${String(count)} de plus`,
   },
   market: {
@@ -216,7 +220,7 @@ export const fr: Messages = {
       `« ${name} » sera supprimé avec ses fractionnements et ses cours.`,
     currency: "Changer la devise ?",
     currencyText: (from, to) =>
-      `Cet actif a des transactions ou des cours. Leurs montants ne seront pas convertis : 100 ${from} deviendront 100 ${to}. Ses cours automatiques, qui sont en ${from}, seront supprimés.`,
+      `Les cours saisis à la main ne seront pas convertis : 100 ${from} deviendront 100 ${to}. Les cours automatiques, qui sont en ${from}, seront supprimés. Les transactions gardent leurs montants et leur devise : corrigez celles saisies dans la mauvaise.`,
     currencyConfirm: "Changer la devise",
     kinds: {
       stock: "Action",

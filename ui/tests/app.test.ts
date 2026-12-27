@@ -27,9 +27,12 @@ const TRANSACTION = {
   asset: "s1",
   kind: "buy",
   date: "2024-01-02",
+  time: null,
   quantity: "1.5",
   unitPrice: "1234.5",
+  priceCurrency: "EUR",
   fee: "0",
+  feeCurrency: "EUR",
   note: null,
 };
 

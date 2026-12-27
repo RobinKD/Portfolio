@@ -47,11 +47,22 @@ struct Sample {
     store: Store,
     scopes: Vec<Scope>,
     numbers: Numbers,
+    /// Chooses the currencies of the transactions; without, they have the one of their asset.
+    currencies: Option<Numbers>,
 }
 
 #[cfg(test)]
 impl Sample {
     fn new(seed: u64, days: u64) -> Self {
+        Self::with_currencies(seed, days, None)
+    }
+
+    /// The same portfolio, with prices and fees in any currency.
+    fn mixed(seed: u64, days: u64) -> Self {
+        Self::with_currencies(seed, days, Some(Numbers(seed + 1)))
+    }
+
+    fn with_currencies(seed: u64, days: u64, currencies: Option<Numbers>) -> Self {
         let mut numbers = Numbers((seed + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15));
         let mut store = Store::open_in_memory(clock()).unwrap();
         let id = |kind: u32, number: usize| format!("00000000-0000-400{kind}-8000-{number:012}");
@@ -95,6 +106,7 @@ impl Sample {
             store,
             scopes: vec![Scope::Portfolio],
             numbers,
+            currencies,
         };
         for number in 0..40 {
             sample.trade(&accounts, &assets, days, &id(2, number));
@@ -131,8 +143,14 @@ impl Sample {
                 sell(account, asset, &day.to_string(), &sold, &unit_price)
             }
         };
+        let mut any = |of_asset| match &mut self.currencies {
+            Some(numbers) => [Currency::Eur, Currency::Usd][usize::from(numbers.one_in(2))],
+            None => of_asset,
+        };
         let new = Transaction {
             id: id.parse().unwrap(),
+            price_currency: any(new.price_currency),
+            fee_currency: any(new.fee_currency),
             fee: Amount::new(fee).unwrap(),
             ..new
         };
@@ -171,6 +189,52 @@ fn results_keep_every_digit() {
     assert_eq!((computed, digest), (3618, 18_274_462_211_759_873_300));
 }
 
+/// Purchases, sales and fees added up one by one.
+#[test]
+fn amounts_in_any_currency_add_up() {
+    let mut computed = 0;
+    for seed in 0..80 {
+        let mut sample = Sample::mixed(seed, 60);
+        let rates = sample.store.exchange_rates().unwrap();
+        let transactions = sample.store.transactions(Scope::Portfolio).unwrap();
+        for currency in [Currency::Eur, Currency::Usd] {
+            let period = sample.period(60);
+            let result = sample.store.performance(Scope::Portfolio, period, currency);
+            let Ok(result) = result else { continue };
+            computed += 1;
+            let (mut buys, mut sells, mut fees) = Default::default();
+            for t in &transactions {
+                if t.date < period.start() || t.date > period.end() {
+                    continue;
+                }
+                let convert = |amount: Decimal, from| {
+                    if from == currency {
+                        return amount;
+                    }
+                    let rate = rates.iter().rfind(|rate| rate.date <= t.date).unwrap();
+                    match currency {
+                        Currency::Eur => amount / rate.usd_per_eur.get(),
+                        Currency::Usd => amount * rate.usd_per_eur.get(),
+                    }
+                };
+                let amount = t.quantity.get() * t.unit_price.get();
+                *match t.kind {
+                    TransactionKind::Buy => &mut buys,
+                    TransactionKind::Sell => &mut sells,
+                } += convert(amount, t.price_currency);
+                fees += convert(t.fee.get(), t.fee_currency);
+            }
+            let expected: [Decimal; 3] = [buys, sells, fees];
+            let found = [result.buys, result.sells, result.fees];
+            assert_eq!(
+                found.map(|a| a.round_dp(12)),
+                expected.map(|a| a.round_dp(12))
+            );
+        }
+    }
+    assert!(computed > 30, "{computed}");
+}
+
 #[test]
 fn every_point_is_the_performance_of_the_period_until_then() {
     let (mut computed, mut gaps) = (0, 0);
@@ -179,7 +243,11 @@ fn every_point_is_the_performance_of_the_period_until_then() {
         .map(|seed| (seed, 60))
         .chain([(1, 900), (2, 1500)])
     {
-        let mut sample = Sample::new(seed, days);
+        let mut sample = if seed % 2 == 0 {
+            Sample::new(seed, days)
+        } else {
+            Sample::mixed(seed, days)
+        };
         for currency in [Currency::Eur, Currency::Usd] {
             let period = sample.period(days);
             for &scope in &sample.scopes {
@@ -288,15 +356,51 @@ fn a_split_changes_the_units_but_not_the_value() {
     assert_eq!(prices, ["25", "25", "30"].map(dec));
     let trade = |day, quantity, unit_price, adjusted| Trade {
         date: date(day),
+        time: None,
         kind: TransactionKind::Buy,
         quantity: dec(quantity),
-        unit_price: dec(unit_price),
+        unit_price: Some(dec(unit_price)),
+        entered: None,
         adjusted,
     };
     // On the day of the split, units are the new ones already.
     let expected = [
         trade("2024-01-01", "40", "25", true),
         trade("2024-01-03", "8", "30", false),
+    ];
+    assert_eq!(trades, expected);
+}
+
+#[test]
+fn trades_in_the_other_currency_are_converted() {
+    let mut store = Store::open_in_memory(clock()).unwrap();
+    let (account, asset) = add_holding(&mut store, Currency::Usd);
+    store
+        .set_exchange_rate(&rate("2024-01-02", "1.25"))
+        .unwrap();
+    store.set_split(&split(&asset, "2024-01-03", 4, 1)).unwrap();
+    for day in ["2024-01-01", "2024-01-02"] {
+        let mut purchase = buy(&account, &asset, day, "10", "100");
+        purchase.price_currency = Currency::Eur;
+        purchase.time = Some("15:30".parse().unwrap());
+        store.add_transaction(&purchase).unwrap();
+    }
+    let days = period("2024-01-01", "2024-01-03");
+    let trades = store.price_series(asset.id, days).unwrap().1;
+    // The first day has no rate: the price cannot be placed among those in dollars.
+    let trade = |day, unit_price: Option<&str>| Trade {
+        date: date(day),
+        time: Some("15:30".parse().unwrap()),
+        kind: TransactionKind::Buy,
+        quantity: dec("40"),
+        unit_price: unit_price.map(dec),
+        entered: Some((Amount::new(dec("100")).unwrap(), Currency::Eur)),
+        adjusted: true,
+    };
+    // 100 / 4 * 1.25
+    let expected = [
+        trade("2024-01-01", None),
+        trade("2024-01-02", Some("31.25")),
     ];
     assert_eq!(trades, expected);
 }

@@ -7,8 +7,8 @@ use jiff::civil::Date;
 use portfolio_core::{
     AutomaticBackup, Error, Summary,
     domain::{
-        Account, Amount, Asset, AssetKind, Currency, ExchangeRate, Name, Origin, PricePoint,
-        Quantity, Rate, Split, Transaction, TransactionKind,
+        Account, Amount, Asset, AssetKind, Currency, ExchangeRate, Minute, Name, Origin,
+        PricePoint, Quantity, Rate, Split, Transaction, TransactionKind,
     },
 };
 use rust_decimal::Decimal;
@@ -93,9 +93,13 @@ pub struct TransactionData {
     asset: String,
     kind: String,
     date: String,
+    /// `HH:MM`, where the user was.
+    time: Option<String>,
     quantity: String,
     unit_price: String,
+    price_currency: String,
     fee: String,
+    fee_currency: String,
     note: Option<String>,
 }
 
@@ -107,9 +111,12 @@ impl From<Transaction> for TransactionData {
             asset: transaction.asset.to_string(),
             kind: transaction.kind.code().to_owned(),
             date: transaction.date.to_string(),
+            time: transaction.time.map(|time| time.to_string()),
             quantity: decimal_text(transaction.quantity.get()),
             unit_price: decimal_text(transaction.unit_price.get()),
+            price_currency: transaction.price_currency.code().to_owned(),
             fee: decimal_text(transaction.fee.get()),
+            fee_currency: transaction.fee_currency.code().to_owned(),
             note: transaction.note,
         }
     }
@@ -126,9 +133,12 @@ impl TryFrom<TransactionData> for Transaction {
             kind: TransactionKind::from_code(&data.kind)
                 .ok_or(ApiError::Invalid { field: "kind" })?,
             date: date(&data.date)?,
+            time: time(data.time)?,
             quantity: number(&data.quantity, "quantity", Quantity::new)?,
             unit_price: number(&data.unit_price, "unit_price", Amount::new)?,
+            price_currency: currency(&data.price_currency)?,
             fee: number(&data.fee, "fee", Amount::new)?,
+            fee_currency: currency(&data.fee_currency)?,
             note: filled(data.note),
         })
     }
@@ -290,12 +300,29 @@ pub fn decimal_text(value: Decimal) -> String {
     value.normalize().to_string()
 }
 
+/// A converted price, which is only as exact as its exchange rate: 6 significant digits, and never
+/// less than cents.
+pub fn rounded(price: Decimal) -> Decimal {
+    const CENTS: u32 = 2;
+    let short = price.round_sf(6).unwrap_or(price);
+    if short.scale() < CENTS {
+        price.round_dp(CENTS)
+    } else {
+        short
+    }
+}
+
 pub fn currency(code: &str) -> Result<Currency> {
     Currency::from_code(code).ok_or(ApiError::Invalid { field: "currency" })
 }
 
 pub fn date(text: &str) -> Result<Date> {
     parse(text, "date")
+}
+
+/// A time to the minute, or `None` if nothing was entered.
+pub fn time(text: Option<String>) -> Result<Option<Minute>> {
+    filled(text).map(|text| parse(&text, "time")).transpose()
 }
 
 pub fn parse<T: std::str::FromStr>(text: &str, field: &'static str) -> Result<T> {

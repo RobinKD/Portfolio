@@ -14,6 +14,7 @@ mod math;
 mod migration;
 mod performance;
 mod position;
+mod rates;
 mod record;
 mod report;
 mod series;

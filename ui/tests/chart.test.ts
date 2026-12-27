@@ -355,12 +355,15 @@ describe("price evolution", () => {
   };
 
   it("shows purchases and sales with the price", async () => {
-    const trade = (date: string, kind: string, unitPrice: string) => ({
+    const trade = (date: string, kind: string, unitPrice: string | null) => ({
       date,
+      time: null,
       kind,
       quantity: "4",
       unitPrice,
+      entered: null as object | null,
     });
+    const entered = { price: "2", currency: "EUR" };
     answer("price_evolution", () => ({
       prices: {
         step: 3,
@@ -374,20 +377,28 @@ describe("price evolution", () => {
         trade("2024-01-01", "buy", "1.4"),
         trade("2024-01-02", "sell", "2"),
         trade("2024-01-04", "buy", "2.2"),
+        { ...trade("2024-01-04", "buy", "2.3"), entered, time: "09:05" },
+        { ...trade("2024-01-04", "buy", null), entered },
       ],
       adjusted: true,
     }));
     const { container } = render(PriceEvolution, { asset: ASSET, version: {} });
     expect(await spoken()).toBe(
-      "Jan 4, 2024, Price $2.25, Sale, Jan 2, 2024: 4 × $2.00, and 1 more",
+      "Jan 4, 2024, Price $2.25, Sale, Jan 2, 2024: 4 × $2.00, and 3 more",
     );
-    expect(container.querySelectorAll(".plot .trade")).toHaveLength(3);
+    expect(container.querySelectorAll(".plot .trade")).toHaveLength(4);
     screen.getByText("One value every 3 days");
     screen.getByText(/in units of today/);
     await userEvent.click(
       screen.getByRole("button", { name: "Show as table" }),
     );
     const list = screen.getByRole("list", { name: "Purchases and sales" });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+    const items = within(list).getAllByRole("listitem");
+    expect(items.slice(0, 3).map((item) => item.textContent)).toEqual([
+      "Purchase, Jan 4, 2024: 4 units, price entered: €2.00. Not on the chart, because the exchange rate of that day is missing.",
+      "Purchase, Jan 4, 2024, 09:05: 4 × $2.30 (converted; entered: €2.00)",
+      "Purchase, Jan 4, 2024: 4 × $2.20",
+    ]);
+    expect(items).toHaveLength(5);
   });
 });

@@ -47,6 +47,7 @@ export const en = {
     quantity: "Quantity",
     rate: "Dollars for one euro",
     symbol: "Symbol",
+    time: "Time",
     transaction: "Transaction",
     unit_price: "Unit price",
   },
@@ -124,6 +125,15 @@ export const en = {
     trades: "Purchases and sales",
     trade: (kind: string, date: string, quantity: string, price: string) =>
       `${kind}, ${date}: ${quantity} × ${price}`,
+    converted: (price: string, entered: string) =>
+      `${price} (converted; entered: ${entered})`,
+    tradeWithoutRate: (
+      kind: string,
+      date: string,
+      quantity: string,
+      entered: string,
+    ) =>
+      `${kind}, ${date}: ${quantity} units, price entered: ${entered}. Not on the chart, because the exchange rate of that day is missing.`,
     others: (count: number) => `, and ${String(count)} more`,
   },
   market: {
@@ -212,7 +222,7 @@ export const en = {
       `“${name}” will be deleted with its splits and prices.`,
     currency: "Change the currency?",
     currencyText: (from: string, to: string) =>
-      `This asset has transactions or prices. Their amounts will not be converted: 100 ${from} will become 100 ${to}. Its automatic prices, which are in ${from}, will be deleted.`,
+      `Prices entered by hand will not be converted: 100 ${from} will become 100 ${to}. Automatic prices, which are in ${from}, will be deleted. Transactions keep their amounts and their currency: correct those entered in the wrong one.`,
     currencyConfirm: "Change the currency",
     kinds: {
       stock: "Share",

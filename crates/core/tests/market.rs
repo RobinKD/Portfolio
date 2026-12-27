@@ -402,6 +402,25 @@ fn rates_are_fetched_only_when_an_amount_is_converted() {
 }
 
 #[test]
+fn a_price_or_fee_in_the_other_currency_needs_rates() {
+    let today = date(TODAY);
+    let (mut store, account, share) = linked(Currency::Eur);
+    let needed = |store: &Store| store.rate_request(Currency::Eur, today).unwrap().is_some();
+    let mut purchase = buy(&account, &share, "2024-06-04", "1", "5");
+    purchase.fee_currency = Currency::Usd;
+    // Nothing converts a fee of zero.
+    store.add_transaction(&purchase).unwrap();
+    assert!(!needed(&store));
+    purchase.fee = Amount::new(dec("1")).unwrap();
+    store.update_transaction(&purchase).unwrap();
+    assert!(needed(&store));
+    purchase.fee_currency = Currency::Eur;
+    purchase.price_currency = Currency::Usd;
+    store.update_transaction(&purchase).unwrap();
+    assert!(needed(&store));
+}
+
+#[test]
 fn a_report_gives_the_same_results_as_each_scope_alone() {
     let (mut store, account, share) = linked(Currency::Usd);
     let second = common::account("Second");

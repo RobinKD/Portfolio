@@ -2,9 +2,9 @@
   import type { Trade } from "../lib/api";
   import { extremes, type Line } from "../lib/chart";
   import type { Unit } from "../lib/format";
-  import { formatHeld } from "../lib/format";
+  import { formatHeld, formatPrice } from "../lib/format";
   import { language } from "../lib/settings.svelte";
-  import { dateText, t } from "../lib/state.svelte";
+  import { dateText, momentText, t } from "../lib/state.svelte";
   import LineKey from "./LineKey.svelte";
   import Pages from "./Pages.svelte";
   import Plot from "./Plot.svelte";
@@ -61,13 +61,23 @@
     const previous = dates[current - 1] ?? "";
     return (trades ?? []).filter(({ date }) => date > previous && date <= day);
   });
-  const tradeText = ({ kind, date, quantity, unitPrice }: Trade) =>
-    texts.trade(
-      t().transactions.kinds[kind],
-      dateText(date),
-      formatHeld(quantity, language()),
-      format(unitPrice),
+  function tradeText(trade: Trade): string {
+    const { date, time, unitPrice, entered } = trade;
+    const kind = t().transactions.kinds[trade.kind];
+    const quantity = formatHeld(trade.quantity, language());
+    const day = momentText(date, time);
+    const original =
+      entered && formatPrice(entered.price, entered.currency, language());
+    if (unitPrice === null)
+      return texts.tradeWithoutRate(kind, day, quantity, original ?? "");
+    const price = format(unitPrice);
+    return texts.trade(
+      kind,
+      day,
+      quantity,
+      original === null ? price : texts.converted(price, original),
     );
+  }
   const tradesText = $derived.by(() => {
     const [first, ...others] = tradesOfDay;
     if (!first) return "";

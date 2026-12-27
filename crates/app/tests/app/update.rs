@@ -56,7 +56,7 @@ fn buy(app: &Window, name: &str) {
     let purchase = json!({
         "account": id_of(&app.ok("accounts", json!({}))[0]), "asset": asset(app, name),
         "kind": "buy", "date": "2025-03-28", "quantity": "1", "unitPrice": "1", "fee": "0",
-        "note": null,
+        "priceCurrency": "EUR", "feeCurrency": "EUR", "note": null,
     });
     app.ok("save_transaction", json!({ "transaction": purchase }));
 }

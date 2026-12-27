@@ -72,6 +72,11 @@ export function dateText(date: string): string {
   return formatDate(date, language());
 }
 
+/** A date with the time, if there is one. */
+export function momentText(date: string, time: string | null): string {
+  return time === null ? dateText(date) : `${dateText(date)}, ${time}`;
+}
+
 export function timeText(time: string): string {
   return formatTime(time, language());
 }

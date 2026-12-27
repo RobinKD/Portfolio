@@ -19,6 +19,8 @@ pub enum Error {
     NotPositive(&'static str),
     #[error("{0} must not be negative")]
     Negative(&'static str),
+    #[error("a time must be between 00:00 and 23:59")]
+    InvalidTime,
     #[error("the period ends before it starts")]
     InvalidPeriod,
     #[error("a calculation is too large to represent")]

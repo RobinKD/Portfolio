@@ -164,15 +164,19 @@ impl Demo {
         (digits, scale): (i64, u32),
         price_cents: i64,
     ) -> Result<()> {
+        let currency = self.store.asset(asset)?.currency;
         self.store.add_transaction(&Transaction {
             id: TransactionId::random(),
             account,
             asset,
             kind,
             date: self.ago(months)?,
+            time: None,
             quantity: Quantity::new(Decimal::new(digits, scale))?,
             unit_price: cents_amount(price_cents)?,
+            price_currency: currency,
             fee: cents_amount(250)?,
+            fee_currency: currency,
             note: None,
         })?;
         Ok(())

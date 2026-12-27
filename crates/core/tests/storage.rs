@@ -6,7 +6,7 @@ mod common;
 use common::{account, add_holding, asset, buy, clock, date, dec, price, rate, sell, split};
 use portfolio_core::{
     Error, Period, Scope, Store,
-    domain::{AccountId, Amount, Currency, Name, Quantity, Rate},
+    domain::{AccountId, Amount, Currency, Minute, Name, Quantity, Rate},
 };
 use rusqlite::Connection;
 
@@ -24,6 +24,19 @@ fn constructors_refuse_invalid_values() {
 }
 
 #[test]
+fn a_time_has_one_text() {
+    for text in ["00:00", "09:05", "23:59"] {
+        assert_eq!(text.parse::<Minute>().unwrap().to_string(), text);
+    }
+    for text in ["", "9:05", "24:00", "12:60", "12:30:00", " 12:30", "12:30Z"] {
+        assert!(
+            matches!(text.parse::<Minute>(), Err(Error::InvalidTime)),
+            "{text}"
+        );
+    }
+}
+
+#[test]
 fn entities_survive_reopening_the_file() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("portfolio.db");
@@ -36,6 +49,8 @@ fn entities_survive_reopening_the_file() {
         "10.50",
     );
     purchase.note = Some("first".to_owned());
+    purchase.time = Some("09:05".parse().unwrap());
+    purchase.price_currency = Currency::Eur;
     let split = split(&asset, "2024-02-01", 3, 2);
     let price = price(&asset, "2024-01-02", "11");
     let rate = rate("2024-01-02", "1.0956");
@@ -94,15 +109,15 @@ fn newer_schema_is_refused_and_left_unchanged() {
     let path = directory.path().join("portfolio.db");
     drop(Store::open(&path, clock()).unwrap());
     let raw = Connection::open(&path).unwrap();
-    raw.pragma_update(None, "user_version", 3).unwrap();
+    raw.pragma_update(None, "user_version", 4).unwrap();
     let before = std::fs::read(&path).unwrap();
 
     let error = Store::open(&path, clock()).unwrap_err();
     assert!(matches!(
         error,
         Error::NewerSchema {
-            found: 3,
-            supported: 2
+            found: 4,
+            supported: 3
         }
     ));
     assert_eq!(std::fs::read(&path).unwrap(), before);
@@ -326,6 +341,8 @@ fn corrupt_values_give_errors() {
         ("date", "2024-02-30"),
         ("date", "2024-01-02T10:00"),
         ("kind", "gift"),
+        ("price_currency", "GBP"),
+        ("fee_currency", ""),
     ] {
         let old: String = raw
             .query_row(
