@@ -208,6 +208,21 @@ fn another_listing_never_mixes_with_the_old_one() {
 }
 
 #[test]
+fn fetched_prices_do_not_survive_a_change_of_currency() {
+    // A coin has the same identifier in every currency, and the two can be worth about the same.
+    let (mut store, _, mut asset) = linked(Currency::Eur);
+    store.set_price(&price(&asset, "2024-06-04", "1")).unwrap();
+    let closes = [("2024-05-24", "100"), ("2024-06-27", "100")];
+    save(&mut store, &asset, &closes, &[]);
+    store.unlink_asset(asset.id).unwrap();
+    asset.currency = Currency::Usd;
+    store.update_asset(&asset).unwrap();
+    store.link_asset(asset.id, &listing("SHR")).unwrap();
+    assert_eq!(prices(&store, &asset), [row("2024-06-04", "1", false)]);
+    assert_eq!(request(&store, asset.id).from(), date("2024-05-24"));
+}
+
+#[test]
 fn a_new_split_is_reported_and_needs_the_whole_history() {
     let (mut store, _, asset) = linked(Currency::Eur);
     let before = [("2024-05-24", "1000"), ("2024-06-05", "1200")];

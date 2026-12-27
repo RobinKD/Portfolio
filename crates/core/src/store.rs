@@ -185,14 +185,17 @@ impl Store {
     }
 
     /// Replaces the asset with the same id. A new currency changes the meaning of the recorded
-    /// prices and fees; it does not convert them. Refused with [`Error::CurrencyLinked`] while the
-    /// asset is linked to a source.
+    /// prices and fees; it does not convert them. Fetched prices are known to be in the old one: they
+    /// are deleted. Refused with [`Error::CurrencyLinked`] while the asset is linked to a source.
     pub fn update_asset(&mut self, asset: &Asset) -> Result<()> {
         self.write(|db, now| {
             let id = asset.id.to_string();
-            let links: Vec<Link> = select(db, "asset_id = ?1", &[&id])?;
-            if !links.is_empty() && select_id::<Asset>(db, &id)?.currency != asset.currency {
-                return Err(Error::CurrencyLinked);
+            if select_id::<Asset>(db, &id)?.currency != asset.currency {
+                let links: Vec<Link> = select(db, "asset_id = ?1", &[&id])?;
+                if !links.is_empty() {
+                    return Err(Error::CurrencyLinked);
+                }
+                tombstone::<PricePoint>(db, "asset_id = ?2 AND fetched = 1", &[now, &id])?;
             }
             update(db, asset, now)
         })
