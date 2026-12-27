@@ -414,6 +414,12 @@ dd {
   background: var(--surface);
 }
 
+/* Rather on two lines than cut or over its neighbour. */
+.figures dd,
+dialog :is(h2, p) {
+  overflow-wrap: anywhere;
+}
+
 .missing + .figures {
   margin-top: 1rem;
 }
