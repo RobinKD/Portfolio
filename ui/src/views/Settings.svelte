@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Backups from "../components/Backups.svelte";
   import Choice from "../components/Choice.svelte";
   import {
     LANGUAGE_CHOICES,
@@ -7,6 +8,14 @@
     THEME_CHOICES,
   } from "../lib/settings.svelte";
   import { t } from "../lib/state.svelte";
+
+  interface Props {
+    demo: boolean;
+    /** Called once a backup replaced the portfolio. */
+    onrestored: () => void;
+  }
+
+  let { demo, onrestored }: Props = $props();
 
   // A language is named in itself, so that its readers find it.
   const languageName = (choice: (typeof LANGUAGE_CHOICES)[number]) =>
@@ -36,3 +45,11 @@
     onchange={saveSettings}
   />
 </div>
+{#if demo}
+  <section aria-labelledby="backup-title">
+    <h2 id="backup-title">{t().backup.title}</h2>
+    <p>{t().backup.demo}</p>
+  </section>
+{:else}
+  <Backups canExport {onrestored} />
+{/if}

@@ -1,7 +1,7 @@
 /** Entities on screen, and texts and formats in the current language. */
 import { type Account, api, type Asset, type Transaction } from "./api";
 import { describeError, type Field, FieldError } from "./errors";
-import { formatDate, parseDecimal } from "./format";
+import { formatDate, formatTime, parseDecimal } from "./format";
 import { en, type Messages } from "./messages/en";
 import { fr } from "./messages/fr";
 import { language } from "./settings.svelte";
@@ -49,6 +49,10 @@ export function errorText(error: unknown): string {
 
 export function dateText(date: string): string {
   return formatDate(date, language());
+}
+
+export function timeText(time: string): string {
+  return formatTime(time, language());
 }
 
 /** Reads a decimal typed in a field, or throws the error to show. */

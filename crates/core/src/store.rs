@@ -2,27 +2,32 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fmt,
-    path::Path,
+    ffi::OsString,
+    fmt, fs, io,
+    path::{Path, PathBuf},
 };
 
 use jiff::{Timestamp, civil::Date};
-use rusqlite::{Connection, TransactionBehavior};
+use rusqlite::{Connection, ErrorCode, TransactionBehavior};
 use rust_decimal::Decimal;
 
 use crate::{
-    Error, Performance, Period, Result,
+    AutomaticBackups, Backup, Error, Performance, Period, Reason, Result, Summary,
+    backup::{replace_content, write_copy},
     domain::{
         Account, AccountId, Amount, Asset, AssetId, Currency, ExchangeRate, PricePoint, Split,
         Transaction, TransactionId,
     },
+    fault::checkpoint,
+    file::{folder_of, remove_partials},
+    migration::Migrations,
     performance::{AssetData, Holding, compute},
     position::{Position, check, timeline},
-    record::{Record, insert, require_change, select, select_id, tombstone, update, upsert},
+    record::{Record, insert, require_change, select, select_id, stamp, tombstone, update, upsert},
 };
 
 /// Migration `n` (from 0) brings a file from schema version `n` to `n + 1`.
-const MIGRATIONS: &[&str] = &[include_str!("schema.sql")];
+pub(crate) const MIGRATIONS: Migrations = Migrations::new(&[include_str!("schema.sql")]);
 
 /// Source of the current time, used to stamp changes.
 pub type Clock = Box<dyn Fn() -> Timestamp + Send>;
@@ -77,25 +82,55 @@ impl fmt::Debug for Store {
 impl Store {
     /// Opens the file, creating it or upgrading its schema if needed. A file written by a newer
     /// version of the application is refused with [`Error::NewerSchema`] and left unchanged.
+    ///
+    /// An upgrade first makes an [automatic backup](AutomaticBackups), and does not happen without.
     pub fn open(path: impl AsRef<Path>, clock: Clock) -> Result<Self> {
-        Self::initialise(Connection::open(path)?, clock)
+        let connection = open_upgraded(path.as_ref(), &clock, MIGRATIONS)?;
+        Self::ready(connection, clock)
     }
 
     /// Creates an empty store that disappears when dropped.
     pub fn open_in_memory(clock: Clock) -> Result<Self> {
-        Self::initialise(Connection::open_in_memory()?, clock)
+        let mut connection = Connection::open_in_memory()?;
+        MIGRATIONS.apply(&mut connection, |_| Ok(()))?;
+        Self::ready(connection, clock)
     }
 
-    fn initialise(mut connection: Connection, clock: Clock) -> Result<Self> {
-        migrate(&mut connection)?;
+    fn ready(connection: Connection, clock: Clock) -> Result<Self> {
         connection.pragma_update(None, "foreign_keys", true)?;
         Ok(Self { connection, clock })
     }
 
+    /// What the portfolio contains.
+    pub fn summary(&self) -> Result<Summary> {
+        Summary::of(&self.connection)
+    }
+
+    /// Writes everything, deleted entries included, to one file that [`Backup::read`] accepts. It
+    /// replaces a file with this name, once the copy is complete.
+    pub fn back_up(&self, target: &Path) -> Result<()> {
+        write_copy(&self.connection, target)
+    }
+
+    /// Replaces the portfolio in the file at `path` by a backup, and opens it. Either everything
+    /// is replaced or nothing is, whenever it fails or stops.
+    ///
+    /// It first makes an [automatic backup](AutomaticBackups), and does nothing without. A file that
+    /// cannot be opened as a portfolio is copied as it is instead, and that copy is never deleted.
+    pub fn restore(path: &Path, backup: &Backup, clock: Clock) -> Result<Self> {
+        let now = clock();
+        let replaced = open_upgraded(path, || now, MIGRATIONS)
+            .and_then(|mut connection| replace_portfolio(&mut connection, path, backup, now));
+        match replaced {
+            Err(error) if is_unreadable(&error) => replace_unreadable(path, backup, now)?,
+            replaced => replaced?,
+        }
+        Self::open(path, clock)
+    }
+
     /// Runs a change in one database transaction, giving it the timestamp to store.
     fn write(&mut self, change: impl FnOnce(&Connection, &str) -> Result<()>) -> Result<()> {
-        // Fixed width, so that timestamps sort as text.
-        let now = format!("{:.6}", (self.clock)());
+        let now = stamp((self.clock)());
         // Immediate: the checks must see the state the change applies to.
         let transaction = self
             .connection
@@ -329,38 +364,88 @@ impl Store {
     }
 }
 
-fn migrate(connection: &mut Connection) -> Result<()> {
-    if pending_migrations(connection)?.is_empty() {
-        return Ok(());
+fn open_upgraded(
+    path: &Path,
+    now: impl FnOnce() -> Timestamp,
+    migrations: Migrations,
+) -> Result<Connection> {
+    let mut connection = Connection::open(path)?;
+    let backups = AutomaticBackups::of(path);
+    let mut made = None;
+    let upgraded = migrations.apply(&mut connection, |version| {
+        if version > 0 {
+            made = Some((version, backups.make(path, Reason::Update, now())?));
+        }
+        checkpoint("upgrade backed up")
+    });
+    match (upgraded, made) {
+        (Ok(()), Some((_, backup))) => backups.prune(backup),
+        (Err(error), Some((version, backup))) => {
+            // Otherwise a failure at every start would fill the disk.
+            if migrations.version_of(&connection).ok() == Some(version) {
+                backups.discard(backup);
+            }
+            return Err(error);
+        }
+        (upgraded, None) => upgraded?,
     }
-    // Look again under the write lock: another process may just have upgraded the file.
+    Ok(connection)
+}
+
+/// Replaces the rows inside the file, so that a kill or another process using it does no harm.
+fn replace_portfolio(
+    connection: &mut Connection,
+    path: &Path,
+    backup: &Backup,
+    now: Timestamp,
+) -> Result<()> {
+    let backups = AutomaticBackups::of(path);
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    for migration in pending_migrations(&transaction)? {
-        transaction.execute_batch(migration)?;
-    }
-    transaction.pragma_update(None, "user_version", supported_version())?;
+    let made = backups.make(path, Reason::Restore, now)?;
+    checkpoint("backed up")
+        .and_then(|()| replace_content(backup.connection(), &transaction))
+        .and_then(|()| checkpoint("rows replaced"))
+        .inspect_err(|_| backups.discard(made))?;
     transaction.commit()?;
+    checkpoint("committed")?;
+    backups.prune(made);
     Ok(())
 }
 
-fn pending_migrations(db: &Connection) -> Result<&'static [&'static str]> {
-    let found: i64 = db.pragma_query_value(None, "user_version", |row| row.get(0))?;
-    let supported = supported_version();
-    if found > supported {
-        return Err(Error::NewerSchema { found, supported });
+/// Puts the backup in the place of a file that is no usable database.
+fn replace_unreadable(path: &Path, backup: &Backup, now: Timestamp) -> Result<()> {
+    // SQLite would apply what these hold to whatever file has the name they belong to.
+    let companions = ["-journal", "-wal", "-shm"].map(|suffix| {
+        let mut name = OsString::from(path);
+        name.push(suffix);
+        PathBuf::from(name)
+    });
+    let mut files = vec![path.to_owned()];
+    files.extend_from_slice(&companions);
+    AutomaticBackups::of(path).set_aside(&files, now)?;
+    checkpoint("set aside")?;
+    for companion in companions {
+        match fs::remove_file(companion) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error.into()),
+            _ => {}
+        }
     }
-    usize::try_from(found)
-        .ok()
-        .and_then(|applied| MIGRATIONS.get(applied..))
-        .ok_or(Error::Corrupt {
-            table: "pragma",
-            column: "user_version",
-        })
+    checkpoint("journal removed")?;
+    remove_partials(folder_of(path))?;
+    write_copy(backup.connection(), path)?;
+    checkpoint("file replaced")
 }
 
-fn supported_version() -> i64 {
-    // A slice of a handful of migrations always fits.
-    i64::try_from(MIGRATIONS.len()).unwrap_or(i64::MAX)
+/// Whether the file holds something this version cannot use as its database.
+fn is_unreadable(error: &Error) -> bool {
+    match error {
+        Error::NewerSchema { .. } | Error::Corrupt { .. } => true,
+        Error::Sqlite(error) => matches!(
+            error.sqlite_error_code(),
+            Some(ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt)
+        ),
+        _ => false,
+    }
 }
 
 fn require_scope(db: &Connection, scope: Scope) -> Result<()> {
@@ -374,7 +459,7 @@ fn require_scope(db: &Connection, scope: Scope) -> Result<()> {
 }
 
 /// Checks that no sale of the scope exceeds the units held at that moment in its account.
-fn check_holdings(db: &Connection, scope: Scope) -> Result<()> {
+pub(crate) fn check_holdings(db: &Connection, scope: Scope) -> Result<()> {
     let transactions = read_transactions(db, scope)?;
     let mut holdings: BTreeMap<_, Vec<_>> = BTreeMap::new();
     for transaction in &transactions {
@@ -434,3 +519,6 @@ fn read_asset_data(db: &Connection, asset: AssetId, period: Period) -> Result<As
         closing_price: latest_price(period.end())?,
     })
 }
+
+#[cfg(test)]
+mod tests;

@@ -205,7 +205,7 @@ jobs:
           > [!WARNING]
           > **Cette pre-release est à utiliser à vos risques et périls.** Elle est créée automatiquement, sans vérification manuelle : elle peut contenir des erreurs de calcul, ne pas démarrer ou rendre vos données illisibles.
 
-          **Sauvegardez vos données avant d'installer ou de mettre à jour.** Sous Linux, fermez l'application et copiez le dossier \`~/.local/share/io.github.robinkd.portfolio.dev\`. Sous Android, il n'y a pas encore de sauvegarde : gardez une autre trace de vos transactions.
+          **Sauvegardez vos données avant d'installer ou de mettre à jour** : dans l'application, *Réglages > Sauvegarde > Exporter une sauvegarde*, puis gardez le fichier hors de l'appareil.
 
           Portfolio Dev s'installe à côté de l'application normale et garde ses données à part.
 

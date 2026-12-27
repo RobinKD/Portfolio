@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod android;
+mod backup;
 mod commands;
 mod common;
 mod overview;

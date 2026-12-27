@@ -49,6 +49,12 @@ pub enum Error {
         table: &'static str,
         column: &'static str,
     },
+    #[error("the file is not a backup of a portfolio")]
+    NotAPortfolio,
+    #[error("the file is larger than any portfolio")]
+    TooLarge,
+    #[error("file error: {0}")]
+    Io(#[from] std::io::Error),
     #[error("database error: {0}")]
     Sqlite(#[from] rusqlite::Error),
 }

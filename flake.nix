@@ -28,6 +28,11 @@
     {
       packages = eachSystem (pkgs: {
         default = pkgs.callPackage ./nix/package.nix { toolchain = toolchain pkgs; };
+        # The application of the pre-releases, next to the normal one and with its own data.
+        portfolio-dev = pkgs.callPackage ./nix/package.nix {
+          toolchain = toolchain pkgs;
+          overlay = ./crates/app/tauri.dev.conf.json;
+        };
       });
 
       apps = eachSystem (pkgs: {
@@ -47,6 +52,9 @@
         {
           inherit package;
           starts = pkgs.callPackage ./nix/starts.nix { portfolio = package; };
+          dev-starts = pkgs.callPackage ./nix/starts.nix {
+            portfolio = self.packages.${pkgs.stdenv.hostPlatform.system}.portfolio-dev;
+          };
         }
       );
 

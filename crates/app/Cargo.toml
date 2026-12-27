@@ -23,17 +23,25 @@ custom-protocol = ["tauri/custom-protocol"]
 tauri-build.workspace = true
 
 [dependencies]
+# Backups with a password, which the standard age tool can open too.
+age.workspace = true
 # The time zone of the system tells which day it is. Android keeps its time zones concatenated.
 jiff = { workspace = true, features = ["tz-system", "tzdb-concatenated", "tzdb-zoneinfo"] }
 portfolio-core.workspace = true
 rusqlite.workspace = true
 rust_decimal.workspace = true
 serde.workspace = true
+# Tauri writes the plugins section of tauri.dev.conf.json as code that uses it.
+serde_json.workspace = true
 tauri.workspace = true
+tauri-plugin-dialog.workspace = true
 tempfile.workspace = true
 
+[target.'cfg(target_os = "android")'.dependencies]
+# Opens the documents the system's file chooser returns.
+tauri-plugin-fs.workspace = true
+
 [dev-dependencies]
-serde_json.workspace = true
 tauri = { workspace = true, features = ["test"] }
 
 [lints]

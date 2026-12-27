@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { type Account, api, CURRENCIES } from "../lib/api";
+  import { type Account, api, CURRENCIES, newId } from "../lib/api";
   import { reload, t } from "../lib/state.svelte";
   import Choice from "./Choice.svelte";
   import FormDialog from "./FormDialog.svelte";
@@ -14,13 +14,18 @@
   // The dialog is created anew for each account.
   // svelte-ignore state_referenced_locally
   const draft = $state({
-    id: account?.id ?? null,
+    id: account?.id ?? newId(),
     name: account?.name ?? "",
     currency: account?.currency ?? "EUR",
   });
 
+  // svelte-ignore state_referenced_locally
+  let isNew = account === null;
+
   async function submit() {
-    await api.saveAccount(draft);
+    await api.saveAccount(draft, isNew);
+    // If only the refresh fails, saving again must change this entry.
+    isNew = false;
     await reload();
     onclose();
   }

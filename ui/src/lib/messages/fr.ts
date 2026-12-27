@@ -42,6 +42,8 @@ export const fr: Messages = {
     name: "Nom",
     note: "Note",
     numerator: "Unités après",
+    password: "Mot de passe",
+    password_repeated: "Répétez le mot de passe",
     price: "Cours",
     quantity: "Quantité",
     rate: "Dollars pour un euro",
@@ -152,6 +154,47 @@ export const fr: Messages = {
     light: "Clair",
     dark: "Sombre",
   },
+  backup: {
+    title: "Sauvegarde",
+    export: "Exporter une sauvegarde",
+    import: "Importer une sauvegarde",
+    exportHint:
+      "Un fichier de sauvegarde contient tout votre portefeuille, y compris les éléments supprimés.",
+    importHint:
+      "Importer une sauvegarde remplace tout le portefeuille. Vous voyez d’abord ce qu’elle contient.",
+    exported: "La sauvegarde est enregistrée.",
+    notChosen: "Aucun fichier n’a été choisi. Rien n’a été modifié.",
+    automatic: "Sauvegardes automatiques",
+    automaticHint:
+      "Créées sur cet appareil avant chaque import, et avant qu’une mise à jour change le format des données. Les 10 dernières sont gardées. Elles disparaissent avec les données de l’application : exportez aussi une sauvegarde et gardez-la ailleurs.",
+    reason: "Raison",
+    restore: "Restaurer",
+    confirm: "Remplacer le portefeuille ?",
+    current: "Portefeuille actuel",
+    replacement: "Sauvegarde",
+    lastChange: "Dernière modification",
+    unreadable: "Il ne peut pas être lu.",
+    confirmText:
+      "La sauvegarde remplace tout. Le portefeuille actuel est d’abord ajouté aux sauvegardes automatiques.",
+    confirmUnreadable:
+      "La sauvegarde remplace tout. Le fichier illisible est d’abord copié dans le dossier des sauvegardes de l’application.",
+    replace: "Remplacer",
+    demo: "Les sauvegardes ne sont pas disponibles dans la démo : ses données sont fictives et ne sont pas enregistrées.",
+    chooseFile: "Choisir le fichier",
+    withoutPassword:
+      "Sans mot de passe, toute personne qui a le fichier peut le lire.",
+    withPassword:
+      "Le fichier est chiffré. Si vous perdez le mot de passe, personne ne pourra récupérer le contenu.",
+    unlock: "Sauvegarde avec mot de passe",
+    unlockHint:
+      "Saisissez le mot de passe choisi pour cette sauvegarde. S’il est perdu, elle ne peut plus être ouverte.",
+    open: "Ouvrir",
+    copy: (name) => `Copier les données de ${name}`,
+    reasons: {
+      "before-restore": "Avant un import",
+      "before-update": "Avant une mise à jour",
+    },
+  },
   errors: {
     title: "Impossible d’ouvrir le portefeuille",
     unexpected: "Une erreur inattendue s’est produite. Rien n’a été modifié.",
@@ -183,6 +226,27 @@ export const fr: Messages = {
         "Le fichier de données ne peut pas être lu ou créé. Vérifiez l’espace disque et les droits d’accès au dossier de données de l’application.",
       database:
         "Les données n’ont pas pu être lues ou enregistrées. Rien n’a été modifié.",
+      demo: "Ce n’est pas disponible dans la démo.",
+      not_a_backup: "Ce fichier n’est pas une sauvegarde de portefeuille.",
+      backup_newer:
+        "Cette sauvegarde vient d’une version plus récente de l’application. Mettez l’application à jour pour l’importer.",
+      backup_damaged:
+        "Cette sauvegarde est endommagée ou contient des données incohérentes. Elle ne peut pas être importée.",
+      backup_too_large:
+        "Ce fichier est trop grand pour être une sauvegarde de portefeuille.",
+      backup_too_costly:
+        "Vérifier le mot de passe de cette sauvegarde demande plus de mémoire qu’un téléphone ne peut en donner. Exportez-la à nouveau depuis cette application.",
+      password_needed: "Cette sauvegarde demande un mot de passe.",
+      wrong_password: "Ce n’est pas le bon mot de passe.",
+      id_taken:
+        "Un autre élément a le même identifiant. Fermez cette fenêtre et recommencez la saisie.",
+      passwords_differ: "Les deux mots de passe sont différents.",
+      file_unreadable:
+        "Le fichier ne peut pas être lu. Vérifiez qu’il existe encore et qu’il reste de la place sur l’appareil.",
+      other_interrupted:
+        "L’autre application a été arrêtée au milieu d’une modification. Ouvrez-la une fois pour qu’elle répare ses données, puis réessayez.",
+      file_not_written:
+        "La sauvegarde n’a pas pu être enregistrée. Choisissez un autre dossier, ou vérifiez l’espace libre.",
     },
   },
 };

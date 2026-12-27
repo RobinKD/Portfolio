@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   editDecimal,
   formatDate,
+  formatTime,
   formatGain,
   formatHeld,
   formatMoney,
@@ -117,5 +118,15 @@ describe("formatting", () => {
 
   it("gives the local day", () => {
     expect(today(new Date(2024, 2, 5, 23, 59))).toBe("2024-03-05");
+  });
+});
+
+describe("formatTime", () => {
+  it("shows the local time, and what it cannot read as it is", () => {
+    // Without a time zone, this is a local time.
+    const time = new Date("2024-01-31T14:05:00").toISOString();
+    expect(formatTime(time, "fr")).toMatch(/^31 janv\. 2024.* 14:05:00$/);
+    expect(formatTime(time, "en")).toMatch(/^Jan 31, 2024.* 2:05:00\sPM$/);
+    expect(formatTime("?", "en")).toBe("?");
   });
 });

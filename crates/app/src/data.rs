@@ -5,10 +5,10 @@ use std::num::NonZeroU32;
 
 use jiff::civil::Date;
 use portfolio_core::{
-    Error,
+    AutomaticBackup, Error, Summary,
     domain::{
-        Account, AccountId, Amount, Asset, AssetId, AssetKind, Currency, ExchangeRate, Name,
-        PricePoint, Quantity, Rate, Split, Transaction, TransactionId, TransactionKind,
+        Account, Amount, Asset, AssetKind, Currency, ExchangeRate, Name, PricePoint, Quantity,
+        Rate, Split, Transaction, TransactionKind,
     },
 };
 use rust_decimal::Decimal;
@@ -18,10 +18,10 @@ use crate::ApiError;
 
 type Result<T> = std::result::Result<T, ApiError>;
 
-/// An account. Without `id`, it is a new one.
+/// An account. The interface chooses the `id` of a new one.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct AccountData {
-    pub id: Option<String>,
+    id: String,
     name: String,
     currency: String,
 }
@@ -29,7 +29,7 @@ pub struct AccountData {
 impl From<Account> for AccountData {
     fn from(account: Account) -> Self {
         Self {
-            id: Some(account.id.to_string()),
+            id: account.id.to_string(),
             name: account.name.as_str().to_owned(),
             currency: account.currency.code().to_owned(),
         }
@@ -41,17 +41,17 @@ impl TryFrom<AccountData> for Account {
 
     fn try_from(data: AccountData) -> Result<Self> {
         Ok(Self {
-            id: optional_id(data.id.as_deref(), "account", AccountId::random)?,
+            id: parse(&data.id, "account")?,
             name: Name::new(&data.name)?,
             currency: currency(&data.currency)?,
         })
     }
 }
 
-/// An asset. Without `id`, it is a new one.
+/// An asset. The interface chooses the `id` of a new one.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct AssetData {
-    pub id: Option<String>,
+    id: String,
     name: String,
     symbol: Option<String>,
     kind: String,
@@ -61,7 +61,7 @@ pub struct AssetData {
 impl From<Asset> for AssetData {
     fn from(asset: Asset) -> Self {
         Self {
-            id: Some(asset.id.to_string()),
+            id: asset.id.to_string(),
             name: asset.name.as_str().to_owned(),
             symbol: asset.symbol.map(|symbol| symbol.as_str().to_owned()),
             kind: asset.kind.code().to_owned(),
@@ -75,7 +75,7 @@ impl TryFrom<AssetData> for Asset {
 
     fn try_from(data: AssetData) -> Result<Self> {
         Ok(Self {
-            id: optional_id(data.id.as_deref(), "asset", AssetId::random)?,
+            id: parse(&data.id, "asset")?,
             name: Name::new(&data.name)?,
             symbol: filled(data.symbol).map(|s| Name::new(&s)).transpose()?,
             kind: AssetKind::from_code(&data.kind).ok_or(ApiError::Invalid { field: "kind" })?,
@@ -84,11 +84,11 @@ impl TryFrom<AssetData> for Asset {
     }
 }
 
-/// A purchase or sale. Without `id`, it is a new one.
+/// A purchase or sale. The interface chooses the `id` of a new one.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TransactionData {
-    pub id: Option<String>,
+    id: String,
     account: String,
     asset: String,
     kind: String,
@@ -102,7 +102,7 @@ pub struct TransactionData {
 impl From<Transaction> for TransactionData {
     fn from(transaction: Transaction) -> Self {
         Self {
-            id: Some(transaction.id.to_string()),
+            id: transaction.id.to_string(),
             account: transaction.account.to_string(),
             asset: transaction.asset.to_string(),
             kind: transaction.kind.code().to_owned(),
@@ -120,7 +120,7 @@ impl TryFrom<TransactionData> for Transaction {
 
     fn try_from(data: TransactionData) -> Result<Self> {
         Ok(Self {
-            id: optional_id(data.id.as_deref(), "transaction", TransactionId::random)?,
+            id: parse(&data.id, "transaction")?,
             account: parse(&data.account, "account")?,
             asset: parse(&data.asset, "asset")?,
             kind: TransactionKind::from_code(&data.kind)
@@ -225,6 +225,57 @@ impl TryFrom<RateData> for ExchangeRate {
     }
 }
 
+/// What a portfolio contains, to recognise it.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SummaryData {
+    accounts: i64,
+    assets: i64,
+    transactions: i64,
+    /// UTC time, such as `2024-01-31T12:00:00Z`.
+    last_change: Option<String>,
+}
+
+impl From<Summary> for SummaryData {
+    fn from(summary: Summary) -> Self {
+        Self {
+            accounts: summary.accounts,
+            assets: summary.assets,
+            transactions: summary.transactions,
+            last_change: summary.last_change.map(|time| time.to_string()),
+        }
+    }
+}
+
+/// What a restore would replace, by what.
+#[derive(Debug, Serialize)]
+pub struct Comparison {
+    /// Number of the backup, which the confirmation gives back.
+    pub id: u32,
+    pub backup: SummaryData,
+    /// `None` if the current portfolio cannot be read.
+    pub current: Option<SummaryData>,
+}
+
+/// A backup the application made by itself.
+#[derive(Debug, Serialize)]
+pub struct AutomaticBackupData {
+    name: String,
+    /// UTC time.
+    time: String,
+    reason: &'static str,
+}
+
+impl From<AutomaticBackup> for AutomaticBackupData {
+    fn from(backup: AutomaticBackup) -> Self {
+        Self {
+            name: backup.name(),
+            time: backup.time.to_string(),
+            reason: backup.reason.code(),
+        }
+    }
+}
+
 /// Every digit of a decimal, without trailing zeros.
 pub fn decimal_text(value: Decimal) -> String {
     value.normalize().to_string()
@@ -255,14 +306,6 @@ pub fn number<T>(
         Error::Negative(_) => ApiError::Negative { field },
         other => other.into(),
     })
-}
-
-fn optional_id<T: std::str::FromStr>(
-    id: Option<&str>,
-    field: &'static str,
-    random: fn() -> T,
-) -> Result<T> {
-    id.map_or_else(|| Ok(random()), |id| parse(id, field))
 }
 
 /// Trimmed text, or `None` if nothing was entered.

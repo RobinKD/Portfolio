@@ -1,7 +1,9 @@
 //! Errors as the interface receives them.
 
+use std::io::ErrorKind;
+
 use portfolio_core::{Error, Missing};
-use rusqlite::ErrorCode;
+use rusqlite::{ErrorCode, ffi::SQLITE_CONSTRAINT_PRIMARYKEY};
 use serde::Serialize;
 
 /// A stable `code` with the data its translation needs. It never holds SQL or a file path.
@@ -45,6 +47,57 @@ pub enum ApiError {
     Corrupt,
     StoreUnavailable,
     Database,
+    /// Backups are made of the data on this device, which the demo does not touch.
+    Demo,
+    NotABackup,
+    BackupNewer,
+    BackupDamaged,
+    BackupTooLarge,
+    /// Its password would take too much memory to check.
+    BackupTooCostly,
+    /// The chosen file is encrypted: ask for its password, then unlock it.
+    PasswordNeeded,
+    WrongPassword,
+    /// Another entry already has the identifier of the new one.
+    IdTaken,
+    FileUnreadable,
+    /// The other installation was killed during a change. Only it may repair its file.
+    OtherInterrupted,
+    FileNotWritten,
+}
+
+impl ApiError {
+    /// Error of reading a backup, which says nothing about the open portfolio.
+    pub(crate) fn from_backup(error: Error) -> Self {
+        match error {
+            Error::NotFound(entity) => Self::NotFound { entity },
+            Error::NotAPortfolio => Self::NotABackup,
+            Error::NewerSchema { .. } => Self::BackupNewer,
+            Error::TooLarge => Self::BackupTooLarge,
+            // An encrypted file that was cut short or changed.
+            Error::Io(error)
+                if matches!(
+                    error.kind(),
+                    ErrorKind::InvalidData | ErrorKind::UnexpectedEof
+                ) =>
+            {
+                Self::BackupDamaged
+            }
+            Error::Io(_) => Self::FileUnreadable,
+            Error::Sqlite(error) => match error.sqlite_error_code() {
+                // SQLite may not finish or undo the change in a file it only reads.
+                Some(ErrorCode::ReadOnly) => Self::OtherInterrupted,
+                Some(
+                    ErrorCode::DiskFull
+                    | ErrorCode::SystemIoFailure
+                    | ErrorCode::CannotOpen
+                    | ErrorCode::DatabaseBusy,
+                ) => Self::FileUnreadable,
+                _ => Self::BackupDamaged,
+            },
+            _ => Self::BackupDamaged,
+        }
+    }
 }
 
 /// Market data to enter before a result can be computed.
@@ -97,6 +150,7 @@ impl From<Error> for ApiError {
             },
             Error::NewerSchema { .. } => Self::NewerSchema,
             Error::Corrupt { .. } => Self::Corrupt,
+            Error::Io(_) => Self::StoreUnavailable,
             Error::Sqlite(error) => from_sqlite(&error),
             _ => Self::Database,
         }
@@ -104,6 +158,13 @@ impl From<Error> for ApiError {
 }
 
 fn from_sqlite(error: &rusqlite::Error) -> ApiError {
+    // A deleted entry keeps its identifier.
+    if error
+        .sqlite_error()
+        .is_some_and(|error| error.extended_code.get() == SQLITE_CONSTRAINT_PRIMARYKEY)
+    {
+        return ApiError::IdTaken;
+    }
     match error.sqlite_error_code() {
         Some(ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt) => ApiError::Corrupt,
         Some(ErrorCode::CannotOpen | ErrorCode::PermissionDenied | ErrorCode::ReadOnly) => {

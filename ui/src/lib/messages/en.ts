@@ -41,6 +41,8 @@ export const en = {
     name: "Name",
     note: "Note",
     numerator: "Units after",
+    password: "Password",
+    password_repeated: "Repeat the password",
     price: "Price",
     quantity: "Quantity",
     rate: "Dollars for one euro",
@@ -148,6 +150,46 @@ export const en = {
     light: "Light",
     dark: "Dark",
   },
+  backup: {
+    title: "Backup",
+    export: "Export a backup",
+    import: "Import a backup",
+    exportHint:
+      "A backup file holds your whole portfolio, including deleted entries.",
+    importHint:
+      "Importing a backup replaces the whole portfolio. You first see what it contains.",
+    exported: "The backup is saved.",
+    notChosen: "No file was chosen. Nothing was changed.",
+    automatic: "Automatic backups",
+    automaticHint:
+      "Made on this device before each import, and before an update changes the format of the data. The last 10 are kept. They disappear with the data of the application: also export a backup and keep it elsewhere.",
+    reason: "Reason",
+    restore: "Restore",
+    confirm: "Replace the portfolio?",
+    current: "Current portfolio",
+    replacement: "Backup",
+    lastChange: "Last change",
+    unreadable: "It can’t be read.",
+    confirmText:
+      "The backup replaces everything. The current portfolio is first added to the automatic backups.",
+    confirmUnreadable:
+      "The backup replaces everything. The unreadable file is first copied to the backups folder of the application.",
+    replace: "Replace",
+    demo: "Backups are not available in the demo: its data is fictitious and is not saved.",
+    chooseFile: "Choose the file",
+    withoutPassword: "Without a password, anyone who has the file can read it.",
+    withPassword:
+      "The file is encrypted. If you lose the password, nobody can recover the content.",
+    unlock: "Backup with a password",
+    unlockHint:
+      "Enter the password chosen for this backup. If it is lost, the backup can’t be opened.",
+    open: "Open",
+    copy: (name: string) => `Copy the data of ${name}`,
+    reasons: {
+      "before-restore": "Before an import",
+      "before-update": "Before an update",
+    },
+  },
   errors: {
     title: "The portfolio cannot be opened",
     unexpected: "Something unexpected went wrong. Nothing was changed.",
@@ -177,6 +219,26 @@ export const en = {
       store_unavailable:
         "The data file cannot be read or created. Check the free disk space and the access rights of the application's data folder.",
       database: "The data could not be read or saved. Nothing was changed.",
+      demo: "This is not available in the demo.",
+      not_a_backup: "This file is not a backup of a portfolio.",
+      backup_newer:
+        "This backup comes from a newer version of the application. Update the application to import it.",
+      backup_damaged:
+        "This backup is damaged or holds inconsistent data. It can’t be imported.",
+      backup_too_large: "This file is too large to be a backup of a portfolio.",
+      backup_too_costly:
+        "The password of this backup needs more memory to check than a phone can spare. Export it again from this application.",
+      password_needed: "This backup needs a password.",
+      wrong_password: "This password is not the right one.",
+      id_taken:
+        "Another entry has the same identifier. Close this window and enter it again.",
+      passwords_differ: "The two passwords are not the same.",
+      file_unreadable:
+        "The file can’t be read. Check that it still exists, and that there is free space on this device.",
+      other_interrupted:
+        "The other application was stopped in the middle of a change. Open it once so that it repairs its data, then try again.",
+      file_not_written:
+        "The backup could not be saved. Choose another folder, or check the free space.",
     },
   },
 };

@@ -2,5 +2,11 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Portfolio Dev",
   "identifier": "io.github.robinkd.portfolio.dev",
-  "mainBinaryName": "portfolio-dev"
+  "mainBinaryName": "portfolio-dev",
+  "plugins": {
+    "other-installation": {
+      "name": "Portfolio",
+      "identifier": "io.github.robinkd.portfolio"
+    }
+  }
 }

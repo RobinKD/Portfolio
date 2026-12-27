@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, type Transaction, TRANSACTION_KINDS } from "../lib/api";
+  import { api, newId, type Transaction, TRANSACTION_KINDS } from "../lib/api";
   import { editDecimal, today } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import {
@@ -24,7 +24,7 @@
   // The dialog is created anew for each transaction.
   // svelte-ignore state_referenced_locally
   const draft = $state({
-    id: transaction?.id ?? null,
+    id: transaction?.id ?? newId(),
     account:
       transaction?.account ?? sale?.account ?? entities.accounts[0]?.id ?? "",
     asset: transaction?.asset ?? sale?.asset ?? entities.assets[0]?.id ?? "",
@@ -38,6 +38,8 @@
     fee: editDecimal(transaction?.fee ?? "0", language()),
     note: transaction?.note ?? "",
   });
+  // svelte-ignore state_referenced_locally
+  let isNew = transaction === null;
   const currency = $derived(
     entities.assets.find((asset) => asset.id === draft.asset)?.currency ?? "",
   );
@@ -59,12 +61,15 @@
   }
 
   async function submit() {
-    await api.saveTransaction({
+    const entered = {
       ...draft,
       quantity: readDecimal(draft.quantity, "quantity"),
       unitPrice: readDecimal(draft.unitPrice, "unit_price"),
       fee: readDecimal(draft.fee, "fee"),
-    });
+    };
+    await api.saveTransaction(entered, isNew);
+    // If only the refresh fails, saving again must change this entry.
+    isNew = false;
     await reload();
     onclose();
   }
@@ -117,7 +122,7 @@
     {t().optional(t().fields.note)}
     <input bind:value={draft.note} autocomplete="off" />
   </label>
-  {#if draft.kind === "sell" && draft.id === null}
+  {#if draft.kind === "sell" && transaction === null}
     <div>
       <button type="button" onclick={sellAll}>{t().overview.sellAll}</button>
       {#if sellAllError !== null}

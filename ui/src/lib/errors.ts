@@ -13,7 +13,10 @@ export type AppError =
   | { code: "not_positive" | "negative"; field: Field }
   | { code: "oversell"; account: string; asset: string; date: string }
   | { code: "missing_data"; missing: MissingData[] }
-  | { code: "not_found" | "in_use"; entity: "account" | "asset" | "other" }
+  | {
+      code: "not_found" | "in_use";
+      entity: "account" | "asset" | "backup" | "other";
+    }
   | { code: "date_taken"; date: string }
   | { code: SimpleCode };
 
@@ -25,6 +28,13 @@ export class FieldError extends Error {
     readonly code: "invalid" | "ambiguous_number",
     readonly field: Field,
   ) {
+    super(code);
+  }
+}
+
+/** Thrown by a form for a mistake that is not in a single field. */
+export class FormError extends Error {
+  constructor(readonly code: SimpleCode) {
     super(code);
   }
 }

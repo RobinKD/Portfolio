@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, type Asset, ASSET_KINDS, CURRENCIES } from "../lib/api";
+  import { api, type Asset, ASSET_KINDS, CURRENCIES, newId } from "../lib/api";
   import { isAppError } from "../lib/errors";
   import { reload, t } from "../lib/state.svelte";
   import Choice from "./Choice.svelte";
@@ -15,16 +15,20 @@
   // The dialog is created anew for each asset.
   // svelte-ignore state_referenced_locally
   const draft = $state({
-    id: asset?.id ?? null,
+    id: asset?.id ?? newId(),
     name: asset?.name ?? "",
     symbol: asset?.symbol ?? "",
     kind: asset?.kind ?? "etf",
     currency: asset?.currency ?? "EUR",
   });
+  // svelte-ignore state_referenced_locally
+  let isNew = asset === null;
   let confirming = $state(false);
 
   async function save(currencyConfirmed: boolean) {
-    await api.saveAsset(draft, currencyConfirmed);
+    await api.saveAsset(draft, isNew, currencyConfirmed);
+    // If only the refresh fails, saving again must change this entry.
+    isNew = false;
     await reload();
     onclose();
   }

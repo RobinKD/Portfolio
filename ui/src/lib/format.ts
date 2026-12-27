@@ -126,6 +126,14 @@ export function formatDate(date: string, language: Language): string {
   return new Intl.DateTimeFormat(language, options).format(day);
 }
 
+/** Formats a UTC time such as 2024-01-31T12:00:00Z in the time zone of the device. */
+export function formatTime(time: string, language: Language): string {
+  const moment = new Date(time);
+  if (Number.isNaN(moment.getTime())) return time;
+  const options = { dateStyle: "medium", timeStyle: "medium" } as const;
+  return new Intl.DateTimeFormat(language, options).format(moment);
+}
+
 /** Today in the local time zone, as YYYY-MM-DD. */
 export function today(now = new Date()): string {
   const pad = (part: number) => String(part).padStart(2, "0");

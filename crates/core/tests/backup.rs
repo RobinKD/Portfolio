@@ -1,0 +1,523 @@
+//! Backups: complete copies, files nobody should trust, and automatic backups.
+#![cfg(test)]
+
+mod common;
+
+use std::{
+    fs::{self, File},
+    io::{Cursor, Read, repeat},
+    os::unix::fs::PermissionsExt,
+    path::{Path, PathBuf},
+};
+
+use common::{account, add_holding, asset, buy, clock, date, price, rate, sell, split};
+use jiff::Timestamp;
+use portfolio_core::{
+    AutomaticBackups, Backup, Clock, Error, Period, Reason, Result, Scope, Store, Summary,
+    domain::Currency,
+};
+use rusqlite::Connection;
+use tempfile::TempDir;
+
+/// A folder with a portfolio that has everything, deleted rows included.
+struct Fixture {
+    folder: TempDir,
+    store: Store,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let folder = tempfile::tempdir().unwrap();
+        let mut store = Store::open(folder.path().join("portfolio.db"), clock()).unwrap();
+        let (broker, share) = add_holding(&mut store, Currency::Usd);
+        let deleted = buy(&broker, &share, "2024-01-03", "1", "1");
+        for transaction in [
+            &buy(&broker, &share, "2024-01-02", "10.50", "3.0"),
+            &sell(&broker, &share, "2024-02-02", "21", "2"),
+            &deleted,
+        ] {
+            // The sale needs the split.
+            store.set_split(&split(&share, "2024-01-20", 2, 1)).unwrap();
+            store.add_transaction(transaction).unwrap();
+        }
+        store.delete_transaction(deleted.id).unwrap();
+        store.set_price(&price(&share, "2024-01-02", "3")).unwrap();
+        store.set_exchange_rate(&rate("2024-01-02", "1.1")).unwrap();
+        let unused = asset("Unused", Currency::Eur);
+        store.add_asset(&unused).unwrap();
+        store.set_price(&price(&unused, "2024-01-02", "3")).unwrap();
+        store.delete_asset(unused.id).unwrap();
+        Self { folder, store }
+    }
+
+    fn path(&self, name: &str) -> PathBuf {
+        self.folder.path().join(name)
+    }
+
+    fn back_up(&self) -> PathBuf {
+        let path = self.path("copy.portfolio-backup");
+        self.store.back_up(&path).unwrap();
+        path
+    }
+
+    fn read(&self, source: impl Read) -> Result<Backup> {
+        Backup::read(source, self.folder.path())
+    }
+
+    /// Error of a backup after these changes to it, made without the application.
+    fn refused(&self, sql: &str) -> Error {
+        let path = self.back_up();
+        let connection = Connection::open(&path).unwrap();
+        connection
+            .pragma_update(None, "foreign_keys", false)
+            .unwrap();
+        connection.execute_batch(sql).unwrap();
+        drop(connection);
+        let error = self.read(File::open(path).unwrap()).unwrap_err();
+        self.assert_no_leftovers();
+        error
+    }
+
+    /// Everything temporary is gone.
+    fn assert_no_leftovers(&self) {
+        for entry in fs::read_dir(self.folder.path()).unwrap() {
+            let name = entry.unwrap().file_name();
+            let known = ["portfolio.db", "copy.portfolio-backup", "backups"];
+            assert!(known.iter().any(|known| name == **known), "{name:?}");
+        }
+    }
+}
+
+/// Every row of every table, as SQL text.
+fn dump(path: &Path) -> Vec<String> {
+    let db = Connection::open(path).unwrap();
+    let mut rows = Vec::new();
+    for table in [
+        "account",
+        "asset",
+        "transaction",
+        "split",
+        "price",
+        "exchange_rate",
+    ] {
+        let mut statement = db.prepare(&format!("SELECT * FROM \"{table}\"")).unwrap();
+        let columns = statement.column_count();
+        let found = statement.query_map([], |row| {
+            let values = (0..columns).map(|index| row.get_ref(index).map(|v| format!("{v:?}")));
+            Ok(format!(
+                "{table} {:?}",
+                values.collect::<rusqlite::Result<Vec<_>>>()?
+            ))
+        });
+        rows.extend(found.unwrap().map(rusqlite::Result::unwrap));
+    }
+    rows.sort();
+    rows
+}
+
+fn mode(path: &Path) -> u32 {
+    fs::metadata(path).unwrap().permissions().mode() & 0o777
+}
+
+/// Everyone who tried the first pre-release has such a file.
+#[test]
+fn a_file_of_the_first_pre_release_keeps_its_rows_and_results() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("portfolio.db");
+    let written = Connection::open(&path).unwrap();
+    for sql in [
+        include_str!("../src/schema.sql"),
+        include_str!("files/written-by-0.1.0-dev.1.sql"),
+        "PRAGMA user_version = 1",
+    ] {
+        written.execute_batch(sql).unwrap();
+    }
+    drop(written);
+    let content = fs::read(&path).unwrap();
+    let rows = dump(&path);
+
+    // Market value, net gain and return the pre-release showed.
+    let results = |store: &Store| {
+        for (start, end, currency, expected) in [
+            (
+                "2020-02-29",
+                "2026-12-27",
+                Currency::Eur,
+                "6136.9567367640939967823718275 3760.4993469767123247579496484 183.46383016090231487691660664",
+            ),
+            (
+                "2022-02-01",
+                "2024-06-30",
+                Currency::Usd,
+                "2714.79299956880175000074991 87.55113549156984053069509 2.8433007611046548582826507927",
+            ),
+        ] {
+            let period = Period::new(date(start), date(end)).unwrap();
+            let result = store.performance(Scope::Portfolio, period, currency);
+            let result = result.unwrap();
+            let percent = result.return_percent.unwrap().normalize();
+            let (value, gain) = (result.market_value.normalize(), result.net_gain.normalize());
+            assert_eq!(format!("{value} {gain} {percent}"), expected);
+        }
+    };
+    let store = Store::open(&path, clock()).unwrap();
+    results(&store);
+    let copy = folder.path().join("copy.portfolio-backup");
+    store.back_up(&copy).unwrap();
+    drop(store);
+    assert!(
+        fs::read(&path).unwrap() == content,
+        "opening changed the file"
+    );
+
+    let backup = Backup::read(File::open(&copy).unwrap(), folder.path()).unwrap();
+    let store = Store::restore(&path, &backup, clock()).unwrap();
+    results(&store);
+    assert_eq!(dump(&path), rows);
+}
+
+#[test]
+fn a_round_trip_keeps_every_row() {
+    let fixture = Fixture::new();
+    let copy = fixture.back_up();
+    let rows = dump(&fixture.path("portfolio.db"));
+    assert_eq!(
+        rows.iter()
+            .filter(|row| !row.ends_with("\"Null\"]"))
+            .count(),
+        3
+    );
+    assert_eq!(dump(&copy), rows);
+    assert_eq!(mode(&copy), 0o600);
+
+    let backup = fixture.read(File::open(&copy).unwrap()).unwrap();
+    let summary = Summary {
+        accounts: 1,
+        assets: 1,
+        transactions: 2,
+        last_change: fixture.store.summary().unwrap().last_change,
+    };
+    assert!(summary.last_change.is_some());
+    assert_eq!(backup.summary(), summary);
+    assert_eq!(fixture.store.summary().unwrap(), summary);
+
+    let other = tempfile::tempdir().unwrap();
+    let path = other.path().join("portfolio.db");
+    let mut store = Store::open(&path, clock()).unwrap();
+    store.add_account(&account("Replaced")).unwrap();
+    drop(store);
+    let store = Store::restore(&path, &backup, clock()).unwrap();
+    assert_eq!(dump(&path), rows);
+    assert_eq!(store.accounts().unwrap().len(), 1);
+}
+
+#[test]
+fn a_backup_during_use_is_consistent() {
+    let mut fixture = Fixture::new();
+    let path = fixture.path("portfolio.db");
+    let (broker, share) = {
+        let store = &fixture.store;
+        (
+            store.accounts().unwrap()[0].clone(),
+            store.assets().unwrap()[0].clone(),
+        )
+    };
+    // Another process in the middle of a change.
+    let mut other = Connection::open(&path).unwrap();
+    let change = other.transaction().unwrap();
+    change
+        .execute("UPDATE account SET name = 'Unfinished'", [])
+        .unwrap();
+    let backup = fixture
+        .read(File::open(fixture.back_up()).unwrap())
+        .unwrap();
+    assert_eq!(backup.summary().transactions, 2);
+    change.rollback().unwrap();
+
+    // Changes while copies are made.
+    std::thread::scope(|scope| {
+        let (path, folder) = (&path, fixture.folder.path());
+        let copies = scope.spawn(move || {
+            let store = Store::open(path, clock()).unwrap();
+            for index in 0..10 {
+                let copy = folder.join(format!("{index}"));
+                store.back_up(&copy).unwrap();
+                Backup::read(File::open(&copy).unwrap(), folder).unwrap();
+            }
+        });
+        for _ in 0..50 {
+            let transaction = buy(&broker, &share, "2024-03-01", "1", "1");
+            fixture.store.add_transaction(&transaction).unwrap();
+        }
+        copies.join().unwrap();
+    });
+}
+
+#[test]
+fn a_failed_backup_leaves_the_target_as_it_was() {
+    let fixture = Fixture::new();
+    let copy = fixture.path("copy.portfolio-backup");
+    fs::write(&copy, "previous").unwrap();
+    let damaged = fixture.path("portfolio.db");
+    let mut content = fs::read(&damaged).unwrap();
+    let page = content.len() - 4096;
+    content[page..].fill(0xff);
+    fs::write(&damaged, content).unwrap();
+    let store = Store::open(&damaged, clock()).unwrap();
+    store.back_up(&copy).unwrap_err();
+    assert_eq!(fs::read(&copy).unwrap(), b"previous");
+    fixture.assert_no_leftovers();
+}
+
+#[test]
+fn a_restore_replaces_a_portfolio_open_elsewhere() {
+    let fixture = Fixture::new();
+    let backup = fixture
+        .read(File::open(fixture.back_up()).unwrap())
+        .unwrap();
+    let path = fixture.path("portfolio.db");
+    let mut other = Store::open(&path, clock()).unwrap();
+    other.add_account(&account("Added")).unwrap();
+    Store::restore(&path, &backup, clock()).unwrap();
+    // Both use the same file: what the other one records from now on is not lost.
+    assert_eq!(other.accounts().unwrap().len(), 1);
+    other.add_account(&account("Later")).unwrap();
+    assert_eq!(fixture.store.accounts().unwrap().len(), 2);
+}
+
+#[test]
+fn a_schema_that_is_not_ours_is_refused() {
+    let fixture = Fixture::new();
+    for sql in [
+        "CREATE TRIGGER t AFTER INSERT ON account BEGIN DELETE FROM asset; END",
+        "CREATE VIEW v AS SELECT * FROM account",
+        "CREATE TABLE extra (id TEXT)",
+        "CREATE VIRTUAL TABLE search USING fts5(name)",
+        "DROP INDEX transaction_by_asset",
+        "ALTER TABLE account ADD COLUMN extra TEXT",
+        "PRAGMA writable_schema = ON;
+         UPDATE sqlite_schema SET sql = replace(sql, 'name TEXT NOT NULL', 'name TEXT')",
+        "PRAGMA writable_schema = ON;
+         UPDATE sqlite_schema SET sql = replace(sql, 'currency TEXT', 'currency TEXT CHECK (1)')",
+        "PRAGMA user_version = 0",
+        "PRAGMA user_version = 999; ALTER TABLE asset RENAME TO other",
+    ] {
+        let error = fixture.refused(sql);
+        assert!(matches!(error, Error::NotAPortfolio), "{sql}: {error}");
+    }
+    let error = fixture.refused("PRAGMA user_version = 999");
+    assert!(matches!(error, Error::NewerSchema { .. }), "{error}");
+    let error = fixture.refused("PRAGMA user_version = -1");
+    assert!(matches!(error, Error::Corrupt { .. }), "{error}");
+}
+
+/// Another version of SQLite may write the schema that a migration changes in another way.
+#[test]
+fn a_schema_written_differently_is_accepted() {
+    let fixture = Fixture::new();
+    let path = fixture.back_up();
+    let connection = Connection::open(&path).unwrap();
+    connection
+        .execute_batch(
+            r#"PRAGMA writable_schema = ON;
+            UPDATE sqlite_schema SET sql = replace(sql, 'REFERENCES asset (id)', 'REFERENCES "asset"(id)');
+            UPDATE sqlite_schema SET sql = replace(sql, 'name TEXT', '"name"  TEXT')"#,
+        )
+        .unwrap();
+    drop(connection);
+    let backup = fixture.read(File::open(path).unwrap()).unwrap();
+    assert_eq!(backup.summary(), fixture.store.summary().unwrap());
+}
+
+#[test]
+fn values_the_application_cannot_write_are_refused() {
+    let fixture = Fixture::new();
+    for sql in [
+        "UPDATE account SET name = ' '",
+        "UPDATE account SET currency = 'XXX'",
+        "UPDATE asset SET kind = 'other kind'",
+        "UPDATE \"transaction\" SET quantity = '-1'",
+        "UPDATE \"transaction\" SET quantity = '1e5'",
+        "UPDATE \"transaction\" SET date = '2024-1-2'",
+        "UPDATE \"transaction\" SET fee = 'NaN' WHERE deleted_at IS NOT NULL",
+        "UPDATE split SET denominator = 0",
+        "UPDATE price SET price = ''",
+        "UPDATE exchange_rate SET usd_per_eur = '0'",
+        "UPDATE exchange_rate SET updated_at = 'yesterday'",
+        "UPDATE account SET updated_at = '2024-01-01T00:00:00Z'",
+        "UPDATE price SET deleted_at = '' WHERE deleted_at IS NOT NULL",
+        // In use, yet deleted.
+        "UPDATE account SET deleted_at = updated_at",
+        "UPDATE asset SET deleted_at = updated_at",
+    ] {
+        let error = fixture.refused(sql);
+        assert!(matches!(error, Error::Corrupt { .. }), "{sql}: {error}");
+    }
+    for sql in [
+        "DELETE FROM account",
+        "UPDATE price SET asset_id = '00000000-0000-4000-8000-000000000000'
+         WHERE deleted_at IS NULL",
+    ] {
+        let error = fixture.refused(sql);
+        assert!(matches!(error, Error::Sqlite(_)), "{sql}: {error}");
+    }
+    let error = fixture.refused("UPDATE \"transaction\" SET quantity = '22' WHERE kind = 'sell'");
+    assert!(matches!(error, Error::Oversell { .. }), "{error}");
+}
+
+#[test]
+fn files_that_are_not_backups_are_refused() {
+    let fixture = Fixture::new();
+    let content = fs::read(fixture.back_up()).unwrap();
+    for source in [&b""[..], b"SQLite", b"This is a letter, not a portfolio."] {
+        let error = fixture.read(source).unwrap_err();
+        assert!(matches!(error, Error::NotAPortfolio), "{error}");
+    }
+    for length in [17, 100, 4096, content.len() / 2, content.len() - 1] {
+        let error = fixture.read(&content[..length]).unwrap_err();
+        let refused = matches!(error, Error::Sqlite(_) | Error::Corrupt { .. });
+        assert!(
+            refused || matches!(error, Error::NotAPortfolio),
+            "{length}: {error}"
+        );
+    }
+    let error = fixture
+        .read(Cursor::new(content).chain(repeat(0)))
+        .unwrap_err();
+    assert!(matches!(error, Error::TooLarge), "{error}");
+    fixture.assert_no_leftovers();
+}
+
+/// Whatever is changed in a backup, it is refused or gives a portfolio that works.
+#[test]
+fn damaged_backups_never_give_a_broken_portfolio() {
+    let fixture = Fixture::new();
+    let content = fs::read(fixture.back_up()).unwrap();
+    for position in (0..content.len()).step_by(997) {
+        let mut damaged = content.clone();
+        damaged[position] ^= 0x15;
+        if let Ok(backup) = fixture.read(&damaged[..]) {
+            let folder = tempfile::tempdir().unwrap();
+            let path = folder.path().join("portfolio.db");
+            let store = Store::restore(&path, &backup, clock()).unwrap();
+            store.accounts().unwrap();
+            store.assets().unwrap();
+            store.transactions(Scope::Portfolio).unwrap();
+        }
+    }
+}
+
+#[test]
+fn unreadable_files_are_kept_aside() {
+    let fixture = Fixture::new();
+    let backup = fixture
+        .read(File::open(fixture.back_up()).unwrap())
+        .unwrap();
+    let newer = {
+        let path = fixture.back_up();
+        let connection = Connection::open(&path).unwrap();
+        connection.pragma_update(None, "user_version", 999).unwrap();
+        drop(connection);
+        fs::read(path).unwrap()
+    };
+    // Opens, but its last page can't be read, so that no normal backup is possible.
+    let mut damaged = fs::read(fixture.path("portfolio.db")).unwrap();
+    let page = damaged.len() - 4096;
+    damaged[page..].fill(0xff);
+
+    for content in [&b"not a database"[..], &newer, &damaged] {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("portfolio.db");
+        // Twice at the same time of the clock: nothing is overwritten.
+        for round in 1..=2 {
+            fs::write(&path, content).unwrap();
+            let clock: Clock = Box::new(|| Timestamp::UNIX_EPOCH);
+            let store = Store::restore(&path, &backup, clock).unwrap();
+            assert_eq!(store.summary().unwrap(), backup.summary());
+            let kept: Vec<_> = fs::read_dir(folder.path().join("backups"))
+                .unwrap()
+                .map(|entry| entry.unwrap().path().join("portfolio.db"))
+                .collect();
+            assert_eq!(kept.len(), round);
+            assert!(kept.iter().all(|file| fs::read(file).unwrap() == content));
+            assert!(kept.iter().all(|file| mode(file) == 0o600));
+        }
+        assert_eq!(AutomaticBackups::of(&path).list().unwrap(), []);
+    }
+}
+
+#[test]
+fn nothing_is_restored_without_a_backup_of_the_portfolio() {
+    let mut fixture = Fixture::new();
+    let backup = fixture
+        .read(File::open(fixture.back_up()).unwrap())
+        .unwrap();
+    fixture.store.add_account(&account("Added")).unwrap();
+    fs::write(fixture.path("backups"), "in the way").unwrap();
+    Store::restore(&fixture.path("portfolio.db"), &backup, clock()).unwrap_err();
+    assert_eq!(fixture.store.accounts().unwrap().len(), 2);
+}
+
+#[test]
+fn only_the_last_automatic_backups_are_kept() {
+    let fixture = Fixture::new();
+    let path = fixture.path("portfolio.db");
+    let backup = fixture
+        .read(File::open(fixture.back_up()).unwrap())
+        .unwrap();
+    let backups = fixture.path("backups");
+    fs::create_dir(&backups).unwrap();
+    fs::set_permissions(&backups, fs::Permissions::from_mode(0o755)).unwrap();
+    let foreign = [
+        "automatic-1970-01-01T00-00-00.000000Z-before-restore.portfolio-backup.old",
+        "automatic-1970-01-01T00-00-00Z-before-restore.portfolio-backup",
+        "automatic-1970-01-01T00-00-00.000000Z-by-hand.portfolio-backup",
+        "portfolio-2024-01-01.portfolio-backup",
+        "notes.txt",
+    ];
+    for name in foreign {
+        fs::write(backups.join(name), "mine").unwrap();
+    }
+    // Left by a kill.
+    let partial = backups.join(".portfolio-abc123.partial");
+    fs::write(&partial, "SQLite").unwrap();
+    let of_a_folder = "automatic-1970-01-01T00-00-00.000000Z-before-restore.portfolio-backup";
+    fs::create_dir(backups.join(of_a_folder)).unwrap();
+
+    let at = |second: i64| -> Clock { Box::new(move || Timestamp::from_second(second).unwrap()) };
+    for second in 101..=112 {
+        Store::restore(&path, &backup, at(second)).unwrap();
+    }
+    let automatic = AutomaticBackups::of(&path);
+    let seconds = || -> Vec<i64> {
+        let list = automatic.list().unwrap();
+        list.iter().map(|backup| backup.time.as_second()).collect()
+    };
+    assert_eq!(seconds(), (103..=112).rev().collect::<Vec<_>>());
+
+    // The clock went back: the ones just made stay, and the oldest ones go.
+    for second in [50, 51] {
+        Store::restore(&path, &backup, at(second)).unwrap();
+    }
+    let kept = [112, 112].into_iter().chain((105..=112).rev());
+    assert_eq!(seconds(), kept.collect::<Vec<_>>());
+
+    for name in foreign {
+        assert_eq!(fs::read(backups.join(name)).unwrap(), b"mine");
+        assert!(matches!(automatic.open(name), Err(Error::NotFound(_))));
+    }
+    assert!(backups.join(of_a_folder).is_dir());
+    assert!(matches!(
+        automatic.open("../portfolio.db"),
+        Err(Error::NotFound(_))
+    ));
+
+    assert!(!partial.exists());
+
+    let newest = automatic.list().unwrap()[0];
+    assert_eq!(newest.reason, Reason::Restore);
+    let name = "automatic-1970-01-01T00-01-52.000002Z-before-restore.portfolio-backup";
+    assert_eq!(newest.name(), name);
+    assert_eq!((mode(&backups), mode(&backups.join(name))), (0o700, 0o600));
+    fixture.read(automatic.open(name).unwrap()).unwrap();
+}
