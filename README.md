@@ -53,6 +53,8 @@ nix profile add "github:RobinKD/portfolio?ref=agent/dev"
 
 Si les flakes ne sont pas activés, ajoutez `--extra-experimental-features "nix-command flakes"` après `nix`.
 
+Installée ainsi, l'application s'appelle **Portfolio**, sans « Dev », et ses données sont dans `~/.local/share/io.github.robinkd.portfolio` : c'est ce dossier qu'il faut sauvegarder, et une future version stable l'utilisera aussi.
+
 > [!WARNING]
 > La branche `agent/dev` est la version en développement : le même avertissement que pour les pre-releases s'applique.
 
