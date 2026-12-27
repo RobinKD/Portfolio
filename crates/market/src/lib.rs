@@ -6,6 +6,7 @@
 mod coingecko;
 mod http;
 mod number;
+mod text;
 mod yahoo;
 
 use std::{collections::BTreeMap, time::Duration};

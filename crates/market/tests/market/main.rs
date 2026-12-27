@@ -296,6 +296,29 @@ fn coins_are_found_in_both_currencies() {
 }
 
 #[test]
+fn texts_of_a_source_cannot_disturb_the_interface() {
+    let long = "x".repeat(5000);
+    let (client, _fake) = answering(move |path| {
+        ok(if path.contains("/spark?") {
+            r#"{"spark":{"result":[{"symbol":"A.PA","response":[{"meta":{"currency":"EUR"}}]}]}}"#
+                .to_owned()
+        } else {
+            let quote = format!(
+                r#"{{"symbol":"A.PA","quoteType":"ETF","longname":"\u202eFund\n{long}","exchDisp":"{long}"}}"#
+            );
+            let bad = r#"{"symbol":"B\u202e.PA","quoteType":"ETF"}"#;
+            format!(r#"{{"quotes":[{quote},{bad}]}}"#)
+        })
+    });
+    let found = client.search(Source::Yahoo, "fund").unwrap();
+    assert_eq!(listed(&found), [("A.PA", None, Some("EUR"))]);
+    assert!(found[0].name.starts_with("Fund xxx") && found[0].name.len() <= 120);
+
+    let endless = chart("UTC", "1783296000", "10", "").replace("EUR", &"E".repeat(5000));
+    assert_eq!(prices_of(endless), Err(Error::Unexpected));
+}
+
+#[test]
 fn reads_prices_of_coingecko() {
     let (client, fake) = answering(|path| {
         ok(if path.contains("/simple/price") {

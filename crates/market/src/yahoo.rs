@@ -14,10 +14,12 @@ use crate::{
     Error, Found, Result,
     http::{Server, encode},
     number::{price, ratio},
+    text,
 };
 
 const EUR_USD: &str = "EURUSD=X";
-const MAX_RESULTS: &str = "10";
+/// Asked for, and not exceeded whatever comes.
+const MAX_RESULTS: usize = 10;
 
 #[derive(Deserialize)]
 struct SearchAnswer {
@@ -119,11 +121,13 @@ pub(crate) fn search(server: &Server, text: &str) -> Result<Vec<Found>> {
             // Indices, exchange rates, futures and options cannot be held here.
             _ => continue,
         };
-        let Some(symbol) = quote.symbol else {
+        let Some(symbol) = quote.symbol.as_deref().and_then(text::code) else {
             continue;
         };
-        let name = quote.longname.or(quote.shortname);
+        let names = [quote.longname, quote.shortname].into_iter().flatten();
+        let name = names.filter_map(|name| text::name(&name)).next();
         let name = name.unwrap_or_else(|| symbol.clone());
+        let exchange = quote.exchange.as_deref().and_then(text::code);
         // The search only gives the price of a coin in dollars.
         let coin = symbol
             .strip_suffix("-USD")
@@ -139,7 +143,7 @@ pub(crate) fn search(server: &Server, text: &str) -> Result<Vec<Found>> {
                 ticker,
                 name,
                 kind,
-                exchange: quote.exchange.clone(),
+                exchange: exchange.clone(),
                 currency: None,
             });
         }
@@ -159,12 +163,10 @@ pub(crate) fn search(server: &Server, text: &str) -> Result<Vec<Found>> {
 }
 
 fn find(server: &Server, text: &str) -> Result<Vec<Quote>> {
-    let query = [
-        ("q", text),
-        ("quotesCount", MAX_RESULTS),
-        ("newsCount", "0"),
-    ];
-    let answer: SearchAnswer = server.get("/v1/finance/search", &query)?;
+    let count = MAX_RESULTS.to_string();
+    let query = [("q", text), ("quotesCount", &*count), ("newsCount", "0")];
+    let mut answer: SearchAnswer = server.get("/v1/finance/search", &query)?;
+    answer.quotes.truncate(MAX_RESULTS);
     Ok(answer.quotes)
 }
 
@@ -181,7 +183,7 @@ fn currencies(server: &Server, found: &[Found]) -> Result<BTreeMap<String, Strin
         let currency = result.pointer("/response/0/meta/currency")?.as_str()?;
         Some((
             result.get("symbol")?.as_str()?.to_owned(),
-            currency.to_owned(),
+            text::code(currency)?,
         ))
     });
     Ok(currencies.collect())
@@ -264,7 +266,8 @@ fn chart(
     }
     // Not converted: "GBp" is a hundredth of a pound.
     if result.meta.currency != currency.code() {
-        return Err(Error::Currency(result.meta.currency));
+        let currency = text::code(&result.meta.currency).ok_or(Error::Unexpected)?;
+        return Err(Error::Currency(currency));
     }
     Ok(result)
 }

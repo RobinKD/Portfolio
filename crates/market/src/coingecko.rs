@@ -13,6 +13,7 @@ use crate::{
     Error, Found, Result,
     http::{Server, encode},
     number::price,
+    text,
 };
 
 /// Oldest prices it gives without a key.
@@ -43,7 +44,11 @@ pub(crate) fn search(server: &Server, text: &str) -> Result<Vec<Found>> {
     let answer: SearchAnswer = server.get("/api/v3/search", &[("query", text)])?;
     let mut found = Vec::new();
     for coin in answer.coins.into_iter().take(MAX_COINS) {
-        let Ok(id) = Name::new(&coin.id) else {
+        let (Some(id), Some(ticker), Some(name)) = (
+            text::code(&coin.id).and_then(|id| Name::new(&id).ok()),
+            text::code(&coin.symbol),
+            text::name(&coin.name),
+        ) else {
             continue;
         };
         for currency in [Currency::Eur, Currency::Usd] {
@@ -52,8 +57,8 @@ pub(crate) fn search(server: &Server, text: &str) -> Result<Vec<Found>> {
                     source: Source::CoinGecko,
                     symbol: id.clone(),
                 },
-                ticker: coin.symbol.clone(),
-                name: coin.name.clone(),
+                ticker: ticker.clone(),
+                name: name.clone(),
                 kind: AssetKind::Crypto,
                 exchange: None,
                 currency: Some(currency.code().to_owned()),
