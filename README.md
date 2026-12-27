@@ -10,7 +10,7 @@ Le projet s'inspire des fonctions de [Ghostfolio](https://github.com/ghostfolio/
 
 ## État du projet
 
-Le projet est en développement. **Il n'y a pas encore d'application à installer**, ni de pre-release publiée.
+Le projet est en développement. **Il n'y a pas encore d'application à installer**, ni de pre-release publiée. L'application Linux peut être lancée depuis les sources (voir [Développement](#développement)).
 
 | Étape | Contenu | État |
 |---|---|---|
@@ -21,6 +21,11 @@ Le projet est en développement. **Il n'y a pas encore d'application à installe
 | M3 | Application Android complète, synchronisation chiffrée par wifi | Prévu |
 | M4 | Alertes et liste de suivi | Prévu |
 | M5 | Répartition, comparaison avec un indice, analyse des risques, simulateur FIRE | Prévu |
+
+## Ce que fait déjà l'application
+
+- Saisie des comptes, des actifs et des transactions
+- Français et anglais, thème clair ou sombre, au choix ou selon le système
 
 ## Ce que fait déjà le moteur
 
@@ -33,15 +38,24 @@ Le rendement est le gain net divisé par le capital investi en moyenne pendant l
 
 ## Données et vie privée
 
-- Les données sont dans un fichier SQLite local, **non chiffré** : protégez l'accès à votre appareil.
+- Les données sont dans un fichier SQLite local, **non chiffré**, que seul votre utilisateur peut lire : protégez l'accès à votre appareil.
 - L'application n'envoie rien aujourd'hui. À partir de M2, elle interrogera Yahoo Finance et CoinGecko pour les cours : ces services verront quels actifs sont demandés, mais ni les quantités ni les montants.
 
 ## Développement
 
-Il faut [rustup](https://rustup.rs) ; la version de Rust est fixée par `rust-toolchain.toml`.
+Il faut [rustup](https://rustup.rs) et [Node.js](https://nodejs.org) ; leurs versions sont fixées par `rust-toolchain.toml` et `.nvmrc`. Tauri a aussi besoin de paquets système, par exemple sur Ubuntu :
 
 ```bash
+sudo apt install build-essential libwebkit2gtk-4.1-dev librsvg2-dev
+```
+
+Lancer l'application, puis les tests :
+
+```bash
+npm --prefix ui ci
+npm --prefix ui run tauri dev
 cargo test --workspace --locked
+npm --prefix ui test
 ```
 
 Les décisions, les règles et toutes les commandes sont dans [`AGENTS.md`](AGENTS.md).
