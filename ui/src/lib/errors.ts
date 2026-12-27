@@ -1,0 +1,81 @@
+/** Translation of the errors of `crates/app/src/error.rs`, and of the checks on typed text. */
+import { formatDate, type Language } from "./format";
+import type { Messages } from "./messages/en";
+
+export type Field = keyof Messages["fields"];
+
+export type MissingData =
+  | { kind: "price"; asset: string; date: string }
+  | { kind: "exchange_rate"; date: string };
+
+export type AppError =
+  | { code: "invalid" | "ambiguous_number"; field: Field }
+  | { code: "not_positive" | "negative"; field: Field }
+  | { code: "oversell"; account: string; asset: string; date: string }
+  | { code: "missing_data"; missing: MissingData[] }
+  | { code: "not_found" | "in_use"; entity: "account" | "asset" | "other" }
+  | { code: "date_taken"; date: string }
+  | { code: SimpleCode };
+
+type SimpleCode = keyof Messages["errors"]["simple"];
+
+/** Thrown by a form when a field cannot be read. It is an `AppError` like those of the commands. */
+export class FieldError extends Error {
+  constructor(
+    readonly code: "invalid" | "ambiguous_number",
+    readonly field: Field,
+  ) {
+    super(code);
+  }
+}
+
+export interface Names {
+  account: (id: string) => string;
+  asset: (id: string) => string;
+}
+
+const UNOPENED: unknown[] = ["newer_schema", "corrupt", "store_unavailable"];
+
+/** Whether the database could not be opened, so that nothing in the application can work. */
+export function isUnopened(error: unknown): boolean {
+  return isAppError(error) && UNOPENED.includes(error.code);
+}
+
+export function isAppError(error: unknown): error is AppError {
+  return typeof error === "object" && error !== null && "code" in error;
+}
+
+export function describeError(
+  error: unknown,
+  messages: Messages,
+  language: Language,
+  names: Names,
+): string {
+  const { errors, fields } = messages;
+  if (!isAppError(error)) return errors.unexpected;
+  switch (error.code) {
+    case "invalid":
+    case "ambiguous_number":
+    case "not_positive":
+    case "negative":
+      return errors.field[error.code](fields[error.field]);
+    case "oversell":
+      return errors.oversell(
+        names.asset(error.asset),
+        names.account(error.account),
+        formatDate(error.date, language),
+      );
+    case "missing_data":
+      return errors.missingData;
+    case "not_found":
+      return errors.notFound;
+    case "in_use":
+      return error.entity === "account"
+        ? errors.accountInUse
+        : errors.assetInUse;
+    case "date_taken":
+      return errors.dateTaken(formatDate(error.date, language));
+    default:
+      return errors.simple[error.code] || errors.unexpected;
+  }
+}

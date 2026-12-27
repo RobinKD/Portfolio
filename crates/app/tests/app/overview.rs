@@ -1,0 +1,181 @@
+//! The overview command. Today is 2025-03-31.
+
+use serde_json::{Value, json};
+
+use crate::common::{App, id_of};
+
+fn trade(app: &App, kind: &str, asset: &Value, date: &str, quantity: &str, price: &str) {
+    let transaction = json!({
+        "account": id_of(&app.ok("accounts", json!({}))[0]),
+        "asset": id_of(asset),
+        "kind": kind,
+        "date": date,
+        "quantity": quantity,
+        "unitPrice": price,
+        "fee": "1",
+        "note": null,
+    });
+    app.ok("save_transaction", json!({ "transaction": transaction }));
+}
+
+fn set_price(app: &App, asset: &Value, date: &str, price: &str) {
+    let price = json!({ "asset": id_of(asset), "date": date, "price": price });
+    app.ok("set_price", json!({ "price": price }));
+}
+
+fn overview(app: &App, kind: &str) -> Value {
+    app.ok(
+        "overview",
+        json!({ "period": { "kind": kind }, "currency": "EUR" }),
+    )
+}
+
+#[test]
+fn reports_the_portfolio_its_accounts_and_its_holdings() {
+    let app = App::with_holding();
+    let asset = app.ok("assets", json!({}))[0].clone();
+    trade(&app, "buy", &asset, "2025-03-01", "10", "20");
+    trade(&app, "sell", &asset, "2025-03-31", "4", "25");
+    set_price(&app, &asset, "2025-03-31", "25");
+
+    let result = overview(&app, "all");
+    // Capital: 200 on each of the 31 days. Gain: 4 x 5 + 6 x 5 - 2 of fees = 48.
+    let performance = json!({
+        "marketValue": "150",
+        "investedCapital": "120",
+        "netGain": "48",
+        "returnPercent": "24",
+        "realisedGain": "20",
+        "unrealisedGain": "30",
+        "fees": "2",
+        "averageUnitCost": null,
+    });
+    assert_eq!(result["start"], "2025-03-01");
+    assert_eq!(result["end"], "2025-03-31");
+    assert_eq!(result["portfolio"]["performance"], performance);
+    assert_eq!(result["accounts"][0]["outcome"]["performance"], performance);
+
+    let holding = &result["holdings"][0];
+    assert_eq!(holding["asset"], asset["id"]);
+    assert_eq!(holding["quantity"], "6");
+    assert_eq!(holding["outcome"]["performance"]["averageUnitCost"], "20");
+}
+
+#[test]
+fn starts_periods_after_the_day_they_compare_with() {
+    let app = App::in_memory();
+    for (kind, start) in [
+        // February has no 31st: the last month starts after its last day.
+        ("month", "2025-03-01"),
+        ("year_to_date", "2025-01-01"),
+        ("year", "2024-04-01"),
+        ("five_years", "2020-04-01"),
+        ("all", "2025-03-31"),
+    ] {
+        let result = overview(&app, kind);
+        assert_eq!(
+            (&result["start"], &result["end"]),
+            (&json!(start), &json!("2025-03-31"))
+        );
+    }
+}
+
+#[test]
+fn accepts_a_custom_period_and_refuses_an_impossible_one() {
+    let app = App::in_memory();
+    let custom = |start: &str, end: &str| {
+        let period = json!({ "kind": "custom", "start": start, "end": end });
+        app.call("overview", json!({ "period": period, "currency": "USD" }))
+    };
+    assert_eq!(
+        custom("2024-01-01", "2024-02-01").unwrap()["end"],
+        "2024-02-01"
+    );
+    let code = |result: Result<Value, Value>| result.unwrap_err()["code"].clone();
+    assert_eq!(code(custom("2024-02-01", "2024-01-01")), "invalid_period");
+    assert_eq!(code(custom("", "2024-01-01")), "invalid");
+}
+
+#[test]
+fn shows_what_it_can_compute_and_names_what_is_missing() {
+    let app = App::with_holding();
+    let asset = json!({ "name": "Zeta", "symbol": null, "kind": "stock", "currency": "USD" });
+    app.ok(
+        "save_asset",
+        json!({ "asset": asset, "currencyConfirmed": false }),
+    );
+    let assets = app.ok("assets", json!({}));
+    trade(&app, "buy", &assets[0], "2025-03-01", "1", "10");
+    trade(&app, "buy", &assets[1], "2025-03-02", "2", "10");
+    set_price(&app, &assets[0], "2025-03-31", "12");
+
+    let result = overview(&app, "all");
+    let missing = json!({
+        "code": "missing_data",
+        "missing": [
+            { "kind": "price", "asset": assets[1]["id"], "date": "2025-03-31" },
+            { "kind": "exchange_rate", "date": "2025-03-02" },
+            { "kind": "exchange_rate", "date": "2025-03-31" },
+        ],
+    });
+    assert_eq!(result["portfolio"]["error"], missing);
+    assert_eq!(result["accounts"][0]["outcome"]["error"], missing);
+    assert_eq!(
+        result["holdings"][0]["outcome"]["performance"]["marketValue"],
+        "12"
+    );
+    assert_eq!(result["holdings"][1]["outcome"]["error"], missing);
+    assert_eq!(result["holdings"][1]["quantity"], "2");
+}
+
+#[test]
+fn leaves_out_holdings_closed_before_the_period() {
+    let app = App::with_holding();
+    let asset = app.ok("assets", json!({}))[0].clone();
+    trade(&app, "buy", &asset, "2024-01-01", "1", "10");
+    trade(&app, "sell", &asset, "2024-02-01", "1", "12");
+    assert_eq!(overview(&app, "month")["holdings"], json!([]));
+    let all = overview(&app, "all");
+    assert_eq!(all["holdings"][0]["quantity"], "0");
+    assert_eq!(
+        all["holdings"][0]["outcome"]["performance"]["realisedGain"],
+        "2"
+    );
+}
+
+#[test]
+fn sells_everything_with_the_reported_quantity() {
+    let app = App::with_holding();
+    let asset = app.ok("assets", json!({}))[0].clone();
+    trade(&app, "buy", &asset, "2025-01-01", "10", "30");
+    let split = json!({
+        "asset": asset["id"], "date": "2025-02-01", "numerator": "1", "denominator": "3",
+    });
+    app.ok("save_split", json!({ "split": split, "oldDate": null }));
+
+    let holding = |date: &str| {
+        let account = &app.ok("accounts", json!({}))[0]["id"];
+        json!({ "account": account, "asset": asset["id"], "date": date })
+    };
+    assert_eq!(app.ok("held_quantity", holding("2024-12-31")), "0");
+    assert_eq!(app.ok("held_quantity", holding("2025-01-31")), "10");
+    let held = app.ok("held_quantity", holding("2025-03-01"));
+    let held = held.as_str().unwrap();
+    assert!(held.starts_with("3.33333333"), "{held}");
+    trade(&app, "sell", &asset, "2025-03-01", held, "90");
+    assert_eq!(app.ok("held_quantity", holding("2025-03-01")), "0");
+}
+
+#[test]
+fn the_demo_computes_every_period_in_both_currencies() {
+    let app = App::demo();
+    assert_eq!(app.ok("app_info", json!({}))["demo"], true);
+    for kind in ["month", "year_to_date", "year", "five_years", "all"] {
+        for currency in ["EUR", "USD"] {
+            let arguments = json!({ "period": { "kind": kind }, "currency": currency });
+            let result = app.ok("overview", arguments);
+            assert!(result["portfolio"]["performance"].is_object(), "{result}");
+            assert_eq!(result["holdings"].as_array().unwrap().len(), 3);
+        }
+    }
+}

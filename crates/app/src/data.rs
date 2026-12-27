@@ -1,0 +1,272 @@
+//! Entities as they cross the boundary to the interface: identifiers, dates and decimals are text,
+//! so that JavaScript never rounds an amount.
+
+use std::num::NonZeroU32;
+
+use jiff::civil::Date;
+use portfolio_core::{
+    Error,
+    domain::{
+        Account, AccountId, Amount, Asset, AssetId, AssetKind, Currency, ExchangeRate, Name,
+        PricePoint, Quantity, Rate, Split, Transaction, TransactionId, TransactionKind,
+    },
+};
+use rust_decimal::Decimal;
+use serde::{Deserialize, Serialize};
+
+use crate::ApiError;
+
+type Result<T> = std::result::Result<T, ApiError>;
+
+/// An account. Without `id`, it is a new one.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct AccountData {
+    pub id: Option<String>,
+    name: String,
+    currency: String,
+}
+
+impl From<Account> for AccountData {
+    fn from(account: Account) -> Self {
+        Self {
+            id: Some(account.id.to_string()),
+            name: account.name.as_str().to_owned(),
+            currency: account.currency.code().to_owned(),
+        }
+    }
+}
+
+impl TryFrom<AccountData> for Account {
+    type Error = ApiError;
+
+    fn try_from(data: AccountData) -> Result<Self> {
+        Ok(Self {
+            id: optional_id(data.id.as_deref(), "account", AccountId::random)?,
+            name: Name::new(&data.name)?,
+            currency: currency(&data.currency)?,
+        })
+    }
+}
+
+/// An asset. Without `id`, it is a new one.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct AssetData {
+    pub id: Option<String>,
+    name: String,
+    symbol: Option<String>,
+    kind: String,
+    currency: String,
+}
+
+impl From<Asset> for AssetData {
+    fn from(asset: Asset) -> Self {
+        Self {
+            id: Some(asset.id.to_string()),
+            name: asset.name.as_str().to_owned(),
+            symbol: asset.symbol.map(|symbol| symbol.as_str().to_owned()),
+            kind: asset.kind.code().to_owned(),
+            currency: asset.currency.code().to_owned(),
+        }
+    }
+}
+
+impl TryFrom<AssetData> for Asset {
+    type Error = ApiError;
+
+    fn try_from(data: AssetData) -> Result<Self> {
+        Ok(Self {
+            id: optional_id(data.id.as_deref(), "asset", AssetId::random)?,
+            name: Name::new(&data.name)?,
+            symbol: filled(data.symbol).map(|s| Name::new(&s)).transpose()?,
+            kind: AssetKind::from_code(&data.kind).ok_or(ApiError::Invalid { field: "kind" })?,
+            currency: currency(&data.currency)?,
+        })
+    }
+}
+
+/// A purchase or sale. Without `id`, it is a new one.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TransactionData {
+    pub id: Option<String>,
+    account: String,
+    asset: String,
+    kind: String,
+    date: String,
+    quantity: String,
+    unit_price: String,
+    fee: String,
+    note: Option<String>,
+}
+
+impl From<Transaction> for TransactionData {
+    fn from(transaction: Transaction) -> Self {
+        Self {
+            id: Some(transaction.id.to_string()),
+            account: transaction.account.to_string(),
+            asset: transaction.asset.to_string(),
+            kind: transaction.kind.code().to_owned(),
+            date: transaction.date.to_string(),
+            quantity: decimal_text(transaction.quantity.get()),
+            unit_price: decimal_text(transaction.unit_price.get()),
+            fee: decimal_text(transaction.fee.get()),
+            note: transaction.note,
+        }
+    }
+}
+
+impl TryFrom<TransactionData> for Transaction {
+    type Error = ApiError;
+
+    fn try_from(data: TransactionData) -> Result<Self> {
+        Ok(Self {
+            id: optional_id(data.id.as_deref(), "transaction", TransactionId::random)?,
+            account: parse(&data.account, "account")?,
+            asset: parse(&data.asset, "asset")?,
+            kind: TransactionKind::from_code(&data.kind)
+                .ok_or(ApiError::Invalid { field: "kind" })?,
+            date: date(&data.date)?,
+            quantity: number(&data.quantity, "quantity", Quantity::new)?,
+            unit_price: number(&data.unit_price, "unit_price", Amount::new)?,
+            fee: number(&data.fee, "fee", Amount::new)?,
+            note: filled(data.note),
+        })
+    }
+}
+
+/// A split: `denominator` units become `numerator` units.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct SplitData {
+    asset: String,
+    date: String,
+    numerator: String,
+    denominator: String,
+}
+
+impl From<Split> for SplitData {
+    fn from(split: Split) -> Self {
+        Self {
+            asset: split.asset.to_string(),
+            date: split.date.to_string(),
+            numerator: split.numerator.to_string(),
+            denominator: split.denominator.to_string(),
+        }
+    }
+}
+
+impl TryFrom<SplitData> for Split {
+    type Error = ApiError;
+
+    fn try_from(data: SplitData) -> Result<Self> {
+        Ok(Self {
+            asset: parse(&data.asset, "asset")?,
+            date: date(&data.date)?,
+            numerator: parse::<NonZeroU32>(&data.numerator, "numerator")?,
+            denominator: parse::<NonZeroU32>(&data.denominator, "denominator")?,
+        })
+    }
+}
+
+/// The price of an asset on a day.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct PriceData {
+    asset: String,
+    date: String,
+    price: String,
+}
+
+impl From<PricePoint> for PriceData {
+    fn from(point: PricePoint) -> Self {
+        Self {
+            asset: point.asset.to_string(),
+            date: point.date.to_string(),
+            price: decimal_text(point.price.get()),
+        }
+    }
+}
+
+impl TryFrom<PriceData> for PricePoint {
+    type Error = ApiError;
+
+    fn try_from(data: PriceData) -> Result<Self> {
+        Ok(Self {
+            asset: parse(&data.asset, "asset")?,
+            date: date(&data.date)?,
+            price: number(&data.price, "price", Amount::new)?,
+        })
+    }
+}
+
+/// The exchange rate of a day.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RateData {
+    date: String,
+    usd_per_eur: String,
+}
+
+impl From<ExchangeRate> for RateData {
+    fn from(rate: ExchangeRate) -> Self {
+        Self {
+            date: rate.date.to_string(),
+            usd_per_eur: decimal_text(rate.usd_per_eur.get()),
+        }
+    }
+}
+
+impl TryFrom<RateData> for ExchangeRate {
+    type Error = ApiError;
+
+    fn try_from(data: RateData) -> Result<Self> {
+        Ok(Self {
+            date: date(&data.date)?,
+            usd_per_eur: number(&data.usd_per_eur, "rate", Rate::new)?,
+        })
+    }
+}
+
+/// Every digit of a decimal, without trailing zeros.
+pub fn decimal_text(value: Decimal) -> String {
+    value.normalize().to_string()
+}
+
+pub fn currency(code: &str) -> Result<Currency> {
+    Currency::from_code(code).ok_or(ApiError::Invalid { field: "currency" })
+}
+
+pub fn date(text: &str) -> Result<Date> {
+    parse(text, "date")
+}
+
+pub fn parse<T: std::str::FromStr>(text: &str, field: &'static str) -> Result<T> {
+    text.parse().map_err(|_| ApiError::Invalid { field })
+}
+
+/// Parses a decimal and checks it with the constructor of its type.
+pub fn number<T>(
+    text: &str,
+    field: &'static str,
+    new: fn(Decimal) -> portfolio_core::Result<T>,
+) -> Result<T> {
+    // Exact: more digits than a decimal holds are refused, not rounded.
+    let value = Decimal::from_str_exact(text).map_err(|_| ApiError::Invalid { field })?;
+    new(value).map_err(|error| match error {
+        Error::NotPositive(_) => ApiError::NotPositive { field },
+        Error::Negative(_) => ApiError::Negative { field },
+        other => other.into(),
+    })
+}
+
+fn optional_id<T: std::str::FromStr>(
+    id: Option<&str>,
+    field: &'static str,
+    random: fn() -> T,
+) -> Result<T> {
+    id.map_or_else(|| Ok(random()), |id| parse(id, field))
+}
+
+/// Trimmed text, or `None` if nothing was entered.
+fn filled(text: Option<String>) -> Option<String> {
+    text.map(|text| text.trim().to_owned())
+        .filter(|text| !text.is_empty())
+}

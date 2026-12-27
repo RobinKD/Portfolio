@@ -1,0 +1,40 @@
+[package]
+name = "portfolio-app"
+description = "Tauri application of the portfolio tracker: commands between the interface and portfolio-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+name = "portfolio_app"
+# Android loads the application as a shared library.
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[[bin]]
+name = "portfolio"
+path = "src/main.rs"
+
+[features]
+# Set by `tauri build`: embeds the built interface instead of loading it from the Vite server.
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+# The time zone of the system tells which day it is.
+jiff = { workspace = true, features = ["tz-system", "tzdb-zoneinfo"] }
+portfolio-core.workspace = true
+rusqlite.workspace = true
+rust_decimal.workspace = true
+serde.workspace = true
+tauri.workspace = true
+tempfile.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+tauri = { workspace = true, features = ["test"] }
+
+[lints]
+workspace = true

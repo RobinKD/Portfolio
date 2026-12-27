@@ -1,0 +1,35 @@
+<script lang="ts" generics="T">
+  import type { Snippet } from "svelte";
+
+  import { t } from "../lib/state.svelte";
+
+  /** Shows a long list in parts: thousands of rows at once freeze the window. */
+  interface Props {
+    items: T[];
+    children: Snippet<[T[]]>;
+  }
+
+  let { items, children }: Props = $props();
+
+  const SIZE = 100;
+
+  let chosen = $state(0);
+  const last = $derived(Math.max(0, Math.ceil(items.length / SIZE) - 1));
+  // A deletion can empty the last page.
+  const page = $derived(Math.min(chosen, last));
+  const from = $derived(page * SIZE);
+  const to = $derived(Math.min(from + SIZE, items.length));
+</script>
+
+{@render children(items.slice(from, to))}
+{#if last > 0}
+  <div class="pages">
+    <button disabled={page === 0} onclick={() => (chosen = page - 1)}>
+      {t().pages.previous}
+    </button>
+    <span role="status">{t().pages.range(from + 1, to, items.length)}</span>
+    <button disabled={page === last} onclick={() => (chosen = page + 1)}>
+      {t().pages.next}
+    </button>
+  </div>
+{/if}

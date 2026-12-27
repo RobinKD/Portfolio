@@ -1,0 +1,133 @@
+/** Decimal numbers as text. They are never converted to a JavaScript number, which would round. */
+import type { Currency } from "./api";
+
+export type Language = "en" | "fr";
+
+export type ParsedDecimal =
+  | { ok: true; value: string }
+  | { ok: false; code: "invalid" | "ambiguous_number" };
+
+const SEPARATOR = { en: ".", fr: "," } as const;
+
+/**
+ * Reads a number typed with a decimal comma or dot.
+ *
+ * Thousands separators are not accepted. The separator of the other language is refused when it
+ * could be one: in English, "1,234" may mean 1234 or 1.234.
+ */
+export function parseDecimal(text: string, language: Language): ParsedDecimal {
+  const match = /^(-?)(\d*)(?:([.,])(\d+))?$/.exec(text.trim());
+  const [, sign = "", whole = "", separator, fraction] = match ?? [];
+  if (!match || (whole === "" && fraction === undefined)) {
+    const grouped = /^-?\d+([.,\s']\d+)+$/.test(text.trim());
+    return { ok: false, code: grouped ? "ambiguous_number" : "invalid" };
+  }
+  if (fraction === undefined) return { ok: true, value: sign + whole };
+  const looksGrouped = /^[1-9]\d{0,2}$/.test(whole) && fraction.length === 3;
+  if (separator !== SEPARATOR[language] && looksGrouped) {
+    return { ok: false, code: "ambiguous_number" };
+  }
+  return { ok: true, value: `${sign}${whole || "0"}.${fraction}` };
+}
+
+/** Text for an input field: every digit, no thousands separator. */
+export function editDecimal(value: string, language: Language): string {
+  return value.replace(".", SEPARATOR[language]);
+}
+
+/** Formats decimal text. Given text, `Intl` keeps every digit instead of rounding to a double. */
+function format(
+  value: string,
+  language: Language,
+  options: Intl.NumberFormatOptions,
+): string {
+  const formatter = new Intl.NumberFormat(language, options);
+  return formatter.format(value as Intl.StringNumericLiteral);
+}
+
+const ALL_DIGITS = 28;
+/** Enough for any real holding, and short when a split left an endless fraction. */
+const RESULT_DIGITS = 8;
+
+export function formatQuantity(value: string, language: Language): string {
+  return format(value, language, { maximumFractionDigits: ALL_DIGITS });
+}
+
+/** Quantity that results from a calculation. */
+export function formatHeld(value: string, language: Language): string {
+  return format(value, language, { maximumFractionDigits: RESULT_DIGITS });
+}
+
+/** Average cost of one unit, which results from a calculation. */
+export function formatUnitCost(
+  value: string,
+  currency: Currency,
+  language: Language,
+): string {
+  return format(value, language, {
+    ...money(currency),
+    maximumFractionDigits: RESULT_DIGITS,
+  });
+}
+
+/** Amount rounded to cents. */
+export function formatMoney(
+  value: string,
+  currency: Currency,
+  language: Language,
+): string {
+  return format(value, language, money(currency));
+}
+
+/** Gain with its sign, so that it does not depend on a colour. */
+export function formatGain(
+  value: string,
+  currency: Currency,
+  language: Language,
+): string {
+  return format(value, language, {
+    ...money(currency),
+    signDisplay: "exceptZero",
+  });
+}
+
+/** Percentage with its sign: "12.5" is 12.5 %. */
+export function formatPercent(value: string, language: Language): string {
+  return format(value, language, {
+    style: "unit",
+    unit: "percent",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    signDisplay: "exceptZero",
+  });
+}
+
+/** Price of one unit, with every digit entered. */
+export function formatPrice(
+  value: string,
+  currency: Currency,
+  language: Language,
+): string {
+  return format(value, language, {
+    ...money(currency),
+    maximumFractionDigits: ALL_DIGITS,
+  });
+}
+
+function money(currency: Currency): Intl.NumberFormatOptions {
+  return { style: "currency", currency, currencyDisplay: "narrowSymbol" };
+}
+
+/** Formats a YYYY-MM-DD date. */
+export function formatDate(date: string, language: Language): string {
+  const day = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(day.getTime())) return date;
+  const options = { dateStyle: "medium", timeZone: "UTC" } as const;
+  return new Intl.DateTimeFormat(language, options).format(day);
+}
+
+/** Today in the local time zone, as YYYY-MM-DD. */
+export function today(now = new Date()): string {
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}

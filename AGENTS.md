@@ -19,6 +19,7 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 | Efficiency (tokens and time) | `docs/standards/efficiency.md` |
 | Continuous integration | `docs/standards/ci.md`, template `.github/workflows/ci.yml` |
 | Rust | `docs/languages/rust/README.md`, starter config `docs/languages/rust/starter/` |
+| TypeScript and Svelte | `docs/languages/typescript/README.md` |
 | Archived status and decisions | `docs/history.md` |
 
 ## Agreed decisions
@@ -81,6 +82,8 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 
 ```
 crates/core/    portfolio-core: domain types, calculations, SQLite storage; no interface or network code
+crates/app/     portfolio-app: Tauri application; thin commands around portfolio-core, database file, window
+ui/             interface (Svelte, TypeScript); no money arithmetic, amounts are decimal text
 docs/           agent workflow, standards and language rules
 ```
 
@@ -92,6 +95,16 @@ docs/           agent workflow, standards and language rules
 | Lint | `cargo clippy --workspace --all-targets --locked -- -D warnings` |
 | Test | `cargo test --workspace --locked` |
 | Audit | `cargo deny check` |
+| Interface: install | `npm --prefix ui ci` |
+| Interface: format | `npm --prefix ui run format` (CI: `format:check`) |
+| Interface: lint | `npm --prefix ui run lint` |
+| Interface: type check | `npm --prefix ui run check` |
+| Interface: test | `npm --prefix ui test` |
+| Interface: build | `npm --prefix ui run build` |
+| Interface: audit | `npm --prefix ui run audit` |
+| Run the application | `npm --prefix ui run tauri dev` |
+| Build the application | `npm --prefix ui run tauri build` |
+| Try it on fictitious data | `target/release/portfolio --demo` |
 
 ## Git workflow
 

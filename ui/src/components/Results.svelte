@@ -1,0 +1,105 @@
+<script lang="ts">
+  import type { Currency, Outcome } from "../lib/api";
+  import { formatGain, formatMoney, formatPercent } from "../lib/format";
+  import { language } from "../lib/settings.svelte";
+  import { errorText, t } from "../lib/state.svelte";
+  import Gain from "./Gain.svelte";
+
+  interface Row {
+    key: string;
+    name: string;
+    detail?: string;
+    outcome: Outcome;
+    onopen?: () => void;
+  }
+
+  interface Props {
+    label: string;
+    rows: Row[];
+    currency: Currency;
+  }
+
+  let { label, rows, currency }: Props = $props();
+
+  const texts = $derived(t().overview);
+  const openable = $derived(rows.some((row) => row.onopen));
+  const money = (value: string) => formatMoney(value, currency, language());
+  const gain = (value: string) => formatGain(value, currency, language());
+
+  /** Columns after the name, in the order of the header. */
+  const columns = $derived([
+    texts.marketValue,
+    texts.investedCapital,
+    texts.netGain,
+    texts.returnPercent,
+    texts.realisedGain,
+    texts.unrealisedGain,
+    texts.fees,
+  ]);
+
+  function cells(outcome: Outcome): string[] | null {
+    if ("error" in outcome) return null;
+    const p = outcome.performance;
+    return [
+      money(p.marketValue),
+      money(p.investedCapital),
+      gain(p.netGain),
+      p.returnPercent === null
+        ? "–"
+        : formatPercent(p.returnPercent, language()),
+      gain(p.realisedGain),
+      gain(p.unrealisedGain),
+      money(p.fees),
+    ];
+  }
+
+  function problem(outcome: Outcome): string {
+    if (!("error" in outcome)) return "";
+    return outcome.error.code === "missing_data"
+      ? texts.incomplete
+      : errorText(outcome.error);
+  }
+</script>
+
+<table aria-label={label}>
+  <thead>
+    <tr>
+      <th scope="col">{t().fields.name}</th>
+      {#each columns as column (column)}
+        <th scope="col" class="number">{column}</th>
+      {/each}
+      {#if openable}<td></td>{/if}
+    </tr>
+  </thead>
+  <tbody>
+    {#each rows as row (row.key)}
+      {const values = $derived(cells(row.outcome))}
+      <tr>
+        <th scope="row">
+          {row.name}
+          {#if row.detail}<small>{row.detail}</small>{/if}
+        </th>
+        {#if values}
+          {#each values as text, index (index)}
+            <td class="number" data-label={columns[index]}><Gain {text} /></td>
+          {/each}
+        {:else}
+          <td colspan={columns.length}>{problem(row.outcome)}</td>
+        {/if}
+        {#if openable}
+          <td class="row-actions">
+            <button
+              aria-label={t().actions.of(
+                t().actions.details,
+                [row.name, row.detail].join(", "),
+              )}
+              onclick={row.onopen}
+            >
+              {t().actions.details}
+            </button>
+          </td>
+        {/if}
+      </tr>
+    {/each}
+  </tbody>
+</table>

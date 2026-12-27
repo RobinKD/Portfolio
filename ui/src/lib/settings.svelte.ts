@@ -1,0 +1,59 @@
+/** Preferences of this device, remembered by the web engine in the application's data folder. */
+import { CURRENCIES, type Currency, type PeriodKind, PERIODS } from "./api";
+import { type Language, today } from "./format";
+
+export const LANGUAGE_CHOICES = ["system", "fr", "en"] as const;
+export const THEME_CHOICES = ["system", "light", "dark"] as const;
+
+const KEY = "settings";
+
+const DEFAULTS = {
+  language: "system" as (typeof LANGUAGE_CHOICES)[number],
+  theme: "system" as (typeof THEME_CHOICES)[number],
+  currency: "EUR" as Currency,
+  period: "all" as PeriodKind,
+  /** Custom period. */
+  start: `${today().slice(0, 4)}-01-01`,
+  end: today(),
+};
+
+export const settings = $state(load());
+
+export function saveSettings(): void {
+  localStorage.setItem(KEY, JSON.stringify(settings));
+}
+
+export function language(): Language {
+  if (settings.language !== "system") return settings.language;
+  return navigator.language.toLowerCase().startsWith("fr") ? "fr" : "en";
+}
+
+/** Reads the stored values, with the default for any that is missing or unknown. */
+function load(): typeof DEFAULTS {
+  const stored = readStored();
+  const pick = <T extends string>(choices: readonly T[], key: string, or: T) =>
+    choices.find((choice) => choice === stored[key]) ?? or;
+  const day = (key: string, or: string) => {
+    const value = stored[key];
+    return typeof value === "string" && /^\d{4}-\d\d-\d\d$/.test(value)
+      ? value
+      : or;
+  };
+  return {
+    language: pick(LANGUAGE_CHOICES, "language", DEFAULTS.language),
+    theme: pick(THEME_CHOICES, "theme", DEFAULTS.theme),
+    currency: pick(CURRENCIES, "currency", DEFAULTS.currency),
+    period: pick(PERIODS, "period", DEFAULTS.period),
+    start: day("start", DEFAULTS.start),
+    end: day("end", DEFAULTS.end),
+  };
+}
+
+function readStored(): Record<string, unknown> {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+    return { ...(value as object) };
+  } catch {
+    return {};
+  }
+}

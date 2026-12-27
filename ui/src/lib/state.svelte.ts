@@ -1,0 +1,59 @@
+/** Entities on screen, and texts and formats in the current language. */
+import { type Account, api, type Asset, type Transaction } from "./api";
+import { describeError, type Field, FieldError } from "./errors";
+import { formatDate, parseDecimal } from "./format";
+import { en, type Messages } from "./messages/en";
+import { fr } from "./messages/fr";
+import { language } from "./settings.svelte";
+
+interface Entities {
+  accounts: Account[];
+  assets: Asset[];
+  transactions: Transaction[];
+}
+
+export const entities: Entities = $state({
+  accounts: [],
+  assets: [],
+  transactions: [],
+});
+
+/** Reads everything again, after a change. */
+export async function reload(): Promise<void> {
+  const [accounts, assets, transactions] = await Promise.all([
+    api.accounts(),
+    api.assets(),
+    api.transactions(),
+  ]);
+  Object.assign(entities, { accounts, assets, transactions });
+}
+
+const messages = { en, fr };
+
+export function t(): Messages {
+  return messages[language()];
+}
+
+export function accountName(id: string): string {
+  return entities.accounts.find((account) => account.id === id)?.name ?? "?";
+}
+
+export function assetName(id: string): string {
+  return entities.assets.find((asset) => asset.id === id)?.name ?? "?";
+}
+
+export function errorText(error: unknown): string {
+  const names = { account: accountName, asset: assetName };
+  return describeError(error, t(), language(), names);
+}
+
+export function dateText(date: string): string {
+  return formatDate(date, language());
+}
+
+/** Reads a decimal typed in a field, or throws the error to show. */
+export function readDecimal(text: string, field: Field): string {
+  const parsed = parseDecimal(text, language());
+  if (!parsed.ok) throw new FieldError(parsed.code, field);
+  return parsed.value;
+}

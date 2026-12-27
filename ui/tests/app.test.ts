@@ -1,0 +1,426 @@
+import { mockIPC } from "@tauri-apps/api/mocks";
+import { render, screen, within } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import App from "../src/App.svelte";
+import { settings } from "../src/lib/settings.svelte";
+
+const ACCOUNT = { id: "a1", name: "Broker", currency: "EUR" };
+const ASSET = {
+  id: "s1",
+  name: "World",
+  symbol: "WRLD",
+  kind: "etf",
+  currency: "EUR",
+};
+const TRANSACTION = {
+  id: "t1",
+  account: "a1",
+  asset: "s1",
+  kind: "buy",
+  date: "2024-01-02",
+  quantity: "1.5",
+  unitPrice: "1234.5",
+  fee: "0",
+  note: null,
+};
+
+const PERFORMANCE = {
+  marketValue: "1500",
+  investedCapital: "1200",
+  netGain: "-12.5",
+  returnPercent: "24.256",
+  realisedGain: "0",
+  unrealisedGain: "300",
+  fees: "2.5",
+  averageUnitCost: "1234.5",
+};
+const HOLDING = {
+  account: "a1",
+  asset: "s1",
+  quantity: "3.3333333333333333333333333333",
+  outcome: { performance: PERFORMANCE },
+};
+const OVERVIEW = {
+  start: "2024-01-02",
+  end: "2024-06-30",
+  portfolio: HOLDING.outcome,
+  accounts: [{ account: "a1", outcome: HOLDING.outcome }],
+  holdings: [HOLDING],
+};
+
+type Handler = (args: Record<string, unknown>) => unknown;
+
+/** Commands the interface called, except those that only read. */
+let calls: [string, unknown][];
+
+/** Shows the application with these answers to its commands. */
+async function open(handlers: Record<string, Handler> = {}) {
+  const answers: Record<string, Handler> = {
+    app_info: () => ({ name: "Test build", demo: false }),
+    accounts: () => [ACCOUNT],
+    assets: () => [ASSET],
+    transactions: () => [TRANSACTION],
+    overview: () => OVERVIEW,
+    ...handlers,
+  };
+  mockIPC((command, args) => {
+    if (/^(save|delete|set)_/.test(command)) calls.push([command, args]);
+    return answers[command]?.(args as Record<string, unknown>) ?? null;
+  });
+  render(App);
+  await screen.findByRole("heading", { level: 1 });
+}
+
+const fail = (error: unknown) => () => {
+  throw error;
+};
+
+async function click(name: string, inside: HTMLElement = document.body) {
+  await userEvent.click(within(inside).getByRole("button", { name }));
+}
+
+async function type(label: string, text: string) {
+  const field = screen.getByLabelText(label);
+  await userEvent.clear(field);
+  await userEvent.type(field, text);
+}
+
+beforeEach(() => {
+  calls = [];
+  localStorage.clear();
+  settings.language = "en";
+  settings.theme = "system";
+  settings.period = "all";
+  settings.currency = "EUR";
+});
+
+describe("accounts", () => {
+  it("creates an account", async () => {
+    await open({ accounts: () => [] });
+    await click("Accounts");
+    await click("Add");
+    await type("Name", "Bank");
+    await userEvent.selectOptions(screen.getByLabelText("Currency"), "USD");
+    await click("Save");
+    const account = { id: null, name: "Bank", currency: "USD" };
+    expect(calls).toEqual([["save_account", { account }]]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("asks before deleting, and explains a refusal", async () => {
+    await open({ delete_account: fail({ code: "in_use", entity: "account" }) });
+    await click("Accounts");
+    await click("Delete: Broker");
+    expect(calls).toEqual([]);
+    await click("Delete", screen.getByRole("dialog"));
+    expect(calls).toEqual([["delete_account", { id: "a1" }]]);
+    expect(screen.getByRole("alert").textContent).toContain("Delete them");
+  });
+});
+
+describe("assets", () => {
+  it("warns before changing the currency of an asset in use", async () => {
+    await open({
+      save_asset: ({ currencyConfirmed }) =>
+        currencyConfirmed ? null : fail({ code: "currency_in_use" })(),
+    });
+    await click("Assets");
+    await click("Edit: World");
+    await userEvent.selectOptions(screen.getByLabelText("Currency"), "USD");
+    await click("Save");
+    expect(screen.getByText(/100 EUR will become 100 USD/)).toBeTruthy();
+    await click("Change the currency");
+    const asset = { ...ASSET, currency: "USD" };
+    expect(calls).toEqual([
+      ["save_asset", { asset, currencyConfirmed: false }],
+      ["save_asset", { asset, currencyConfirmed: true }],
+    ]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("transactions", () => {
+  it("sends decimals as text", async () => {
+    settings.language = "fr";
+    await open();
+    await click("Transactions");
+    await click("Ajouter");
+    await type("Date", "2024-03-05");
+    await type("Quantité", "0,1000000000000000000001");
+    await type("Prix unitaire (EUR)", "12.5");
+    await click("Enregistrer");
+    const transaction = {
+      ...TRANSACTION,
+      id: null,
+      date: "2024-03-05",
+      quantity: "0.1000000000000000000001",
+      unitPrice: "12.5",
+      note: "",
+    };
+    expect(calls).toEqual([["save_transaction", { transaction }]]);
+  });
+
+  it("refuses an ambiguous number and keeps the form", async () => {
+    await open();
+    await click("Transactions");
+    await click("Edit: Purchase, 1.5 × World, Jan 2, 2024");
+    await type("Unit price (EUR)", "1,234");
+    await click("Save");
+    expect(screen.getByRole("alert").textContent).toContain("several ways");
+    expect(calls).toEqual([]);
+    await type("Unit price (EUR)", "1234");
+    await click("Save");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("shows a long list in pages, from the newest", async () => {
+    const transactions = Array.from({ length: 201 }, (_, index) => ({
+      ...TRANSACTION,
+      id: `t${String(index)}`,
+      quantity: String(index + 1),
+    }));
+    await open({ transactions: () => transactions });
+    await click("Transactions");
+    expect(screen.getAllByRole("rowheader")).toHaveLength(100);
+    expect(
+      screen.getByRole("button", { name: /^Edit: .* 201 ×/ }),
+    ).toBeTruthy();
+    await click("Next");
+    await click("Next");
+    expect(screen.getByRole("status").textContent).toBe("201–201 of 201");
+    expect(screen.getByRole("button", { name: /^Edit: .* 1 ×/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Next" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+  });
+
+  it("needs an account and an asset", async () => {
+    await open({ accounts: () => [], transactions: () => [] });
+    await click("Transactions");
+    expect(screen.getByText(/Add an account and an asset/)).toBeTruthy();
+    const add = screen.getByRole("button", { name: "Add" });
+    expect(add).toHaveProperty("disabled", true);
+  });
+});
+
+describe("overview", () => {
+  it("shows signed results and asks again for another period and currency", async () => {
+    const asked: unknown[] = [];
+    await open({
+      overview: (args) => {
+        asked.push(args);
+        return OVERVIEW;
+      },
+    });
+    const row = await screen.findByRole("row", { name: /World/ });
+    const cells = within(row).getAllByRole("cell");
+    expect(cells.slice(0, 7).map((cell) => cell.textContent.trim())).toEqual([
+      "€1,500.00",
+      "€1,200.00",
+      "-€12.50",
+      "+24.26%",
+      "€0.00",
+      "+€300.00",
+      "€2.50",
+    ]);
+    await userEvent.selectOptions(screen.getByLabelText("Period"), "Custom");
+    await userEvent.selectOptions(screen.getByLabelText("Currency"), "USD");
+    expect(asked.at(0)).toMatchObject({
+      period: { kind: "all" },
+      currency: "EUR",
+    });
+    expect(asked.at(-1)).toMatchObject({
+      period: { kind: "custom", start: settings.start, end: settings.end },
+      currency: "USD",
+    });
+    expect(localStorage.getItem("settings")).toContain('"period":"custom"');
+  });
+
+  it("sells exactly the reported quantity", async () => {
+    await open();
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Details: World/ }),
+    );
+    expect(screen.getByText("€1,234.50")).toBeTruthy();
+    await click("Sell all");
+    await type("Unit price (EUR)", "10");
+    await click("Save");
+    expect(calls).toMatchObject([
+      [
+        "save_transaction",
+        {
+          transaction: {
+            kind: "sell",
+            quantity: HOLDING.quantity,
+            date: OVERVIEW.end,
+          },
+        },
+      ],
+    ]);
+  });
+
+  it("names missing data and lets the user enter it", async () => {
+    const missing = [
+      { kind: "price", asset: "s1", date: "2024-06-30" },
+      { kind: "exchange_rate", date: "2024-01-02" },
+    ];
+    const outcome = { error: { code: "missing_data", missing } };
+    let entered = false;
+    await open({
+      set_price: () => {
+        entered = true;
+        return null;
+      },
+      overview: () =>
+        entered ? OVERVIEW : { ...OVERVIEW, portfolio: outcome },
+    });
+    await screen.findByText(/EUR\/USD exchange rate on Jan 2, 2024/);
+    // The holding that can be computed is still there.
+    expect(screen.getByRole("row", { name: /World/ })).toBeTruthy();
+    await click(
+      "Enter: Price of World on Jun 30, 2024, or the last one before",
+    );
+    await type("Price (EUR)", "12,5");
+    await click("Save");
+    const price = { asset: "s1", date: "2024-06-30", price: "12.5" };
+    expect(calls).toEqual([["set_price", { price }]]);
+    await screen.findAllByText("€1,500.00");
+    expect(screen.queryByText(/exchange rate on/)).toBeNull();
+  });
+});
+
+describe("missing data", () => {
+  const missing = (...items: unknown[]) => ({
+    error: { code: "missing_data", missing: items },
+  });
+  const price = (asset: string) => ({
+    kind: "price",
+    asset,
+    date: "2024-06-30",
+  });
+
+  it("tells two assets with the same name apart", async () => {
+    const outcome = missing(price("s1"), price("s2"));
+    await open({
+      assets: () => [ASSET, { ...ASSET, id: "s2" }],
+      overview: () => ({ ...OVERVIEW, portfolio: outcome }),
+      set_price: () => null,
+    });
+    const buttons = await screen.findAllByRole("button", { name: /^Enter/ });
+    expect(buttons).toHaveLength(2);
+  });
+
+  it("lets the user enter what only a holding needs", async () => {
+    // The average cost of a holding needs the rate of a purchase before the period.
+    const rate = { kind: "exchange_rate", date: "2020-01-02" };
+    const holding = { ...HOLDING, outcome: missing(rate) };
+    await open({
+      overview: () => ({ ...OVERVIEW, holdings: [holding] }),
+      set_exchange_rate: () => null,
+    });
+    await click(
+      "Enter: EUR/USD exchange rate on Jan 2, 2020, or the last one before",
+    );
+    await type("Dollars for one euro", "1.1");
+    await click("Save");
+    const entered = { date: "2020-01-02", usdPerEur: "1.1" };
+    expect(calls).toEqual([["set_exchange_rate", { rate: entered }]]);
+  });
+});
+
+describe("market data", () => {
+  it("shows a long list in pages, from the newest", async () => {
+    const rates = Array.from({ length: 150 }, (_, index) => ({
+      date: `${String(1900 + index)}-01-01`,
+      usdPerEur: "1.1",
+    }));
+    await open({ exchange_rates: () => rates });
+    await click("Exchange rates");
+    await screen.findByText("Jan 1, 2049");
+    expect(screen.getAllByRole("rowheader")).toHaveLength(100);
+    await click("Next");
+    expect(screen.getAllByRole("rowheader")).toHaveLength(50);
+    expect(screen.getByText("Jan 1, 1900")).toBeTruthy();
+  });
+
+  it("fills in the quantity held when selling", async () => {
+    await open({ held_quantity: () => "2.5" });
+    await click("Transactions");
+    await click("Add");
+    await userEvent.selectOptions(screen.getByLabelText("Type"), "Sale");
+    await click("Sell all");
+    const quantity = screen.getByLabelText("Quantity");
+    expect(quantity).toHaveProperty("value", "2.5");
+  });
+
+  it("edits a split and deletes a price", async () => {
+    const split = {
+      asset: "s1",
+      date: "2024-02-01",
+      numerator: "4",
+      denominator: "1",
+    };
+    await open({
+      splits: () => [split],
+      prices: () => [{ asset: "s1", date: "2024-03-01", price: "10" }],
+    });
+    await click("Assets");
+    await click("Prices and splits: World");
+    await screen.findByText("4 for 1");
+    await click("Edit: Feb 1, 2024, 4 for 1");
+    await type("Units after", "5");
+    await click("Save");
+    await click("Delete: Mar 1, 2024, €10.00");
+    await click("Delete", screen.getByRole("dialog"));
+    expect(calls).toEqual([
+      [
+        "save_split",
+        { split: { ...split, numerator: "5" }, oldDate: split.date },
+      ],
+      ["delete_price", { asset: "s1", date: "2024-03-01" }],
+    ]);
+  });
+
+  it("adds an exchange rate", async () => {
+    await open({ exchange_rates: () => [] });
+    await click("Exchange rates");
+    await screen.findByText(/No exchange rate yet/);
+    await click("Add");
+    await type("Date", "2024-01-02");
+    await type("Dollars for one euro", "1,0956");
+    await click("Save");
+    const rate = { date: "2024-01-02", usdPerEur: "1.0956" };
+    expect(calls).toEqual([["set_exchange_rate", { rate }]]);
+  });
+});
+
+describe("application", () => {
+  it("labels the demo", async () => {
+    await open({ app_info: () => ({ name: "Test build", demo: true }) });
+    expect(screen.getByText(/^Demo/)).toBeTruthy();
+  });
+
+  it("explains that the file cannot be opened, without a way to change it", async () => {
+    await open({ accounts: fail({ code: "newer_schema" }) });
+    expect(screen.getByRole("alert").textContent).toContain("newer version");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("switches and remembers the language and the theme", async () => {
+    await open();
+    expect(document.title).toBe("Test build");
+    await click("Settings");
+    await userEvent.selectOptions(screen.getByLabelText("Language"), "fr");
+    await userEvent.selectOptions(screen.getByLabelText("Thème"), "dark");
+    expect(document.documentElement.lang).toBe("fr");
+    expect(document.documentElement.dataset["theme"]).toBe("dark");
+    expect(JSON.parse(localStorage.getItem("settings") ?? "")).toEqual({
+      ...settings,
+      language: "fr",
+      theme: "dark",
+    });
+  });
+});

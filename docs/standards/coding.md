@@ -1,6 +1,6 @@
 # Coding standards
 
-These rules extend the "Coding standards" section of `AGENTS.md`. Language-specific rules are in `docs/languages/<language>/README.md` (Python, Rust), with starter config in each language's `starter/` folder; add a folder there for each new language. CI rules are in `docs/standards/ci.md`.
+These rules extend the "Coding standards" section of `AGENTS.md`. Language-specific rules are in `docs/languages/<language>/README.md` (Python, Rust, TypeScript), with starter config in each language's `starter/` folder; add a folder there for each new language. CI rules are in `docs/standards/ci.md`.
 
 ## Dependencies
 - **Before adding one,** check whether the standard library or an existing dependency already covers the need. Every dependency is code you maintain and audit.

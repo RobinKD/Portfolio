@@ -1,0 +1,82 @@
+<script lang="ts">
+  import { MediaQuery } from "svelte/reactivity";
+
+  import { api } from "./lib/api";
+  import { isUnopened } from "./lib/errors";
+  import { language, settings } from "./lib/settings.svelte";
+  import { errorText, reload, t } from "./lib/state.svelte";
+  import Accounts from "./views/Accounts.svelte";
+  import Assets from "./views/Assets.svelte";
+  import Overview from "./views/Overview.svelte";
+  import Rates from "./views/Rates.svelte";
+  import Settings from "./views/Settings.svelte";
+  import Transactions from "./views/Transactions.svelte";
+
+  const VIEWS = {
+    overview: Overview,
+    transactions: Transactions,
+    assets: Assets,
+    accounts: Accounts,
+    rates: Rates,
+    settings: Settings,
+  };
+  const SECTIONS = Object.keys(VIEWS) as (keyof typeof VIEWS)[];
+
+  let section = $state<keyof typeof VIEWS>("overview");
+  let name = $state("");
+  let demo = $state(false);
+  let loading = $state(load());
+
+  const View = $derived(VIEWS[section]);
+  const systemDark = new MediaQuery("prefers-color-scheme: dark");
+  const theme = $derived(
+    settings.theme === "system"
+      ? systemDark.current
+        ? "dark"
+        : "light"
+      : settings.theme,
+  );
+
+  $effect(() => {
+    document.documentElement.dataset["theme"] = theme;
+    document.documentElement.lang = language();
+    document.title = name;
+  });
+
+  async function load() {
+    ({ name, demo } = await api.appInfo());
+    await reload();
+  }
+</script>
+
+{#await loading}
+  <p class="empty">{t().loading}</p>
+{:then}
+  <div class="bar">
+    <strong>{name}</strong>
+    {#if demo}
+      <span class="badge">{t().demo}</span>
+    {/if}
+    <nav aria-label={t().nav.label}>
+      {#each SECTIONS as key (key)}
+        <button
+          aria-current={section === key ? "page" : undefined}
+          onclick={() => (section = key)}
+        >
+          {t().nav[key]}
+        </button>
+      {/each}
+    </nav>
+  </div>
+  <main><View /></main>
+{:catch error}
+  <main class="failure" role="alert">
+    <h1>{t().errors.title}</h1>
+    <p>{errorText(error)}</p>
+    {#if !isUnopened(error)}
+      <button class="primary" onclick={() => (loading = load())}>
+        {t().actions.retry}
+      </button>
+    {/if}
+  </main>
+{/await}
