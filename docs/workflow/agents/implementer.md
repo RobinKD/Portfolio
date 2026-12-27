@@ -32,4 +32,5 @@ Report back with:
 ## Lessons learned
 One-line rules added after a finding this role should have caught. Keep them short.
 
-- <none yet>
+- Never render an unbounded list: page it, and try it with 10,000 rows.
+- List keys come from ids or data, never from displayed text, which can repeat.

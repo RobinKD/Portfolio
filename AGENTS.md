@@ -50,13 +50,14 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 
 ## Status and next steps
 
-- **Current milestone / increment:** M1.2, Tauri application on Linux
-- **Done:** project setup; M1.1, calculation engine and storage
+- **Current milestone / increment:** M1.2, Tauri application on Linux, awaiting the owner's approval
+- **Done:** project setup; M1.1, calculation engine and storage; M1.2 implementation and review
 - **Next:** M1.3, installation and builds
-- **To verify on the owner's machine:** nothing yet
+- **To verify on the owner's machine:** date picker, look on a real desktop, following the system theme, keyboard use
 - **Open follow-ups:**
-  - M1.2: "sell all" uses the exact reported quantity; data folder readable by the owner only; warn before changing the currency of an asset in use
-  - M2: batch write with one final check, for automatic prices and import
+  - M1.3: check that `unsafe_code = "forbid"` accepts the code of Tauri's mobile macro
+  - M1.4: the interface chooses the id of new entries, so that saving again after a failed refresh can't create a duplicate
+  - M2: batch write with one final check, for automatic prices and import; read the exchange rates once per overview
 
 ## Milestones
 
