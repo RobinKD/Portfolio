@@ -281,6 +281,13 @@ th small {
   font-variant-numeric: tabular-nums;
 }
 
+/* Wide enough not to cut an amount; on a narrow screen, a long one must break. */
+@media (width >= 48rem) {
+  .number {
+    overflow-wrap: break-word;
+  }
+}
+
 .row-actions {
   text-align: right;
   white-space: nowrap;
