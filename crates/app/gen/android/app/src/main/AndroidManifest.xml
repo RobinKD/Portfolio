@@ -2,9 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- No backup: the portfolio must not leave the device for a cloud. -->
+    <!-- No backup and no transfer: the portfolio must not leave the device unnoticed. -->
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@drawable/ic_launcher"
         android:label="${label}"
         android:theme="@style/Theme.Portfolio"
