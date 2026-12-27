@@ -60,13 +60,14 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 
 ## Status and next steps
 
-- **Current milestone / increment:** M2.4, handier charts
-- **Done:** project setup; M1.1, calculation engine and storage; M1.2, Tauri application on Linux; M1.3, `flake.nix`, AppImage, APK and pre-releases; M1.4, backup, restore and exchange between release and pre-release; M2.1, automatic prices and asset search; M2.2, evolution charts; M2.3, entering purchases
-- **Next:** M2.5, dividends, interest and cash balances
-- **To verify on the owner's machine:** date picker, look on a real desktop, following the system theme, keyboard use; AppImage on an older distribution; on a phone: time taken by the password check, migration to schema 3, proposed price and time field, TalkBack (the owner confirmed on a phone: start, display, keyboard, back button and dates with 0.1.0-dev.1; data kept after an update and backups with 0.1.0-dev.2; charts, search and automatic prices with 0.1.0-dev.4)
+- **Current milestone / increment:** M2.5, dividends, interest and cash balances
+- **Done:** project setup; M1.1, calculation engine and storage; M1.2, Tauri application on Linux; M1.3, `flake.nix`, AppImage, APK and pre-releases; M1.4, backup, restore and exchange between release and pre-release; M2.1, automatic prices and asset search; M2.2, evolution charts; M2.3, entering purchases; M2.4, handier charts
+- **Next:** M2.6, manual assets and debts
+- **To verify on the owner's machine:** date picker, look on a real desktop, following the system theme, keyboard use; AppImage on an older distribution; on a phone: time taken by the password check, migration to schema 3, proposed price and time field, zoom with two fingers, correcting a price from the chart, TalkBack (the owner confirmed on a phone: start, display, keyboard, back button and dates with 0.1.0-dev.1; data kept after an update and backups with 0.1.0-dev.2; charts, search and automatic prices with 0.1.0-dev.4)
 - **Open follow-ups:**
   - A second running instance empties the temporary folder of the first: an export or import under way there fails, without data loss; a lock file would fix it
   - Prices: a deleted automatic exchange rate never comes back, unlike a price, and the rates still are one long list; "back to the automatic price" marks the link (`fetched_since` empty) until the next full download, so the sync must keep an empty one even if the other device has a later value; an asset that changes during its 3 attempts is skipped silently; each pause in the search uses the small quota of CoinGecko; search results are not announced to screen readers
+  - Several days given back to the automatic price in a row: only the outcome of the last one is shown; the dialog does not say that a day is older than the source can give
   - Charts: the series of 10,000 transactions takes about 350 ms on a computer and outdated requests are not cancelled; an ignored split can put earlier purchases far from the price line
   - Proposed price: a time after the close gives the last price of the session, not the official close; a typed price keeps its number when another asset changes the currency; without a readable time zone, a time counts as UTC
   - A backup with very many splits and accounts can keep its check busy for long
