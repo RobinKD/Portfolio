@@ -55,13 +55,14 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 
 ## Status and next steps
 
-- **Current milestone / increment:** M2.1, automatic prices and asset search
-- **Done:** project setup; M1.1, calculation engine and storage; M1.2, Tauri application on Linux; M1.3, `flake.nix`, AppImage, APK and pre-releases; M1.4, backup, restore and exchange between release and pre-release
-- **Next:** the rest of M2
-- **To verify on the owner's machine:** date picker, look on a real desktop, following the system theme, keyboard use; AppImage on an older distribution; on a phone: data kept after an update, export and import through the document picker, time taken by the password check (the owner tried 0.1.0-dev.1 on a phone: start, display, keyboard, back button and dates work)
+- **Current milestone / increment:** the rest of M2, to split into increments
+- **Done:** project setup; M1.1, calculation engine and storage; M1.2, Tauri application on Linux; M1.3, `flake.nix`, AppImage, APK and pre-releases; M1.4, backup, restore and exchange between release and pre-release; M2.1, automatic prices and asset search
+- **Next:** M3
+- **To verify on the owner's machine:** date picker, look on a real desktop, following the system theme, keyboard use; AppImage on an older distribution; on a phone: time taken by the password check, automatic prices, search, migration to schema 2 (the owner confirmed on a phone: start, display, keyboard, back button and dates with 0.1.0-dev.1; data kept after an update and backups with 0.1.0-dev.2)
 - **Open follow-ups:**
   - A second running instance empties the temporary folder of the first: an export or import under way there fails, without data loss; a lock file would fix it
-  - M2: batch write with one final check, for automatic prices and import; read the exchange rates once per overview
+  - Prices: a deleted automatic price never comes back (offer "back to automatic"); an asset that changes during its 3 attempts is skipped silently; each pause in the search uses the small quota of CoinGecko; search results are not announced to screen readers
+  - A backup with very many splits and accounts can keep its check busy for long
   - Before 2027-04-17: GitHub removes the `ubuntu-22.04` runner that builds the AppImage
   - Never rename `prerelease.yml`: its run number is Android's version code, which must only increase
 
@@ -74,7 +75,7 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 - M1.4: pre-release installed next to the release with its own data, full backup export and import, direct copy from the release on Linux, automatic backup before a schema migration or an import
 
 ### M2: Data and charts
-- M2.1: automatic prices and exchange rates, current and past (Yahoo Finance, CoinGecko), updated when the application opens and on request; asset search by name, symbol or ISIN that fills in the name, symbol and currency; manual entry stays possible
+- M2.1: automatic prices and exchange rates, current and past (Yahoo Finance, CoinGecko), updated when the application opens or comes back to the front and on request; asset search by name, symbol or ISIN that fills in the name, symbol and currency; manual entry stays possible
 - Then: evolution charts, dividends and interest, cash balances, manual assets and debts, import and export
 
 ### M3: Android and sync

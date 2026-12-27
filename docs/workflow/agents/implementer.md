@@ -38,3 +38,5 @@ One-line rules added after a finding this role should have caught. Keep them sho
 - On Android, `allowBackup="false"` is not enough: exclude the data in `dataExtractionRules` too.
 - A confirmation names exactly what it confirms, so that a slower operation can't take its place.
 - Never let the user write a file over one the application has open.
+- Text from a service is untrusted: limit its length and remove control and direction characters before showing it.
+- A mark such as "uncertain" also belongs on every total that includes the marked value.
