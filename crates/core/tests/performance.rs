@@ -423,3 +423,21 @@ fn invalid_requests_and_overflow_are_errors() {
         Err(Error::Overflow)
     ));
 }
+
+#[test]
+fn held_quantity_is_the_one_of_the_day_and_needs_no_price() {
+    let mut f = Fixture::new(USD);
+    f.buy("2024-01-10", "10", "30", "0");
+    f.store
+        .set_split(&split(&f.asset, "2024-02-01", 1, 3))
+        .unwrap();
+    f.sell("2024-03-01", "1", "90", "0");
+    let held = |day| {
+        let held = f.store.held_quantity(f.account.id, f.asset.id, date(day));
+        held.unwrap().round_dp(8)
+    };
+    assert_eq!(held("2024-01-09"), dec("0"));
+    assert_eq!(held("2024-01-31"), dec("10"));
+    assert_eq!(held("2024-02-01"), dec("3.33333333"));
+    assert_eq!(held("2024-03-01"), dec("2.33333333"));
+}

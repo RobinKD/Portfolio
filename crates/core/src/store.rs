@@ -8,6 +8,7 @@ use std::{
 
 use jiff::{Timestamp, civil::Date};
 use rusqlite::{Connection, TransactionBehavior};
+use rust_decimal::Decimal;
 
 use crate::{
     Error, Performance, Period, Result,
@@ -16,7 +17,7 @@ use crate::{
         Transaction, TransactionId,
     },
     performance::{AssetData, Holding, compute},
-    position::{check, timeline},
+    position::{Position, check, timeline},
     record::{Record, insert, require_change, select, select_id, tombstone, update, upsert},
 };
 
@@ -198,6 +199,24 @@ impl Store {
 
     pub fn transactions(&self, scope: Scope) -> Result<Vec<Transaction>> {
         read_transactions(&self.connection, scope)
+    }
+
+    /// Units held at the end of the day, as counted on that day. A sale of this quantity on that
+    /// day closes the position.
+    pub fn held_quantity(&self, account: AccountId, asset: AssetId, date: Date) -> Result<Decimal> {
+        // One read transaction, so that all queries see the same state.
+        let db = self.connection.unchecked_transaction()?;
+        let holding = Scope::Holding(account, asset);
+        require_scope(&db, holding)?;
+        let transactions = read_transactions(&db, holding)?;
+        let splits = read_dated(&db, asset)?;
+        let mut position = Position::EMPTY;
+        for event in timeline(&transactions, &splits) {
+            if event.date() <= date {
+                position.apply(event, Decimal::ZERO)?;
+            }
+        }
+        position.quantity()
     }
 
     /// Records a split, replacing one of the same asset and date.

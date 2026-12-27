@@ -19,7 +19,8 @@ fn transaction(app: &App, kind: &str, date: &str, quantity: &str) -> serde_json:
 #[test]
 fn reports_the_configured_name() {
     let app = App::in_memory();
-    assert_eq!(app.ok("app_info", json!({}))["name"], "Test build");
+    let info = json!({ "name": "Test build", "demo": false });
+    assert_eq!(app.ok("app_info", json!({})), info);
 }
 
 #[test]
@@ -178,4 +179,87 @@ fn protects_accounts_and_assets_in_use() {
         json!({ "asset": asset, "currencyConfirmed": true }),
     );
     assert_eq!(app.ok("assets", json!({}))[0]["currency"], "USD");
+}
+
+#[test]
+fn creates_edits_and_deletes_splits() {
+    let app = App::with_holding();
+    let of_asset = json!({ "asset": id_of(&app.ok("assets", json!({}))[0]) });
+    let split = |date: &str, numerator: &str| {
+        json!({
+            "asset": of_asset["asset"],
+            "date": date,
+            "numerator": numerator,
+            "denominator": "1",
+        })
+    };
+    let save = |split, old_date: Option<&str>| {
+        app.call("save_split", json!({ "split": split, "oldDate": old_date }))
+    };
+    save(split("2024-01-10", "2"), None).unwrap();
+    save(split("2024-02-10", "3"), None).unwrap();
+    let taken = json!({ "code": "date_taken", "date": "2024-02-10" });
+    assert_eq!(save(split("2024-02-10", "4"), None).unwrap_err(), taken);
+    let moved = save(split("2024-02-10", "4"), Some("2024-01-10"));
+    assert_eq!(moved.unwrap_err(), taken);
+    save(split("2024-01-11", "4"), Some("2024-01-10")).unwrap();
+    assert_eq!(
+        app.ok("splits", of_asset.clone()),
+        json!([split("2024-01-11", "4"), split("2024-02-10", "3")])
+    );
+    for bad in ["0", "1.5", "4294967296"] {
+        assert_eq!(
+            save(split("2024-03-10", bad), None).unwrap_err(),
+            json!({ "code": "invalid", "field": "numerator" })
+        );
+    }
+
+    let mut deleted = of_asset.clone();
+    deleted["date"] = json!("2024-01-11");
+    app.ok("delete_split", deleted);
+    assert_eq!(
+        app.ok("splits", of_asset.clone()),
+        json!([split("2024-02-10", "3")])
+    );
+}
+
+#[test]
+fn records_replaces_and_deletes_prices() {
+    let app = App::with_holding();
+    let of_asset = json!({ "asset": id_of(&app.ok("assets", json!({}))[0]) });
+    let mut price = json!({ "asset": of_asset["asset"], "date": "2024-01-10", "price": "10.123" });
+    app.ok("set_price", json!({ "price": price }));
+    price["price"] = json!("11");
+    app.ok("set_price", json!({ "price": price }));
+    assert_eq!(app.ok("prices", of_asset.clone()), json!([price]));
+
+    let mut bad = price.clone();
+    bad["price"] = json!("-1");
+    assert_eq!(
+        app.err("set_price", json!({ "price": bad })),
+        json!({ "code": "negative", "field": "price" })
+    );
+
+    let day = json!({ "asset": of_asset["asset"], "date": "2024-01-10" });
+    app.ok("delete_price", day.clone());
+    assert_eq!(app.ok("prices", of_asset), json!([]));
+    let gone = json!({ "code": "not_found", "entity": "price" });
+    assert_eq!(app.err("delete_price", day), gone);
+}
+
+#[test]
+fn records_replaces_and_deletes_exchange_rates() {
+    let app = App::in_memory();
+    for value in ["1.05", "1.1"] {
+        let rate = json!({ "date": "2024-01-10", "usdPerEur": value });
+        app.ok("set_exchange_rate", json!({ "rate": rate }));
+        assert_eq!(app.ok("exchange_rates", json!({})), json!([rate]));
+    }
+    let zero = json!({ "rate": { "date": "2024-01-10", "usdPerEur": "0" } });
+    assert_eq!(
+        app.err("set_exchange_rate", zero),
+        json!({ "code": "not_positive", "field": "rate" })
+    );
+    app.ok("delete_exchange_rate", json!({ "date": "2024-01-10" }));
+    assert_eq!(app.ok("exchange_rates", json!({})), json!([]));
 }

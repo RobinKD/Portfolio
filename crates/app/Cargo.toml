@@ -23,17 +23,18 @@ custom-protocol = ["tauri/custom-protocol"]
 tauri-build.workspace = true
 
 [dependencies]
-jiff.workspace = true
+# The time zone of the system tells which day it is.
+jiff = { workspace = true, features = ["tz-system", "tzdb-zoneinfo"] }
 portfolio-core.workspace = true
 rusqlite.workspace = true
 rust_decimal.workspace = true
 serde.workspace = true
 tauri.workspace = true
+tempfile.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
 tauri = { workspace = true, features = ["test"] }
-tempfile.workspace = true
 
 [lints]
 workspace = true

@@ -7,22 +7,31 @@ use std::{
     sync::{Mutex, PoisonError},
 };
 
+use jiff::civil::Date;
 use portfolio_core::{
     Scope, Store,
-    domain::{Account, Asset, Transaction},
+    domain::{Account, Asset, ExchangeRate, PricePoint, Split, Transaction},
 };
 use serde::Serialize;
 use tauri::{AppHandle, Runtime, State, command};
 
 use crate::{
     ApiError,
-    data::{AccountData, AssetData, TransactionData, parse},
+    data::{
+        AccountData, AssetData, PriceData, RateData, SplitData, TransactionData,
+        currency as parse_currency, date as parse_date, decimal_text, parse,
+    },
+    overview::{Overview, PeriodChoice, overview_of},
 };
 
 type Result<T> = std::result::Result<T, ApiError>;
 
 /// The open portfolio, or the reason why it could not be opened, which every command then returns.
-pub struct Portfolio(Mutex<Result<Store>>);
+pub struct Portfolio {
+    store: Mutex<Result<Store>>,
+    today: fn() -> Date,
+    demo: bool,
+}
 
 impl fmt::Debug for Portfolio {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -31,14 +40,28 @@ impl fmt::Debug for Portfolio {
 }
 
 impl Portfolio {
+    /// `today` gives the last day of the periods that end now.
     #[must_use]
-    pub fn new(store: Result<Store>) -> Self {
-        Self(Mutex::new(store))
+    pub fn new(store: Result<Store>, today: fn() -> Date) -> Self {
+        Self {
+            store: Mutex::new(store),
+            today,
+            demo: false,
+        }
+    }
+
+    /// Fictitious data in memory, shown as such.
+    #[must_use]
+    pub fn demo(today: fn() -> Date) -> Self {
+        Self {
+            demo: true,
+            ..Self::new(crate::demo::store(today()), today)
+        }
     }
 
     fn with<T>(&self, action: impl FnOnce(&mut Store) -> Result<T>) -> Result<T> {
         // A panic cannot leave a half-made change: the database rolls it back.
-        let mut store = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut store = self.store.lock().unwrap_or_else(PoisonError::into_inner);
         match &mut *store {
             Ok(store) => action(store),
             Err(error) => Err(error.clone()),
@@ -49,12 +72,14 @@ impl Portfolio {
 #[derive(Debug, Serialize)]
 pub struct AppInfo {
     name: String,
+    demo: bool,
 }
 
 #[command]
-pub fn app_info<R: Runtime>(app: AppHandle<R>) -> AppInfo {
+pub fn app_info<R: Runtime>(app: AppHandle<R>, portfolio: State<'_, Portfolio>) -> AppInfo {
     AppInfo {
         name: app.package_info().name.clone(),
+        demo: portfolio.demo,
     }
 }
 
@@ -145,6 +170,107 @@ pub fn save_transaction(
 pub fn delete_transaction(portfolio: State<'_, Portfolio>, id: &str) -> Result<()> {
     let id = parse(id, "transaction")?;
     portfolio.with(|store| Ok(store.delete_transaction(id)?))
+}
+
+/// Units held at the end of a day, to sell all of them.
+#[command(async)]
+pub fn held_quantity(
+    portfolio: State<'_, Portfolio>,
+    account: &str,
+    asset: &str,
+    date: &str,
+) -> Result<String> {
+    let (account, asset) = (parse(account, "account")?, parse(asset, "asset")?);
+    let date = parse_date(date)?;
+    portfolio.with(|store| Ok(decimal_text(store.held_quantity(account, asset, date)?)))
+}
+
+#[command(async)]
+pub fn splits(portfolio: State<'_, Portfolio>, asset: &str) -> Result<Vec<SplitData>> {
+    let asset = parse(asset, "asset")?;
+    portfolio.with(|store| Ok(convert(store.splits(asset)?)))
+}
+
+/// Saves a split. `old_date` is the date of the one it replaces; without it, the split is new and
+/// must not take the date of another.
+#[command(async)]
+pub fn save_split(
+    portfolio: State<'_, Portfolio>,
+    split: SplitData,
+    old_date: Option<&str>,
+) -> Result<()> {
+    let split = Split::try_from(split)?;
+    let old_date = old_date.map(parse_date).transpose()?;
+    portfolio.with(|store| {
+        if let Some(old_date) = old_date {
+            return Ok(store.update_split(old_date, &split)?);
+        }
+        if store
+            .splits(split.asset)?
+            .iter()
+            .any(|other| other.date == split.date)
+        {
+            return Err(ApiError::DateTaken {
+                date: split.date.to_string(),
+            });
+        }
+        Ok(store.set_split(&split)?)
+    })
+}
+
+#[command(async)]
+pub fn delete_split(portfolio: State<'_, Portfolio>, asset: &str, date: &str) -> Result<()> {
+    let (asset, date) = (parse(asset, "asset")?, parse_date(date)?);
+    portfolio.with(|store| Ok(store.delete_split(asset, date)?))
+}
+
+#[command(async)]
+pub fn prices(portfolio: State<'_, Portfolio>, asset: &str) -> Result<Vec<PriceData>> {
+    let asset = parse(asset, "asset")?;
+    portfolio.with(|store| Ok(convert(store.prices(asset)?)))
+}
+
+/// Records a price, replacing the one of the same day.
+#[command(async)]
+pub fn set_price(portfolio: State<'_, Portfolio>, price: PriceData) -> Result<()> {
+    let price = PricePoint::try_from(price)?;
+    portfolio.with(|store| Ok(store.set_price(&price)?))
+}
+
+#[command(async)]
+pub fn delete_price(portfolio: State<'_, Portfolio>, asset: &str, date: &str) -> Result<()> {
+    let (asset, date) = (parse(asset, "asset")?, parse_date(date)?);
+    portfolio.with(|store| Ok(store.delete_price(asset, date)?))
+}
+
+#[command(async)]
+pub fn exchange_rates(portfolio: State<'_, Portfolio>) -> Result<Vec<RateData>> {
+    portfolio.with(|store| Ok(convert(store.exchange_rates()?)))
+}
+
+/// Records an exchange rate, replacing the one of the same day.
+#[command(async)]
+pub fn set_exchange_rate(portfolio: State<'_, Portfolio>, rate: RateData) -> Result<()> {
+    let rate = ExchangeRate::try_from(rate)?;
+    portfolio.with(|store| Ok(store.set_exchange_rate(&rate)?))
+}
+
+#[command(async)]
+pub fn delete_exchange_rate(portfolio: State<'_, Portfolio>, date: &str) -> Result<()> {
+    let date = parse_date(date)?;
+    portfolio.with(|store| Ok(store.delete_exchange_rate(date)?))
+}
+
+/// Performance of the portfolio, of each account and of each holding.
+#[command(async)]
+pub fn overview(
+    portfolio: State<'_, Portfolio>,
+    period: PeriodChoice,
+    currency: &str,
+) -> Result<Overview> {
+    let currency = parse_currency(currency)?;
+    let today = (portfolio.today)();
+    portfolio.with(|store| overview_of(store, &period, currency, today))
 }
 
 fn has_amounts(store: &Store, asset: &Asset) -> Result<bool> {

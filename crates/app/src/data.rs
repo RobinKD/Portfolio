@@ -1,12 +1,14 @@
 //! Entities as they cross the boundary to the interface: identifiers, dates and decimals are text,
 //! so that JavaScript never rounds an amount.
 
+use std::num::NonZeroU32;
+
 use jiff::civil::Date;
 use portfolio_core::{
     Error,
     domain::{
-        Account, AccountId, Amount, Asset, AssetId, AssetKind, Currency, Name, Quantity,
-        Transaction, TransactionId, TransactionKind,
+        Account, AccountId, Amount, Asset, AssetId, AssetKind, Currency, ExchangeRate, Name,
+        PricePoint, Quantity, Rate, Split, Transaction, TransactionId, TransactionKind,
     },
 };
 use rust_decimal::Decimal;
@@ -128,6 +130,97 @@ impl TryFrom<TransactionData> for Transaction {
             unit_price: number(&data.unit_price, "unit_price", Amount::new)?,
             fee: number(&data.fee, "fee", Amount::new)?,
             note: filled(data.note),
+        })
+    }
+}
+
+/// A split: `denominator` units become `numerator` units.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct SplitData {
+    asset: String,
+    date: String,
+    numerator: String,
+    denominator: String,
+}
+
+impl From<Split> for SplitData {
+    fn from(split: Split) -> Self {
+        Self {
+            asset: split.asset.to_string(),
+            date: split.date.to_string(),
+            numerator: split.numerator.to_string(),
+            denominator: split.denominator.to_string(),
+        }
+    }
+}
+
+impl TryFrom<SplitData> for Split {
+    type Error = ApiError;
+
+    fn try_from(data: SplitData) -> Result<Self> {
+        Ok(Self {
+            asset: parse(&data.asset, "asset")?,
+            date: date(&data.date)?,
+            numerator: parse::<NonZeroU32>(&data.numerator, "numerator")?,
+            denominator: parse::<NonZeroU32>(&data.denominator, "denominator")?,
+        })
+    }
+}
+
+/// The price of an asset on a day.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct PriceData {
+    asset: String,
+    date: String,
+    price: String,
+}
+
+impl From<PricePoint> for PriceData {
+    fn from(point: PricePoint) -> Self {
+        Self {
+            asset: point.asset.to_string(),
+            date: point.date.to_string(),
+            price: decimal_text(point.price.get()),
+        }
+    }
+}
+
+impl TryFrom<PriceData> for PricePoint {
+    type Error = ApiError;
+
+    fn try_from(data: PriceData) -> Result<Self> {
+        Ok(Self {
+            asset: parse(&data.asset, "asset")?,
+            date: date(&data.date)?,
+            price: number(&data.price, "price", Amount::new)?,
+        })
+    }
+}
+
+/// The exchange rate of a day.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RateData {
+    date: String,
+    usd_per_eur: String,
+}
+
+impl From<ExchangeRate> for RateData {
+    fn from(rate: ExchangeRate) -> Self {
+        Self {
+            date: rate.date.to_string(),
+            usd_per_eur: decimal_text(rate.usd_per_eur.get()),
+        }
+    }
+}
+
+impl TryFrom<RateData> for ExchangeRate {
+    type Error = ApiError;
+
+    fn try_from(data: RateData) -> Result<Self> {
+        Ok(Self {
+            date: date(&data.date)?,
+            usd_per_eur: number(&data.usd_per_eur, "rate", Rate::new)?,
         })
     }
 }

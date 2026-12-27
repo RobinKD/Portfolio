@@ -1,6 +1,6 @@
 //! The application on Tauri's test runtime, without a window system.
 
-use jiff::Timestamp;
+use jiff::{Timestamp, civil::Date};
 use portfolio_app::{ApiError, Portfolio, with_commands};
 use portfolio_core::Store;
 use serde_json::{Value, json};
@@ -11,6 +11,11 @@ use tauri::{
     webview::InvokeRequest,
 };
 
+/// The day the tests run on.
+fn today() -> Date {
+    Date::constant(2025, 3, 31)
+}
+
 pub struct App {
     window: WebviewWindow<MockRuntime>,
     _app: tauri::App<MockRuntime>,
@@ -18,10 +23,18 @@ pub struct App {
 
 impl App {
     pub fn new(store: Result<Store, ApiError>) -> Self {
+        Self::with(Portfolio::new(store, today))
+    }
+
+    pub fn demo() -> Self {
+        Self::with(Portfolio::demo(today))
+    }
+
+    fn with(portfolio: Portfolio) -> Self {
         let mut context = mock_context(noop_assets());
         context.package_info_mut().name = "Test build".to_owned();
         let app = with_commands(mock_builder())
-            .manage(Portfolio::new(store))
+            .manage(portfolio)
             .build(context)
             .unwrap();
         let window = WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default())
