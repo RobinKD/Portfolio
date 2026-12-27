@@ -212,6 +212,8 @@ export const en = {
       invalid_period: "The period ends before it starts.",
       overflow: "These numbers are too large to calculate with.",
       currency_in_use: "This asset has recorded amounts.",
+      currency_linked:
+        "Unlink this asset from its source first: its prices come in that currency.",
       newer_schema:
         "The data was written by a newer version of the application. Update the application to open it. The file was not changed.",
       corrupt:

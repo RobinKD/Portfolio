@@ -19,6 +19,7 @@ use crate::{
     Error, Result,
     domain::{Account, Asset, ExchangeRate, PricePoint, Split, Transaction},
     file::replace_file,
+    market::{Link, ReportedSplit},
     migration::Migrations,
     record::{Record, copy_rows, parse_stamp},
     store::{MIGRATIONS, Scope, check_holdings},
@@ -35,7 +36,7 @@ pub struct Summary {
     pub accounts: i64,
     pub assets: i64,
     pub transactions: i64,
-    /// When anything was last added, edited or deleted.
+    /// When the user last added, edited or deleted anything. Fetched values don't count.
     pub last_change: Option<Timestamp>,
 }
 
@@ -51,8 +52,10 @@ impl Summary {
                  UNION ALL SELECT updated_at FROM asset
                  UNION ALL SELECT updated_at FROM \"transaction\"
                  UNION ALL SELECT updated_at FROM split
-                 UNION ALL SELECT updated_at FROM price
-                 UNION ALL SELECT updated_at FROM exchange_rate
+                 UNION ALL SELECT updated_at FROM price WHERE fetched = 0
+                 UNION ALL SELECT updated_at FROM exchange_rate WHERE fetched = 0
+                 UNION ALL SELECT updated_at FROM market_link
+                 UNION ALL SELECT updated_at FROM reported_split WHERE ignored = 1
              )",
             [],
             |row| row.get(0),
@@ -213,8 +216,9 @@ fn has_our_tables(db: &Connection) -> Result<bool> {
 pub(crate) fn replace_content(from: &Connection, to: &Connection) -> Result<()> {
     // Rows go after those that refer to them, and come back in the opposite order.
     to.execute_batch(
-        "DELETE FROM exchange_rate; DELETE FROM price; DELETE FROM split;
-         DELETE FROM \"transaction\"; DELETE FROM asset; DELETE FROM account;",
+        "DELETE FROM reported_split; DELETE FROM market_link; DELETE FROM exchange_rate;
+         DELETE FROM price; DELETE FROM split; DELETE FROM \"transaction\"; DELETE FROM asset;
+         DELETE FROM account;",
     )?;
     copy_rows::<Account>(from, to)?;
     copy_rows::<Asset>(from, to)?;
@@ -222,17 +226,21 @@ pub(crate) fn replace_content(from: &Connection, to: &Connection) -> Result<()> 
     copy_rows::<Split>(from, to)?;
     copy_rows::<PricePoint>(from, to)?;
     copy_rows::<ExchangeRate>(from, to)?;
+    copy_rows::<Link>(from, to)?;
+    copy_rows::<ReportedSplit>(from, to)?;
     require_live_references(to)?;
     check_holdings(to, Scope::Portfolio)
 }
 
-/// An account or asset in use can't be deleted, and an asset is deleted with its splits and prices.
+/// An account or asset in use can't be deleted, and an asset is deleted with all that describes it.
 fn require_live_references(db: &Connection) -> Result<()> {
     for (table, column, target) in [
         (Transaction::TABLE, "account_id", Account::TABLE),
         (Transaction::TABLE, "asset_id", Asset::TABLE),
         (Split::TABLE, "asset_id", Asset::TABLE),
         (PricePoint::TABLE, "asset_id", Asset::TABLE),
+        (Link::TABLE, "asset_id", Asset::TABLE),
+        (ReportedSplit::TABLE, "asset_id", Asset::TABLE),
     ] {
         let sql = format!(
             "SELECT EXISTS (SELECT 1 FROM \"{table}\" source JOIN \"{target}\" target

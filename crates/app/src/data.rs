@@ -7,8 +7,8 @@ use jiff::civil::Date;
 use portfolio_core::{
     AutomaticBackup, Error, Summary,
     domain::{
-        Account, Amount, Asset, AssetKind, Currency, ExchangeRate, Name, PricePoint, Quantity,
-        Rate, Split, Transaction, TransactionKind,
+        Account, Amount, Asset, AssetKind, Currency, ExchangeRate, Name, Origin, PricePoint,
+        Quantity, Rate, Split, Transaction, TransactionKind,
     },
 };
 use rust_decimal::Decimal;
@@ -193,6 +193,7 @@ impl TryFrom<PriceData> for PricePoint {
             asset: parse(&data.asset, "asset")?,
             date: date(&data.date)?,
             price: number(&data.price, "price", Amount::new)?,
+            origin: Origin::Manual,
         })
     }
 }
@@ -221,6 +222,7 @@ impl TryFrom<RateData> for ExchangeRate {
         Ok(Self {
             date: date(&data.date)?,
             usd_per_eur: number(&data.usd_per_eur, "rate", Rate::new)?,
+            origin: Origin::Manual,
         })
     }
 }

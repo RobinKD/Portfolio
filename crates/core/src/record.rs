@@ -9,9 +9,10 @@ use rust_decimal::Decimal;
 use crate::{
     Error, Result,
     domain::{
-        Account, Amount, Asset, AssetKind, Currency, ExchangeRate, Name, PricePoint, Quantity,
-        Rate, Split, Transaction, TransactionKind,
+        Account, Amount, Asset, AssetKind, Currency, ExchangeRate, Listing, Name, Origin,
+        PricePoint, Quantity, Rate, Source, Split, Transaction, TransactionKind,
     },
+    market::{Link, ReportedSplit},
 };
 
 /// A type stored as one row of a table.
@@ -52,6 +53,47 @@ fn execute_insert<T: Record>(db: &Connection, record: &T, now: &str, conflict: &
     );
     db.execute(&sql, params_from_iter(stamped_values(record, now)))?;
     Ok(())
+}
+
+/// Inserts or updates fetched values in one go. What the user entered or deleted by hand stays, and
+/// so does the timestamp of a row that already has these values.
+pub(crate) fn upsert_fetched<T: Record>(db: &Connection, records: &[T], now: &str) -> Result<()> {
+    let columns = T::COLUMNS.join(", ");
+    let list = |table: &str| -> String {
+        let columns = T::COLUMNS.iter().map(|column| format!("{table}.{column}"));
+        columns.collect::<Vec<_>>().join(", ")
+    };
+    let table = format!("\"{}\"", T::TABLE);
+    let mut statement = db.prepare(&format!(
+        "INSERT INTO {table} ({columns}, updated_at) VALUES ({}?)
+         ON CONFLICT DO UPDATE SET ({columns}, updated_at, deleted_at)
+             = ({}, excluded.updated_at, NULL)
+         WHERE {table}.fetched = 1
+             AND (({}) IS NOT ({}) OR {table}.deleted_at IS NOT NULL)",
+        "?, ".repeat(T::COLUMNS.len()),
+        list("excluded"),
+        list(&table),
+        list("excluded"),
+    ))?;
+    for record in records {
+        statement.execute(params_from_iter(stamped_values(record, now)))?;
+    }
+    Ok(())
+}
+
+/// Marks a live value as deleted by the user, so that it is not fetched again. The parameters are
+/// those of [`tombstone`].
+pub(crate) fn delete_by_hand<T: Record>(
+    db: &Connection,
+    condition: &str,
+    values: &[&str],
+) -> Result<()> {
+    let sql = format!(
+        "UPDATE \"{}\" SET fetched = 0 WHERE deleted_at IS NULL AND {condition}",
+        T::TABLE
+    );
+    db.execute(&sql, params_from_iter(values))?;
+    require_change::<T>(tombstone::<T>(db, condition, values)?)
 }
 
 /// Copies every row of a table, deleted ones included, with its timestamps. A value the application
@@ -215,11 +257,32 @@ impl Fields<'_> {
         self.get(index, |text| new(Decimal::from_str_exact(text).ok()?).ok())
     }
 
+    fn flag(&self, index: usize) -> Result<bool> {
+        match self.row.get(index)? {
+            0_i64 => Ok(false),
+            1 => Ok(true),
+            _ => Err(self.corrupt(index)),
+        }
+    }
+
+    fn origin(&self, index: usize) -> Result<Origin> {
+        let fetched = self.flag(index)?;
+        Ok(if fetched {
+            Origin::Fetched
+        } else {
+            Origin::Manual
+        })
+    }
+
     fn split_part(&self, index: usize) -> Result<NonZeroU32> {
         let value: i64 = self.row.get(index)?;
         let part = u32::try_from(value).ok().and_then(NonZeroU32::new);
         part.ok_or_else(|| self.corrupt(index))
     }
+}
+
+fn origin(origin: Origin) -> Value {
+    Value::from(origin == Origin::Fetched)
 }
 
 fn text(value: impl ToString) -> Value {
@@ -347,10 +410,15 @@ impl Record for Split {
 
 impl Record for PricePoint {
     const TABLE: &'static str = "price";
-    const COLUMNS: &'static [&'static str] = &["asset_id", "date", "price"];
+    const COLUMNS: &'static [&'static str] = &["asset_id", "date", "price", "fetched"];
 
     fn values(&self) -> Vec<Value> {
-        vec![text(self.asset), text(self.date), text(self.price.get())]
+        vec![
+            text(self.asset),
+            text(self.date),
+            text(self.price.get()),
+            origin(self.origin),
+        ]
     }
 
     fn read(fields: &Fields<'_>) -> Result<Self> {
@@ -358,22 +426,73 @@ impl Record for PricePoint {
             asset: fields.id(0)?,
             date: fields.date(1)?,
             price: fields.decimal(2, Amount::new)?,
+            origin: fields.origin(3)?,
         })
     }
 }
 
 impl Record for ExchangeRate {
     const TABLE: &'static str = "exchange_rate";
-    const COLUMNS: &'static [&'static str] = &["date", "usd_per_eur"];
+    const COLUMNS: &'static [&'static str] = &["date", "usd_per_eur", "fetched"];
 
     fn values(&self) -> Vec<Value> {
-        vec![text(self.date), text(self.usd_per_eur.get())]
+        vec![
+            text(self.date),
+            text(self.usd_per_eur.get()),
+            origin(self.origin),
+        ]
     }
 
     fn read(fields: &Fields<'_>) -> Result<Self> {
         Ok(Self {
             date: fields.date(0)?,
             usd_per_eur: fields.decimal(1, Rate::new)?,
+            origin: fields.origin(2)?,
+        })
+    }
+}
+
+impl Record for Link {
+    const TABLE: &'static str = "market_link";
+    const COLUMNS: &'static [&'static str] = &["asset_id", "source", "symbol", "fetched_since"];
+
+    fn values(&self) -> Vec<Value> {
+        vec![
+            text(self.asset),
+            text(self.listing.source.code()),
+            text(self.listing.symbol.as_str()),
+            self.since.map(|date| date.to_string()).into(),
+        ]
+    }
+
+    fn read(fields: &Fields<'_>) -> Result<Self> {
+        let since: Option<String> = fields.row.get(3)?;
+        Ok(Self {
+            asset: fields.id(0)?,
+            listing: Listing {
+                source: fields.get(1, Source::from_code)?,
+                symbol: fields.get(2, |text| Name::new(text).ok())?,
+            },
+            since: since.map(|_| fields.date(3)).transpose()?,
+        })
+    }
+}
+
+impl Record for ReportedSplit {
+    const TABLE: &'static str = "reported_split";
+    const COLUMNS: &'static [&'static str] =
+        &["asset_id", "date", "numerator", "denominator", "ignored"];
+
+    fn values(&self) -> Vec<Value> {
+        let mut values = self.split.values();
+        values.push(self.ignored.into());
+        values
+    }
+
+    fn read(fields: &Fields<'_>) -> Result<Self> {
+        Ok(Self {
+            split: Split::read(fields)?,
+            ignored: fields.flag(4)?,
         })
     }
 }

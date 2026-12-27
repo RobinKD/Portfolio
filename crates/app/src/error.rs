@@ -43,6 +43,8 @@ pub enum ApiError {
     },
     /// The new currency would change the meaning of recorded amounts: ask, then save as confirmed.
     CurrencyInUse,
+    /// The prices of a linked asset come in the currency of its listing: unlink it first.
+    CurrencyLinked,
     NewerSchema,
     Corrupt,
     StoreUnavailable,
@@ -148,6 +150,7 @@ impl From<Error> for ApiError {
             Error::DateTaken(date) => Self::DateTaken {
                 date: date.to_string(),
             },
+            Error::CurrencyLinked => Self::CurrencyLinked,
             Error::NewerSchema { .. } => Self::NewerSchema,
             Error::Corrupt { .. } => Self::Corrupt,
             Error::Io(_) => Self::StoreUnavailable,

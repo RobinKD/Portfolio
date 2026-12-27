@@ -218,6 +218,8 @@ export const fr: Messages = {
       invalid_period: "La période se termine avant de commencer.",
       overflow: "Ces nombres sont trop grands pour le calcul.",
       currency_in_use: "Cet actif a des montants enregistrés.",
+      currency_linked:
+        "Dissociez d’abord cet actif de sa source : ses cours arrivent dans cette devise.",
       newer_schema:
         "Les données ont été écrites par une version plus récente de l’application. Mettez l’application à jour pour les ouvrir. Le fichier n’a pas été modifié.",
       corrupt:

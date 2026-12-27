@@ -7,7 +7,7 @@ use portfolio_core::{
     Clock, Store,
     domain::{
         Account, AccountId, Amount, Asset, AssetId, AssetKind, Currency, ExchangeRate, Name,
-        PricePoint, Quantity, Rate, Split, Transaction, TransactionId, TransactionKind,
+        Origin, PricePoint, Quantity, Rate, Split, Transaction, TransactionId, TransactionKind,
     },
 };
 use rust_decimal::Decimal;
@@ -94,6 +94,7 @@ pub fn price(asset: &Asset, day: &str, price: &str) -> PricePoint {
         asset: asset.id,
         date: date(day),
         price: Amount::new(dec(price)).unwrap(),
+        origin: Origin::Manual,
     }
 }
 
@@ -101,6 +102,7 @@ pub fn rate(day: &str, usd_per_eur: &str) -> ExchangeRate {
     ExchangeRate {
         date: date(day),
         usd_per_eur: Rate::new(dec(usd_per_eur)).unwrap(),
+        origin: Origin::Manual,
     }
 }
 

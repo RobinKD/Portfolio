@@ -37,6 +37,9 @@ pub enum Error {
     NotFound(&'static str),
     #[error("the {0} still has transactions")]
     InUse(&'static str),
+    /// Its prices come in the currency of its listing: unlink it first.
+    #[error("the currency of an asset linked to a source cannot change")]
+    CurrencyLinked,
     #[error("the asset already has another split on {0}")]
     DateTaken(Date),
     #[error(

@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use jiff::{ToSpan, civil::Date};
-use portfolio_core::{Performance, Period, Scope, Store, domain::Currency};
+use portfolio_core::{Performance, Period, Report, Scope, Store, domain::Currency};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -99,7 +99,8 @@ pub fn overview_of(
 ) -> Result<Overview> {
     let transactions = store.transactions(Scope::Portfolio)?;
     let period = period(choice, today, transactions.first().map(|t| t.date))?;
-    let outcome = |scope| outcome(store, scope, period, currency);
+    let report = store.report(period, currency)?;
+    let outcome = |scope| outcome(&report, scope);
 
     let mut traded = BTreeSet::new();
     let mut traded_in_period = BTreeSet::new();
@@ -145,11 +146,8 @@ pub fn overview_of(
     })
 }
 
-fn outcome(store: &Store, scope: Scope, period: Period, currency: Currency) -> Result<Outcome> {
-    match store
-        .performance(scope, period, currency)
-        .map_err(ApiError::from)
-    {
+fn outcome(report: &Report, scope: Scope) -> Result<Outcome> {
+    match report.performance(scope).map_err(ApiError::from) {
         Ok(performance) => Ok(Outcome::Performance(performance.into())),
         // These concern only this scope; anything else fails the whole overview.
         Err(error @ (ApiError::MissingData { .. } | ApiError::Overflow)) => {
