@@ -37,7 +37,15 @@ Le projet est en développement. **Il n'y a pas encore d'application à installe
 - Fractionnements d'actions (splits)
 - Performance par position, actif, compte ou portefeuille, sur la période choisie
 
-Le rendement est le gain net divisé par le capital investi en moyenne pendant les jours où une position était ouverte. Le prix de revient est le coût moyen pondéré.
+### Comment lire les résultats
+
+- **Capital investi** : coût d'achat des unités encore détenues, au coût moyen pondéré et sans les frais, quelle que soit la période choisie.
+- **Gain latent** : valeur de marché moins capital investi, donc le gain depuis l'achat.
+- **Gain réalisé** : ventes de la période moins le coût d'achat des unités vendues.
+- **Gain net** : gain de la période seulement, frais déduits. Les unités déjà détenues comptent à partir de leur valeur au début de la période.
+- **Rendement** : gain net divisé par le capital moyen des jours où une position était ouverte. Ce capital part lui aussi de la valeur au début de la période.
+
+Les gains réalisé et latent, moins les frais, ne donnent donc le gain net que si la période commence avant le premier achat. Convertir un ancien achat demande le taux de change de sa date : s'il manque, l'application propose de le saisir.
 
 ## Données et vie privée
 

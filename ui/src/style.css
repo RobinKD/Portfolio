@@ -193,6 +193,8 @@ section > header {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
   gap: 1rem;
+  /* Amounts stay on one line even if some labels take two. */
+  align-items: end;
   margin: 0;
 }
 
@@ -392,7 +394,10 @@ dialog::backdrop {
 
   tbody td::before {
     content: attr(data-label);
+    /* A long label wraps before its amount does. */
+    flex: 1 1 0;
     color: var(--muted);
+    text-align: left;
   }
 
   tbody td.row-actions {

@@ -34,7 +34,7 @@
     return api.overview({ kind, start, end }, settings.currency);
   }
 
-  /** Data to enter. A holding can need more than the portfolio, for its average cost. */
+  /** Data to enter. If the portfolio fails for another reason, a holding still names its own. */
   function missingIn({ portfolio, accounts, holdings }: Overview) {
     const results = [{ outcome: portfolio }, ...accounts, ...holdings];
     const missing: Record<string, MissingData> = {};
