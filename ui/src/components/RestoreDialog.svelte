@@ -27,7 +27,7 @@
   ];
 
   async function submit() {
-    await api.restoreBackup();
+    await api.restoreBackup(comparison.id);
     onrestored();
   }
 </script>

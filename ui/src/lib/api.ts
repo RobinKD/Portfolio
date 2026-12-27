@@ -123,6 +123,8 @@ export interface Summary {
 
 /** What a restore would replace, by what. */
 export interface Comparison {
+  /** Number of the backup, to restore this one and no other. */
+  id: number;
   backup: Summary;
   /** `null` if the current portfolio cannot be read. */
   current: Summary | null;
@@ -185,8 +187,8 @@ export const api = {
   automaticBackups: () => invoke<AutomaticBackup[]>("automatic_backups"),
   openAutomaticBackup: (name: string) =>
     invoke<Comparison>("open_automatic_backup", { name }),
-  /** Replaces the portfolio by the backup read last. */
-  restoreBackup: () => invoke<null>("restore_backup"),
+  /** Replaces the portfolio by the backup of the comparison with this number. */
+  restoreBackup: (id: number) => invoke<null>("restore_backup", { id }),
   /** Gives up the backup read last. */
   forgetBackup: () => invoke<null>("forget_backup"),
 };

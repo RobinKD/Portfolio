@@ -5,7 +5,10 @@ use std::{
     fs::File,
     io::{self, Read},
     path::{Path, PathBuf},
-    sync::{Mutex, MutexGuard, PoisonError},
+    sync::{
+        Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicU32, Ordering},
+    },
 };
 
 use age::secrecy::SecretString;
@@ -27,8 +30,8 @@ enum Pending {
     Nothing,
     /// A private copy of an encrypted file, to try several passwords.
     Locked(NamedTempFile),
-    /// Read and shown, it waits for the confirmation.
-    Ready(Backup),
+    /// Read and shown, it waits for the confirmation, which names its number.
+    Ready(u32, Backup),
 }
 
 /// Another installation on this computer whose data can be copied.
@@ -46,6 +49,8 @@ pub struct Portfolio {
     folder: Option<PathBuf>,
     other: Option<OtherInstallation>,
     pending: Mutex<Pending>,
+    /// Number of the last backup read.
+    last_read: AtomicU32,
     today: fn() -> Date,
     demo: bool,
 }
@@ -65,6 +70,7 @@ impl Portfolio {
             folder: None,
             other: None,
             pending: Mutex::new(Pending::Nothing),
+            last_read: AtomicU32::new(0),
             today,
             demo: false,
         }
@@ -189,12 +195,14 @@ impl Portfolio {
 
     fn keep(&self, backup: portfolio_core::Result<Backup>) -> Result<Comparison> {
         let backup = backup.map_err(ApiError::from_backup)?;
+        let id = self.last_read.fetch_add(1, Ordering::Relaxed) + 1;
         let comparison = Comparison {
+            id,
             backup: backup.summary().into(),
             // A portfolio that cannot be read can still be replaced.
             current: self.with(|store| Ok(store.summary()?)).ok().map(Into::into),
         };
-        *lock(&self.pending) = Pending::Ready(backup);
+        *lock(&self.pending) = Pending::Ready(id, backup);
         Ok(comparison)
     }
 
@@ -202,12 +210,14 @@ impl Portfolio {
         *lock(&self.pending) = Pending::Nothing;
     }
 
-    /// Replaces the portfolio by the prepared backup. After a failure, both are as they were.
-    pub(crate) fn restore(&self) -> Result<()> {
+    /// Replaces the portfolio by the prepared backup with this number, and never by one read since.
+    /// After a failure, both are as they were.
+    pub(crate) fn restore(&self, id: u32) -> Result<()> {
         let folder = self.folder()?;
         let mut pending = lock(&self.pending);
-        let Pending::Ready(backup) = &*pending else {
-            return Err(ApiError::NotFound { entity: "backup" });
+        let backup = match &*pending {
+            Pending::Ready(ready, backup) if *ready == id => backup,
+            _ => return Err(ApiError::NotFound { entity: "backup" }),
         };
         // Held to the end, so that no other command writes to a portfolio about to be replaced.
         let mut store = lock(&self.store);

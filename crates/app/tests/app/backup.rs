@@ -77,7 +77,7 @@ fn moves_a_portfolio_to_another_installation() {
     // Nothing happens before the confirmation, and the file is no longer needed.
     assert_eq!(names(&to.app).len(), 2);
     fs::remove_file(to.file()).unwrap();
-    to.app.ok("restore_backup", json!({}));
+    to.app.ok("restore_backup", json!({ "id": 1 }));
     assert_eq!(names(&to.app), ["Broker"]);
     // The open portfolio is the one in the file.
     add_account(&to.app, "Later");
@@ -93,7 +93,7 @@ fn undoes_a_restore_with_the_automatic_backup() {
     export(&app);
     add_account(&app, "Later");
     import(&app);
-    app.ok("restore_backup", json!({}));
+    app.ok("restore_backup", json!({ "id": 1 }));
     assert_eq!(names(&app), ["Broker"]);
 
     let list = app.ok("automatic_backups", json!({}));
@@ -101,7 +101,7 @@ fn undoes_a_restore_with_the_automatic_backup() {
     assert_eq!(list[0]["reason"], "before-restore");
     let comparison = app.ok("open_automatic_backup", json!({ "name": list[0]["name"] }));
     assert_eq!(comparison["backup"]["accounts"], 2);
-    app.ok("restore_backup", json!({}));
+    app.ok("restore_backup", json!({ "id": 2 }));
     assert_eq!(names(&app), ["Broker", "Later"]);
 
     let error = json!({ "code": "not_found", "entity": "backup" });
@@ -112,7 +112,22 @@ fn undoes_a_restore_with_the_automatic_backup() {
         );
     }
     // Each restore needs a new confirmation.
-    assert_eq!(app.err("restore_backup", json!({})), error);
+    assert_eq!(app.err("restore_backup", json!({ "id": 2 })), error);
+    drop(folder);
+}
+
+#[test]
+fn restores_only_the_backup_that_was_shown() {
+    let Fixture { folder, app } = Fixture::new("Broker");
+    export(&app);
+    let shown = import(&app);
+    add_account(&app, "Later");
+    export(&app);
+    // For example, a slow import whose dialog was closed.
+    let latest = import(&app);
+    app.err("restore_backup", json!({ "id": shown["id"] }));
+    assert_eq!(names(&app), ["Broker", "Later"]);
+    app.ok("restore_backup", json!({ "id": latest["id"] }));
     drop(folder);
 }
 
@@ -122,13 +137,13 @@ fn cancelling_changes_nothing() {
     let app = App::in_folder(folder.path(), None);
     assert_eq!(export(&app), json!(false));
     assert_eq!(import(&app), json!(null));
-    app.err("restore_backup", json!({}));
+    app.err("restore_backup", json!({ "id": 1 }));
 
     let fixture = Fixture::new("Broker");
     export(&fixture.app);
     import(&fixture.app);
     fixture.app.ok("forget_backup", json!({}));
-    fixture.app.err("restore_backup", json!({}));
+    fixture.app.err("restore_backup", json!({ "id": 1 }));
     let temporary = fixture.folder.path().join("data/temporary");
     assert_eq!(fs::read_dir(temporary).unwrap().count(), 0);
 }
@@ -160,7 +175,7 @@ fn explains_why_a_file_is_refused() {
     assert_eq!(refused(), json!({ "code": "backup_damaged" }));
 
     // None of these can be restored by mistake.
-    app.err("restore_backup", json!({}));
+    app.err("restore_backup", json!({ "id": 1 }));
     assert_eq!(names(&app), ["Broker"]);
 }
 
@@ -213,7 +228,7 @@ fn restores_a_portfolio_that_cannot_be_opened() {
     assert_eq!(error, json!({ "code": "corrupt" }));
     assert_eq!(app.ok("automatic_backups", json!({})), json!([]));
     assert_eq!(import(&app)["current"], json!(null));
-    app.ok("restore_backup", json!({}));
+    app.ok("restore_backup", json!({ "id": 1 }));
     assert_eq!(names(&app), ["Broker"]);
 }
 
@@ -227,7 +242,7 @@ fn the_demo_neither_exports_nor_imports() {
         "restore_backup",
         "other_installation",
     ] {
-        let error = app.err(command, json!({ "title": TITLE }));
+        let error = app.err(command, json!({ "title": TITLE, "id": 1 }));
         assert_eq!(error, json!({ "code": "demo" }), "{command}");
     }
 }
@@ -251,11 +266,11 @@ fn a_password_protects_a_backup() {
     unlock("correct horse").unwrap_err();
     let import = || app.err("import_backup", json!({ "title": TITLE }));
     assert_eq!(import(), code("password_needed"));
-    app.err("restore_backup", json!({}));
+    app.err("restore_backup", json!({ "id": 1 }));
     assert_eq!(unlock("wrong"), Err(code("wrong_password")));
     assert_eq!(unlock(""), Err(code("wrong_password")));
     assert_eq!(unlock("correct horse").unwrap()["backup"]["accounts"], 1);
-    app.ok("restore_backup", json!({}));
+    app.ok("restore_backup", json!({ "id": 1 }));
     assert_eq!(names(&app), ["Broker"]);
 
     // Cut short or changed, at the end, in the content and in the header.
@@ -337,7 +352,7 @@ fn copies_the_release_without_touching_it() {
     assert_eq!(app.ok("other_installation", json!({})), "Release");
     let comparison = app.ok("open_other_installation", json!({}));
     assert_eq!(comparison["backup"]["accounts"], 1);
-    app.ok("restore_backup", json!({}));
+    app.ok("restore_backup", json!({ "id": 1 }));
     assert_eq!(names(&app), ["Broker"]);
     assert_eq!(state(&release_folder), before);
     drop(change);

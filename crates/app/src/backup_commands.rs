@@ -101,10 +101,10 @@ pub fn open_automatic_backup(portfolio: State<'_, Portfolio>, name: &str) -> Res
     portfolio.prepare(file.map_err(ApiError::from_backup)?)
 }
 
-/// Replaces the portfolio by the backup read last.
+/// Replaces the portfolio by the backup of this [`Comparison`], if no other was read since.
 #[command(async)]
-pub fn restore_backup(portfolio: State<'_, Portfolio>) -> Result<()> {
-    portfolio.restore()
+pub fn restore_backup(portfolio: State<'_, Portfolio>, id: u32) -> Result<()> {
+    portfolio.restore(id)
 }
 
 /// Deletes the private copy of the backup read last.

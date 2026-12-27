@@ -250,6 +250,8 @@ impl From<Summary> for SummaryData {
 /// What a restore would replace, by what.
 #[derive(Debug, Serialize)]
 pub struct Comparison {
+    /// Number of the backup, which the confirmation gives back.
+    pub id: u32,
     pub backup: SummaryData,
     /// `None` if the current portfolio cannot be read.
     pub current: Option<SummaryData>,

@@ -56,7 +56,11 @@ const SUMMARY = {
   transactions: 31,
   lastChange: "2024-06-30T12:00:00Z",
 };
-const COMPARISON = { backup: SUMMARY, current: { ...SUMMARY, assets: 8 } };
+const COMPARISON = {
+  id: 3,
+  backup: SUMMARY,
+  current: { ...SUMMARY, assets: 8 },
+};
 
 /** Identifier the interface chose for a new entry. */
 const ID: unknown = expect.stringMatching(/^[0-9a-f-]{36}$/);
@@ -508,7 +512,7 @@ describe("backups", () => {
 
     await click("Import a backup");
     await click("Replace");
-    expect(calls.slice(1)).toEqual([["restore_backup", {}]]);
+    expect(calls.slice(1)).toEqual([["restore_backup", { id: 3 }]]);
     await screen.findByRole("heading", { name: "Overview" });
     await click("Accounts");
     expect(screen.getByRole("rowheader", { name: "Restored" })).toBeTruthy();
@@ -568,7 +572,7 @@ describe("application", () => {
         if (unreadable) fail({ code: "newer_schema" })();
         return [ACCOUNT];
       },
-      import_backup: () => ({ backup: SUMMARY, current: null }),
+      import_backup: () => ({ id: 3, backup: SUMMARY, current: null }),
       restore_backup: () => ((unreadable = false), null),
     });
     expect(screen.getByRole("alert").textContent).toContain("newer version");
