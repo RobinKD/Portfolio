@@ -1,6 +1,7 @@
 <script lang="ts">
   import { MediaQuery } from "svelte/reactivity";
 
+  import Backups from "./components/Backups.svelte";
   import { api } from "./lib/api";
   import { onBack } from "./lib/back";
   import { isUnopened } from "./lib/errors";
@@ -19,16 +20,16 @@
     assets: Assets,
     accounts: Accounts,
     rates: Rates,
-    settings: Settings,
   };
-  const SECTIONS = Object.keys(VIEWS) as (keyof typeof VIEWS)[];
+  type Section = keyof typeof VIEWS | "settings";
+  const SECTIONS = [...Object.keys(VIEWS), "settings"] as Section[];
 
-  let section = $state<keyof typeof VIEWS>("overview");
+  let section = $state<Section>("overview");
   let name = $state("");
   let demo = $state(false);
   let loading = $state(load());
 
-  const View = $derived(VIEWS[section]);
+  const View = $derived(section === "settings" ? null : VIEWS[section]);
   const home = $derived(section === "overview");
   const systemDark = new MediaQuery("prefers-color-scheme: dark");
   const theme = $derived(
@@ -54,6 +55,12 @@
     ({ name, demo } = await api.appInfo());
     await reload();
   }
+
+  /** Shows the portfolio that replaced the current one. */
+  function restart() {
+    section = "overview";
+    loading = load();
+  }
 </script>
 
 {#await loading}
@@ -75,12 +82,22 @@
       {/each}
     </nav>
   </div>
-  <main><View /></main>
+  <main>
+    {#if View}
+      <View />
+    {:else}
+      <Settings {demo} onrestored={restart} />
+    {/if}
+  </main>
 {:catch error}
-  <main class="failure" role="alert">
-    <h1>{t().errors.title}</h1>
-    <p>{errorText(error)}</p>
-    {#if !isUnopened(error)}
+  <main class="failure">
+    <div role="alert">
+      <h1>{t().errors.title}</h1>
+      <p>{errorText(error)}</p>
+    </div>
+    {#if isUnopened(error)}
+      <Backups canExport={false} onrestored={restart} />
+    {:else}
       <button class="primary" onclick={() => (loading = load())}>
         {t().actions.retry}
       </button>

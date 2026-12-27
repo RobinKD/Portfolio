@@ -13,7 +13,10 @@ export type AppError =
   | { code: "not_positive" | "negative"; field: Field }
   | { code: "oversell"; account: string; asset: string; date: string }
   | { code: "missing_data"; missing: MissingData[] }
-  | { code: "not_found" | "in_use"; entity: "account" | "asset" | "other" }
+  | {
+      code: "not_found" | "in_use";
+      entity: "account" | "asset" | "backup" | "other";
+    }
   | { code: "date_taken"; date: string }
   | { code: SimpleCode };
 

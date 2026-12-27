@@ -152,6 +152,36 @@ export const fr: Messages = {
     light: "Clair",
     dark: "Sombre",
   },
+  backup: {
+    title: "Sauvegarde",
+    export: "Exporter une sauvegarde",
+    import: "Importer une sauvegarde",
+    exportHint:
+      "Un fichier de sauvegarde contient tout votre portefeuille, y compris les éléments supprimés. Il n’est pas chiffré : toute personne qui a le fichier peut le lire.",
+    importHint:
+      "Importer une sauvegarde remplace tout le portefeuille. Vous voyez d’abord ce qu’elle contient.",
+    exported: "La sauvegarde est enregistrée.",
+    automatic: "Sauvegardes automatiques",
+    automaticHint:
+      "Créées sur cet appareil avant chaque import, et avant qu’une mise à jour change le format des données. Les 10 dernières sont gardées. Elles disparaissent avec les données de l’application : exportez aussi une sauvegarde et gardez-la ailleurs.",
+    reason: "Raison",
+    restore: "Restaurer",
+    confirm: "Remplacer le portefeuille ?",
+    current: "Portefeuille actuel",
+    replacement: "Sauvegarde",
+    lastChange: "Dernière modification",
+    unreadable: "Il ne peut pas être lu.",
+    confirmText:
+      "La sauvegarde remplace tout. Le portefeuille actuel est d’abord ajouté aux sauvegardes automatiques.",
+    confirmUnreadable:
+      "La sauvegarde remplace tout. Le fichier illisible est d’abord copié dans le dossier des sauvegardes de l’application.",
+    replace: "Remplacer",
+    demo: "Les sauvegardes ne sont pas disponibles dans la démo : ses données sont fictives et ne sont pas enregistrées.",
+    reasons: {
+      "before-restore": "Avant un import",
+      "before-update": "Avant une mise à jour",
+    },
+  },
   errors: {
     title: "Impossible d’ouvrir le portefeuille",
     unexpected: "Une erreur inattendue s’est produite. Rien n’a été modifié.",
@@ -183,6 +213,18 @@ export const fr: Messages = {
         "Le fichier de données ne peut pas être lu ou créé. Vérifiez l’espace disque et les droits d’accès au dossier de données de l’application.",
       database:
         "Les données n’ont pas pu être lues ou enregistrées. Rien n’a été modifié.",
+      demo: "Ce n’est pas disponible dans la démo.",
+      not_a_backup: "Ce fichier n’est pas une sauvegarde de portefeuille.",
+      backup_newer:
+        "Cette sauvegarde vient d’une version plus récente de l’application. Mettez l’application à jour pour l’importer.",
+      backup_damaged:
+        "Cette sauvegarde est endommagée ou contient des données incohérentes. Elle ne peut pas être importée.",
+      backup_too_large:
+        "Ce fichier est trop grand pour être une sauvegarde de portefeuille.",
+      file_unreadable:
+        "Le fichier ne peut pas être lu. Vérifiez qu’il existe encore et qu’il reste de la place sur l’appareil.",
+      file_not_written:
+        "La sauvegarde n’a pas pu être enregistrée. Choisissez un autre dossier, ou vérifiez l’espace libre.",
     },
   },
 };

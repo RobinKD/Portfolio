@@ -218,6 +218,20 @@ fn an_upgrade_does_not_happen_without_its_backup() {
 }
 
 #[test]
+fn a_failed_upgrade_changes_nothing() {
+    const BROKEN: Migrations = Migrations::new(&[
+        include_str!("../schema.sql"),
+        "DELETE FROM account; CREATE TABLE account (id TEXT);",
+    ]);
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("live.db");
+    create(&path, "Old", 1);
+    open_upgraded(&path, || NOW, BROKEN).unwrap_err();
+    assert_eq!(names_in(&path), ["Old"]);
+    assert_eq!(automatic(&path), []);
+}
+
+#[test]
 fn an_older_backup_is_upgraded_on_a_copy() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("old.db");

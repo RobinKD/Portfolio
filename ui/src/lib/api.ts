@@ -114,6 +114,30 @@ export interface AppInfo {
   demo: boolean;
 }
 
+/** What a portfolio contains, to recognise it. */
+export interface Summary {
+  accounts: number;
+  assets: number;
+  transactions: number;
+  /** UTC time. */
+  lastChange: string | null;
+}
+
+/** What a restore would replace, by what. */
+export interface Comparison {
+  backup: Summary;
+  /** `null` if the current portfolio cannot be read. */
+  current: Summary | null;
+}
+
+export interface AutomaticBackup {
+  /** File name, unique. */
+  name: string;
+  /** UTC time. */
+  time: string;
+  reason: "before-restore" | "before-update";
+}
+
 export const api = {
   appInfo: () => invoke<AppInfo>("app_info"),
   accounts: () => invoke<Account[]>("accounts"),
@@ -146,4 +170,16 @@ export const api = {
     invoke<null>("delete_exchange_rate", { date }),
   overview: (period: PeriodChoice, currency: Currency) =>
     invoke<Overview>("overview", { period, currency }),
+  /** Asks where to write the file. `false` if the user cancelled. */
+  exportBackup: (title: string) => invoke<boolean>("export_backup", { title }),
+  /** Asks for a file and reads it. `null` if the user cancelled. */
+  importBackup: (title: string) =>
+    invoke<Comparison | null>("import_backup", { title }),
+  automaticBackups: () => invoke<AutomaticBackup[]>("automatic_backups"),
+  openAutomaticBackup: (name: string) =>
+    invoke<Comparison>("open_automatic_backup", { name }),
+  /** Replaces the portfolio by the backup read last. */
+  restoreBackup: () => invoke<null>("restore_backup"),
+  /** Gives up the backup read last. */
+  forgetBackup: () => invoke<null>("forget_backup"),
 };

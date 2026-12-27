@@ -3,20 +3,25 @@
 //! The name and the data folder come from the Tauri configuration, because a build can override
 //! them.
 
+mod backup_commands;
 mod commands;
 mod data;
 mod demo;
 mod error;
+mod files;
 mod overview;
+mod portfolio;
 mod store_file;
 
 use std::path::Path;
 
+use files::SystemChooser;
 use jiff::{ZonedDateTime, civil::Date};
 use tauri::{App, Builder, Manager, RunEvent, Runtime, WebviewWindowBuilder};
 
-pub use commands::Portfolio;
 pub use error::ApiError;
+pub use files::{FileChooser, Files};
+pub use portfolio::Portfolio;
 pub use store_file::open as open_store;
 
 /// Option to try the application on fictitious data, without touching its data folder.
@@ -39,7 +44,10 @@ pub fn run() -> tauri::Result<()> {
     // The web engine creates cache files even for a private window: they go to a temporary folder.
     let mut demo_folder = demo.then(tempfile::tempdir).transpose()?;
     let demo_path = demo_folder.as_ref().map(|folder| folder.path().to_owned());
-    with_commands(Builder::default())
+    let builder = Builder::default().plugin(tauri_plugin_dialog::init());
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(tauri_plugin_fs::init());
+    with_commands(builder)
         .setup(move |app| Ok(setup(app, demo_path.as_deref())?))
         .build(tauri::generate_context!())?
         .run(move |_, event| {
@@ -51,7 +59,7 @@ pub fn run() -> tauri::Result<()> {
     Ok(())
 }
 
-/// Registers every command the interface can call. They need a managed [`Portfolio`].
+/// Registers every command the interface can call. They need a managed [`Portfolio`] and [`Files`].
 pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
     builder.invoke_handler(tauri::generate_handler![
         commands::app_info,
@@ -75,6 +83,12 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::set_exchange_rate,
         commands::delete_exchange_rate,
         commands::overview,
+        backup_commands::export_backup,
+        backup_commands::import_backup,
+        backup_commands::automatic_backups,
+        backup_commands::open_automatic_backup,
+        backup_commands::restore_backup,
+        backup_commands::forget_backup,
     ])
 }
 
@@ -84,13 +98,12 @@ fn setup(app: &App, demo_folder: Option<&Path>) -> tauri::Result<()> {
     app.manage(if demo_folder.is_some() {
         Portfolio::demo(today)
     } else {
-        let store = app
-            .path()
-            .app_data_dir()
-            .map_err(|_| ApiError::StoreUnavailable)
-            .and_then(|folder| open_store(&folder));
-        Portfolio::new(store, today)
+        match app.path().app_data_dir() {
+            Ok(folder) => Portfolio::in_folder(folder, today),
+            Err(_) => Portfolio::new(Err(ApiError::StoreUnavailable), today),
+        }
     });
+    app.manage(Files(Box::new(SystemChooser(app.handle().clone()))));
 
     for window in &app.config().app.windows {
         let mut window = WebviewWindowBuilder::from_config(app.handle(), window)?

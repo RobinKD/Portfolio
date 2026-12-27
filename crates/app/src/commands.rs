@@ -2,12 +2,6 @@
 //!
 //! They are marked `async` to run outside the main thread, which draws the window.
 
-use std::{
-    fmt,
-    sync::{Mutex, PoisonError},
-};
-
-use jiff::civil::Date;
 use portfolio_core::{
     Scope, Store,
     domain::{Account, Asset, ExchangeRate, PricePoint, Split, Transaction},
@@ -16,7 +10,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Runtime, State, command};
 
 use crate::{
-    ApiError,
+    ApiError, Portfolio,
     data::{
         AccountData, AssetData, PriceData, RateData, SplitData, TransactionData,
         currency as parse_currency, date as parse_date, decimal_text, parse,
@@ -25,49 +19,6 @@ use crate::{
 };
 
 type Result<T> = std::result::Result<T, ApiError>;
-
-/// The open portfolio, or the reason why it could not be opened, which every command then returns.
-pub struct Portfolio {
-    store: Mutex<Result<Store>>,
-    today: fn() -> Date,
-    demo: bool,
-}
-
-impl fmt::Debug for Portfolio {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Portfolio").finish_non_exhaustive()
-    }
-}
-
-impl Portfolio {
-    /// `today` gives the last day of the periods that end now.
-    #[must_use]
-    pub fn new(store: Result<Store>, today: fn() -> Date) -> Self {
-        Self {
-            store: Mutex::new(store),
-            today,
-            demo: false,
-        }
-    }
-
-    /// Fictitious data in memory, shown as such.
-    #[must_use]
-    pub fn demo(today: fn() -> Date) -> Self {
-        Self {
-            demo: true,
-            ..Self::new(crate::demo::store(today()), today)
-        }
-    }
-
-    fn with<T>(&self, action: impl FnOnce(&mut Store) -> Result<T>) -> Result<T> {
-        // A panic cannot leave a half-made change: the database rolls it back.
-        let mut store = self.store.lock().unwrap_or_else(PoisonError::into_inner);
-        match &mut *store {
-            Ok(store) => action(store),
-            Err(error) => Err(error.clone()),
-        }
-    }
-}
 
 #[derive(Debug, Serialize)]
 pub struct AppInfo {
@@ -79,7 +30,7 @@ pub struct AppInfo {
 pub fn app_info<R: Runtime>(app: AppHandle<R>, portfolio: State<'_, Portfolio>) -> AppInfo {
     AppInfo {
         name: app.package_info().name.clone(),
-        demo: portfolio.demo,
+        demo: portfolio.is_demo(),
     }
 }
 
@@ -269,7 +220,7 @@ pub fn overview(
     currency: &str,
 ) -> Result<Overview> {
     let currency = parse_currency(currency)?;
-    let today = (portfolio.today)();
+    let today = portfolio.today();
     portfolio.with(|store| overview_of(store, &period, currency, today))
 }
 

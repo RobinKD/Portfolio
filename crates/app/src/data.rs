@@ -5,7 +5,7 @@ use std::num::NonZeroU32;
 
 use jiff::civil::Date;
 use portfolio_core::{
-    Error,
+    AutomaticBackup, Error, Summary,
     domain::{
         Account, AccountId, Amount, Asset, AssetId, AssetKind, Currency, ExchangeRate, Name,
         PricePoint, Quantity, Rate, Split, Transaction, TransactionId, TransactionKind,
@@ -222,6 +222,55 @@ impl TryFrom<RateData> for ExchangeRate {
             date: date(&data.date)?,
             usd_per_eur: number(&data.usd_per_eur, "rate", Rate::new)?,
         })
+    }
+}
+
+/// What a portfolio contains, to recognise it.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SummaryData {
+    accounts: i64,
+    assets: i64,
+    transactions: i64,
+    /// UTC time, such as `2024-01-31T12:00:00Z`.
+    last_change: Option<String>,
+}
+
+impl From<Summary> for SummaryData {
+    fn from(summary: Summary) -> Self {
+        Self {
+            accounts: summary.accounts,
+            assets: summary.assets,
+            transactions: summary.transactions,
+            last_change: summary.last_change.map(|time| time.to_string()),
+        }
+    }
+}
+
+/// What a restore would replace, by what.
+#[derive(Debug, Serialize)]
+pub struct Comparison {
+    pub backup: SummaryData,
+    /// `None` if the current portfolio cannot be read.
+    pub current: Option<SummaryData>,
+}
+
+/// A backup the application made by itself.
+#[derive(Debug, Serialize)]
+pub struct AutomaticBackupData {
+    name: String,
+    /// UTC time.
+    time: String,
+    reason: &'static str,
+}
+
+impl From<AutomaticBackup> for AutomaticBackupData {
+    fn from(backup: AutomaticBackup) -> Self {
+        Self {
+            name: backup.name(),
+            time: backup.time.to_string(),
+            reason: backup.reason.code(),
+        }
     }
 }
 

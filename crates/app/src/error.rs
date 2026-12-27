@@ -45,6 +45,34 @@ pub enum ApiError {
     Corrupt,
     StoreUnavailable,
     Database,
+    /// Backups are made of the data on this device, which the demo does not touch.
+    Demo,
+    NotABackup,
+    BackupNewer,
+    BackupDamaged,
+    BackupTooLarge,
+    FileUnreadable,
+    FileNotWritten,
+}
+
+impl ApiError {
+    /// Error of reading a backup, which says nothing about the open portfolio.
+    pub(crate) fn from_backup(error: Error) -> Self {
+        match error {
+            Error::NotFound(entity) => Self::NotFound { entity },
+            Error::NotAPortfolio => Self::NotABackup,
+            Error::NewerSchema { .. } => Self::BackupNewer,
+            Error::TooLarge => Self::BackupTooLarge,
+            Error::Io(_) => Self::FileUnreadable,
+            Error::Sqlite(error) => match error.sqlite_error_code() {
+                Some(ErrorCode::DiskFull | ErrorCode::SystemIoFailure | ErrorCode::CannotOpen) => {
+                    Self::FileUnreadable
+                }
+                _ => Self::BackupDamaged,
+            },
+            _ => Self::BackupDamaged,
+        }
+    }
 }
 
 /// Market data to enter before a result can be computed.
@@ -97,6 +125,7 @@ impl From<Error> for ApiError {
             },
             Error::NewerSchema { .. } => Self::NewerSchema,
             Error::Corrupt { .. } => Self::Corrupt,
+            Error::Io(_) => Self::StoreUnavailable,
             Error::Sqlite(error) => from_sqlite(&error),
             _ => Self::Database,
         }

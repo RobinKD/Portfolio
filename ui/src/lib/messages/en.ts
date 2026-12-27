@@ -148,6 +148,36 @@ export const en = {
     light: "Light",
     dark: "Dark",
   },
+  backup: {
+    title: "Backup",
+    export: "Export a backup",
+    import: "Import a backup",
+    exportHint:
+      "A backup file holds your whole portfolio, including deleted entries. It is not encrypted: anyone who has the file can read it.",
+    importHint:
+      "Importing a backup replaces the whole portfolio. You first see what it contains.",
+    exported: "The backup is saved.",
+    automatic: "Automatic backups",
+    automaticHint:
+      "Made on this device before each import, and before an update changes the format of the data. The last 10 are kept. They disappear with the data of the application: also export a backup and keep it elsewhere.",
+    reason: "Reason",
+    restore: "Restore",
+    confirm: "Replace the portfolio?",
+    current: "Current portfolio",
+    replacement: "Backup",
+    lastChange: "Last change",
+    unreadable: "It can’t be read.",
+    confirmText:
+      "The backup replaces everything. The current portfolio is first added to the automatic backups.",
+    confirmUnreadable:
+      "The backup replaces everything. The unreadable file is first copied to the backups folder of the application.",
+    replace: "Replace",
+    demo: "Backups are not available in the demo: its data is fictitious and is not saved.",
+    reasons: {
+      "before-restore": "Before an import",
+      "before-update": "Before an update",
+    },
+  },
   errors: {
     title: "The portfolio cannot be opened",
     unexpected: "Something unexpected went wrong. Nothing was changed.",
@@ -177,6 +207,17 @@ export const en = {
       store_unavailable:
         "The data file cannot be read or created. Check the free disk space and the access rights of the application's data folder.",
       database: "The data could not be read or saved. Nothing was changed.",
+      demo: "This is not available in the demo.",
+      not_a_backup: "This file is not a backup of a portfolio.",
+      backup_newer:
+        "This backup comes from a newer version of the application. Update the application to import it.",
+      backup_damaged:
+        "This backup is damaged or holds inconsistent data. It can’t be imported.",
+      backup_too_large: "This file is too large to be a backup of a portfolio.",
+      file_unreadable:
+        "The file can’t be read. Check that it still exists, and that there is free space on this device.",
+      file_not_written:
+        "The backup could not be saved. Choose another folder, or check the free space.",
     },
   },
 };

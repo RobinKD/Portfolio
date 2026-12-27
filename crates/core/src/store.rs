@@ -19,6 +19,7 @@ use crate::{
         Transaction, TransactionId,
     },
     fault::checkpoint,
+    file::{folder_of, remove_partials},
     migration::Migrations,
     performance::{AssetData, Holding, compute},
     position::{Position, check, timeline},
@@ -430,6 +431,7 @@ fn replace_unreadable(path: &Path, backup: &Backup, now: Timestamp) -> Result<()
         }
     }
     checkpoint("journal removed")?;
+    remove_partials(folder_of(path))?;
     write_copy(backup.connection(), path)?;
     checkpoint("file replaced")
 }

@@ -1,6 +1,9 @@
 //! Files that are either complete or absent.
 
-use std::{fs::File, path::Path};
+use std::{
+    fs::{self, File},
+    path::Path,
+};
 
 use tempfile::NamedTempFile;
 
@@ -27,6 +30,21 @@ pub fn replace_file(
     // The new name survives a power cut once the folder is written too. Not every file system can
     // do this on demand, and the file is complete either way.
     let _ = File::open(folder).and_then(|folder| folder.sync_all());
+    Ok(())
+}
+
+/// Deletes what a killed [`replace_file`] left in the folder.
+pub(crate) fn remove_partials(folder: &Path) -> Result<()> {
+    for entry in fs::read_dir(folder)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let is_partial = name
+            .to_str()
+            .is_some_and(|name| name.starts_with(PARTIAL_PREFIX) && name.ends_with(PARTIAL_SUFFIX));
+        if is_partial && entry.file_type()?.is_file() {
+            fs::remove_file(entry.path())?;
+        }
+    }
     Ok(())
 }
 

@@ -13,7 +13,7 @@ use rusqlite::{Connection, OpenFlags};
 use crate::{
     Error, Result,
     backup::write_copy,
-    file::{folder_of, replace_file},
+    file::{folder_of, remove_partials, replace_file},
 };
 
 const FOLDER: &str = "backups";
@@ -190,10 +190,8 @@ impl AutomaticBackups {
             .recursive(true)
             .mode(PRIVATE)
             .create(&self.folder)?;
-        Ok(fs::set_permissions(
-            &self.folder,
-            Permissions::from_mode(PRIVATE),
-        )?)
+        fs::set_permissions(&self.folder, Permissions::from_mode(PRIVATE))?;
+        remove_partials(&self.folder)
     }
 
     fn path(&self, backup: AutomaticBackup) -> PathBuf {

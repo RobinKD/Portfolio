@@ -13,7 +13,7 @@ use std::{
 use common::{account, add_holding, asset, buy, clock, price, rate, sell, split};
 use jiff::Timestamp;
 use portfolio_core::{
-    AutomaticBackups, Backup, Clock, Error, Reason, Result, Store, Summary, domain::Currency,
+    AutomaticBackups, Backup, Clock, Error, Reason, Result, Scope, Store, Summary, domain::Currency,
 };
 use rusqlite::Connection;
 use tempfile::TempDir;
@@ -212,6 +212,22 @@ fn a_failed_backup_leaves_the_target_as_it_was() {
 }
 
 #[test]
+fn a_restore_replaces_a_portfolio_open_elsewhere() {
+    let fixture = Fixture::new();
+    let backup = fixture
+        .read(File::open(fixture.back_up()).unwrap())
+        .unwrap();
+    let path = fixture.path("portfolio.db");
+    let mut other = Store::open(&path, clock()).unwrap();
+    other.add_account(&account("Added")).unwrap();
+    Store::restore(&path, &backup, clock()).unwrap();
+    // Both use the same file: what the other one records from now on is not lost.
+    assert_eq!(other.accounts().unwrap().len(), 1);
+    other.add_account(&account("Later")).unwrap();
+    assert_eq!(fixture.store.accounts().unwrap().len(), 2);
+}
+
+#[test]
 fn a_schema_that_is_not_ours_is_refused() {
     let fixture = Fixture::new();
     for sql in [
@@ -294,6 +310,25 @@ fn files_that_are_not_backups_are_refused() {
     fixture.assert_no_leftovers();
 }
 
+/// Whatever is changed in a backup, it is refused or gives a portfolio that works.
+#[test]
+fn damaged_backups_never_give_a_broken_portfolio() {
+    let fixture = Fixture::new();
+    let content = fs::read(fixture.back_up()).unwrap();
+    for position in (0..content.len()).step_by(997) {
+        let mut damaged = content.clone();
+        damaged[position] ^= 0x15;
+        if let Ok(backup) = fixture.read(&damaged[..]) {
+            let folder = tempfile::tempdir().unwrap();
+            let path = folder.path().join("portfolio.db");
+            let store = Store::restore(&path, &backup, clock()).unwrap();
+            store.accounts().unwrap();
+            store.assets().unwrap();
+            store.transactions(Scope::Portfolio).unwrap();
+        }
+    }
+}
+
 #[test]
 fn unreadable_files_are_kept_aside() {
     let fixture = Fixture::new();
@@ -365,6 +400,9 @@ fn only_the_last_automatic_backups_are_kept() {
     for name in foreign {
         fs::write(backups.join(name), "mine").unwrap();
     }
+    // Left by a kill.
+    let partial = backups.join(".portfolio-abc123.partial");
+    fs::write(&partial, "SQLite").unwrap();
     let of_a_folder = "automatic-1970-01-01T00-00-00.000000Z-before-restore.portfolio-backup";
     fs::create_dir(backups.join(of_a_folder)).unwrap();
 
@@ -392,6 +430,8 @@ fn only_the_last_automatic_backups_are_kept() {
         automatic.open("../portfolio.db"),
         Err(Error::NotFound(_))
     ));
+
+    assert!(!partial.exists());
 
     let newest = automatic.list().unwrap()[0];
     assert_eq!(newest.reason, Reason::Restore);
