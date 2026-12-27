@@ -88,19 +88,37 @@ impl Fixture {
     }
 }
 
-/// Every row of every table, as SQL text.
+/// Every row of every table, as text.
 fn dump(path: &Path) -> Vec<String> {
+    let columns = VERSION_1.map(|(table, _)| (table, "*"));
+    dump_columns(path, &columns)
+}
+
+/// Columns of version 1 of the schema.
+const VERSION_1: [(&str, &str); 6] = [
+    ("account", "id, name, currency, updated_at, deleted_at"),
+    (
+        "asset",
+        "id, name, symbol, kind, currency, updated_at, deleted_at",
+    ),
+    (
+        "transaction",
+        "id, account_id, asset_id, kind, date, quantity, unit_price, fee, note, updated_at, deleted_at",
+    ),
+    (
+        "split",
+        "asset_id, date, numerator, denominator, updated_at, deleted_at",
+    ),
+    ("price", "asset_id, date, price, updated_at, deleted_at"),
+    ("exchange_rate", "date, usd_per_eur, updated_at, deleted_at"),
+];
+
+fn dump_columns(path: &Path, tables: &[(&str, &str)]) -> Vec<String> {
     let db = Connection::open(path).unwrap();
     let mut rows = Vec::new();
-    for table in [
-        "account",
-        "asset",
-        "transaction",
-        "split",
-        "price",
-        "exchange_rate",
-    ] {
-        let mut statement = db.prepare(&format!("SELECT * FROM \"{table}\"")).unwrap();
+    for (table, columns) in tables {
+        let sql = format!("SELECT {columns} FROM \"{table}\"");
+        let mut statement = db.prepare(&sql).unwrap();
         let columns = statement.column_count();
         let found = statement.query_map([], |row| {
             let values = (0..columns).map(|index| row.get_ref(index).map(|v| format!("{v:?}")));
@@ -134,7 +152,7 @@ fn a_file_of_the_first_pre_release_keeps_its_rows_and_results() {
     }
     drop(written);
     let content = fs::read(&path).unwrap();
-    let rows = dump(&path);
+    let rows = dump_columns(&path, &VERSION_1);
 
     // Market value, net gain and return the pre-release showed.
     let results = |store: &Store| {
@@ -159,6 +177,32 @@ fn a_file_of_the_first_pre_release_keeps_its_rows_and_results() {
             let (value, gain) = (result.market_value.normalize(), result.net_gain.normalize());
             assert_eq!(format!("{value} {gain} {percent}"), expected);
         }
+        let period = Period::new(date("2020-02-29"), date("2026-12-27")).unwrap();
+        let accounts = store.accounts().unwrap();
+        let assets = store.assets().unwrap();
+        let scopes = accounts.iter().map(|account| Scope::Account(account.id));
+        let scopes = scopes.chain(assets.iter().map(|asset| Scope::Asset(asset.id)));
+        let values: Vec<_> = scopes
+            .map(|scope| {
+                let result = store.performance(scope, period, Currency::Eur).unwrap();
+                let (value, gain) = (result.market_value, result.net_gain);
+                format!(
+                    "{} {}",
+                    value.round_dp(9).normalize(),
+                    gain.round_dp(9).normalize()
+                )
+            })
+            .collect();
+        assert_eq!(
+            values,
+            [
+                "3010.950877887 2374.432976347",
+                "3126.005858877 1386.06637063",
+                "4063.499999055 2648.848476825",
+                "2073.456737709 1111.650870151",
+                "0 0"
+            ]
+        );
     };
     let store = Store::open(&path, clock()).unwrap();
     results(&store);
@@ -173,7 +217,7 @@ fn a_file_of_the_first_pre_release_keeps_its_rows_and_results() {
     let backup = Backup::read(File::open(&copy).unwrap(), folder.path()).unwrap();
     let store = Store::restore(&path, &backup, clock()).unwrap();
     results(&store);
-    assert_eq!(dump(&path), rows);
+    assert_eq!(dump_columns(&path, &VERSION_1), rows);
 }
 
 #[test]
