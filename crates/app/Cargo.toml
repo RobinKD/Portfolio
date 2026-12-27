@@ -28,6 +28,7 @@ age.workspace = true
 # The time zone of the system tells which day it is. Android keeps its time zones concatenated.
 jiff = { workspace = true, features = ["tz-system", "tzdb-concatenated", "tzdb-zoneinfo"] }
 portfolio-core.workspace = true
+portfolio-market.workspace = true
 rusqlite.workspace = true
 rust_decimal.workspace = true
 serde.workspace = true

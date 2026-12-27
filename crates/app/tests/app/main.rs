@@ -5,5 +5,8 @@ mod android;
 mod backup;
 mod commands;
 mod common;
+#[path = "../../../market/tests/market/fake.rs"]
+mod fake;
 mod overview;
 mod store_file;
+mod update;

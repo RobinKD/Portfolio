@@ -1,0 +1,113 @@
+//! Client of the services that prices and exchange rates come from: Yahoo Finance and CoinGecko.
+//!
+//! Only symbols and dates leave the device. What comes back is not trusted:
+//! an answer that does not look exactly as expected is refused as a whole, never guessed.
+
+mod coingecko;
+mod http;
+mod number;
+mod yahoo;
+
+use std::{collections::BTreeMap, time::Duration};
+
+use jiff::civil::Date;
+use portfolio_core::{
+    PriceHistory, PriceRequest,
+    domain::{Amount, AssetId, Currency, Rate, Source},
+};
+
+use http::Server;
+
+const YAHOO: &str = "https://query1.finance.yahoo.com";
+const COINGECKO: &str = "https://api.coingecko.com";
+/// For a whole answer, however slowly it comes.
+const TIMEOUT: Duration = Duration::from_secs(20);
+
+pub type Result<T> = std::result::Result<T, Error>;
+
+/// Why a source gave nothing usable. The texts name neither the request nor the answer.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum Error {
+    #[error("the source cannot be reached securely")]
+    Offline,
+    #[error("the source asks to wait")]
+    Throttled,
+    #[error("the source has a problem")]
+    Unavailable,
+    #[error("the source does not know this listing")]
+    NotFound,
+    #[error("the source has no price for these days")]
+    NoPrices,
+    /// Neither the currency asked for nor one that could be converted.
+    #[error("the prices are in {0}")]
+    Currency(String),
+    #[error("the source answered in an unexpected way")]
+    Unexpected,
+}
+
+/// Both sources. Requests block, one answer at a time.
+#[derive(Debug)]
+pub struct Client {
+    yahoo: Server,
+    coingecko: Server,
+}
+
+impl Default for Client {
+    fn default() -> Self {
+        Self::with_servers(YAHOO, COINGECKO, TIMEOUT)
+    }
+}
+
+impl Client {
+    /// Asks other servers, to test without the real ones. Only then can an address be plain HTTP.
+    #[must_use]
+    pub fn with_servers(yahoo: &str, coingecko: &str, timeout: Duration) -> Self {
+        Self {
+            yahoo: Server::new(yahoo, timeout),
+            coingecko: Server::new(coingecko, timeout),
+        }
+    }
+
+    /// Closing prices and splits of a listing.
+    pub fn prices(&self, request: &PriceRequest) -> Result<PriceHistory> {
+        let history = match request.listing.source {
+            Source::Yahoo => yahoo::prices(&self.yahoo, request),
+            Source::CoinGecko => coingecko::prices(&self.coingecko, request),
+        }?;
+        // Even a short request goes back a week, so nothing at all means it is no longer listed.
+        (!history.closes.is_empty())
+            .then_some(history)
+            .ok_or(Error::NoPrices)
+    }
+
+    /// Prices of all the coins now, in one request per currency because CoinGecko accepts few.
+    /// Coins it does not know, and other listings, are left out.
+    pub fn current_coins(
+        &self,
+        requests: &[PriceRequest],
+    ) -> Result<BTreeMap<AssetId, (Date, Amount)>> {
+        let mut prices = BTreeMap::new();
+        for currency in [Currency::Eur, Currency::Usd] {
+            let coins = requests.iter().filter(|request| {
+                request.listing.source == Source::CoinGecko && request.currency == currency
+            });
+            let coins: BTreeMap<_, _> = coins.map(|coin| (coin.asset, &coin.listing)).collect();
+            let ids: Vec<_> = coins.values().map(|coin| coin.symbol.as_str()).collect();
+            if ids.is_empty() {
+                continue;
+            }
+            let current = coingecko::current(&self.coingecko, &ids, currency)?;
+            for (asset, coin) in coins {
+                let price = current.get(coin.symbol.as_str());
+                prices.extend(price.map(|price| (asset, *price)));
+            }
+        }
+        Ok(prices)
+    }
+
+    /// US dollars for one euro at the close of each day.
+    pub fn rates(&self, from: Date, today: Date) -> Result<BTreeMap<Date, Rate>> {
+        yahoo::rates(&self.yahoo, from, today)
+    }
+}

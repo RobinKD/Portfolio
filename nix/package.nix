@@ -10,6 +10,7 @@
   wrapGAppsHook3,
   writableTmpDirAsHomeHook,
   webkitgtk_4_1,
+  tzdata,
   toolchain,
   # Configuration over tauri.conf.json, for the pre-releases.
   overlay ? null,
@@ -61,7 +62,7 @@ rustPlatform.buildRustPackage {
   # rather than the one of nixpkgs, so that every installation reads the file the same way.
   preBuild = ''
     mkdir ui && cp -r ${ui} ui/dist
-    export LIBSQLITE3_SYS_USE_PKG_CONFIG=0
+    export LIBSQLITE3_SYS_USE_PKG_CONFIG=0 AWS_LC_SYS_USE_SYSTEM=0
   ''
   + lib.optionalString (overlay != null) ''
     # The variable `tauri build --config` sets.
@@ -81,6 +82,7 @@ rustPlatform.buildRustPackage {
   ];
   buildInputs = [ webkitgtk_4_1 ];
   nativeCheckInputs = [ writableTmpDirAsHomeHook ];
+  preCheck = "export TZDIR=${tzdata}/share/zoneinfo"; # Time zones of the exchanges.
 
   desktopItems = [
     # Same content as the one Tauri generates for the AppImage.

@@ -41,6 +41,18 @@ pub enum ApiError {
     DateTaken {
         date: String,
     },
+    /// No source can be reached, for example without a network.
+    Offline,
+    Throttled,
+    SourceUnavailable,
+    /// The source answers in another way than it used to.
+    SourceChanged,
+    ListingNotFound,
+    NoPrices,
+    /// The prices of the listing are not in the currency of the asset.
+    ListingCurrency {
+        currency: String,
+    },
     /// The new currency would change the meaning of recorded amounts: ask, then save as confirmed.
     CurrencyInUse,
     /// The prices of a linked asset come in the currency of its listing: unlink it first.
@@ -156,6 +168,21 @@ impl From<Error> for ApiError {
             Error::Io(_) => Self::StoreUnavailable,
             Error::Sqlite(error) => from_sqlite(&error),
             _ => Self::Database,
+        }
+    }
+}
+
+impl From<portfolio_market::Error> for ApiError {
+    fn from(error: portfolio_market::Error) -> Self {
+        use portfolio_market::Error;
+        match error {
+            Error::Offline => Self::Offline,
+            Error::Throttled => Self::Throttled,
+            Error::Unavailable => Self::SourceUnavailable,
+            Error::NotFound => Self::ListingNotFound,
+            Error::NoPrices => Self::NoPrices,
+            Error::Currency(currency) => Self::ListingCurrency { currency },
+            _ => Self::SourceChanged,
         }
     }
 }

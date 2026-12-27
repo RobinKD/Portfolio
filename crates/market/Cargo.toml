@@ -1,0 +1,27 @@
+[package]
+name = "portfolio-market"
+description = "Client of the services that prices and exchange rates come from"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+jiff.workspace = true
+portfolio-core.workspace = true
+rust_decimal.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ureq.workspace = true
+
+# Trusts the certificates of the system. Android gives them to Java code only: there, ureq uses the
+# list of Mozilla that it embeds.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+ureq = { workspace = true, features = ["platform-verifier"] }
+
+[dev-dependencies]
+jiff = { workspace = true, features = ["tzdb-zoneinfo"] }
+
+[lints]
+workspace = true

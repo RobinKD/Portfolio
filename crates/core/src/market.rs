@@ -83,6 +83,12 @@ impl PriceRequest {
         }
     }
 
+    /// Whether the price of this day is all that can be new, because it was fetched before.
+    #[must_use]
+    pub fn needs_only(&self, day: Date) -> bool {
+        !self.whole && self.latest == Some(day)
+    }
+
     /// The same request for everything since the first day that is needed.
     #[must_use]
     pub fn whole(self) -> Self {
