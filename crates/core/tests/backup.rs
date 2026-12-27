@@ -417,9 +417,12 @@ fn only_the_last_automatic_backups_are_kept() {
     };
     assert_eq!(seconds(), (103..=112).rev().collect::<Vec<_>>());
 
-    // The clock went back: the one just made stays.
-    Store::restore(&path, &backup, at(50)).unwrap();
-    assert_eq!(seconds(), (104..=112).rev().chain([50]).collect::<Vec<_>>());
+    // The clock went back: the ones just made stay, and the oldest ones go.
+    for second in [50, 51] {
+        Store::restore(&path, &backup, at(second)).unwrap();
+    }
+    let kept = [112, 112].into_iter().chain((105..=112).rev());
+    assert_eq!(seconds(), kept.collect::<Vec<_>>());
 
     for name in foreign {
         assert_eq!(fs::read(backups.join(name)).unwrap(), b"mine");
@@ -435,7 +438,7 @@ fn only_the_last_automatic_backups_are_kept() {
 
     let newest = automatic.list().unwrap()[0];
     assert_eq!(newest.reason, Reason::Restore);
-    let name = "automatic-1970-01-01T00-01-52.000000Z-before-restore.portfolio-backup";
+    let name = "automatic-1970-01-01T00-01-52.000002Z-before-restore.portfolio-backup";
     assert_eq!(newest.name(), name);
     assert_eq!((mode(&backups), mode(&backups.join(name))), (0o700, 0o600));
     fixture.read(automatic.open(name).unwrap()).unwrap();

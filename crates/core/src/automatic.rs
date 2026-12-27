@@ -135,6 +135,13 @@ impl AutomaticBackups {
             time: now.round(Unit::Microsecond).map_err(|_| Error::Overflow)?,
             reason,
         };
+        // Names keep the order in which backups were made, even if the clock went back: otherwise,
+        // the next one would push this one out instead of the oldest.
+        if let Some(newest) = self.list()?.first()
+            && let Ok(after) = newest.time.checked_add(1.microsecond())
+        {
+            backup.time = backup.time.max(after);
+        }
         while self.path(backup).exists() {
             backup.time = backup
                 .time
