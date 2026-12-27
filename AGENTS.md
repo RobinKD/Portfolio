@@ -50,6 +50,8 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 | Signing key | The owner created it and keeps it; the workflow reads it from four repository secrets |
 | Back from a form with unsaved input | Ask for confirmation, in M3 |
 | Asset search | By name, symbol or ISIN when creating an asset, in M2.1 with the automatic prices |
+| Period of a chart | Chosen with buttons on the chart, not with a menu; in M2.4 |
+| Correcting a price | From the chart of the asset; the list of prices per day is no longer the main way; in M2.4 |
 | Proposed price | For the chosen date and optional time, as precise as the sources allow (minute, 5 minutes, hour, then daily close); marked as an estimate, always editable, and the price of that day, not adjusted for later splits; in M2.3 |
 | Currency of a transaction | The price and the fee can each be in euros or dollars; the entered amount is kept exactly and only converted for results in the other currency; in M2.3 |
 | Backup password | Optional, none by default (announced to the owner) |
@@ -59,8 +61,8 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 
 - **Current milestone / increment:** M2.3, entering purchases
 - **Done:** project setup; M1.1, calculation engine and storage; M1.2, Tauri application on Linux; M1.3, `flake.nix`, AppImage, APK and pre-releases; M1.4, backup, restore and exchange between release and pre-release; M2.1, automatic prices and asset search; M2.2, evolution charts
-- **Next:** M2.4, dividends, interest and cash balances
-- **To verify on the owner's machine:** date picker, look on a real desktop, following the system theme, keyboard use; AppImage on an older distribution; on a phone: time taken by the password check, automatic prices, search, migration to schema 2, reading a chart with a finger while the page still scrolls, speed of the charts, TalkBack (the owner confirmed on a phone: start, display, keyboard, back button and dates with 0.1.0-dev.1; data kept after an update and backups with 0.1.0-dev.2)
+- **Next:** M2.4, handier charts
+- **To verify on the owner's machine:** date picker, look on a real desktop, following the system theme, keyboard use; AppImage on an older distribution; on a phone: time taken by the password check, migration to schema 2, TalkBack (the owner confirmed on a phone: start, display, keyboard, back button and dates with 0.1.0-dev.1; data kept after an update and backups with 0.1.0-dev.2; charts, search and automatic prices with 0.1.0-dev.4)
 - **Open follow-ups:**
   - A second running instance empties the temporary folder of the first: an export or import under way there fails, without data loss; a lock file would fix it
   - Prices: a deleted automatic price never comes back (offer "back to automatic"); an asset that changes during its 3 attempts is skipped silently; each pause in the search uses the small quota of CoinGecko; search results are not announced to screen readers
@@ -82,9 +84,10 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 - M2.1: automatic prices and exchange rates, current and past (Yahoo Finance, CoinGecko), updated when the application opens or comes back to the front and on request; asset search by name, symbol or ISIN that fills in the name, symbol and currency; manual entry stays possible
 - M2.2: evolution charts
 - M2.3: entering purchases: a price proposed for the chosen date and time, and a price and a fee in euros or dollars whatever the currency of the asset
-- M2.4: dividends and interest, cash balances
-- M2.5: manual assets and debts
-- M2.6: CSV/JSON import and export
+- M2.4: handier charts: the period chosen with buttons on the chart instead of a menu; prices of an asset viewed and corrected from its chart instead of a very long list, with a way back to the automatic price
+- M2.5: dividends and interest, cash balances
+- M2.6: manual assets and debts
+- M2.7: CSV/JSON import and export
 
 ### M3: Android and sync
 - Android interface polish, confirmation before going back from a form with unsaved input, encrypted wifi sync with device pairing, also usable between release and pre-release on one device
