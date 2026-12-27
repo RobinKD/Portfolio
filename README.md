@@ -10,7 +10,7 @@ Le projet s'inspire des fonctions de [Ghostfolio](https://github.com/ghostfolio/
 
 ## État du projet
 
-Le projet est en développement. **Aucune version stable n'est publiée.** La première pre-release paraîtra au prochain envoi sur la branche `agent/dev`, sur la page [Releases](https://github.com/RobinKD/portfolio/releases). L'APK y sera ajouté quand sa [clé de signature](#clé-de-signature-android) sera configurée, et n'a pas encore été essayé sur un téléphone.
+Le projet est en développement. **Aucune version stable n'est publiée.** Les pre-releases, avec une AppImage et un APK signé, sont sur la page [Releases](https://github.com/RobinKD/portfolio/releases). L'APK de la première, `0.1.0-dev.1`, a été essayé avec succès sur un téléphone.
 
 | Étape | Contenu | État |
 |---|---|---|
@@ -157,7 +157,7 @@ npm --prefix ui run tauri android build -- --apk --target aarch64 --config crate
 
 ### Clé de signature Android
 
-Android n'accepte une mise à jour que si elle est signée avec la même clé que la version installée. Les pre-releases n'ont donc pas d'APK tant que le propriétaire du dépôt n'a pas créé sa clé, une seule fois, sur son ordinateur :
+Android n'accepte une mise à jour que si elle est signée avec la même clé que la version installée. Le propriétaire du dépôt a créé la sienne, une seule fois, sur son ordinateur ; sans elle, les pre-releases n'auraient pas d'APK :
 
 ```bash
 keytool -genkeypair -keystore portfolio.jks -storetype PKCS12 -alias portfolio \
