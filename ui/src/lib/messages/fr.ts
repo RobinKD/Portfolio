@@ -93,6 +93,8 @@ export const fr: Messages = {
       "Mettez à jour, ou associez l’actif à une source, pour compléter les résultats. Vous pouvez aussi saisir ces données :",
     priceOf: (date: string) => `Cours du ${date}`,
     oldPrice: (date: string) => `Cours ancien : ${date}`,
+    oldPrices: (assets) => `Cours anciens : ${assets}`,
+    andOthers: (names, count) => `${names} et ${String(count)} de plus`,
     uncertain: "Résultat incertain : un fractionnement attend votre réponse",
     missing: "Saisissez ces données pour compléter les résultats :",
     missingPrice: (asset, date) =>
@@ -165,13 +167,14 @@ export const fr: Messages = {
       "Rien à mettre à jour. Associez un actif à une source pour obtenir ses cours.",
     last: (time: string) => `Dernière mise à jour : ${time}`,
     incomplete: (time: string) => `Dernière mise à jour : ${time}, incomplète`,
-    automatic: "Mettre à jour à l’ouverture de l’application",
+    automatic:
+      "Mettre à jour à l’ouverture de l’application, au plus toutes les 15 minutes, et proposer le prix d’une nouvelle transaction",
     choices: {
-      on: "Oui, au plus toutes les 15 minutes",
+      on: "Oui",
       off: "Non, seulement à la demande",
     },
     privacy: [
-      "Yahoo Finance et CoinGecko reçoivent ce que vous tapez dans la recherche d’actifs, les symboles des actifs associés, les dates demandées et, comme tout site web, votre adresse IP. Ils ne reçoivent jamais vos quantités, montants, comptes ou notes.",
+      "Yahoo Finance et CoinGecko reçoivent ce que vous tapez dans la recherche d’actifs, les symboles des actifs associés, les dates et heures demandées, dont celles d’une nouvelle transaction, et, comme tout site web, votre adresse IP. Ils ne reçoivent jamais vos quantités, montants, comptes ou notes.",
       "Yahoo Finance donne les cours des actions, des fonds et des cryptomonnaies, et les taux de change. Son service n’est pas officiel et peut cesser de fonctionner.",
       "Données fournies par CoinGecko (www.coingecko.com/en/api), seulement pour les cryptomonnaies qui y sont associées. L’historique est limité à un an.",
     ],
@@ -239,6 +242,25 @@ export const fr: Messages = {
       `${kind}, ${quantity} × ${asset}, ${date}`,
     kinds: { buy: "Achat", sell: "Vente" },
     hint: "Saisissez le prix et la quantité tels qu’ils étaient ce jour-là, même si un fractionnement a suivi.",
+  },
+  proposal: {
+    ask: "Proposer un prix",
+    asking: "Recherche du prix…",
+    unlinked:
+      "Pour que ce prix soit proposé, associez l’actif à une source : Actifs, puis Cours et fractionnements.",
+    proposed: (source) => `Prix proposé, à titre d’estimation : ${source}.`,
+    latest: (moment) => `dernier cours, du ${moment}`,
+    minute: (moment) => `dernier cours au ${moment}, à la minute près`,
+    five_minutes: (moment) => `dernier cours au ${moment}, à cinq minutes près`,
+    hour: (moment) => `dernier cours au ${moment}, à une heure près`,
+    day: (date) => `cours de clôture du ${date}`,
+    converted: (price, rate, date) =>
+      `Converti depuis ${price} au taux du ${date} : ${rate} dollar pour un euro.`,
+    beforeSplit:
+      "Il est en unités de ce jour-là, avant un fractionnement ultérieur.",
+    prefer: "Préférez le prix du relevé de votre courtier.",
+    failed: (reason) => `Pas de prix proposé. ${reason}`,
+    noPrice: "La source n’a pas de cours pour ce moment.",
   },
   settings: {
     language: "Langue",
@@ -319,6 +341,10 @@ export const fr: Messages = {
         "La source a répondu de façon inattendue : son format a peut-être changé. Aucun cours n’a été enregistré.",
       listing_not_found:
         "La source ne connaît plus ce symbole. Changez la source de l’actif.",
+      price_too_old:
+        "La source ne donne que les cours de la dernière année pour cet actif.",
+      in_future: "Ce moment est encore à venir.",
+      no_rate: "Le taux de change de ce jour manque.",
       no_prices: "La source n’a pas de cours récent pour cet actif.",
       empty_name: "Saisissez un nom.",
       invalid_period: "La période se termine avant de commencer.",

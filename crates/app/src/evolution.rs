@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use jiff::civil::Date;
 use portfolio_core::{
     Performance, Period, Scope, Series, Store, Trade,
     domain::{Amount, AssetId},
@@ -12,7 +13,7 @@ use tauri::{State, command};
 use crate::{
     ApiError, Portfolio,
     data::{currency as parse_currency, decimal_text, parse, rounded},
-    overview::{PeriodChoice, period_of},
+    overview::{PeriodChoice, is_old, period_of},
 };
 
 type Result<T> = std::result::Result<T, ApiError>;
@@ -24,6 +25,15 @@ pub struct SeriesData<T> {
     points: Vec<PointData<T>>,
     /// A reported split waits for the user, like in the overview.
     uncertain: bool,
+    /// Assets whose last value uses an old price, like in the overview.
+    old: Vec<OldPrice>,
+}
+
+#[derive(Debug, Serialize)]
+struct OldPrice {
+    asset: String,
+    /// Day of the price.
+    date: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -105,7 +115,7 @@ impl From<Trade> for TradeData {
 }
 
 impl<T> SeriesData<T> {
-    fn new<U>(series: Series<U>, uncertain: bool, convert: fn(U) -> T) -> Self {
+    fn new<U>(series: Series<U>, uncertain: bool, old: Vec<OldPrice>, convert: fn(U) -> T) -> Self {
         let points = series.points.into_iter().map(|(date, value)| PointData {
             date: date.to_string(),
             value: value.map(convert),
@@ -114,6 +124,7 @@ impl<T> SeriesData<T> {
             step: series.step,
             points: points.collect(),
             uncertain,
+            old,
         }
     }
 }
@@ -137,16 +148,17 @@ pub fn evolution(
     };
     let currency = parse_currency(currency)?;
     let today = portfolio.today();
-    let (input, uncertain) = portfolio.with(|store| {
+    let (input, uncertain, old) = portfolio.with(|store| {
         // The same period as the overview, even for an account that opened later.
         let first = store.transactions(Scope::Portfolio)?;
         let period = period_of(&period, today, first.first().map(|t| t.date))?;
         let input = store.series_input(scope, period, currency)?;
-        Ok((input, is_uncertain(store, scope, period)?))
+        let old = old_prices(store, held(store, scope, period.end())?, period)?;
+        Ok((input, is_uncertain(store, scope, period)?, old))
     })?;
     // The other commands do not wait for the calculation.
     let series = input.compute()?;
-    Ok(SeriesData::new(series, uncertain, ResultData::from))
+    Ok(SeriesData::new(series, uncertain, old, ResultData::from))
 }
 
 /// Evolution of the price of an asset, in its currency, with its purchases and sales.
@@ -169,12 +181,43 @@ pub fn price_evolution(
         let (prices, trades) = store.price_series(asset, period)?;
         let mut pending = store.pending_splits()?.into_iter();
         let uncertain = pending.any(|pending| pending.split.asset == asset);
+        let old = old_prices(store, [asset].into(), period)?;
         Ok(PriceEvolution {
-            prices: SeriesData::new(prices, uncertain, |price: Amount| decimal_text(price.get())),
+            prices: SeriesData::new(prices, uncertain, old, |price: Amount| {
+                decimal_text(price.get())
+            }),
             adjusted: trades.iter().any(|trade| trade.adjusted),
             trades: trades.into_iter().map(TradeData::from).collect(),
         })
     })
+}
+
+/// Assets the scope holds on this day.
+fn held(store: &Store, scope: Scope, day: Date) -> Result<BTreeSet<AssetId>> {
+    let mut held = BTreeSet::new();
+    let transactions = store.transactions(scope)?.into_iter();
+    let holdings: BTreeSet<_> = transactions.map(|t| (t.account, t.asset)).collect();
+    for (account, asset) in holdings {
+        if !held.contains(&asset) && !store.held_quantity(account, asset, day)?.is_zero() {
+            held.insert(asset);
+        }
+    }
+    Ok(held)
+}
+
+/// Those whose last price of the period is old, from the oldest price.
+fn old_prices(store: &Store, assets: BTreeSet<AssetId>, period: Period) -> Result<Vec<OldPrice>> {
+    let mut old = Vec::new();
+    for asset in assets {
+        let price = store.price_on(asset, period.end())?;
+        old.extend(price.filter(|price| is_old(price.date, period)));
+    }
+    old.sort_by_key(|price| price.date);
+    let old = old.into_iter().map(|price| OldPrice {
+        asset: price.asset.to_string(),
+        date: price.date.to_string(),
+    });
+    Ok(old.collect())
 }
 
 /// Whether a split waits for the user on an asset the scope held during the period.

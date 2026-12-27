@@ -472,8 +472,14 @@ td small,
 
 /* Wide enough not to cut an amount; on a narrow screen, a long one must break. */
 @media (width >= 48rem) {
-  .number {
+  .number,
+  .kind {
     overflow-wrap: break-word;
+  }
+
+  /* A long asset name must not leave only a few letters to the account. */
+  .account {
+    min-width: 7rem;
   }
 
   .readout {
@@ -514,6 +520,27 @@ label {
 label > * {
   width: 100%;
   font-weight: 400;
+}
+
+.amount {
+  display: grid;
+  grid-template-columns: 1fr 6rem;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.price {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
+.price > .amount {
+  width: 100%;
+}
+
+.price > p {
+  margin: 0;
 }
 
 dialog {

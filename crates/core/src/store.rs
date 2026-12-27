@@ -28,6 +28,7 @@ use crate::{
         Record, delete_by_hand, insert, require_change, select, select_id, stamp, tombstone,
         update, upsert,
     },
+    report::latest_prices,
     series::{self, SeriesInput},
 };
 
@@ -361,6 +362,13 @@ impl Store {
 
     pub fn exchange_rates(&self) -> Result<Vec<ExchangeRate>> {
         read_rates(&self.connection)
+    }
+
+    /// The latest price on or before the day, which is the one a result uses.
+    pub fn price_on(&self, asset: AssetId, day: Date) -> Result<Option<PricePoint>> {
+        Ok(latest_prices(&self.connection, asset, &[day])?
+            .pop()
+            .flatten())
     }
 
     /// Computes the performance of the scope over the period, in the given currency. Prices or

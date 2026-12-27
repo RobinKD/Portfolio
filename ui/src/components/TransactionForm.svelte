@@ -1,5 +1,12 @@
 <script lang="ts">
-  import { api, newId, type Transaction, TRANSACTION_KINDS } from "../lib/api";
+  import {
+    api,
+    type Currency,
+    newId,
+    type Transaction,
+    TRANSACTION_KINDS,
+  } from "../lib/api";
+  import { FieldError } from "../lib/errors";
   import { editDecimal, today } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import {
@@ -9,8 +16,10 @@
     reload,
     t,
   } from "../lib/state.svelte";
+  import AmountField from "./AmountField.svelte";
   import Choice from "./Choice.svelte";
   import FormDialog from "./FormDialog.svelte";
+  import PriceField from "./PriceField.svelte";
 
   interface Props {
     transaction: Transaction | null;
@@ -34,7 +43,7 @@
       transaction?.quantity ?? sale?.quantity ?? "",
       language(),
     ),
-    time: transaction?.time ?? null,
+    time: transaction?.time ?? "",
     unitPrice: editDecimal(transaction?.unitPrice ?? "", language()),
     fee: editDecimal(transaction?.fee ?? "0", language()),
     note: transaction?.note ?? "",
@@ -45,9 +54,16 @@
     entities.assets.find((asset) => asset.id === draft.asset)?.currency ??
       "EUR",
   );
-  // An amount already saved keeps its currency.
-  const priceCurrency = $derived(transaction?.priceCurrency ?? assetCurrency);
-  const feeCurrency = $derived(transaction?.feeCurrency ?? assetCurrency);
+  /** Those saved or chosen. Without them, it is the currency of the asset, whichever it is. */
+  // svelte-ignore state_referenced_locally
+  const chosen = $state<{ price: Currency | null; fee: Currency | null }>({
+    price: transaction?.priceCurrency ?? null,
+    fee: transaction?.feeCurrency ?? null,
+  });
+  const priceCurrency = $derived(chosen.price ?? assetCurrency);
+  const feeCurrency = $derived(chosen.fee ?? assetCurrency);
+  const time = $derived(draft.time || null);
+  let timeInput = $state<HTMLInputElement>();
 
   const named = (items: { id: string; name: string }[]) =>
     items.map(({ id, name }) => ({ value: id, label: name }));
@@ -66,8 +82,11 @@
   }
 
   async function submit() {
+    // Without its minutes, a time on screen reads as an empty field.
+    if (timeInput?.validity.badInput) throw new FieldError("invalid", "time");
     const entered = {
       ...draft,
+      time,
       quantity: readDecimal(draft.quantity, "quantity"),
       unitPrice: readDecimal(draft.unitPrice, "unit_price"),
       priceCurrency,
@@ -110,21 +129,26 @@
     <input type="date" bind:value={draft.date} required />
   </label>
   <label>
+    {t().optional(t().fields.time)}
+    <input type="time" bind:value={draft.time} bind:this={timeInput} />
+  </label>
+  <label>
     {t().fields.quantity}
     <input bind:value={draft.quantity} inputmode="decimal" autocomplete="off" />
   </label>
-  <label>
-    {t().withUnit(t().fields.unit_price, priceCurrency)}
-    <input
-      bind:value={draft.unitPrice}
-      inputmode="decimal"
-      autocomplete="off"
-    />
-  </label>
-  <label>
-    {t().withUnit(t().fields.fee, feeCurrency)}
-    <input bind:value={draft.fee} inputmode="decimal" autocomplete="off" />
-  </label>
+  <PriceField
+    bind:value={draft.unitPrice}
+    bind:currency={() => priceCurrency, (code) => (chosen.price = code)}
+    asset={draft.asset}
+    date={draft.date}
+    {time}
+    automatic={transaction === null}
+  />
+  <AmountField
+    label={t().fields.fee}
+    bind:value={draft.fee}
+    bind:currency={() => feeCurrency, (code) => (chosen.fee = code)}
+  />
   <label>
     {t().optional(t().fields.note)}
     <input bind:value={draft.note} autocomplete="off" />

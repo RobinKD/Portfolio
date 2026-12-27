@@ -62,7 +62,11 @@ pub fn store(today: Date) -> Result<Store> {
         share,
         &[(24, 5000), (12, 6150), (6, 5480), (1, 4890), (0, 4720)],
     )?;
-    demo.trade(TransactionKind::Buy, broker, share, 24, (10, 0), 20000)?;
+    // 200 dollars, which the broker charged in euros.
+    let mut purchase = demo.transaction(TransactionKind::Buy, broker, share, 24, (10, 0), 18182)?;
+    purchase.time = Some("15:42".parse()?);
+    (purchase.price_currency, purchase.fee_currency) = (Currency::Eur, Currency::Eur);
+    demo.store.add_transaction(&purchase)?;
     demo.store.set_split(&Split {
         asset: share,
         date: demo.ago(18)?,
@@ -154,18 +158,31 @@ impl Demo {
         Ok(history)
     }
 
-    /// The quantity is a number and how many of its digits are decimals.
     fn trade(
         &mut self,
         kind: TransactionKind,
         account: AccountId,
         asset: AssetId,
         months: i32,
-        (digits, scale): (i64, u32),
+        quantity: (i64, u32),
         price_cents: i64,
     ) -> Result<()> {
+        let trade = self.transaction(kind, account, asset, months, quantity, price_cents)?;
+        Ok(self.store.add_transaction(&trade)?)
+    }
+
+    /// The quantity is a number and how many of its digits are decimals.
+    fn transaction(
+        &self,
+        kind: TransactionKind,
+        account: AccountId,
+        asset: AssetId,
+        months: i32,
+        (digits, scale): (i64, u32),
+        price_cents: i64,
+    ) -> Result<Transaction> {
         let currency = self.store.asset(asset)?.currency;
-        self.store.add_transaction(&Transaction {
+        Ok(Transaction {
             id: TransactionId::random(),
             account,
             asset,
@@ -178,8 +195,7 @@ impl Demo {
             fee: cents_amount(250)?,
             fee_currency: currency,
             note: None,
-        })?;
-        Ok(())
+        })
     }
 }
 

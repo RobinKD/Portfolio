@@ -76,10 +76,10 @@
               <td data-label={t().fields.date}>
                 {momentText(transaction.date, transaction.time)}
               </td>
-              <td data-label={t().fields.kind}>
+              <td data-label={t().fields.kind} class="kind">
                 {t().transactions.kinds[transaction.kind]}
               </td>
-              <td data-label={t().fields.account}>
+              <td data-label={t().fields.account} class="account">
                 {accountName(transaction.account)}
               </td>
               <td data-label={t().fields.quantity} class="number">

@@ -265,6 +265,7 @@ fn an_evolution_has_gaps_where_a_price_is_missing() {
             } },
         ],
         "uncertain": false,
+        "old": [],
     });
     assert_eq!(app.ok("evolution", period), expected);
 
@@ -280,6 +281,36 @@ fn an_evolution_has_gaps_where_a_price_is_missing() {
     ]);
     assert_eq!(evolution["trades"], trades);
     assert_eq!(evolution["adjusted"], false);
+}
+
+/// Like in the overview: more than a week before the end of the period.
+#[test]
+fn a_chart_names_the_assets_with_an_old_price() {
+    let app = App::with_holding();
+    let other = json!({ "name": "Coin", "symbol": null, "kind": "crypto", "currency": "EUR" });
+    app.ok(
+        "save_asset",
+        json!({ "asset": other, "currencyConfirmed": false }),
+    );
+    let assets = app.ok("assets", json!({}));
+    let assets = assets.as_array().unwrap();
+    for (asset, price_date) in assets.iter().zip(["2025-03-23", "2025-03-24"]) {
+        trade(&app, "buy", asset, "2025-03-01", "1", "20");
+        set_price(&app, asset, price_date, "25");
+    }
+    let period = json!({ "kind": "all" });
+    let whole = json!({ "period": period, "currency": "EUR" });
+    let old = json!([{ "asset": assets[0]["id"], "date": "2025-03-23" }]);
+    assert_eq!(app.ok("evolution", whole.clone())["old"], old);
+    let price = |asset: &Value| {
+        let arguments = json!({ "asset": asset["id"], "period": period });
+        app.ok("price_evolution", arguments)["prices"]["old"].clone()
+    };
+    assert_eq!(price(&assets[0]), old);
+    assert_eq!(price(&assets[1]), json!([]));
+    // Once sold, its price no longer matters to the results.
+    trade(&app, "sell", &assets[0], "2025-03-31", "1", "25");
+    assert_eq!(app.ok("evolution", whole)["old"], json!([]));
 }
 
 #[test]

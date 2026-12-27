@@ -61,12 +61,12 @@
 {:else if !loaded.value}
   <div class="chart"><p class="empty">{t().loading}</p></div>
 {:else}
-  {const { step, points, uncertain } = $derived(loaded.value)}
+  {const { points } = $derived(loaded.value)}
   {const common = $derived({
     label: `${texts.title}: ${texts.measures[measure]}`,
     waiting: !loaded.isCurrent,
     dates: points.map((point) => point.date),
-    notes: seriesNotes({ step, points, uncertain }),
+    notes: seriesNotes(loaded.value, holding === undefined),
   })}
   {const values = $derived(points.map((point) => point.value))}
   {#if measure === "value"}

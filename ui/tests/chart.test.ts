@@ -180,7 +180,7 @@ const POINTS = [
   point("2024-01-03", "1234.567890123456789012", "-5.5"),
   point("2024-01-04", "9007199254740993.129", "7"),
 ];
-const SERIES = { step: 1, points: POINTS, uncertain: false };
+const SERIES = { step: 1, points: POINTS, uncertain: false, old: [] };
 
 type Handler = (args: Record<string, unknown>) => unknown;
 
@@ -330,9 +330,27 @@ describe("evolution", () => {
     expect((await slider()).closest(".waiting")).toBeNull();
   });
 
+  it("names the assets whose price is old", async () => {
+    const old = ["A", "B", "C", "D", "E"].map((id, index) => {
+      const asset = { id, name: `Fund ${id}`, symbol: null };
+      entities.assets.push({ ...asset, kind: "etf", currency: "EUR" });
+      return { asset: id, date: `2023-11-1${String(index)}` };
+    });
+    answer("evolution", () => ({ ...SERIES, old }));
+    const { unmount } = show();
+    await screen.findByText(
+      "Old prices: Fund A (Nov 10, 2023), Fund B (Nov 11, 2023), Fund C (Nov 12, 2023) and 2 more",
+    );
+    unmount();
+    const holding = { account: "a1", asset: "B" };
+    answer("evolution", () => ({ ...SERIES, old: old.slice(1, 2) }));
+    render(Evolution, { holding, currency: "EUR", version: {} });
+    await screen.findByText("Old price: Nov 11, 2023");
+  });
+
   it("explains a chart without any value, and an error", async () => {
     const points = [{ date: "2024-01-01", value: null }];
-    answer("evolution", () => ({ step: 1, points, uncertain: true }));
+    answer("evolution", () => ({ step: 1, points, uncertain: true, old: [] }));
     const { unmount } = show();
     await screen.findByText(/^No value can be shown/);
     screen.getByText(/^Uncertain result/);
@@ -372,6 +390,7 @@ describe("price evolution", () => {
           { date: "2024-01-04", value: "2.25" },
         ],
         uncertain: false,
+        old: [{ asset: "s1", date: "2023-11-12" }],
       },
       trades: [
         trade("2024-01-01", "buy", "1.4"),
@@ -389,6 +408,7 @@ describe("price evolution", () => {
     expect(container.querySelectorAll(".plot .trade")).toHaveLength(4);
     screen.getByText("One value every 3 days");
     screen.getByText(/in units of today/);
+    screen.getByText("Old price: Nov 12, 2023");
     await userEvent.click(
       screen.getByRole("button", { name: "Show as table" }),
     );
