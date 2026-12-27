@@ -194,20 +194,39 @@ pub(crate) fn select<T: Record>(
     condition: &str,
     values: &[&str],
 ) -> Result<Vec<T>> {
-    let sql = format!(
+    db.prepare(&selection::<T>(condition))?
+        .query_and_then(params_from_iter(values), read_row)?
+        .collect()
+}
+
+/// Reads the first live row matching `condition` for each set of values.
+pub(crate) fn select_first_of_each<T: Record, const N: usize>(
+    db: &Connection,
+    condition: &str,
+    sets: impl IntoIterator<Item = [String; N]>,
+) -> Result<Vec<Option<T>>> {
+    let mut statement = db.prepare(&selection::<T>(condition))?;
+    let mut first = |values| {
+        let mut rows = statement.query_and_then(params_from_iter(values), read_row)?;
+        rows.next().transpose()
+    };
+    sets.into_iter().map(&mut first).collect()
+}
+
+fn selection<T: Record>(condition: &str) -> String {
+    format!(
         "SELECT {} FROM \"{}\" WHERE deleted_at IS NULL AND {condition}",
         T::COLUMNS.join(", "),
         T::TABLE
-    );
-    db.prepare(&sql)?
-        .query_and_then(params_from_iter(values), |row| {
-            T::read(&Fields {
-                row,
-                table: T::TABLE,
-                columns: T::COLUMNS,
-            })
-        })?
-        .collect()
+    )
+}
+
+fn read_row<T: Record>(row: &Row<'_>) -> Result<T> {
+    T::read(&Fields {
+        row,
+        table: T::TABLE,
+        columns: T::COLUMNS,
+    })
 }
 
 /// Reads the live row with this `id`.

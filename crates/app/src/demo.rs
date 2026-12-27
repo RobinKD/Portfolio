@@ -22,17 +22,18 @@ pub fn store(today: Date) -> Result<Store> {
         store: Store::open_in_memory(Box::new(Timestamp::now))?,
         today,
     };
-    for (months, cents) in [
-        (36, 108),
-        (24, 110),
-        (12, 107),
-        (6, 112),
-        (1, 115),
-        (0, 116),
-    ] {
+    let rates = [
+        (36, 10800),
+        (24, 11000),
+        (12, 10700),
+        (6, 11200),
+        (1, 11500),
+        (0, 11600),
+    ];
+    for (date, digits) in demo.history(&rates, 1)? {
         demo.store.set_exchange_rate(&ExchangeRate {
-            date: demo.ago(months)?,
-            usd_per_eur: Rate::new(Decimal::new(cents, 2))?,
+            date,
+            usd_per_eur: Rate::new(Decimal::new(digits, 4))?,
             origin: Origin::Manual,
         })?;
     }
@@ -116,15 +117,41 @@ impl Demo {
     }
 
     fn prices(&mut self, asset: AssetId, prices: &[(i32, i64)]) -> Result<()> {
-        for &(months, cents) in prices {
+        for (date, cents) in self.history(prices, 4)? {
             self.store.set_price(&PricePoint {
                 asset,
-                date: self.ago(months)?,
+                date,
                 price: cents_amount(cents)?,
                 origin: Origin::Manual,
             })?;
         }
         Ok(())
+    }
+
+    /// A value every few days between those known some months ago, moving up and down by at most
+    /// about `swing` percent.
+    fn history(&self, known: &[(i32, i64)], swing: i64) -> Result<Vec<(Date, i64)>> {
+        const STEP: i32 = 3;
+        let mut history = Vec::new();
+        for pair in known.windows(2) {
+            let &[(months, from), (next_months, to)] = pair else {
+                continue;
+            };
+            let (start, end) = (self.ago(months)?, self.ago(next_months)?);
+            let length = start.duration_until(end).as_hours() / 24;
+            let days = start.series(STEP.days()).take_while(|day| *day < end);
+            for (date, day) in days.zip((0..).step_by(3)) {
+                let value = from + (to - from) * day / length;
+                let waves = 2 * wave(day + from, 47) + wave(day + from, 17);
+                // Nothing is added on the known days, so that both parts meet.
+                let near_known = day.min(length - day).min(10);
+                history.push((date, value + value * swing * waves * near_known / 3_000_000));
+            }
+        }
+        if let Some(&(months, value)) = known.last() {
+            history.push((self.ago(months)?, value));
+        }
+        Ok(history)
     }
 
     /// The quantity is a number and how many of its digits are decimals.
@@ -150,6 +177,12 @@ impl Demo {
         })?;
         Ok(())
     }
+}
+
+/// Goes from -1000 to 1000 and back in `length` days.
+fn wave(day: i64, length: i64) -> i64 {
+    let position = day.rem_euclid(length) * 4000 / length;
+    (position - 2000).abs() - 1000
 }
 
 fn cents_amount(cents: i64) -> Result<Amount> {

@@ -19,7 +19,7 @@ Extends `docs/standards/coding.md`. Applies to `ui/`. All tools and their option
 - `@tauri-apps/api` and `@tauri-apps/cli` move together with the `tauri` crate.
 
 ## Rules
-- **No money arithmetic.** Amounts, quantities and rates are decimal text from the Rust side to the screen. Never convert one with `Number`, `parseFloat` or unary `+`: `lib/format.ts` reads and formats them exactly.
+- **No money arithmetic.** Amounts, quantities and rates are decimal text from the Rust side to the screen. Never convert one with `Number`, `parseFloat` or unary `+`: `lib/format.ts` reads and formats them exactly. The one exception is `lib/chart.ts`, for positions on the screen: what is shown as text still comes from the decimal text.
 - Every command is called through `lib/api.ts`. Errors arrive as `{ code, ...data }` and are translated in `lib/errors.ts`.
 - Every visible text comes from `lib/messages/`. `en.ts` defines the type, so a key missing in another language fails the type check.
 - The application's name comes from the Tauri configuration (`app_info` command), never from a text.

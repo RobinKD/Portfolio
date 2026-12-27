@@ -100,6 +100,33 @@ export const fr: Messages = {
       `Taux de change EUR/USD le ${date}, ou le dernier avant`,
     enter: "Saisir",
   },
+  chart: {
+    title: "Évolution",
+    measure: "Graphique",
+    measures: { value: "Valeur", gain: "Gain net", return: "Rendement" },
+    shown: "Affichage",
+    whole: "Tout le portefeuille",
+    price: "Cours",
+    marketValue: "Valeur de marché",
+    investedCapital: "Capital investi",
+    netGain: "Gain net depuis le début de la période",
+    returnPercent: "Rendement depuis le début de la période",
+    range: (name, low, high) => `${name} : de ${low} à ${high}.`,
+    keys: "Les flèches du clavier parcourent les jours.",
+    table: "Afficher en tableau",
+    chart: "Afficher en graphique",
+    step: (days) => `Une valeur tous les ${String(days)} jours`,
+    gaps: "Pas de valeur les jours où un cours ou un taux de change manque",
+    nothing:
+      "Aucune valeur à afficher : un cours ou un taux de change manque chaque jour.",
+    noReturn: "Aucun capital n’a été investi pendant cette période.",
+    adjusted:
+      "Les achats et les ventes sont en unités d’aujourd’hui, ajustés des fractionnements suivants comme les cours.",
+    trades: "Achats et ventes",
+    trade: (kind, date, quantity, price) =>
+      `${kind}, ${date} : ${quantity} × ${price}`,
+    others: (count) => `, et ${String(count)} de plus`,
+  },
   market: {
     open: "Cours et fractionnements",
     prices: "Cours",

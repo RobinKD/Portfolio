@@ -16,6 +16,7 @@ mod performance;
 mod position;
 mod record;
 mod report;
+mod series;
 mod store;
 
 pub use automatic::{AutomaticBackup, AutomaticBackups, Reason};
@@ -25,4 +26,5 @@ pub use file::replace_file;
 pub use market::{PendingSplit, PriceHistory, PriceRequest, RateRequest, Recorded};
 pub use performance::{Performance, Period};
 pub use report::Report;
+pub use series::{Series, SeriesInput, Trade};
 pub use store::{Clock, Scope, Store};

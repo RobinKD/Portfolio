@@ -6,10 +6,10 @@ use jiff::civil::Date;
 use rusqlite::Connection;
 
 use crate::{
-    Performance, Period, Result, Scope,
+    Error, Performance, Result, Scope,
     domain::{AssetId, Currency, PricePoint, Rate, Transaction},
-    performance::{AssetData, Holding, compute},
-    record::{select, select_id},
+    performance::{AssetData, Computed, Holding, compute, opening_day},
+    record::{select_first_of_each, select_id},
     store::{read_dated, read_rates, read_transactions},
 };
 
@@ -20,7 +20,9 @@ pub struct Report {
     transactions: Vec<Transaction>,
     assets: BTreeMap<AssetId, AssetData>,
     rates: BTreeMap<Date, Rate>,
-    period: Period,
+    start: Date,
+    /// Sorted.
+    ends: Vec<Date>,
     currency: Currency,
 }
 
@@ -29,14 +31,15 @@ impl Report {
     pub(crate) fn read(
         db: &Connection,
         scope: Scope,
-        period: Period,
+        start: Date,
+        ends: Vec<Date>,
         currency: Currency,
     ) -> Result<Self> {
         let transactions = read_transactions(db, scope)?;
         let asset_ids: BTreeSet<_> = transactions.iter().map(|t| t.asset).collect();
         let mut assets = BTreeMap::new();
         for asset in asset_ids {
-            assets.insert(asset, read_asset_data(db, asset, period)?);
+            assets.insert(asset, read_asset_data(db, asset, start, &ends)?);
         }
         let rates = if assets.values().any(|data| data.asset.currency != currency) {
             read_rates(db)?
@@ -50,7 +53,8 @@ impl Report {
             transactions,
             assets,
             rates,
-            period,
+            start,
+            ends,
             currency,
         })
     }
@@ -58,6 +62,13 @@ impl Report {
     /// Like [`Store::performance`](crate::Store::performance). Nothing is held in an account or
     /// asset without transactions, even one that does not exist.
     pub fn performance(&self, scope: Scope) -> Result<Performance> {
+        let mut computed = self.compute(scope)?;
+        let last = computed.performances.pop().flatten();
+        last.ok_or_else(|| Error::MissingData(computed.missing.into_iter().collect()))
+    }
+
+    /// The performance from the start to each end.
+    pub(crate) fn compute(&self, scope: Scope) -> Result<Computed> {
         let mut holdings = BTreeMap::new();
         for transaction in &self.transactions {
             if scope.covers(transaction)
@@ -74,29 +85,46 @@ impl Report {
             }
         }
         let holdings: Vec<_> = holdings.into_values().collect();
-        let (period, currency) = (self.period, self.currency);
-        let single_asset = scope.asset().is_some();
-        compute(&holdings, &self.rates, period, currency, single_asset)
+        compute(
+            &holdings,
+            &self.rates,
+            self.start,
+            &self.ends,
+            self.currency,
+            scope.asset().is_some(),
+        )
     }
 
     /// The price that values an asset with transactions at the end of the period.
     #[must_use]
     pub fn closing_price(&self, asset: AssetId) -> Option<PricePoint> {
-        self.assets.get(&asset)?.closing_price
+        *self.assets.get(&asset)?.closing_prices.last()?
     }
 }
 
-fn read_asset_data(db: &Connection, asset: AssetId, period: Period) -> Result<AssetData> {
-    let id = asset.to_string();
-    let latest_price = |date: Date| -> Result<Option<PricePoint>> {
-        let condition = "asset_id = ?1 AND date <= ?2 ORDER BY date DESC LIMIT 1";
-        let prices = select(db, condition, &[&id, &date.to_string()])?;
-        Ok(prices.into_iter().next())
-    };
+fn read_asset_data(
+    db: &Connection,
+    asset: AssetId,
+    start: Date,
+    ends: &[Date],
+) -> Result<AssetData> {
+    let opening_price = latest_prices(db, asset, &[opening_day(start)])?;
     Ok(AssetData {
-        asset: select_id(db, &id)?,
+        asset: select_id(db, &asset.to_string())?,
         splits: read_dated(db, asset)?,
-        opening_price: latest_price(period.opening_day())?,
-        closing_price: latest_price(period.end())?,
+        opening_price: opening_price.into_iter().next().flatten(),
+        closing_prices: latest_prices(db, asset, ends)?,
     })
+}
+
+/// The latest price on or before each day.
+pub(crate) fn latest_prices(
+    db: &Connection,
+    asset: AssetId,
+    days: &[Date],
+) -> Result<Vec<Option<PricePoint>>> {
+    let condition = "asset_id = ?1 AND date <= ?2 ORDER BY date DESC LIMIT 1";
+    let id = asset.to_string();
+    let sets = days.iter().map(|day| [id.clone(), day.to_string()]);
+    select_first_of_each(db, condition, sets)
 }

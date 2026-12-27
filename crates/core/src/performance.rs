@@ -1,6 +1,9 @@
 //! Performance of holdings over a period, in one reporting currency.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    ops::Range,
+};
 
 use jiff::civil::Date;
 use rust_decimal::Decimal;
@@ -35,12 +38,6 @@ impl Period {
     #[must_use]
     pub const fn end(&self) -> Date {
         self.end
-    }
-
-    /// Day whose closing value is the start value.
-    pub(crate) fn opening_day(&self) -> Date {
-        // Nothing can be held before the first representable day, so its valuation is never used.
-        self.start.yesterday().unwrap_or(self.start)
     }
 }
 
@@ -106,15 +103,21 @@ pub struct Performance {
     pub return_percent: Option<Decimal>,
 }
 
+/// Day whose closing value is the start value.
+pub(crate) fn opening_day(start: Date) -> Date {
+    // Nothing can be held before the first representable day, so its valuation is never used.
+    start.yesterday().unwrap_or(start)
+}
+
 /// An asset with the market data its valuations need.
 #[derive(Debug)]
 pub(crate) struct AssetData {
     pub(crate) asset: Asset,
     pub(crate) splits: Vec<Split>,
-    /// Latest price on or before [`Period::opening_day`].
+    /// Latest price on or before [`opening_day`].
     pub(crate) opening_price: Option<PricePoint>,
-    /// Latest price on or before the end of the period.
-    pub(crate) closing_price: Option<PricePoint>,
+    /// Latest price on or before each end of the calculation.
+    pub(crate) closing_prices: Vec<Option<PricePoint>>,
 }
 
 /// One holding: an asset and its transactions in one account.
@@ -124,137 +127,211 @@ pub(crate) struct Holding<'a> {
     pub(crate) transactions: Vec<&'a Transaction>,
 }
 
-/// Computes the performance of a group of holdings. `single_asset` tells whether adding up their
-/// quantities makes sense.
+/// Performances of periods that start on the same day.
+pub(crate) struct Computed {
+    /// One for each end. `None` if data it needs is missing.
+    pub(crate) performances: Vec<Option<Performance>>,
+    /// Data missing for the last end.
+    pub(crate) missing: BTreeSet<Missing>,
+}
+
+/// Computes the performance of a group of holdings from `start` to each of the `ends`, which are
+/// sorted, in one pass over the events. `single_asset` tells whether adding up the quantities of the
+/// holdings makes sense.
+///
+/// Decimal additions round, so their order matters: each end adds up exactly what it would alone.
 pub(crate) fn compute(
     holdings: &[Holding<'_>],
     rates: &BTreeMap<Date, Rate>,
-    period: Period,
+    start: Date,
+    ends: &[Date],
     currency: Currency,
     single_asset: bool,
-) -> Result<Performance> {
+) -> Result<Computed> {
     let mut calculation = Calculation {
-        period,
+        start,
+        ends,
         currency,
         single_asset,
         rates,
         missing: BTreeSet::new(),
-        totals: Totals::default(),
+        open_days: Vec::new(),
+        totals: vec![Totals::default(); ends.len()],
     };
     for holding in holdings {
         calculation.add_holding(holding)?;
     }
-    if !calculation.missing.is_empty() {
-        return Err(Error::MissingData(
-            calculation.missing.into_iter().collect(),
-        ));
-    }
-    calculation.totals.into_performance(currency, single_asset)
+    let open_days = merge(calculation.open_days);
+    let performance = |(totals, &end): (Totals, &Date)| {
+        if totals.incomplete {
+            return Ok(None);
+        }
+        let days = count_days_until(&open_days, day_number(end) + 1);
+        let performance = totals.into_performance(days, currency, single_asset);
+        performance.map(Some)
+    };
+    let performances = calculation.totals.into_iter().zip(ends).map(performance);
+    Ok(Computed {
+        performances: performances.collect::<Result<_>>()?,
+        missing: calculation.missing,
+    })
 }
 
 struct Calculation<'a> {
-    period: Period,
+    start: Date,
+    ends: &'a [Date],
     currency: Currency,
     single_asset: bool,
     rates: &'a BTreeMap<Date, Rate>,
-    /// Data not found so far. A placeholder stands in for it, and `compute` discards the result.
+    /// Data the last end needs and that was not found so far. A placeholder stands in for it, and
+    /// the totals that include one are incomplete.
     missing: BTreeSet<Missing>,
-    totals: Totals,
+    /// Day ranges (end excluded) with an open position. Those of different holdings may overlap.
+    open_days: Vec<(i64, i64)>,
+    /// One for each end.
+    totals: Vec<Totals>,
 }
 
 impl Calculation<'_> {
     fn add_holding(&mut self, holding: &Holding<'_>) -> Result<()> {
         let data = holding.data;
         let events = timeline(holding.transactions.iter().copied(), &data.splits);
-        let first = events.partition_point(|event| event.date() < self.period.start);
-        let last = events.partition_point(|event| event.date() <= self.period.end);
-        let (until_end, after) = events.split_at(last);
-        let (before, during) = until_end.split_at(first);
+        let first = events.partition_point(|event| event.date() < self.start);
+        let (before, during) = events.split_at(first);
 
-        let (mut position, purchase_cost) = self.open_position(before, data.asset.currency)?;
-        let opening_day = self.period.opening_day();
-        let later = during.iter().chain(after);
-        let start_value = self.value(position, later, data, data.opening_price, opening_day)?;
+        let every_end = 0..self.ends.len();
+        let (position, purchase) =
+            self.open_position(before, data.asset.currency, every_end.clone())?;
+        let opening_day = opening_day(self.start);
+        let price = data.opening_price;
+        let start_value = self.value(position, data, price, opening_day, every_end)?;
+        for totals in &mut self.totals {
+            totals.start_value = add(totals.start_value, start_value)?;
+        }
 
-        let start = Costs {
-            purchase: purchase_cost,
+        let mut state = State {
+            position,
+            purchase,
             capital: start_value,
+            uncounted: day_number(self.start),
         };
-        let purchase_cost = self.run_period(&mut position, start, during, data.asset.currency)?;
-        let end_value = self.value(position, after, data, data.closing_price, self.period.end)?;
+        let mut next_end = 0;
+        for day in during.chunk_by(|a, b| a.date() == b.date()) {
+            let Some(date) = day.first().map(Event::date) else {
+                continue;
+            };
+            next_end = self.close_ends(&state, data, next_end, |end| end < date)?;
+            if next_end == self.ends.len() {
+                return Ok(());
+            }
+            self.run_day(&mut state, day, date, data.asset.currency, next_end)?;
+        }
+        self.close_ends(&state, data, next_end, |_| true)?;
+        Ok(())
+    }
 
-        let totals = &mut self.totals;
-        totals.start_value = add(totals.start_value, start_value)?;
-        totals.end_value = add(totals.end_value, end_value)?;
-        totals.purchase_cost = add(totals.purchase_cost, purchase_cost)?;
-        if self.single_asset {
-            totals.quantity = add(totals.quantity, position.quantity()?)?;
+    /// Applies the events of one day, which count for the ends from `first_end` on.
+    fn run_day(
+        &mut self,
+        state: &mut State,
+        day: &[Event<'_>],
+        date: Date,
+        currency: Currency,
+        first_end: usize,
+    ) -> Result<()> {
+        let ends = first_end..self.ends.len();
+        let today = day_number(date);
+        let sales = day.partition_point(|event| !matches!(event, Event::Sell(_)));
+        let (splits_and_buys, sells) = day.split_at(sales);
+        self.count_days(state, today, ends.clone())?;
+        for event in splits_and_buys {
+            state.position.apply(*event, Decimal::ZERO)?;
+            if let Event::Buy(buy) = event {
+                let (amount, fee) = self.convert_transaction(buy, currency, ends.clone())?;
+                state.purchase = add(state.purchase, amount)?;
+                state.capital = add(state.capital, amount)?;
+                for totals in self.totals.iter_mut().skip(first_end) {
+                    totals.fees = add(totals.fees, fee)?;
+                    totals.buys = add(totals.buys, amount)?;
+                }
+            }
+        }
+        self.count_days(state, today + 1, ends.clone())?;
+        for event in sells {
+            // Both costs lose the share of the units sold: only the second sale is kept.
+            let mut same_position = state.position;
+            let capital = same_position.apply(*event, state.capital)?;
+            state.capital = sub(state.capital, capital)?;
+            let cost = state.position.apply(*event, state.purchase)?;
+            state.purchase = sub(state.purchase, cost)?;
+            if let Event::Sell(sale) = event {
+                let (amount, fee) = self.convert_transaction(sale, currency, ends.clone())?;
+                let gain = sub(amount, cost)?;
+                for totals in self.totals.iter_mut().skip(first_end) {
+                    totals.fees = add(totals.fees, fee)?;
+                    totals.sells = add(totals.sells, amount)?;
+                    totals.realised_gain = add(totals.realised_gain, gain)?;
+                }
+            }
         }
         Ok(())
     }
 
-    /// Applies the events of the period and returns the purchase cost of the units left at its end.
-    fn run_period(
+    /// Adds what is held on the ends from `next_end` on, as long as they are `reached`. Returns the
+    /// first one that is not.
+    fn close_ends(
         &mut self,
-        position: &mut Position,
-        mut costs: Costs,
-        events: &[Event<'_>],
-        currency: Currency,
-    ) -> Result<Decimal> {
-        let mut uncounted = day_number(self.period.start);
-        for day in events.chunk_by(|a, b| a.date() == b.date()) {
-            let sales = day.partition_point(|event| !matches!(event, Event::Sell(_)));
-            let (splits_and_buys, sells) = day.split_at(sales);
-            let Some(today) = day.first().map(|event| day_number(event.date())) else {
-                continue;
-            };
-            if !position.is_empty() {
-                self.totals.count_days(uncounted, today, costs.capital)?;
-            }
-            for event in splits_and_buys {
-                position.apply(*event, Decimal::ZERO)?;
-                if let Event::Buy(buy) = event {
-                    let amount = self.record_fee_and_convert(buy, currency)?;
-                    costs.purchase = add(costs.purchase, amount)?;
-                    costs.capital = add(costs.capital, amount)?;
-                    self.totals.buys = add(self.totals.buys, amount)?;
+        state: &State,
+        data: &AssetData,
+        mut next_end: usize,
+        reached: impl Fn(Date) -> bool,
+    ) -> Result<usize> {
+        while let Some(&end) = self.ends.get(next_end).filter(|end| reached(**end)) {
+            let only = next_end..next_end + 1;
+            self.count_days(&mut state.clone(), day_number(end) + 1, only.clone())?;
+            let price = data.closing_prices.get(next_end).copied().flatten();
+            let value = self.value(state.position, data, price, end, only)?;
+            if let Some(totals) = self.totals.get_mut(next_end) {
+                totals.end_value = add(totals.end_value, value)?;
+                totals.purchase_cost = add(totals.purchase_cost, state.purchase)?;
+                if self.single_asset {
+                    totals.quantity = add(totals.quantity, state.position.quantity()?)?;
                 }
             }
-            if !position.is_empty() {
-                self.totals.count_days(today, today + 1, costs.capital)?;
-            }
-            for event in sells {
-                // Both costs lose the share of the units sold: only the second sale is kept.
-                let mut same_position = *position;
-                let capital = same_position.apply(*event, costs.capital)?;
-                costs.capital = sub(costs.capital, capital)?;
-                let cost = position.apply(*event, costs.purchase)?;
-                costs.purchase = sub(costs.purchase, cost)?;
-                if let Event::Sell(sale) = event {
-                    let amount = self.record_fee_and_convert(sale, currency)?;
-                    self.totals.sells = add(self.totals.sells, amount)?;
-                    let gain = sub(amount, cost)?;
-                    self.totals.realised_gain = add(self.totals.realised_gain, gain)?;
-                }
-            }
-            uncounted = today + 1;
+            next_end += 1;
         }
-        if !position.is_empty() {
-            let end = day_number(self.period.end) + 1;
-            self.totals.count_days(uncounted, end, costs.capital)?;
-        }
-        Ok(costs.purchase)
+        Ok(next_end)
     }
 
-    /// Adds the fee to the totals and returns the amount without fee.
-    fn record_fee_and_convert(
+    /// Counts the days not counted yet, up to but excluding `until`, with the current capital.
+    fn count_days(&mut self, state: &mut State, until: i64, ends: Range<usize>) -> Result<()> {
+        let from = state.uncounted;
+        state.uncounted = until.max(from);
+        if state.position.is_empty() || until <= from {
+            return Ok(());
+        }
+        let amount = mul(state.capital, (until - from).into())?;
+        for totals in self.totals.iter_mut().take(ends.end).skip(ends.start) {
+            totals.capital_days = add(totals.capital_days, amount)?;
+        }
+        // The days of an earlier end are part of those counted for the last one.
+        if ends.end == self.ends.len() {
+            self.open_days.push((from, until));
+        }
+        Ok(())
+    }
+
+    /// The amount without fee, and the fee.
+    fn convert_transaction(
         &mut self,
         transaction: &Transaction,
         currency: Currency,
-    ) -> Result<Decimal> {
-        let fee = self.convert(transaction.fee.get(), currency, transaction.date)?;
-        self.totals.fees = add(self.totals.fees, fee)?;
-        self.convert(gross_amount(transaction)?, currency, transaction.date)
+        ends: Range<usize>,
+    ) -> Result<(Decimal, Decimal)> {
+        let date = transaction.date;
+        let fee = self.convert(transaction.fee.get(), currency, date, ends.clone())?;
+        let amount = self.convert(gross_amount(transaction)?, currency, date, ends)?;
+        Ok((amount, fee))
     }
 
     /// The units held after the events before the period, and their weighted average purchase cost.
@@ -262,6 +339,7 @@ impl Calculation<'_> {
         &mut self,
         events: &[Event<'_>],
         currency: Currency,
+        ends: Range<usize>,
     ) -> Result<(Position, Decimal)> {
         // Purchases before the position was last empty no longer matter, and neither do their
         // exchange rates: a missing one must not fail the calculation.
@@ -282,7 +360,7 @@ impl Calculation<'_> {
         for event in events.iter().skip(reopened) {
             cost = sub(cost, position.apply(*event, cost)?)?;
             if let Event::Buy(buy) = event {
-                let amount = self.convert(gross_amount(buy)?, currency, buy.date)?;
+                let amount = self.convert(gross_amount(buy)?, currency, buy.date, ends.clone())?;
                 cost = add(cost, amount)?;
             }
         }
@@ -290,39 +368,44 @@ impl Calculation<'_> {
     }
 
     /// Value of a position on a day. Prices are adjusted for all splits, so the units are too, with
-    /// the splits among the `later` events.
-    fn value<'e>(
+    /// the later splits.
+    fn value(
         &mut self,
         mut position: Position,
-        later: impl IntoIterator<Item = &'e Event<'e>>,
         data: &AssetData,
         price: Option<PricePoint>,
         date: Date,
+        ends: Range<usize>,
     ) -> Result<Decimal> {
         if position.is_empty() {
             return Ok(Decimal::ZERO);
         }
         let Some(point) = price else {
             let asset = data.asset.id;
-            self.missing.insert(Missing::Price { asset, date });
+            self.miss(Missing::Price { asset, date }, ends.clone());
             // Report a missing rate of the same day in the same go.
-            return self.convert(Decimal::ONE, data.asset.currency, date);
+            return self.convert(Decimal::ONE, data.asset.currency, date, ends);
         };
-        for event in later {
-            if let Event::Split(split) = event {
-                position.split(split)?;
-            }
+        for split in data.splits.iter().filter(|split| split.date > date) {
+            position.split(split)?;
         }
-        self.convert(position.value(point.price)?, data.asset.currency, date)
+        let value = position.value(point.price)?;
+        self.convert(value, data.asset.currency, date, ends)
     }
 
     /// Converts to the reporting currency with the latest rate on or before the date.
-    fn convert(&mut self, amount: Decimal, from: Currency, date: Date) -> Result<Decimal> {
+    fn convert(
+        &mut self,
+        amount: Decimal,
+        from: Currency,
+        date: Date,
+        ends: Range<usize>,
+    ) -> Result<Decimal> {
         if from == self.currency || amount.is_zero() {
             return Ok(amount);
         }
         let Some((_, rate)) = self.rates.range(..=date).next_back() else {
-            self.missing.insert(Missing::ExchangeRate { date });
+            self.miss(Missing::ExchangeRate { date }, ends);
             return Ok(Decimal::ZERO);
         };
         match from {
@@ -330,18 +413,33 @@ impl Calculation<'_> {
             Currency::Usd => div(amount, rate.get()),
         }
     }
+
+    /// Notes data these ends need.
+    fn miss(&mut self, missing: Missing, ends: Range<usize>) {
+        if ends.end == self.ends.len() {
+            self.missing.insert(missing);
+        }
+        for totals in self.totals.iter_mut().take(ends.end).skip(ends.start) {
+            totals.incomplete = true;
+        }
+    }
 }
 
-/// What the units held cost, counted in two ways.
-struct Costs {
-    /// At their purchase prices.
+/// A holding at one moment of the calculation.
+#[derive(Clone)]
+struct State {
+    position: Position,
+    /// What the units held cost, at their purchase prices.
     purchase: Decimal,
-    /// At their start value, or purchase prices if bought during the period: capital of the return.
+    /// What they cost at their start value, or purchase prices if bought during the period: capital
+    /// of the return.
     capital: Decimal,
+    /// First day whose capital is not counted yet.
+    uncounted: i64,
 }
 
 /// Sums over the holdings, in the reporting currency.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Totals {
     quantity: Decimal,
     purchase_cost: Decimal,
@@ -353,28 +451,23 @@ struct Totals {
     fees: Decimal,
     /// Sum over days of the capital of each day.
     capital_days: Decimal,
-    /// Day ranges (end excluded) with an open position. Those of different holdings may overlap.
-    open_days: Vec<(i64, i64)>,
+    /// Whether data was missing.
+    incomplete: bool,
 }
 
 impl Totals {
-    /// Counts the days from `from` up to but excluding `to` with this capital.
-    fn count_days(&mut self, from: i64, to: i64, capital: Decimal) -> Result<()> {
-        if from < to {
-            let amount = mul(capital, (to - from).into())?;
-            self.capital_days = add(self.capital_days, amount)?;
-            self.open_days.push((from, to));
-        }
-        Ok(())
-    }
-
-    fn into_performance(self, currency: Currency, single_asset: bool) -> Result<Performance> {
+    fn into_performance(
+        self,
+        open_days: i64,
+        currency: Currency,
+        single_asset: bool,
+    ) -> Result<Performance> {
         let gross_gain = sub(
             add(self.end_value, self.sells)?,
             add(self.start_value, self.buys)?,
         )?;
         let net_gain = sub(gross_gain, self.fees)?;
-        let average_invested_capital = match count_distinct_days(self.open_days) {
+        let average_invested_capital = match open_days {
             0 => None,
             days => Some(div(self.capital_days, days.into())?),
         };
@@ -417,17 +510,21 @@ fn day_number(date: Date) -> i64 {
     Date::constant(1970, 1, 1).duration_until(date).as_hours() / 24
 }
 
-/// Number of days covered by at least one range.
-fn count_distinct_days(mut ranges: Vec<(i64, i64)>) -> i64 {
+/// The same days as sorted ranges that do not overlap.
+fn merge(mut ranges: Vec<(i64, i64)>) -> Vec<(i64, i64)> {
     ranges.sort_unstable();
-    let mut count = 0;
-    let mut covered_until = i64::MIN;
+    let mut merged: Vec<(i64, i64)> = Vec::new();
     for (from, to) in ranges {
-        let from = from.max(covered_until);
-        if from < to {
-            count += to - from;
-            covered_until = to;
+        match merged.last_mut() {
+            Some((_, until)) if from <= *until => *until = to.max(*until),
+            _ => merged.push((from, to)),
         }
     }
-    count
+    merged
+}
+
+/// Number of days of these ranges before `until`.
+fn count_days_until(ranges: &[(i64, i64)], until: i64) -> i64 {
+    let days = ranges.iter().map(|&(from, to)| to.min(until) - from);
+    days.filter(|&days| days > 0).sum()
 }

@@ -12,6 +12,8 @@
   --danger: #a3221d;
   --on-danger: #ffffff;
   --error-surface: #fdeceb;
+  --series-1: #007ea3;
+  --series-2: #bf5316;
 }
 
 :root[data-theme="dark"] {
@@ -28,6 +30,8 @@
   --danger: #ff9d96;
   --on-danger: #37100d;
   --error-surface: #3a2120;
+  --series-1: #1fa2b8;
+  --series-2: #e2752f;
 }
 
 * {
@@ -207,6 +211,7 @@ section > header {
   margin: 0;
 }
 
+section > .chart,
 section > .figures {
   padding: 1rem;
   border: 1px solid var(--line);
@@ -231,6 +236,147 @@ dd {
 
 .loss {
   color: var(--danger);
+}
+
+/* As high as most charts, so that the page does not move when one is loaded. */
+.chart {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  align-content: start;
+  justify-items: start;
+  min-height: 26rem;
+  margin-top: 0.75rem;
+}
+
+.chart > * {
+  width: 100%;
+}
+
+.chart > button {
+  width: auto;
+}
+
+/* Above a long table, but below a chart. */
+.chart > .below {
+  order: 1;
+}
+
+.chart > .note {
+  order: 2;
+}
+
+/* The space of its longest content, so that the chart stays in place. */
+.readout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  align-content: start;
+  min-height: 4.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.readout > span:first-child,
+.readout .trades {
+  width: 100%;
+}
+
+.readout .trades {
+  min-height: 1.5rem;
+}
+
+.readout strong {
+  color: var(--text);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.key {
+  vertical-align: middle;
+}
+
+.legend {
+  margin-right: 1rem;
+}
+
+/* Only for screen readers. */
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.plot {
+  position: relative;
+  height: 15rem;
+  cursor: crosshair;
+  /* A finger that moves up or down still scrolls the page. */
+  touch-action: pan-y;
+  user-select: none;
+}
+
+/* Outside the flow, so that its width never keeps the page from getting narrower. */
+.plot svg {
+  position: absolute;
+}
+
+.plot text {
+  fill: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.grid {
+  stroke: var(--line);
+}
+
+.zero,
+.crosshair {
+  stroke: var(--muted);
+}
+
+.series-1 {
+  --series: var(--series-1);
+}
+
+.series-2 {
+  --series: var(--series-2);
+}
+
+.line {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A ring of the surface separates a marker from what it covers. */
+.dot,
+.trade {
+  fill: var(--series);
+  stroke: var(--surface);
+  stroke-width: 2;
+  paint-order: stroke;
+}
+
+.trade {
+  fill: var(--series-2);
+}
+
+/* Shows neither old nor new results, but keeps their place. */
+.waiting {
+  visibility: hidden;
+}
+
+/* What is hidden loses the focus, and an update that ends must not take it from the keyboard. */
+.waiting :focus {
+  visibility: visible;
+  opacity: 0;
 }
 
 .update {
@@ -328,6 +474,10 @@ td small,
 @media (width >= 48rem) {
   .number {
     overflow-wrap: break-word;
+  }
+
+  .readout {
+    min-height: 3rem;
   }
 }
 

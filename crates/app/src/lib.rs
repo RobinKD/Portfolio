@@ -8,6 +8,7 @@ mod commands;
 mod data;
 mod demo;
 mod error;
+mod evolution;
 mod files;
 mod market_commands;
 mod overview;
@@ -92,6 +93,8 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::set_exchange_rate,
         commands::delete_exchange_rate,
         commands::overview,
+        evolution::evolution,
+        evolution::price_evolution,
         market_commands::search_listings,
         market_commands::links,
         market_commands::link_asset,

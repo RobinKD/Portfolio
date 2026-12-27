@@ -2,6 +2,7 @@
   import DatedList from "../components/DatedList.svelte";
   import DeleteDialog from "../components/DeleteDialog.svelte";
   import LinkForm from "../components/LinkForm.svelte";
+  import PriceEvolution from "../components/PriceEvolution.svelte";
   import SplitForm from "../components/SplitForm.svelte";
   import ValueForm from "../components/ValueForm.svelte";
   import { api, type Asset, type Price, type Split } from "../lib/api";
@@ -62,6 +63,9 @@
 {/if}
 
 {#await loading then}
+  {#if prices.length > 0}
+    <PriceEvolution {asset} version={prices} />
+  {/if}
   <DatedList
     title={t().market.prices}
     addLabel={t().market.addPrice}

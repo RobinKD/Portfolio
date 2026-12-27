@@ -203,3 +203,87 @@ fn the_demo_computes_every_period_in_both_currencies() {
         }
     }
 }
+
+#[test]
+fn an_evolution_ends_with_the_figures_of_the_overview() {
+    let app = App::demo();
+    for kind in ["month", "year_to_date", "year", "five_years", "all"] {
+        for currency in ["EUR", "USD"] {
+            let filters = json!({ "period": { "kind": kind }, "currency": currency });
+            let overview = app.ok("overview", filters.clone());
+            let evolution = |account: &Value, asset: &Value| {
+                let mut arguments = filters.clone();
+                arguments["account"] = account.clone();
+                arguments["asset"] = asset.clone();
+                app.ok("evolution", arguments)
+            };
+            let check = |evolution: Value, outcome: &Value| {
+                let points = evolution["points"].as_array().unwrap();
+                assert_eq!(points[0]["date"], overview["start"]);
+                let last = &points[points.len() - 1];
+                assert_eq!(last["date"], overview["end"]);
+                for (name, figure) in last["value"].as_object().unwrap() {
+                    assert_eq!(*figure, outcome["performance"][name], "{kind} {name}");
+                }
+                assert_eq!(evolution["uncertain"], false);
+            };
+            check(
+                evolution(&Value::Null, &Value::Null),
+                &overview["portfolio"],
+            );
+            for account in overview["accounts"].as_array().unwrap() {
+                check(
+                    evolution(&account["account"], &Value::Null),
+                    &account["outcome"],
+                );
+            }
+            for holding in overview["holdings"].as_array().unwrap() {
+                let evolution = evolution(&holding["account"], &holding["asset"]);
+                check(evolution, &holding["outcome"]);
+            }
+        }
+    }
+}
+
+#[test]
+fn an_evolution_has_gaps_where_a_price_is_missing() {
+    let app = App::with_holding();
+    let asset = app.ok("assets", json!({}))[0].clone();
+    trade(&app, "buy", &asset, "2025-03-29", "10", "20");
+    set_price(&app, &asset, "2025-03-31", "25");
+    let period = json!({ "period": { "kind": "all" }, "currency": "EUR" });
+    let expected = json!({
+        "step": 1,
+        "points": [
+            { "date": "2025-03-29", "value": null },
+            { "date": "2025-03-30", "value": null },
+            { "date": "2025-03-31", "value": {
+                "marketValue": "250", "investedCapital": "200",
+                "netGain": "49", "returnPercent": "24.5",
+            } },
+        ],
+        "uncertain": false,
+    });
+    assert_eq!(app.ok("evolution", period), expected);
+
+    let period = json!({ "asset": asset["id"], "period": { "kind": "all" } });
+    let evolution = app.ok("price_evolution", period);
+    assert_eq!(evolution["prices"]["points"][1]["value"], Value::Null);
+    assert_eq!(evolution["prices"]["points"][2]["value"], "25");
+    let trades = json!([
+        { "date": "2025-03-29", "kind": "buy", "quantity": "10", "unitPrice": "20" },
+    ]);
+    assert_eq!(evolution["trades"], trades);
+    assert_eq!(evolution["adjusted"], false);
+}
+
+#[test]
+fn a_price_evolution_starts_with_the_first_price_without_transactions() {
+    let app = App::with_holding();
+    let asset = app.ok("assets", json!({}))[0].clone();
+    set_price(&app, &asset, "2025-03-01", "25");
+    let period = json!({ "asset": asset["id"], "period": { "kind": "all" } });
+    let evolution = app.ok("price_evolution", period);
+    assert_eq!(evolution["prices"]["points"][0]["date"], "2025-03-01");
+    assert_eq!(evolution["trades"], json!([]));
+}

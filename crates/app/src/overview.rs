@@ -119,7 +119,7 @@ pub fn overview_of(
     today: Date,
 ) -> Result<Overview> {
     let transactions = store.transactions(Scope::Portfolio)?;
-    let period = period(choice, today, transactions.first().map(|t| t.date))?;
+    let period = period_of(choice, today, transactions.first().map(|t| t.date))?;
     let report = store.report(period, currency)?;
     let outcome = |scope| outcome(&report, scope);
 
@@ -191,7 +191,11 @@ fn outcome(report: &Report, scope: Scope) -> Result<Outcome> {
     }
 }
 
-fn period(choice: &PeriodChoice, today: Date, first_transaction: Option<Date>) -> Result<Period> {
+pub fn period_of(
+    choice: &PeriodChoice,
+    today: Date,
+    first_transaction: Option<Date>,
+) -> Result<Period> {
     let since = |span| {
         // The gain is measured from the close of that day, so the period starts on the next one.
         let day = today.checked_sub(span).and_then(Date::tomorrow);
