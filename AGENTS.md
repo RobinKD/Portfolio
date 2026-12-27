@@ -46,13 +46,14 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 | Data between release and pre-release | The owner can import, export or sync the local database between the two. Plan: both install side by side with separate data, exchange a full backup file, and later sync like two devices |
 | Currencies | Euro and US dollar |
 | Return calculation | Net gain divided by the average invested capital over the days with an open position; weighted average cost (default chosen by the agent and announced to the owner) |
+| Invested capital | Always the purchase cost of the units held, never the value at the start of the period; no second capital amount is shown |
 | Linux installation | A `flake.nix` is one of the supported ways to install |
 
 ## Status and next steps
 
-- **Current milestone / increment:** M1.2, Tauri application on Linux, awaiting the owner's approval
-- **Done:** project setup; M1.1, calculation engine and storage; M1.2 implementation and review
-- **Next:** M1.3, installation and builds
+- **Current milestone / increment:** M1.3, installation and builds
+- **Done:** project setup; M1.1, calculation engine and storage; M1.2, Tauri application on Linux
+- **Next:** M1.4, data exchange between release and pre-release
 - **To verify on the owner's machine:** date picker, look on a real desktop, following the system theme, keyboard use
 - **Open follow-ups:**
   - M1.3: check that `unsafe_code = "forbid"` accepts the code of Tauri's mobile macro
