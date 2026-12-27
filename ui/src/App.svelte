@@ -2,6 +2,7 @@
   import { MediaQuery } from "svelte/reactivity";
 
   import { api } from "./lib/api";
+  import { onBack } from "./lib/back";
   import { isUnopened } from "./lib/errors";
   import { language, settings } from "./lib/settings.svelte";
   import { errorText, reload, t } from "./lib/state.svelte";
@@ -28,6 +29,7 @@
   let loading = $state(load());
 
   const View = $derived(VIEWS[section]);
+  const home = $derived(section === "overview");
   const systemDark = new MediaQuery("prefers-color-scheme: dark");
   const theme = $derived(
     settings.theme === "system"
@@ -41,6 +43,11 @@
     document.documentElement.dataset["theme"] = theme;
     document.documentElement.lang = language();
     document.title = name;
+  });
+
+  $effect(() => {
+    if (home) return;
+    return onBack(() => (section = "overview"));
   });
 
   async function load() {

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
+  import { onBack } from "../lib/back";
   import { errorText, t } from "../lib/state.svelte";
 
   interface Props {
@@ -31,7 +32,11 @@
 
   function open(dialog: HTMLDialogElement) {
     dialog.showModal();
+    const closed = onBack(() => {
+      onclose();
+    });
     return () => {
+      closed();
       dialog.close();
     };
   }
