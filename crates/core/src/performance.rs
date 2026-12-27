@@ -127,6 +127,7 @@ pub(crate) fn compute(
     let mut calculation = Calculation {
         period,
         currency,
+        single_asset,
         rates,
         missing: BTreeSet::new(),
         totals: Totals::default(),
@@ -145,6 +146,7 @@ pub(crate) fn compute(
 struct Calculation<'a> {
     period: Period,
     currency: Currency,
+    single_asset: bool,
     rates: &'a BTreeMap<Date, Rate>,
     /// Data not found so far. A placeholder stands in for it, and `compute` discards the result.
     missing: BTreeSet<Missing>,
@@ -175,7 +177,9 @@ impl Calculation<'_> {
         totals.start_value = add(totals.start_value, start_value)?;
         totals.end_value = add(totals.end_value, end_value)?;
         totals.capital = add(totals.capital, capital)?;
-        if !position.is_empty() {
+        // Only a single asset reports these. A group must not fail because the rate of a purchase
+        // from before the period is missing.
+        if self.single_asset && !position.is_empty() {
             totals.quantity = add(totals.quantity, position.quantity()?)?;
             let cost = self.purchase_cost(until_end, data.asset.currency)?;
             self.totals.purchase_cost = add(self.totals.purchase_cost, cost)?;

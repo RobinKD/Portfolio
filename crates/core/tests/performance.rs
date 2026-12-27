@@ -345,6 +345,27 @@ fn missing_prices_and_rates_are_listed() {
 }
 
 #[test]
+fn groups_do_not_need_rates_from_before_the_period() {
+    let mut f = Fixture::new(USD);
+    f.buy("2020-01-01", "10", "8", "0");
+    f.price("2023-12-31", "10");
+    f.price("2024-01-10", "12");
+    f.rate("2023-12-31", "1.25");
+    let january = period("2024-01-01", "2024-01-10");
+    // Start 100 / 1.25 = 80, end 120 / 1.25 = 96: gain 16 on a capital of 80.
+    for scope in [Scope::Portfolio, Scope::Account(f.account.id)] {
+        let p = checked(f.store.performance(scope, january, EUR));
+        assert_eq!((p.net_gain, p.return_percent), (dec("16"), Some(dec("20"))));
+    }
+    // The average purchase price of one asset does need the rate of its purchase.
+    let result = f.store.performance(Scope::Asset(f.asset.id), january, EUR);
+    let purchase = Missing::ExchangeRate {
+        date: date("2020-01-01"),
+    };
+    assert!(matches!(result, Err(Error::MissingData(missing)) if missing == [purchase]));
+}
+
+#[test]
 fn data_of_a_closed_position_is_not_needed() {
     let mut f = Fixture::new(USD);
     f.buy("2023-01-02", "10", "10", "0");
