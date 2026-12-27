@@ -2,7 +2,7 @@
 
 use std::{num::NonZeroU32, str::FromStr};
 
-use jiff::civil::Date;
+use jiff::{Timestamp, civil::Date};
 use rusqlite::{Connection, Row, params_from_iter, types::Value};
 use rust_decimal::Decimal;
 
@@ -52,6 +52,56 @@ fn execute_insert<T: Record>(db: &Connection, record: &T, now: &str, conflict: &
     );
     db.execute(&sql, params_from_iter(stamped_values(record, now)))?;
     Ok(())
+}
+
+/// Copies every row of a table, deleted ones included, with its timestamps. A value the application
+/// could not have written gives [`Error::Corrupt`].
+pub(crate) fn copy_rows<T: Record>(from: &Connection, to: &Connection) -> Result<()> {
+    let columns = T::COLUMNS.join(", ");
+    let mut source = from.prepare(&format!(
+        "SELECT {columns}, updated_at, deleted_at FROM \"{}\"",
+        T::TABLE
+    ))?;
+    let mut target = to.prepare(&format!(
+        "INSERT INTO \"{}\" ({columns}, updated_at, deleted_at) VALUES ({}?, ?)",
+        T::TABLE,
+        "?, ".repeat(T::COLUMNS.len()),
+    ))?;
+    let mut rows = source.query([])?;
+    while let Some(row) = rows.next()? {
+        let record = T::read(&Fields {
+            row,
+            table: T::TABLE,
+            columns: T::COLUMNS,
+        })?;
+        let updated: String = row.get("updated_at")?;
+        let deleted: Option<String> = row.get("deleted_at")?;
+        for (column, stamp) in [
+            ("updated_at", Some(&updated)),
+            ("deleted_at", deleted.as_ref()),
+        ] {
+            if stamp.is_some_and(|stamp| parse_stamp(stamp).is_none()) {
+                return Err(Error::Corrupt {
+                    table: T::TABLE,
+                    column,
+                });
+            }
+        }
+        let stamps = [updated.into(), deleted.into()];
+        target.execute(params_from_iter(record.values().into_iter().chain(stamps)))?;
+    }
+    Ok(())
+}
+
+/// Text of a time in the database: fixed width, so that it sorts as text.
+pub(crate) fn stamp(time: Timestamp) -> String {
+    format!("{time:.6}")
+}
+
+/// Reads what [`stamp`] writes, and nothing else.
+pub(crate) fn parse_stamp(text: &str) -> Option<Timestamp> {
+    let time = text.parse().ok()?;
+    (stamp(time) == text).then_some(time)
 }
 
 /// Replaces the live row with the same `id`.

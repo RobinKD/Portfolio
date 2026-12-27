@@ -37,3 +37,6 @@ node_modules/
 *.sqlite
 *.db-wal
 *.db-shm
+
+# A backup is a real portfolio too.
+*.portfolio-backup
