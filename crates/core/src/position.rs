@@ -5,8 +5,8 @@ use rust_decimal::Decimal;
 
 use crate::{
     Error, Result,
-    domain::{Quantity, Split, Transaction, TransactionKind},
-    math::{add, mul, sub},
+    domain::{Amount, Quantity, Split, Transaction, TransactionKind},
+    math::{add, div, mul, sub},
 };
 
 /// Something that changes the number of units held.
@@ -18,7 +18,7 @@ pub(crate) enum Event<'a> {
 }
 
 impl Event<'_> {
-    fn date(&self) -> Date {
+    pub(crate) fn date(&self) -> Date {
         match self {
             Self::Split(split) => split.date,
             Self::Buy(transaction) | Self::Sell(transaction) => transaction.date,
@@ -60,33 +60,44 @@ pub(crate) fn timeline<'a>(
 /// The fraction keeps splits exact: after a 1:3 split, 10 units are 10/3 units. Rounding them to
 /// 3.333... would wrongly refuse the sale of 10 units after a later 3:1 split.
 #[derive(Debug, Clone, Copy)]
-struct Position {
+pub(crate) struct Position {
     scaled: Decimal,
     divisor: u64,
 }
 
 impl Position {
-    const EMPTY: Self = Self {
+    pub(crate) const EMPTY: Self = Self {
         scaled: Decimal::ZERO,
         divisor: 1,
     };
 
-    fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.scaled.is_zero()
     }
 
-    fn apply(&mut self, event: Event<'_>) -> Result<()> {
-        match event {
-            Event::Split(split) => self.split(split),
-            Event::Buy(purchase) => {
-                self.scaled = add(self.scaled, self.scale(purchase.quantity)?)?;
-                Ok(())
-            }
-            Event::Sell(sale) => self.sell(sale),
-        }
+    pub(crate) fn quantity(&self) -> Result<Decimal> {
+        div(self.scaled, self.divisor.into())
     }
 
-    fn split(&mut self, split: &Split) -> Result<()> {
+    /// Units times price, dividing last to stay exact as long as possible.
+    pub(crate) fn value(&self, price: Amount) -> Result<Decimal> {
+        div(mul(self.scaled, price.get())?, self.divisor.into())
+    }
+
+    /// Applies an event. For a sale, returns the part of `cost` that belongs to the units sold;
+    /// for anything else, zero.
+    pub(crate) fn apply(&mut self, event: Event<'_>, cost: Decimal) -> Result<Decimal> {
+        match event {
+            Event::Split(split) => self.split(split)?,
+            Event::Buy(transaction) => {
+                self.scaled = add(self.scaled, self.scale(transaction.quantity)?)?;
+            }
+            Event::Sell(transaction) => return self.sell(transaction, cost),
+        }
+        Ok(Decimal::ZERO)
+    }
+
+    pub(crate) fn split(&mut self, split: &Split) -> Result<()> {
         if self.is_empty() {
             return Ok(());
         }
@@ -99,7 +110,7 @@ impl Position {
         Ok(())
     }
 
-    fn sell(&mut self, sale: &Transaction) -> Result<()> {
+    fn sell(&mut self, sale: &Transaction, cost: Decimal) -> Result<Decimal> {
         let sold = self.scale(sale.quantity)?;
         if sold > self.scaled {
             return Err(Error::Oversell {
@@ -108,11 +119,13 @@ impl Position {
                 date: sale.date,
             });
         }
-        self.scaled = sub(self.scaled, sold)?;
-        if self.is_empty() {
+        if sold == self.scaled {
             *self = Self::EMPTY;
+            return Ok(cost);
         }
-        Ok(())
+        let cost_sold = div(mul(cost, sold)?, self.scaled)?;
+        self.scaled = sub(self.scaled, sold)?;
+        Ok(cost_sold)
     }
 
     fn scale(&self, quantity: Quantity) -> Result<Decimal> {
@@ -124,7 +137,7 @@ impl Position {
 pub(crate) fn check(events: &[Event<'_>]) -> Result<()> {
     let mut position = Position::EMPTY;
     for event in events {
-        position.apply(*event)?;
+        position.apply(*event, Decimal::ZERO)?;
     }
     Ok(())
 }

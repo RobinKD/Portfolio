@@ -1,5 +1,7 @@
 //! Errors of the library.
 
+use std::fmt::Write as _;
+
 use jiff::civil::Date;
 
 use crate::domain::{AccountId, AssetId};
@@ -17,6 +19,8 @@ pub enum Error {
     NotPositive(&'static str),
     #[error("{0} must not be negative")]
     Negative(&'static str),
+    #[error("the period ends before it starts")]
+    InvalidPeriod,
     #[error("a calculation is too large to represent")]
     Overflow,
     #[error("on {date}, account {account} would sell more units of asset {asset} than it holds")]
@@ -26,6 +30,9 @@ pub enum Error {
         /// Date of the first sale that is not covered.
         date: Date,
     },
+    /// Prices or exchange rates needed by the calculation are not recorded.
+    #[error("missing market data: {}", describe(.0))]
+    MissingData(Vec<Missing>),
     #[error("{0} not found")]
     NotFound(&'static str),
     #[error("the {0} still has transactions")]
@@ -42,4 +49,30 @@ pub enum Error {
     },
     #[error("database error: {0}")]
     Sqlite(#[from] rusqlite::Error),
+}
+
+/// Market data a calculation needed and did not find.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Missing {
+    /// No price of this asset on or before the date.
+    Price { asset: AssetId, date: Date },
+    /// No exchange rate on or before the date.
+    ExchangeRate { date: Date },
+}
+
+fn describe(missing: &[Missing]) -> String {
+    let mut text = String::new();
+    for (index, item) in missing.iter().enumerate() {
+        let separator = if index == 0 { "" } else { ", " };
+        // Writing to a String cannot fail.
+        let _ = match item {
+            Missing::Price { asset, date } => {
+                write!(text, "{separator}price of asset {asset} on {date}")
+            }
+            Missing::ExchangeRate { date } => {
+                write!(text, "{separator}EUR/USD rate on {date}")
+            }
+        };
+    }
+    text
 }

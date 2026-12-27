@@ -1,16 +1,21 @@
 //! SQLite storage of the portfolio.
 
-use std::{collections::BTreeMap, fmt, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt,
+    path::Path,
+};
 
 use jiff::{Timestamp, civil::Date};
 use rusqlite::{Connection, TransactionBehavior};
 
 use crate::{
-    Error, Result,
+    Error, Performance, Period, Result,
     domain::{
-        Account, AccountId, Asset, AssetId, ExchangeRate, PricePoint, Split, Transaction,
-        TransactionId,
+        Account, AccountId, Amount, Asset, AssetId, Currency, ExchangeRate, PricePoint, Split,
+        Transaction, TransactionId,
     },
+    performance::{AssetData, Holding, compute},
     position::{check, timeline},
     record::{Record, insert, require_change, select, select_id, tombstone, update, upsert},
 };
@@ -21,7 +26,7 @@ const MIGRATIONS: &[&str] = &[include_str!("schema.sql")];
 /// Source of the current time, used to stamp changes.
 pub type Clock = Box<dyn Fn() -> Timestamp + Send>;
 
-/// Holdings a query covers.
+/// Holdings a query or calculation covers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scope {
     Portfolio,
@@ -255,6 +260,49 @@ impl Store {
     pub fn exchange_rates(&self) -> Result<Vec<ExchangeRate>> {
         read_rates(&self.connection)
     }
+
+    /// Computes the performance of the scope over the period, in the given currency. Prices or
+    /// rates it needs and does not find are listed in [`Error::MissingData`].
+    pub fn performance(
+        &self,
+        scope: Scope,
+        period: Period,
+        currency: Currency,
+    ) -> Result<Performance> {
+        // One read transaction, so that all queries see the same state.
+        let db = self.connection.unchecked_transaction()?;
+        require_scope(&db, scope)?;
+        let transactions = read_transactions(&db, scope)?;
+        let asset_ids: BTreeSet<_> = transactions.iter().map(|t| t.asset).collect();
+        let mut assets = BTreeMap::new();
+        for asset in asset_ids {
+            assets.insert(asset, read_asset_data(&db, asset, period)?);
+        }
+        let rates = if assets.values().any(|data| data.asset.currency != currency) {
+            read_rates(&db)?
+                .into_iter()
+                .map(|rate| (rate.date, rate.usd_per_eur))
+                .collect()
+        } else {
+            BTreeMap::new()
+        };
+
+        let mut holdings = BTreeMap::new();
+        for transaction in &transactions {
+            if let Some(data) = assets.get(&transaction.asset) {
+                holdings
+                    .entry((transaction.account, transaction.asset))
+                    .or_insert_with(|| Holding {
+                        data,
+                        transactions: Vec::new(),
+                    })
+                    .transactions
+                    .push(transaction);
+            }
+        }
+        let holdings: Vec<_> = holdings.into_values().collect();
+        compute(&holdings, &rates, period, currency, scope.asset().is_some())
+    }
 }
 
 fn migrate(connection: &mut Connection) -> Result<()> {
@@ -346,4 +394,19 @@ fn read_transactions(db: &Connection, scope: Scope) -> Result<Vec<Transaction>> 
 
 fn read_rates(db: &Connection) -> Result<Vec<ExchangeRate>> {
     select(db, "TRUE ORDER BY date", &[])
+}
+
+fn read_asset_data(db: &Connection, asset: AssetId, period: Period) -> Result<AssetData> {
+    let id = asset.to_string();
+    let latest_price = |date: Date| -> Result<Option<Amount>> {
+        let condition = "asset_id = ?1 AND date <= ?2 ORDER BY date DESC LIMIT 1";
+        let prices: Vec<PricePoint> = select(db, condition, &[&id, &date.to_string()])?;
+        Ok(prices.first().map(|point| point.price))
+    };
+    Ok(AssetData {
+        asset: select_id(db, &id)?,
+        splits: read_dated(db, asset)?,
+        opening_price: latest_price(period.opening_day())?,
+        closing_price: latest_price(period.end())?,
+    })
 }
