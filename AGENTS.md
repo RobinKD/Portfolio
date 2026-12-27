@@ -114,7 +114,7 @@ docs/           agent workflow, standards and language rules
 | Build the APK (unsigned; SDK in the README) | `npm --prefix ui run tauri android build -- --apk --target aarch64 --config crates/app/tauri.dev-android.conf.json` |
 | Check the workflows | `actionlint` |
 | Nix: build, test and start it | `nix flake check` |
-| Nix: shell with every tool above | `nix develop` |
+| Nix: shell with the tools above, except the Android SDK and its JDK | `nix develop` |
 | Try it on fictitious data | `target/release/portfolio --demo` |
 
 ## Git workflow

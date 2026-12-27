@@ -54,6 +54,7 @@
         default = pkgs.mkShell {
           packages = [
             (toolchain pkgs)
+            pkgs.actionlint
             pkgs.cargo-deny
             pkgs.nodejs_22
             pkgs.pkg-config
