@@ -39,16 +39,18 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 | Base features | Several accounts and assets, purchases with their own price and date, performance, wifi sync, configurable alerts |
 | Extra features | Automatic prices, multi-currency, dividends and interest, splits, CSV/JSON import and export, cash balances, manual assets and debts, tags/notes/filters, evolution charts, allocation, benchmark, best/worst assets and streaks, treemap, X-ray, watchlist, market mood, dark theme, French and English |
 | Left out | Public sharing, multi-user, public API, AI features, and every other Ghostfolio feature not listed above |
-| FIRE simulator | Left out until the owner decides |
+| FIRE simulator | Included, in M5 |
+| MPL-2.0 dependencies | Accepted, because Tauri needs them |
+| Builds | GitHub Actions build an APK and a Linux AppImage, and publish them as a pre-release on every push to `agent/dev` |
 | Currencies | Euro and US dollar |
 | Return calculation | Net gain divided by the average invested capital over the days with an open position; weighted average cost (default chosen by the agent and announced to the owner) |
 | Linux installation | A `flake.nix` is one of the supported ways to install |
 
 ## Status and next steps
 
-- **Current milestone / increment:** M1.1, calculation engine and storage, awaiting the owner's approval
-- **Done:** project setup, M1.1 implementation and review
-- **Next:** M1.2, Tauri application on Linux and `flake.nix`
+- **Current milestone / increment:** M1.2, Tauri application on Linux
+- **Done:** project setup; M1.1, calculation engine and storage
+- **Next:** M1.3, installation and builds
 - **To verify on the owner's machine:** nothing yet
 - **Open follow-ups:**
   - M1.2: "sell all" uses the exact reported quantity; data folder readable by the owner only; warn before changing the currency of an asset in use
@@ -58,19 +60,20 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 
 ### M1: Portfolio on Linux
 - M1.1: Rust core: accounts, assets, transactions, splits, EUR/USD conversion, performance, SQLite storage
-- M1.2: Tauri application (French/English, dark theme) to enter and view all of this, installable with `flake.nix`
+- M1.2: Tauri application (French/English, dark theme) to enter and view all of this
+- M1.3: `flake.nix`, AppImage, first APK, and automatic pre-releases
 
 ### M2: Data and charts
 - Automatic prices and exchange rates, evolution charts, dividends and interest, cash balances, manual assets and debts, import and export
 
 ### M3: Android and sync
-- Android application, encrypted wifi sync with device pairing
+- Android interface polish, encrypted wifi sync with device pairing
 
 ### M4: Alerts
 - Price, percentage and portfolio value alerts, background checks, watchlist
 
 ### M5: Analysis
-- Allocation, treemap, benchmark, best/worst assets and streaks, X-ray, tags/notes/filters, market mood
+- Allocation, treemap, benchmark, best/worst assets and streaks, X-ray, tags/notes/filters, market mood, FIRE simulator
 
 ## Layout
 
