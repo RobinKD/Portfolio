@@ -132,12 +132,21 @@
       year: 4 * LETTER + gap,
     };
     const ticks = dateTicks(first, last, right - left, widths);
-    return ticks.days
-      .map((day) => ({ x: x(day), label: text(day, ticks.style) }))
-      .filter(
-        ({ x, label }) =>
-          x - longest([label]) / 2 >= 0 && x + longest([label]) / 2 <= width,
-      );
+    const place = (day: number, style: typeof ticks.style) => {
+      const label = text(day, style);
+      return { x: x(day), label, half: longest([label]) / 2 };
+    };
+    const round = ticks.days
+      .map((day) => place(day, ticks.style))
+      .filter(({ x, half }) => x - half >= 0 && x + half <= width);
+    if (round.length > 1 || first === last) return round;
+    // A single mark does not tell how long the period is, but its two ends do.
+    const style = ticks.style === "year" ? "month" : "day";
+    return [first, last].map((day) => {
+      const end = place(day, style);
+      const { x, half } = end;
+      return { ...end, x: Math.min(Math.max(x, half), width - half) };
+    });
   });
 
   const drawn = $derived(

@@ -7,7 +7,7 @@ import {
   within,
 } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import Evolution from "../src/components/Evolution.svelte";
 import PriceEvolution from "../src/components/PriceEvolution.svelte";
@@ -238,6 +238,29 @@ describe("evolution", () => {
     await fireEvent(await slider(), leave);
     expect(await spoken()).toContain("Jan 4, 2024");
   });
+
+  it.each([
+    ["2024-03-02", "2024-05-30", ["Mar 2", "May 30"]],
+    ["2024-01-20", "2024-10-01", ["Jan 20", "Oct 1"]],
+    ["2024-02-01", "2025-11-30", ["Feb 2024", "Nov 2025"]],
+  ])(
+    "dates both ends from %s to %s if a phone has room for one round date",
+    async (first, last, expected) => {
+      const width = vi
+        .spyOn(HTMLElement.prototype, "clientWidth", "get")
+        .mockReturnValue(230);
+      answer("evolution", () => ({
+        ...SERIES,
+        points: [point(first, "1000"), point(last, "1200")],
+      }));
+      show();
+      const texts = (await slider()).querySelectorAll("text");
+      const labels = [...texts].map((text) => text.textContent.trim());
+      expect(labels.slice(-2)).toEqual(expected);
+      expect(labels.slice(0, -2).join()).toMatch(/^(€[\d,]+,?)+$/);
+      width.mockRestore();
+    },
+  );
 
   it("shows one measure at a time, without asking again", async () => {
     let asked = 0;
