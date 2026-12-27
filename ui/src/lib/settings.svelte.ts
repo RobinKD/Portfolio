@@ -14,8 +14,10 @@ const DEFAULTS = {
   currency: "EUR" as Currency,
   /** Whether prices are updated when the application opens. */
   automatic: "on" as (typeof AUTOMATIC_CHOICES)[number],
-  /** UTC time of the last complete update, or nothing. */
+  /** UTC time of the last update that reached the sources, or nothing. */
   updated: "",
+  /** Whether that update could not get everything. */
+  incomplete: false,
   period: "all" as PeriodKind,
   /** Custom period. */
   start: `${today().slice(0, 4)}-01-01`,
@@ -50,6 +52,7 @@ function load(): typeof DEFAULTS {
     currency: pick(CURRENCIES, "currency", DEFAULTS.currency),
     automatic: pick(AUTOMATIC_CHOICES, "automatic", DEFAULTS.automatic),
     updated: typeof stored["updated"] === "string" ? stored["updated"] : "",
+    incomplete: stored["incomplete"] === true,
     period: pick(PERIODS, "period", DEFAULTS.period),
     start: day("start", DEFAULTS.start),
     end: day("end", DEFAULTS.end),

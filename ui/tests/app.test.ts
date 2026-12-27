@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "../src/App.svelte";
 import { settings } from "../src/lib/settings.svelte";
+import { startUpdate } from "../src/lib/update.svelte";
 
 const ACCOUNT = { id: "a1", name: "Broker", currency: "EUR" };
 const ASSET = {
@@ -438,10 +439,39 @@ describe("sources", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("World");
     await screen.findByText("Old price: Jan 5, 2024");
     expect(screen.getByText(/10 units become 100/)).toBeTruthy();
+    // The holding, its account and the total.
+    expect(screen.getAllByText(/^Uncertain result/)).toHaveLength(3);
+    expect(screen.getByRole("status").textContent).toContain("incomplete");
     await click("Ignore: World: split 10 for 1 on Jun 10, 2024.");
     const answer = { asset: "s1", date: "2024-06-10", apply: false };
     expect(calls).toEqual([["answer", answer]]);
     expect(settings.updated).not.toBe("");
+  });
+
+  it("updates every asset linked during an update", async () => {
+    settings.automatic = "on";
+    let finish: (value: unknown[]) => void = () => undefined;
+    const steps: unknown[] = [];
+    const run = vi.fn(({ step }) => {
+      steps.push((step as { asset: string }).asset);
+      return steps.length === 1
+        ? new Promise((resolve) => (finish = resolve))
+        : [];
+    });
+    const assets = ["s0", "s1", "s2"];
+    await open({
+      update_steps: () => assets.map((asset) => ({ kind: "prices", asset })),
+      run_update_step: run,
+    });
+    await vi.waitFor(() => {
+      expect(steps).toHaveLength(1);
+    });
+    void startUpdate("s1");
+    void startUpdate("s2");
+    finish([]);
+    await vi.waitFor(() => {
+      expect(steps).toEqual(["s0", "s1", "s2", "s1", "s2"]);
+    });
   });
 
   it("asks nothing when opening if the user or a recent update says so", async () => {

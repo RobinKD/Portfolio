@@ -22,7 +22,9 @@
       {#if update.running}
         {texts.running(update.done, update.total)}
       {:else if settings.updated}
-        {texts.last(timeText(settings.updated))}
+        {(settings.incomplete ? texts.incomplete : texts.last)(
+          timeText(settings.updated),
+        )}
       {/if}
     </p>
     <button disabled={update.running} onclick={() => startUpdate()}>

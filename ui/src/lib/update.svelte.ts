@@ -25,8 +25,8 @@ export const afterUpdates = () => update.revision;
 
 const now = () => new Date(Date.now()).toISOString();
 
-/** Asset linked during an update, which may be past it. */
-let next: string | null = null;
+/** Asked for during an update, which may be past it: assets just linked, or `null` for everything. */
+const waiting: (string | null)[] = [];
 
 /** Updates everything when the application opens, if the user wants it and it is time. */
 export function updateOnOpening(): void {
@@ -38,17 +38,23 @@ export function updateOnOpening(): void {
 /** Updates everything, or what this asset needs. A failure is shown, never thrown. */
 export async function startUpdate(asset: string | null = null): Promise<void> {
   if (!update.available) return;
-  if (update.running) {
-    next = asset ?? next;
-    return;
+  waiting.push(asset);
+  if (update.running) return;
+  while (waiting.length > 0) {
+    const assets = waiting.splice(0);
+    await run(assets.includes(null) ? null : assets);
   }
+}
+
+async function run(assets: (string | null)[] | null): Promise<void> {
   Object.assign(update, { running: true, done: 0, total: 0, failures: [] });
   const failures: UpdateFailure[] = [];
   let offline = 0;
   try {
     const all = await api.updateSteps(settings.currency);
     const steps = all.filter(
-      (step) => step.kind !== "prices" || !asset || step.asset === asset,
+      (step) =>
+        step.kind !== "prices" || !assets || assets.includes(step.asset),
     );
     update.total = steps.length;
     for (const step of steps) {
@@ -59,8 +65,9 @@ export async function startUpdate(asset: string | null = null): Promise<void> {
       update.done += 1;
       if (offline === MAX_OFFLINE) break;
     }
-    if (!asset && offline === 0) {
+    if (!assets && offline === 0) {
       settings.updated = now();
+      settings.incomplete = failures.length > 0;
       saveSettings();
     }
     await reload();
@@ -70,7 +77,4 @@ export async function startUpdate(asset: string | null = null): Promise<void> {
   }
   Object.assign(update, { running: false, failures });
   update.revision += 1;
-  const waiting = next;
-  next = null;
-  if (waiting) await startUpdate(waiting);
 }
