@@ -128,6 +128,20 @@ const VERSION_1: [(&str, &str); 6] = [
     ("exchange_rate", "date, usd_per_eur, updated_at, deleted_at"),
 ];
 
+/// Columns that version 2 added.
+const VERSION_2: [(&str, &str); 4] = [
+    ("price", "asset_id, date, fetched"),
+    ("exchange_rate", "date, fetched"),
+    (
+        "market_link",
+        "asset_id, source, symbol, fetched_since, updated_at, deleted_at",
+    ),
+    (
+        "reported_split",
+        "asset_id, date, numerator, denominator, ignored, updated_at, deleted_at",
+    ),
+];
+
 fn dump_columns(path: &Path, tables: &[(&str, &str)]) -> Vec<String> {
     let db = Connection::open(path).unwrap();
     let mut rows = Vec::new();
@@ -256,6 +270,55 @@ fn a_file_of_the_first_pre_release_keeps_its_rows_and_results() {
     let store = Store::restore(&path, &backup, clock()).unwrap();
     results(&store);
     assert_eq!(dump_columns(&path, &VERSION_1), rows);
+}
+
+/// Files with fetched prices, answers about splits, and deleted rows of deleted assets.
+#[test]
+fn a_file_of_the_second_schema_keeps_its_rows_and_results() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("portfolio.db");
+    let written = Connection::open(&path).unwrap();
+    for sql in [
+        include_str!("../src/schema.sql"),
+        include_str!("../src/schema_2.sql"),
+        include_str!("files/written-by-schema-2.sql"),
+        "PRAGMA user_version = 2",
+    ] {
+        written.execute_batch(sql).unwrap();
+    }
+    drop(written);
+    let content = fs::read(&path).unwrap();
+    let columns = [&VERSION_1[..], &VERSION_2[..]].concat();
+    let rows = dump_columns(&path, &columns);
+
+    let results = |store: &Store| {
+        for (start, currency, expected) in [
+            (
+                "2025-02-03",
+                Currency::Eur,
+                "6515.5142853632654799420832978 731.50211229043490448644290306 13.090037323111928175351713715",
+            ),
+            (
+                "2025-07-01",
+                Currency::Usd,
+                "7649.86532244501 914.71202036501 13.289625583866136653025036768",
+            ),
+        ] {
+            let period = Period::new(date(start), date("2025-12-31")).unwrap();
+            let result = store.performance(Scope::Portfolio, period, currency);
+            let result = result.unwrap();
+            let percent = result.return_percent.unwrap().normalize();
+            let (value, gain) = (result.market_value.normalize(), result.net_gain.normalize());
+            assert_eq!(format!("{value} {gain} {percent}"), expected);
+        }
+    };
+    results(&Store::open(&path, clock()).unwrap());
+    assert_eq!(dump_columns(&path, &columns), rows);
+
+    let old = Backup::read(&content[..], folder.path()).unwrap();
+    let restored = folder.path().join("restored.db");
+    results(&Store::restore(&restored, &old, clock()).unwrap());
+    assert_eq!(dump_columns(&restored, &columns), rows);
 }
 
 #[test]

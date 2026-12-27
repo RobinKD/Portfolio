@@ -354,12 +354,22 @@ fn corrupt_values_give_errors() {
     ));
 }
 
-/// The schema of version 1 is in every existing file: a change needs a new version.
+/// These schemas are in existing files: a change needs a new version.
 #[test]
-fn the_first_schema_never_changes() {
-    let schema = include_str!("../src/schema.sql");
-    let sum = schema.bytes().fold(0_u64, |sum, byte| {
-        sum.wrapping_mul(31).wrapping_add(u64::from(byte))
-    });
-    assert_eq!((schema.len(), sum), (1848, 15_192_262_152_044_602_280));
+fn released_schemas_never_change() {
+    for (schema, expected) in [
+        (
+            include_str!("../src/schema.sql"),
+            (1848, 15_192_262_152_044_602_280),
+        ),
+        (
+            include_str!("../src/schema_2.sql"),
+            (1053, 8_541_899_962_368_926_801),
+        ),
+    ] {
+        let sum = schema.bytes().fold(0_u64, |sum, byte| {
+            sum.wrapping_mul(31).wrapping_add(u64::from(byte))
+        });
+        assert_eq!((schema.len(), sum), expected);
+    }
 }
