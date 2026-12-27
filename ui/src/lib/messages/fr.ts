@@ -22,6 +22,12 @@ export const fr: Messages = {
     close: "Fermer",
     of: (action, name) => `${action} : ${name}`,
   },
+  pages: {
+    previous: "Précédent",
+    next: "Suivant",
+    range: (from, to, count) =>
+      `${String(from)} à ${String(to)} sur ${String(count)}`,
+  },
   loading: "Chargement…",
   demo: "Démo : données fictives, rien n’est enregistré",
   fields: {

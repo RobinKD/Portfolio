@@ -327,6 +327,15 @@ dialog::backdrop {
   background: rgb(0 0 0 / 50%);
 }
 
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: center;
+  margin-top: 0.75rem;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

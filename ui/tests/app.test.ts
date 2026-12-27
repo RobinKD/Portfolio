@@ -175,6 +175,28 @@ describe("transactions", () => {
     expect(calls).toHaveLength(1);
   });
 
+  it("shows a long list in pages, from the newest", async () => {
+    const transactions = Array.from({ length: 201 }, (_, index) => ({
+      ...TRANSACTION,
+      id: `t${String(index)}`,
+      quantity: String(index + 1),
+    }));
+    await open({ transactions: () => transactions });
+    await click("Transactions");
+    expect(screen.getAllByRole("rowheader")).toHaveLength(100);
+    expect(
+      screen.getByRole("button", { name: /^Edit: .* 201 ×/ }),
+    ).toBeTruthy();
+    await click("Next");
+    await click("Next");
+    expect(screen.getByRole("status").textContent).toBe("201–201 of 201");
+    expect(screen.getByRole("button", { name: /^Edit: .* 1 ×/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Next" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+  });
+
   it("needs an account and an asset", async () => {
     await open({ accounts: () => [], transactions: () => [] });
     await click("Transactions");

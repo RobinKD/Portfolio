@@ -21,6 +21,12 @@ export const en = {
     close: "Close",
     of: (action: string, name: string) => `${action}: ${name}`,
   },
+  pages: {
+    previous: "Previous",
+    next: "Next",
+    range: (from: number, to: number, count: number) =>
+      `${String(from)}–${String(to)} of ${String(count)}`,
+  },
   loading: "Loading…",
   demo: "Demo: fictitious data, nothing is saved",
   fields: {
