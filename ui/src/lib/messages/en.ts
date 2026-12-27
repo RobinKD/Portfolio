@@ -64,11 +64,20 @@ export const en = {
     period: "Period",
     periods: {
       month: "One month",
-      year_to_date: "Since January 1",
+      year_to_date: "Year to date, since January 1",
       year: "One year",
       five_years: "Five years",
-      all: "Since the first transaction",
-      custom: "Custom",
+      all: "All, since the first transaction",
+      custom: "Dates of your choice",
+    },
+    /** On the buttons, whose full names are above. */
+    shortPeriods: {
+      month: "1 M",
+      year_to_date: "YTD",
+      year: "1 Y",
+      five_years: "5 Y",
+      all: "All",
+      custom: "Dates…",
     },
     start: "First day",
     end: "Last day",
@@ -105,6 +114,7 @@ export const en = {
   chart: {
     title: "Evolution",
     measure: "Chart",
+    none: "Nothing to draw for this period.",
     measures: { value: "Value", gain: "Net gain", return: "Return" },
     shown: "Shown",
     whole: "Whole portfolio",

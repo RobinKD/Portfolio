@@ -88,7 +88,7 @@ Sous Linux, les données sont dans `~/.local/share/io.github.robinkd.portfolio`,
 - Saisie des comptes, des actifs, des transactions, des fractionnements, des cours et des taux de change
 - Recherche d'un actif par nom, symbole ou ISIN, puis cours et taux de change automatiques, à l'ouverture et à la demande ; une valeur saisie à la main n'est jamais remplacée
 - Prix unitaire proposé pour la date et l'heure d'un achat ou d'une vente ; prix et frais saisis chacun en euros ou en dollars, quelle que soit la devise de l'actif
-- Vue d'ensemble du portefeuille, des comptes et des positions, en euros ou en dollars, sur la période choisie
+- Vue d'ensemble du portefeuille, des comptes et des positions, en euros ou en dollars, sur la période choisie avec les boutons du graphique : un mois, année en cours, un an, cinq ans, tout, ou des dates au choix
 - Signalement des cours et des taux manquants ou anciens, et des fractionnements à confirmer
 - Sauvegarde, restauration et échange du portefeuille complet
 - Mode démo sur des données fictives

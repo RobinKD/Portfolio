@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Currency, Holding } from "../lib/api";
+  import type { Latest } from "../lib/latest.svelte";
   import { formatHeld } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import { accountName, assetName, errorText, t } from "../lib/state.svelte";
@@ -8,40 +9,61 @@
   import FormDialog from "./FormDialog.svelte";
 
   interface Props {
+    /** What the user opened. */
     holding: Holding;
+    /** The same with the results of the chosen period, or `null` if it was not held then. */
+    current: Holding | null;
+    /** The overview these results come from. */
+    loaded: Latest<unknown>;
+    /** The evolution is computed again when this is another object. */
+    version: unknown;
     currency: Currency;
     onsell: () => void;
     onclose: () => void;
   }
 
-  let { holding, currency, onsell, onclose }: Props = $props();
+  let { holding, current, loaded, version, currency, onsell, onclose }: Props =
+    $props();
+
+  // An error is about the chosen period: the user can choose another one here.
+  const instead = $derived.by(() => {
+    if (loaded.failure) return errorText(loaded.failure.error);
+    return current ? null : t().overview.empty;
+  });
 </script>
 
 <FormDialog
   title="{assetName(holding.asset)}, {accountName(holding.account)}"
   cancelLabel={t().actions.close}
-  submitLabel={holding.quantity === "0" ? null : t().overview.sellAll}
+  submitLabel={!current || current.quantity === "0"
+    ? null
+    : t().overview.sellAll}
   submit={onsell}
   {onclose}
 >
-  {#if "performance" in holding.outcome}
-    <Figures
-      performance={holding.outcome.performance}
-      quantity={holding.quantity}
-      {currency}
-    />
-  {:else}
-    <p>
-      {t().withUnit(
-        t().fields.quantity,
-        formatHeld(holding.quantity, language()),
-      )}
-    </p>
-    <p>{errorText(holding.outcome.error)}</p>
+  {#if current}
+    <div class={{ waiting: !loaded.isCurrent }}>
+      {#if "performance" in current.outcome}
+        <Figures
+          performance={current.outcome.performance}
+          quantity={current.quantity}
+          {currency}
+        />
+      {:else}
+        <p>
+          {t().withUnit(
+            t().fields.quantity,
+            formatHeld(current.quantity, language()),
+          )}
+        </p>
+        <p>{errorText(current.outcome.error)}</p>
+      {/if}
+    </div>
   {/if}
   <Evolution
     holding={{ account: holding.account, asset: holding.asset }}
     {currency}
-    version={holding}
+    {version}
+    {instead}
   />
 </FormDialog>

@@ -6,7 +6,7 @@
   import { errorText, t } from "../lib/state.svelte";
   import Chart from "./Chart.svelte";
   import { seriesNotes } from "../lib/notes";
-  import PeriodFilter from "./PeriodFilter.svelte";
+  import Periods from "./Periods.svelte";
 
   interface Props {
     asset: Asset;
@@ -27,34 +27,35 @@
 
 <section>
   <header><h2>{texts.title}</h2></header>
-  <div class="filters"><PeriodFilter /></div>
-  {#if loaded.failure}
-    <div class="chart">
+  <div class="chart-box">
+    <Periods />
+    {#if loaded.failure}
       <p class="error">{errorText(loaded.failure.error)}</p>
-    </div>
-  {:else if !loaded.value}
-    <div class="chart"><p class="empty">{t().loading}</p></div>
-  {:else}
-    {const { prices, trades, adjusted } = $derived(loaded.value)}
-    <Chart
-      waiting={!loaded.isCurrent}
-      label={`${texts.title}: ${texts.price}`}
-      dates={prices.points.map((point) => point.date)}
-      unit={asset.currency}
-      format={(value: string) => formatPrice(value, asset.currency, language())}
-      empty={texts.nothing}
-      lines={[
-        {
-          name: texts.price,
-          values: prices.points.map((point) => point.value),
-          stepped: false,
-        },
-      ]}
-      {trades}
-      notes={[
-        ...seriesNotes(prices, false),
-        ...(adjusted ? [texts.adjusted] : []),
-      ]}
-    />
-  {/if}
+    {:else if !loaded.value}
+      <p class="empty">{t().loading}</p>
+    {:else}
+      {const { prices, trades, adjusted } = $derived(loaded.value)}
+      <Chart
+        waiting={!loaded.isCurrent}
+        label={`${texts.title}: ${texts.price}`}
+        dates={prices.points.map((point) => point.date)}
+        unit={asset.currency}
+        format={(value: string) =>
+          formatPrice(value, asset.currency, language())}
+        empty={texts.nothing}
+        lines={[
+          {
+            name: texts.price,
+            values: prices.points.map((point) => point.value),
+            stepped: false,
+          },
+        ]}
+        {trades}
+        notes={[
+          ...seriesNotes(prices, false),
+          ...(adjusted ? [texts.adjusted] : []),
+        ]}
+      />
+    {/if}
+  </div>
 </section>
