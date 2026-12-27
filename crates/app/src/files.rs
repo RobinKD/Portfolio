@@ -1,5 +1,7 @@
 //! Files the user chooses in a dialog of the system. The interface never sees their path.
 
+#[cfg(any(target_os = "android", test))]
+use std::io::{self, ErrorKind};
 use std::{fmt, fs::File, io::Read};
 
 use tauri::{AppHandle, Runtime};
@@ -70,13 +72,28 @@ pub fn write<R: Runtime>(
     options.write(true).truncate(true);
     let file = app.fs().open(target, options);
     let mut file = file.map_err(|_| ApiError::FileNotWritten)?;
-    std::io::copy(&mut content, &mut file).map_err(|_| {
+    let written = std::io::copy(&mut content, &mut file).and_then(|_| stored(file.sync_all()));
+    written.map_err(|_| {
         let _ = file.set_len(0);
         ApiError::FileNotWritten
-    })?;
-    // Not every provider of documents can do this.
-    let _ = file.sync_all();
-    Ok(())
+    })
+}
+
+/// Result of writing a document to the storage. Not every provider of documents can do this on
+/// demand, but one that tries and fails, for example because it is full, lost the content.
+#[cfg(any(target_os = "android", test))]
+fn stored(synced: io::Result<()>) -> io::Result<()> {
+    match synced {
+        Err(error)
+            if matches!(
+                error.kind(),
+                ErrorKind::InvalidInput | ErrorKind::Unsupported
+            ) =>
+        {
+            Ok(())
+        }
+        synced => synced,
+    }
 }
 
 #[cfg(not(target_os = "android"))]
@@ -99,4 +116,26 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, source: FilePath) -> Result<File> {
     options.read(true);
     let file = app.fs().open(source, options);
     file.map_err(|_| ApiError::FileUnreadable)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{Write, pipe};
+
+    use super::*;
+
+    #[test]
+    fn a_document_that_could_not_be_stored_is_a_failure() {
+        // Some providers give a pipe, which has no storage of its own.
+        let (_reader, mut writer) = pipe().unwrap();
+        writer.write_all(b"backup").unwrap();
+        let pipe = File::from(std::os::fd::OwnedFd::from(writer));
+        let synced = pipe.sync_all();
+        assert!(synced.is_err());
+        stored(synced).unwrap();
+
+        for kind in [ErrorKind::StorageFull, ErrorKind::Other] {
+            stored(Err(kind.into())).unwrap_err();
+        }
+    }
 }
