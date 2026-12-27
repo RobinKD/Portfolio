@@ -24,6 +24,7 @@ Starter files: `docs/languages/rust/starter/` (`rust-toolchain.toml`, `clippy.to
 - Workspaces: declare every version once in `[workspace.dependencies]`; crates use `<crate>.workspace = true`.
 - Disable default features you don't need (`default-features = false`) to keep build time and attack surface small.
 - Commit `Cargo.lock` (applications and libraries alike). Upgrades: `cargo update` (and `cargo upgrade` from cargo-edit for major versions) in the milestone upgrade task.
+- Before a push, also run `cargo deny check` with `CARGO_HOME` set to an empty folder: with a cached index, it misses a crate version withdrawn since, and GitHub then refuses to publish.
 - `cargo deny check` must pass: no known advisories, only allowed licenses, no unknown registries or git sources. Duplicate crate versions are warnings to reduce, not errors. The project's own crates that aren't published get `publish = false`, so cargo-deny skips their license check; published crates need a `license` field.
 
 ## Lints
