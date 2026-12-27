@@ -115,7 +115,7 @@ Seules les cotations en euros ou en dollars sont utilisables. Les cours sont les
 - **Gain réalisé** : ventes de la période moins le coût d'achat des unités vendues.
 - **Gain net** : gain de la période seulement, frais déduits. Les unités déjà détenues comptent à partir de leur valeur au début de la période.
 - **Rendement** : gain net divisé par le capital moyen des jours où une position était ouverte. Ce capital part lui aussi de la valeur au début de la période.
-- **Graphiques** : chaque point donne les chiffres de la période allant de son premier jour à ce jour-là, donc le dernier point est égal à la vue d'ensemble. Une longue période montre au plus 400 jours, à intervalles réguliers. Un jour sans cours ou sans taux de change laisse un trou, jamais une estimation.
+- **Graphiques** : chaque point donne les chiffres de la période allant de son premier jour à ce jour-là, donc le dernier point est égal à la vue d'ensemble. Une longue période montre au plus 400 jours, à intervalles réguliers. Un jour sans cours ou sans taux de change reprend le dernier connu, comme la vue d'ensemble ; s'il n'en existe aucun avant, le graphique laisse un trou, jamais une estimation.
 
 Les gains réalisé et latent, moins les frais, ne donnent donc le gain net que si la période commence avant le premier achat. Convertir un ancien achat demande le taux de change de sa date : s'il manque, l'application propose de le saisir.
 
