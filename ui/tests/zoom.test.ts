@@ -341,6 +341,20 @@ describe("the zoom of a chart", () => {
     expect(screen.queryByText(/too large/)).toBeNull();
   });
 
+  it("stops asking once the chart is closed", async () => {
+    answer(({ visible }) => series(visible));
+    const { unmount } = show();
+    await slider();
+    await click("Zoom in");
+    await screen.findByText("One value every 4 days");
+    // During the pause after an answer.
+    for (let press = 0; press < 3; press += 1) await click("Zoom in");
+    unmount();
+    const { length } = asked;
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(asked).toHaveLength(length);
+  });
+
   it("moves with two fingers, and forgets the day the first one touched", async () => {
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
       new DOMRect(0, 0, 700, 240),

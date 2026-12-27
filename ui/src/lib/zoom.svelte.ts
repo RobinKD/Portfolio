@@ -91,12 +91,17 @@ export function zoomed<T>(source: Source<T>): Zoomed<T> {
   );
 
   let asking = false;
+  let closed = false;
+  // Without its chart nothing here changes any more, so an unfinished zoom would ask for ever.
+  $effect(() => () => {
+    closed = true;
+  });
 
   /** One question at a time. An answer that is no longer wanted is dropped. */
   async function refine() {
     if (asking) return;
     asking = true;
-    while (whole && wanted && source.isCurrent()) {
+    while (!closed && whole && wanted && source.isCurrent()) {
       const [of, part, text] = [whole, wanted, wantedText];
       try {
         const [start = "", end = ""] = text.split(" ");
