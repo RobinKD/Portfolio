@@ -50,18 +50,21 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 | Signing key | The owner created it and keeps it; the workflow reads it from four repository secrets |
 | Back from a form with unsaved input | Ask for confirmation, in M3 |
 | Asset search | By name, symbol or ISIN when creating an asset, in M2.1 with the automatic prices |
+| Proposed price | For the chosen date and optional time, as precise as the sources allow (minute, 5 minutes, hour, then daily close); marked as an estimate, always editable, and the price of that day, not adjusted for later splits; in M2.3 |
+| Currency of a transaction | The price and the fee can each be in euros or dollars; the entered amount is kept exactly and only converted for results in the other currency; in M2.3 |
 | Backup password | Optional, none by default (announced to the owner) |
 | Linux installation | A `flake.nix` is one of the supported ways to install |
 
 ## Status and next steps
 
-- **Current milestone / increment:** the rest of M2, to split into increments
+- **Current milestone / increment:** M2.2, evolution charts
 - **Done:** project setup; M1.1, calculation engine and storage; M1.2, Tauri application on Linux; M1.3, `flake.nix`, AppImage, APK and pre-releases; M1.4, backup, restore and exchange between release and pre-release; M2.1, automatic prices and asset search
-- **Next:** M3
+- **Next:** M2.3, entering purchases
 - **To verify on the owner's machine:** date picker, look on a real desktop, following the system theme, keyboard use; AppImage on an older distribution; on a phone: time taken by the password check, automatic prices, search, migration to schema 2 (the owner confirmed on a phone: start, display, keyboard, back button and dates with 0.1.0-dev.1; data kept after an update and backups with 0.1.0-dev.2)
 - **Open follow-ups:**
   - A second running instance empties the temporary folder of the first: an export or import under way there fails, without data loss; a lock file would fix it
   - Prices: a deleted automatic price never comes back (offer "back to automatic"); an asset that changes during its 3 attempts is skipped silently; each pause in the search uses the small quota of CoinGecko; search results are not announced to screen readers
+  - M2.3: Yahoo gives 1-minute prices for 30 days, 5-minute for 60 days, hourly for 730 days, then daily; CoinGecko gives hourly prices within its year (checked 2026-12-27)
   - A backup with very many splits and accounts can keep its check busy for long
   - Before 2027-04-17: GitHub removes the `ubuntu-22.04` runner that builds the AppImage
   - Never rename `prerelease.yml`: its run number is Android's version code, which must only increase
@@ -76,7 +79,11 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 
 ### M2: Data and charts
 - M2.1: automatic prices and exchange rates, current and past (Yahoo Finance, CoinGecko), updated when the application opens or comes back to the front and on request; asset search by name, symbol or ISIN that fills in the name, symbol and currency; manual entry stays possible
-- Then: evolution charts, dividends and interest, cash balances, manual assets and debts, import and export
+- M2.2: evolution charts
+- M2.3: entering purchases: a price proposed for the chosen date and time, and a price and a fee in euros or dollars whatever the currency of the asset
+- M2.4: dividends and interest, cash balances
+- M2.5: manual assets and debts
+- M2.6: CSV/JSON import and export
 
 ### M3: Android and sync
 - Android interface polish, confirmation before going back from a form with unsaved input, encrypted wifi sync with device pairing, also usable between release and pre-release on one device
