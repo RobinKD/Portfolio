@@ -41,7 +41,7 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 | Left out | Public sharing, multi-user, public API, AI features, and every other Ghostfolio feature not listed above |
 | FIRE simulator | Included, in M5 |
 | MPL-2.0 dependencies | Accepted, because Tauri needs them |
-| Builds | GitHub Actions build an APK and a Linux AppImage, and publish them as a pre-release on every push to `agent/dev` |
+| Builds | GitHub Actions build an APK and a Linux AppImage, and publish them as a pre-release on every push to `agent/dev`; the README warns that pre-releases are used at your own risk |
 | Currencies | Euro and US dollar |
 | Return calculation | Net gain divided by the average invested capital over the days with an open position; weighted average cost (default chosen by the agent and announced to the owner) |
 | Linux installation | A `flake.nix` is one of the supported ways to install |
