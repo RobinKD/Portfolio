@@ -239,6 +239,8 @@ fn a_schema_that_is_not_ours_is_refused() {
         "ALTER TABLE account ADD COLUMN extra TEXT",
         "PRAGMA writable_schema = ON;
          UPDATE sqlite_schema SET sql = replace(sql, 'name TEXT NOT NULL', 'name TEXT')",
+        "PRAGMA writable_schema = ON;
+         UPDATE sqlite_schema SET sql = replace(sql, 'currency TEXT', 'currency TEXT CHECK (1)')",
         "PRAGMA user_version = 0",
         "PRAGMA user_version = 999; ALTER TABLE asset RENAME TO other",
     ] {
@@ -249,6 +251,24 @@ fn a_schema_that_is_not_ours_is_refused() {
     assert!(matches!(error, Error::NewerSchema { .. }), "{error}");
     let error = fixture.refused("PRAGMA user_version = -1");
     assert!(matches!(error, Error::Corrupt { .. }), "{error}");
+}
+
+/// Another version of SQLite may write the schema that a migration changes in another way.
+#[test]
+fn a_schema_written_differently_is_accepted() {
+    let fixture = Fixture::new();
+    let path = fixture.back_up();
+    let connection = Connection::open(&path).unwrap();
+    connection
+        .execute_batch(
+            r#"PRAGMA writable_schema = ON;
+            UPDATE sqlite_schema SET sql = replace(sql, 'REFERENCES asset (id)', 'REFERENCES "asset"(id)');
+            UPDATE sqlite_schema SET sql = replace(sql, 'name TEXT', '"name"  TEXT')"#,
+        )
+        .unwrap();
+    drop(connection);
+    let backup = fixture.read(File::open(path).unwrap()).unwrap();
+    assert_eq!(backup.summary(), fixture.store.summary().unwrap());
 }
 
 #[test]

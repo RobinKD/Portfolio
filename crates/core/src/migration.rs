@@ -8,7 +8,8 @@ use crate::{Error, Result};
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Migrations(&'static [&'static str]);
 
-/// Type, name, table and definition of everything in a schema.
+/// Type, name, table and definition of everything in a schema, without the parts of the definition
+/// that have no meaning.
 type Schema = Vec<(String, String, String, Option<String>)>;
 
 impl Migrations {
@@ -73,7 +74,18 @@ fn schema(db: &Connection) -> Result<Schema> {
     let sql = "SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name";
     let mut statement = db.prepare(sql)?;
     let rows = statement.query_map([], |row| {
-        Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+        let definition: Option<String> = row.get(3)?;
+        let definition = definition.map(|sql| significant(&sql));
+        Ok((row.get(0)?, row.get(1)?, row.get(2)?, definition))
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+/// SQLite rewrites the definitions that an `ALTER TABLE` of a migration changes, and its versions
+/// may differ in spaces and in the quotes around names. A backup must not be refused for that.
+/// Nothing can hide there: our definitions hold no text values, so any other difference counts.
+fn significant(sql: &str) -> String {
+    sql.chars()
+        .filter(|&c| c != '"' && !c.is_ascii_whitespace())
+        .collect()
 }
