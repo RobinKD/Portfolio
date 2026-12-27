@@ -175,6 +175,25 @@ fn a_file_that_cannot_be_written_is_reported() {
 }
 
 #[test]
+fn an_export_never_replaces_a_database_in_use() {
+    let parent = tempfile::tempdir().unwrap();
+    let release = App::in_folder(&parent.path().join("release"), None);
+    add_account(&release, "Broker");
+    let dev = parent.path().join("dev");
+    for target in ["dev/portfolio.db", "release/portfolio.db", "dev/backups/x"] {
+        let target = parent.path().join(target);
+        fs::create_dir_all(target.parent().unwrap()).unwrap();
+        let app = App::next_to_release(&dev, Some(target));
+        let error = app.err("export_backup", json!({ "title": TITLE }));
+        assert_eq!(error, json!({ "code": "file_not_written" }));
+    }
+    add_account(&release, "Later");
+    drop(release);
+    let release = App::in_folder(&parent.path().join("release"), None);
+    assert_eq!(names(&release), ["Broker", "Later"]);
+}
+
+#[test]
 fn restores_a_portfolio_that_cannot_be_opened() {
     let source = Fixture::new("Broker");
     export(&source.app);
@@ -298,7 +317,7 @@ fn state(folder: &Path) -> Vec<(PathBuf, Vec<u8>, std::time::SystemTime)> {
 fn copies_the_release_without_touching_it() {
     let parent = tempfile::tempdir().unwrap();
     let release_folder = parent.path().join("release");
-    let app = App::next_to_release(&parent.path().join("dev"));
+    let app = App::next_to_release(&parent.path().join("dev"), None);
     add_account(&app, "Replaced");
     assert_eq!(app.ok("other_installation", json!({})), json!(null));
     let missing = json!({ "code": "not_found", "entity": "backup" });
@@ -339,7 +358,7 @@ fn a_release_with_a_newer_format_is_left_alone() {
     connection.pragma_update(None, "user_version", 999).unwrap();
     drop(connection);
     let before = state(&release_folder);
-    let app = App::next_to_release(&parent.path().join("dev"));
+    let app = App::next_to_release(&parent.path().join("dev"), None);
     let error = app.err("open_other_installation", json!({}));
     assert_eq!(error, json!({ "code": "backup_newer" }));
     assert_eq!(state(&release_folder), before);

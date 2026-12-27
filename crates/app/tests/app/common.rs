@@ -56,13 +56,13 @@ impl App {
     }
 
     /// With the database of this folder, and the folder `release` next to it to copy data from.
-    pub fn next_to_release(folder: &Path) -> Self {
+    pub fn next_to_release(folder: &Path, file: Option<PathBuf>) -> Self {
         let release = OtherInstallation {
             name: "Release".to_owned(),
             identifier: "release".to_owned(),
         };
         let portfolio = Portfolio::in_folder(folder.to_owned(), today);
-        Self::with(portfolio.with_other(Some(release)), None)
+        Self::with(portfolio.with_other(Some(release)), file)
     }
 
     fn with(portfolio: Portfolio, file: Option<PathBuf>) -> Self {

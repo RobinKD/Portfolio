@@ -35,6 +35,9 @@ pub fn export_backup<R: Runtime>(
     let Some(target) = chooser.0.target(title, &name) else {
         return Ok(false);
     };
+    if portfolio.holds(&target) {
+        return Err(ApiError::FileNotWritten);
+    }
     let unavailable = |_| ApiError::StoreUnavailable;
     let copy = NamedTempFile::new_in(&workspace).map_err(unavailable)?;
     portfolio.with(|store| Ok(store.back_up(copy.path())?))?;

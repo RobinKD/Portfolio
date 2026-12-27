@@ -12,6 +12,7 @@ use age::secrecy::SecretString;
 use jiff::civil::Date;
 use portfolio_core::{Backup, Store};
 use serde::Deserialize;
+use tauri_plugin_dialog::FilePath;
 use tempfile::NamedTempFile;
 
 use crate::{ApiError, data::Comparison, password, store_file};
@@ -128,6 +129,25 @@ impl Portfolio {
                 .is_file()
                 .then_some((other.name.as_str(), database))
         }))
+    }
+
+    /// Whether the file is in the data folder of an installation. A backup written over an open
+    /// database would take its place, and later changes would go to a file without a name.
+    pub(crate) fn holds(&self, target: &FilePath) -> bool {
+        let Some(own) = &self.folder else {
+            return false;
+        };
+        let target = target.clone().into_path().ok();
+        let Some(target) = target.and_then(|path| path.parent()?.canonicalize().ok()) else {
+            return false;
+        };
+        let other = self.other.as_ref();
+        let other = other.map(|other| own.with_file_name(&other.identifier));
+        [Some(own.clone()), other]
+            .into_iter()
+            .flatten()
+            .filter_map(|folder| folder.canonicalize().ok())
+            .any(|folder| target.starts_with(folder))
     }
 
     /// Reads a backup and keeps it for [`Self::restore`]. An encrypted one is kept for
