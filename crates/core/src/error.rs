@@ -37,6 +37,8 @@ pub enum Error {
     NotFound(&'static str),
     #[error("the {0} still has transactions")]
     InUse(&'static str),
+    #[error("the asset already has another split on {0}")]
+    DateTaken(Date),
     #[error(
         "the file uses schema version {found}, but this version of the application only supports \
          up to {supported}; update the application to open it"

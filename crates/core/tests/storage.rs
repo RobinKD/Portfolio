@@ -286,6 +286,28 @@ fn selling_the_reported_quantity_closes_the_position() {
 }
 
 #[test]
+fn moving_a_split_does_not_replace_another() {
+    let mut store = Store::open_in_memory(clock()).unwrap();
+    let (_, asset) = add_holding(&mut store, Currency::Eur);
+    let (first, second) = (
+        split(&asset, "2024-02-01", 2, 1),
+        split(&asset, "2024-03-01", 3, 1),
+    );
+    store.set_split(&first).unwrap();
+    store.set_split(&second).unwrap();
+    let moved = split(&asset, "2024-03-01", 2, 1);
+    assert!(matches!(
+        store.update_split(first.date, &moved),
+        Err(Error::DateTaken(day)) if day == second.date
+    ));
+    assert_eq!(store.splits(asset.id).unwrap(), [first, second]);
+    // Correcting the ratio on the same date stays possible.
+    let corrected = split(&asset, "2024-02-01", 4, 1);
+    store.update_split(first.date, &corrected).unwrap();
+    assert_eq!(store.splits(asset.id).unwrap(), [corrected, second]);
+}
+
+#[test]
 fn corrupt_values_give_errors() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("portfolio.db");

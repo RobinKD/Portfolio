@@ -209,10 +209,15 @@ impl Store {
         })
     }
 
-    /// Replaces the split of the same asset on `old_date`, for example to correct its date.
+    /// Replaces the split of the same asset on `old_date`, for example to correct its date. Refused
+    /// with [`Error::DateTaken`] if the asset has another split on the new date.
     pub fn update_split(&mut self, old_date: Date, split: &Split) -> Result<()> {
         self.write(|db, now| {
             delete_dated::<Split>(db, split.asset, old_date, now)?;
+            let others: Vec<Split> = read_dated(db, split.asset)?;
+            if others.iter().any(|other| other.date == split.date) {
+                return Err(Error::DateTaken(split.date));
+            }
             upsert(db, split, now)?;
             check_holdings(db, Scope::Asset(split.asset))
         })
