@@ -20,7 +20,8 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M1.4 | Sauvegarde, export et import complets entre version stable et pre-release | Terminé |
 | M2.1 | Cours et taux de change automatiques, recherche d'actifs | Terminé |
 | M2.2 | Graphiques d'évolution | Terminé |
-| M2 | Dividendes, espèces, actifs manuels et dettes, import et export | Prévu |
+| M2.3 | Prix proposé selon la date et l'heure d'achat, saisie en euros ou en dollars | Prévu |
+| M2.4 à M2.6 | Dividendes, intérêts et espèces, actifs manuels et dettes, import et export | Prévu |
 | M3 | Application Android complète, synchronisation chiffrée par wifi | Prévu |
 | M4 | Alertes et liste de suivi | Prévu |
 | M5 | Répartition, comparaison avec un indice, analyse des risques, simulateur FIRE | Prévu |
