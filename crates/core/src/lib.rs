@@ -26,5 +26,5 @@ pub use file::replace_file;
 pub use market::{PendingSplit, PriceHistory, PriceRequest, RateRequest, Recorded};
 pub use performance::{Performance, Period};
 pub use report::Report;
-pub use series::{Series, Trade};
+pub use series::{Series, SeriesInput, Trade};
 pub use store::{Clock, Scope, Store};

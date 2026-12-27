@@ -28,7 +28,7 @@ use crate::{
         Record, delete_by_hand, insert, require_change, select, select_id, stamp, tombstone,
         update, upsert,
     },
-    series,
+    series::{self, SeriesInput},
 };
 
 /// Migration `n` (from 0) brings a file from schema version `n` to `n + 1`.
@@ -381,9 +381,19 @@ impl Store {
         period: Period,
         currency: Currency,
     ) -> Result<Series<Performance>> {
+        self.series_input(scope, period, currency)?.compute()
+    }
+
+    /// Reads what [`series`](Self::series) needs, to compute it while others use the store.
+    pub fn series_input(
+        &self,
+        scope: Scope,
+        period: Period,
+        currency: Currency,
+    ) -> Result<SeriesInput> {
         let db = self.connection.unchecked_transaction()?;
         require_scope(&db, scope)?;
-        series::performances(&db, scope, period, currency)
+        SeriesInput::read(&db, scope, period, currency)
     }
 
     /// How the price of an asset evolves in its currency, and the purchases and sales of the period

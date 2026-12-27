@@ -116,14 +116,16 @@ pub fn evolution(
     };
     let currency = parse_currency(currency)?;
     let today = portfolio.today();
-    portfolio.with(|store| {
+    let (input, uncertain) = portfolio.with(|store| {
         // The same period as the overview, even for an account that opened later.
         let first = store.transactions(Scope::Portfolio)?;
         let period = period_of(&period, today, first.first().map(|t| t.date))?;
-        let series = store.series(scope, period, currency)?;
-        let uncertain = is_uncertain(store, scope, period)?;
-        Ok(SeriesData::new(series, uncertain, ResultData::from))
-    })
+        let input = store.series_input(scope, period, currency)?;
+        Ok((input, is_uncertain(store, scope, period)?))
+    })?;
+    // The other commands do not wait for the calculation.
+    let series = input.compute()?;
+    Ok(SeriesData::new(series, uncertain, ResultData::from))
 }
 
 /// Evolution of the price of an asset, in its currency, with its purchases and sales.

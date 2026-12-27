@@ -43,17 +43,37 @@ impl<T> Series<T> {
     }
 }
 
-/// The performance from the start of the period to each day of the series.
-pub(crate) fn performances(
-    db: &Connection,
+/// Everything a series of performances needs. Reading it is quick, and computing the series, which
+/// takes longer with thousands of transactions, no longer needs the [`Store`](crate::Store).
+#[derive(Debug)]
+pub struct SeriesInput {
+    report: Report,
     scope: Scope,
-    period: Period,
-    currency: Currency,
-) -> Result<Series<Performance>> {
-    let (step, days) = sample(period);
-    let report = Report::read(db, scope, period.start(), days.clone(), currency)?;
-    let values = report.compute(scope)?.performances;
-    Ok(Series::new(step, days, values))
+    step: i32,
+    days: Vec<Date>,
+}
+
+impl SeriesInput {
+    pub(crate) fn read(
+        db: &Connection,
+        scope: Scope,
+        period: Period,
+        currency: Currency,
+    ) -> Result<Self> {
+        let (step, days) = sample(period);
+        Ok(Self {
+            report: Report::read(db, scope, period.start(), days.clone(), currency)?,
+            scope,
+            step,
+            days,
+        })
+    }
+
+    /// The performance from the start of the period to each day of the series.
+    pub fn compute(self) -> Result<Series<Performance>> {
+        let values = self.report.compute(self.scope)?.performances;
+        Ok(Series::new(self.step, self.days, values))
+    }
 }
 
 /// The latest price on or before each day.

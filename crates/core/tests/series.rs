@@ -360,6 +360,22 @@ fn a_long_period_has_regular_steps_and_both_ends() {
 }
 
 #[test]
+fn a_series_already_read_is_computed_while_the_store_changes() {
+    let mut store = Store::open_in_memory(clock()).unwrap();
+    let (account, asset) = add_holding(&mut store, Currency::Eur);
+    let purchase = buy(&account, &asset, "2024-01-01", "10", "100");
+    store.add_transaction(&purchase).unwrap();
+    store
+        .set_price(&price(&asset, "2024-01-01", "110"))
+        .unwrap();
+    let period = period("2024-01-01", "2024-01-02");
+    let before = store.series(Scope::Portfolio, period, Currency::Eur);
+    let input = store.series_input(Scope::Portfolio, period, Currency::Eur);
+    store.set_price(&price(&asset, "2024-01-01", "90")).unwrap();
+    assert_eq!(input.unwrap().compute().unwrap(), before.unwrap());
+}
+
+#[test]
 fn an_overflow_concerns_only_its_series() {
     let mut store = Store::open_in_memory(clock()).unwrap();
     let (account, huge) = add_holding(&mut store, Currency::Eur);
