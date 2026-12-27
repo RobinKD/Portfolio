@@ -34,3 +34,5 @@ One-line rules added after a finding this role should have caught. Keep them sho
 
 - Never render an unbounded list: page it, and try it with 10,000 rows.
 - List keys come from ids or data, never from displayed text, which can repeat.
+- Use a secret only in a job where no build script or dependency has run, and never on a manual or pull request run.
+- On Android, `allowBackup="false"` is not enough: exclude the data in `dataExtractionRules` too.

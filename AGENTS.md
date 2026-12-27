@@ -47,18 +47,22 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 | Currencies | Euro and US dollar |
 | Return calculation | Net gain divided by the average invested capital over the days with an open position; weighted average cost (default chosen by the agent and announced to the owner) |
 | Invested capital | Always the purchase cost of the units held, never the value at the start of the period; no second capital amount is shown |
+| Signing key | The owner created it and keeps it; the workflow reads it from four repository secrets |
 | Linux installation | A `flake.nix` is one of the supported ways to install |
 
 ## Status and next steps
 
-- **Current milestone / increment:** M1.3, installation and builds
-- **Done:** project setup; M1.1, calculation engine and storage; M1.2, Tauri application on Linux
-- **Next:** M1.4, data exchange between release and pre-release
-- **To verify on the owner's machine:** date picker, look on a real desktop, following the system theme, keyboard use
+- **Current milestone / increment:** M1.4, data exchange between release and pre-release
+- **Done:** project setup; M1.1, calculation engine and storage; M1.2, Tauri application on Linux; M1.3, `flake.nix`, AppImage, APK and pre-releases
+- **Next:** M2, prices and charts
+- **To verify on the owner's machine:** date picker, look on a real desktop, following the system theme, keyboard use; AppImage on an older distribution; on a phone: start, system bars, cutout, keyboard, back button, icon, and data kept after an update
 - **Open follow-ups:**
-  - M1.3: check that `unsafe_code = "forbid"` accepts the code of Tauri's mobile macro
+  - M1.4: decide whether Nix should install Portfolio Dev from `agent/dev`; it installs the normal application and its data folder for now
   - M1.4: the interface chooses the id of new entries, so that saving again after a failed refresh can't create a duplicate
   - M2: batch write with one final check, for automatic prices and import; read the exchange rates once per overview
+  - M3: going back from a form with unsaved input closes it without asking
+  - Before 2027-04-17: GitHub removes the `ubuntu-22.04` runner that builds the AppImage
+  - Never rename `prerelease.yml`: its run number is Android's version code, which must only increase
 
 ## Milestones
 
