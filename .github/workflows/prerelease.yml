@@ -78,7 +78,7 @@ jobs:
           mv target/release/bundle/appimage/*.AppImage "release/Portfolio-Dev-$VERSION-x86_64.AppImage"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: appimage
+          name: release-appimage
           path: release/
           if-no-files-found: error
           retention-days: 7
@@ -94,8 +94,6 @@ jobs:
       BUILD_TOOLS: 37.0.0
       NDK: 29.0.14206865
       PLATFORM: android-37.0
-    outputs:
-      signed: ${{ steps.sign.outputs.signed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -126,6 +124,35 @@ jobs:
           npm --prefix ui run tauri android build -- --apk --target aarch64 --ci
           --config crates/app/tauri.dev-android.conf.json
           --config "{\"version\":\"$VERSION\",\"bundle\":{\"android\":{\"versionCode\":$GITHUB_RUN_NUMBER}}}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-apk
+          path: crates/app/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  # On its own machine, where no code of a dependency has run: a stolen key can't be replaced.
+  sign:
+    name: Sign the APK
+    needs: [version, apk]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      BUILD_TOOLS: 37.0.0
+    outputs:
+      signed: ${{ steps.sign.outputs.signed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-apk
+          path: unsigned
+      - name: Install the signing tools
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;$BUILD_TOOLS"'
       - name: Sign with the key of the owner
         id: sign
         env:
@@ -136,8 +163,7 @@ jobs:
         run: |
           mkdir release
           apk="release/Portfolio-Dev-$VERSION-arm64.apk"
-          .github/scripts/sign-apk.sh \
-            crates/app/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk "$apk"
+          .github/scripts/sign-apk.sh unsigned/app-universal-release-unsigned.apk "$apk"
           if [ -f "$apk" ]; then
             echo "signed=true" >> "$GITHUB_OUTPUT"
           else
@@ -146,14 +172,14 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.sign.outputs.signed == 'true'
         with:
-          name: apk
+          name: release-apk
           path: release/
           if-no-files-found: error
           retention-days: 7
 
   publish:
     name: Publish
-    needs: [version, appimage, apk]
+    needs: [version, appimage, sign]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -161,10 +187,11 @@ jobs:
       contents: write
     env:
       VERSION: ${{ needs.version.outputs.version }}
-      SIGNED: ${{ needs.apk.outputs.signed }}
+      SIGNED: ${{ needs.sign.outputs.signed }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          pattern: release-*
           path: release
           merge-multiple: true
       - name: Write the notes
