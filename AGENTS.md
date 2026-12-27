@@ -85,6 +85,7 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 ```
 crates/core/    portfolio-core: domain types, calculations, SQLite storage; no interface or network code
 crates/app/     portfolio-app: Tauri application; thin commands around portfolio-core, database file, window
+flake.nix       Nix package, checks and development shell; details in nix/
 ui/             interface (Svelte, TypeScript); no money arithmetic, amounts are decimal text
 docs/           agent workflow, standards and language rules
 ```
@@ -106,6 +107,9 @@ docs/           agent workflow, standards and language rules
 | Interface: audit | `npm --prefix ui run audit` |
 | Run the application | `npm --prefix ui run tauri dev` |
 | Build the application | `npm --prefix ui run tauri build` |
+| Build the AppImage | `npm --prefix ui run tauri build -- --bundles appimage` |
+| Nix: build, test and start it | `nix flake check` |
+| Nix: shell with every tool above | `nix develop` |
 | Try it on fictitious data | `target/release/portfolio --demo` |
 
 ## Git workflow

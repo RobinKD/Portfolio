@@ -22,6 +22,22 @@ Le projet est en développement. **Il n'y a pas encore d'application à installe
 | M4 | Alertes et liste de suivi | Prévu |
 | M5 | Répartition, comparaison avec un indice, analyse des risques, simulateur FIRE | Prévu |
 
+## Installation
+
+### Linux avec Nix
+
+Le fichier `flake.nix` construit l'application depuis les sources, pour x86_64 et aarch64. La première construction prend plusieurs minutes. Pour essayer l'application avec des données fictives, puis l'installer :
+
+```bash
+nix run "github:RobinKD/portfolio?ref=agent/dev" -- --demo
+nix profile add "github:RobinKD/portfolio?ref=agent/dev"
+```
+
+Si les flakes ne sont pas activés, ajoutez `--extra-experimental-features "nix-command flakes"` après `nix`.
+
+> [!WARNING]
+> La branche `agent/dev` est la version en développement : le même avertissement que pour les pre-releases s'applique.
+
 ## Ce que fait déjà l'application
 
 - Saisie des comptes, des actifs, des transactions, des fractionnements, des cours et des taux de change
@@ -69,12 +85,22 @@ cargo test --workspace --locked
 npm --prefix ui test
 ```
 
+Avec Nix, `nix develop` fournit tous ces outils, et `nix flake check` construit l'application, lance les tests du moteur et vérifie qu'elle affiche son interface.
+
 Pour essayer l'application avec des données fictives, sans toucher aux vôtres :
 
 ```bash
 npm --prefix ui run tauri build
 ./target/release/portfolio --demo
 ```
+
+Pour construire l'AppImage, dans `target/release/bundle/appimage/` :
+
+```bash
+npm --prefix ui run tauri build -- --bundles appimage
+```
+
+Une AppImage demande une version de glibc au moins aussi récente que celle du système qui l'a construite.
 
 Les décisions, les règles et toutes les commandes sont dans [`AGENTS.md`](AGENTS.md).
 
