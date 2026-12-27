@@ -163,6 +163,7 @@ export const fr: Messages = {
     importHint:
       "Importer une sauvegarde remplace tout le portefeuille. Vous voyez d’abord ce qu’elle contient.",
     exported: "La sauvegarde est enregistrée.",
+    notChosen: "Aucun fichier n’a été choisi. Rien n’a été modifié.",
     automatic: "Sauvegardes automatiques",
     automaticHint:
       "Créées sur cet appareil avant chaque import, et avant qu’une mise à jour change le format des données. Les 10 dernières sont gardées. Elles disparaissent avec les données de l’application : exportez aussi une sauvegarde et gardez-la ailleurs.",

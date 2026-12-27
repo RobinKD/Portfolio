@@ -14,13 +14,16 @@
 
   let password = $state("");
   let repeated = $state("");
+  let notChosen = $state(false);
 
   async function submit() {
+    notChosen = false;
     if (password !== repeated) {
       throw new FormError("passwords_differ");
     }
     const title = t().backup.export;
     if (await api.exportBackup(title, password || null)) onexported();
+    else notChosen = true;
   }
 </script>
 
@@ -42,4 +45,7 @@
   <p class="hint">
     {password ? t().backup.withPassword : t().backup.withoutPassword}
   </p>
+  <div role="status">
+    {#if notChosen}<p>{t().backup.notChosen}</p>{/if}
+  </div>
 </FormDialog>

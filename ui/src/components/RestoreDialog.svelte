@@ -26,9 +26,21 @@
     },
   ];
 
+  let replacing = false;
+
   async function submit() {
-    await api.restoreBackup(comparison.id);
+    replacing = true;
+    try {
+      await api.restoreBackup(comparison.id);
+    } finally {
+      replacing = false;
+    }
     onrestored();
+  }
+
+  /** Too late to cancel once it has started: closing would suggest that nothing was replaced. */
+  function close() {
+    if (!replacing) onclose();
   }
 </script>
 
@@ -37,7 +49,7 @@
   submitLabel={t().backup.replace}
   danger
   {submit}
-  {onclose}
+  onclose={close}
 >
   {#each contents as { title, summary } (title)}
     <div>

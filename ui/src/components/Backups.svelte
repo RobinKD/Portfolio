@@ -23,7 +23,7 @@
   let locked = $state(false);
   let comparison = $state.raw<Comparison | null>(null);
   let error = $state.raw<unknown>(null);
-  let exported = $state(false);
+  let result = $state<"exported" | "notChosen" | null>(null);
   let busy = $state(false);
 
   onMount(() =>
@@ -38,7 +38,7 @@
     if (busy) return;
     busy = true;
     error = null;
-    exported = false;
+    result = null;
     try {
       await action();
     } catch (cause) {
@@ -51,6 +51,7 @@
   async function importFile() {
     try {
       comparison = await api.importBackup(t().backup.import);
+      if (comparison === null) result = "notChosen";
     } catch (cause) {
       if (!isAppError(cause) || cause.code !== "password_needed") throw cause;
       locked = true;
@@ -78,7 +79,7 @@
         disabled={busy}
         onclick={() => {
           exporting = true;
-          exported = false;
+          result = null;
         }}
       >
         {t().backup.export}
@@ -94,7 +95,7 @@
     {/if}
   </div>
   <div role="status">
-    {#if exported}<p>{t().backup.exported}</p>{/if}
+    {#if result}<p>{t().backup[result]}</p>{/if}
   </div>
   {#if error !== null}
     <p class="error" role="alert">{errorText(error)}</p>
@@ -138,7 +139,7 @@
   <ExportDialog
     onexported={() => {
       exporting = false;
-      exported = true;
+      result = "exported";
     }}
     onclose={() => (exporting = false)}
   />
@@ -147,7 +148,10 @@
   <RestoreDialog {comparison} {onrestored} onclose={forget} />
 {:else if locked}
   <PasswordDialog
-    onunlocked={(content: Comparison) => (comparison = content)}
+    onunlocked={(content: Comparison) => {
+      // The check of a password can end after its dialog was closed.
+      if (locked) comparison = content;
+    }}
     onclose={forget}
   />
 {/if}

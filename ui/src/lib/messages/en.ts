@@ -159,6 +159,7 @@ export const en = {
     importHint:
       "Importing a backup replaces the whole portfolio. You first see what it contains.",
     exported: "The backup is saved.",
+    notChosen: "No file was chosen. Nothing was changed.",
     automatic: "Automatic backups",
     automaticHint:
       "Made on this device before each import, and before an update changes the format of the data. The last 10 are kept. They disappear with the data of the application: also export a backup and keep it elsewhere.",

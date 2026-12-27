@@ -453,6 +453,8 @@ describe("backups", () => {
     expect(screen.getByText(/anyone who has the file can read/)).toBeTruthy();
     await click("Choose the file");
     expect(screen.queryByText("The backup is saved.")).toBeNull();
+    // On Android, a chooser that failed gives the same answer: it must not be silent.
+    expect(screen.getByText(/No file was chosen/)).toBeTruthy();
     chosen = true;
     await type("Password (optional)", "secret");
     expect(screen.getByText(/nobody can recover/)).toBeTruthy();
@@ -527,6 +529,38 @@ describe("backups", () => {
     answer = () => null;
     await click("Import a backup");
     expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText(/No file was chosen/)).toBeTruthy();
+  });
+
+  it("ignores a password checked after its dialog was closed", async () => {
+    let answer: (comparison: unknown) => void = () => undefined;
+    await open({
+      import_backup: fail({ code: "password_needed" }),
+      unlock_backup: () => new Promise((resolve) => (answer = resolve)),
+    });
+    await click("Settings");
+    await click("Import a backup");
+    await click("Open");
+    await click("Cancel");
+    answer(COMPARISON);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("cannot be cancelled while the portfolio is being replaced", async () => {
+    let fails: (cause: unknown) => void = () => undefined;
+    await open({
+      import_backup: () => COMPARISON,
+      restore_backup: () => new Promise((_, reject) => (fails = reject)),
+    });
+    await click("Settings");
+    await click("Import a backup");
+    await click("Replace");
+    await click("Cancel");
+    fails({ code: "store_unavailable" });
+    expect((await screen.findByRole("alert")).textContent).toContain("space");
+    await click("Cancel");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
