@@ -560,7 +560,7 @@ describe("sources", () => {
     expect(screen.getByText(/10 units become 100/)).toBeTruthy();
     // The holding, its account and the total.
     expect(screen.getAllByText(/^Uncertain result/)).toHaveLength(3);
-    expect(screen.getByRole("status").textContent).toContain("incomplete");
+    screen.getByText(/^Last update: .*, incomplete$/);
     await click("Ignore: World: split 10 for 1 on Jun 10, 2024.");
     const answer = { asset: "s1", date: "2024-06-10", apply: false };
     expect(calls).toEqual([["answer", answer]]);

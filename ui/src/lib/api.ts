@@ -205,6 +205,12 @@ export interface PriceEvolution {
   adjusted: boolean;
 }
 
+/** The part of the period that a chart shows. */
+export interface Visible {
+  start: string;
+  end: string;
+}
+
 /** The whole portfolio, an account, or one of its holdings. */
 export interface Scope {
   account?: string;
@@ -294,10 +300,21 @@ export const api = {
     invoke<UpdateFailure[]>("run_update_step", { step, currency }),
   overview: (period: PeriodChoice, currency: Currency) =>
     invoke<Overview>("overview", { period, currency }),
-  evolution: (scope: Scope, period: PeriodChoice, currency: Currency) =>
-    invoke<Series<Result>>("evolution", { ...scope, period, currency }),
-  priceEvolution: (asset: string, period: PeriodChoice) =>
-    invoke<PriceEvolution>("price_evolution", { asset, period }),
+  /** With `visible`, only for these days, whose figures still are those of the period. */
+  evolution: (
+    scope: Scope,
+    period: PeriodChoice,
+    currency: Currency,
+    visible?: Visible,
+  ) =>
+    invoke<Series<Result>>("evolution", {
+      ...scope,
+      period,
+      currency,
+      visible,
+    }),
+  priceEvolution: (asset: string, period: PeriodChoice, visible?: Visible) =>
+    invoke<PriceEvolution>("price_evolution", { asset, period, visible }),
   /** Asks where to write the file. `false` if the user cancelled. */
   exportBackup: (title: string, password: string | null) =>
     invoke<boolean>("export_backup", { title, password }),

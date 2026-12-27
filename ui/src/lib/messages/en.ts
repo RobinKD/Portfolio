@@ -125,7 +125,10 @@ export const en = {
     returnPercent: "Return since the start of the period",
     range: (name: string, low: string, high: string) =>
       `${name}: from ${low} to ${high}.`,
-    keys: "Use the arrow keys to read each day.",
+    keys: "Use the arrow keys to read each day, + and − to zoom.",
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
+    seeAll: "See all",
     table: "Show as table",
     chart: "Show as chart",
     step: (days: number) => `One value every ${String(days)} days`,

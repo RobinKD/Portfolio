@@ -84,7 +84,8 @@ button {
   cursor: pointer;
 }
 
-button:disabled {
+button:disabled,
+button[aria-disabled="true"] {
   cursor: default;
   opacity: 0.55;
 }
@@ -302,6 +303,27 @@ nav button[aria-current] {
   order: 2;
 }
 
+.zoom,
+.zoom > div {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.zoom {
+  flex-wrap: wrap;
+}
+
+.zoom > span {
+  flex: 1 1 13rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.zoom button {
+  min-width: 2.75rem;
+}
+
 /* The space of its longest content, so that the chart stays in place. */
 .readout {
   display: flex;
@@ -358,6 +380,8 @@ nav button[aria-current] {
 /* Outside the flow, so that its width never keeps the page from getting narrower. */
 .plot svg {
   position: absolute;
+  /* A finger stays on the chart even if the line under it is drawn again. */
+  pointer-events: none;
 }
 
 .plot text {

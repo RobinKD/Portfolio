@@ -248,6 +248,36 @@ fn an_evolution_ends_with_the_figures_of_the_overview() {
 }
 
 #[test]
+fn a_part_of_an_evolution_has_the_figures_of_the_whole() {
+    let app = App::demo();
+    let filters = json!({ "period": { "kind": "all" }, "currency": "EUR" });
+    let asset = app.ok("assets", json!({}))[0]["id"].clone();
+    for (command, key) in [("evolution", ""), ("price_evolution", "/prices")] {
+        let ask = |visible: Value| {
+            let mut arguments = filters.clone();
+            arguments["visible"] = visible;
+            if command == "price_evolution" {
+                arguments["asset"] = asset.clone();
+            }
+            app.ok(command, arguments).pointer(key).unwrap().clone()
+        };
+        let whole = ask(Value::Null);
+        assert!(whole["step"].as_i64().unwrap() > 1);
+        let points = whole["points"].as_array().unwrap();
+        let (first, last) = (&points[100], &points[120]);
+        let part = ask(json!({ "start": first["date"], "end": last["date"] }));
+        assert_eq!(part["step"], 1);
+        let days = part["points"].as_array().unwrap();
+        assert_eq!((&days[0], days.last().unwrap()), (first, last));
+        assert!(points[100..=120].iter().all(|point| days.contains(point)));
+        assert_eq!(part["old"], whole["old"]);
+    }
+    let mut wrong = filters;
+    wrong["visible"] = json!({ "start": "2025-02-01", "end": "2025-01-01" });
+    assert_eq!(app.err("evolution", wrong)["code"], "invalid_period");
+}
+
+#[test]
 fn an_evolution_has_gaps_where_a_price_is_missing() {
     let app = App::with_holding();
     let asset = app.ok("assets", json!({}))[0].clone();

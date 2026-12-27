@@ -6,6 +6,7 @@
   import { errorText, t } from "../lib/state.svelte";
   import Chart from "./Chart.svelte";
   import { seriesNotes } from "../lib/notes";
+  import { zoomed } from "../lib/zoom.svelte";
   import Periods from "./Periods.svelte";
 
   interface Props {
@@ -23,6 +24,15 @@
   });
   const result = $derived(api.priceEvolution(asset.id, request.period));
   const loaded = latest(() => result);
+  const zoom = zoomed({
+    key: () => JSON.stringify([asset.id, request.period]),
+    whole: () => loaded.value?.prices ?? null,
+    isCurrent: () => loaded.isCurrent,
+    ask: async (visible) => {
+      const part = await api.priceEvolution(asset.id, request.period, visible);
+      return part.prices;
+    },
+  });
 </script>
 
 <section>
@@ -34,11 +44,12 @@
     {:else if !loaded.value}
       <p class="empty">{t().loading}</p>
     {:else}
-      {const { prices, trades, adjusted } = $derived(loaded.value)}
+      {const { trades, adjusted } = $derived(loaded.value)}
       <Chart
         waiting={!loaded.isCurrent}
         label={`${texts.title}: ${texts.price}`}
-        dates={prices.points.map((point) => point.date)}
+        {zoom}
+        dates={zoom.points.map((point) => point.date)}
         unit={asset.currency}
         format={(value: string) =>
           formatPrice(value, asset.currency, language())}
@@ -46,13 +57,14 @@
         lines={[
           {
             name: texts.price,
-            values: prices.points.map((point) => point.value),
+            values: zoom.points.map((point) => point.value),
             stepped: false,
           },
         ]}
         {trades}
         notes={[
-          ...seriesNotes(prices, false),
+          ...seriesNotes(zoom.visible, false),
+          ...(zoom.failure ? [errorText(zoom.failure.error)] : []),
           ...(adjusted ? [texts.adjusted] : []),
         ]}
       />

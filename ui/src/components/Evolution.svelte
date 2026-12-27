@@ -7,6 +7,7 @@
   import Chart from "./Chart.svelte";
   import Choice from "./Choice.svelte";
   import { seriesNotes } from "../lib/notes";
+  import { zoomed } from "../lib/zoom.svelte";
   import Periods from "./Periods.svelte";
 
   interface Props {
@@ -48,6 +49,14 @@
       : NEVER,
   );
   const loaded = latest(() => result);
+  // Another measure, an update or another currency keeps the zoom: the days stay the same.
+  const zoom = zoomed({
+    key: () => JSON.stringify([request.scope, request.period]),
+    whole: () => loaded.value,
+    isCurrent: () => loaded.isCurrent,
+    ask: (visible) =>
+      api.evolution(request.scope, request.period, currency, visible),
+  });
 </script>
 
 {#if instead === null}
@@ -81,12 +90,16 @@
   {:else if !loaded.value}
     <p class="empty">{t().loading}</p>
   {:else}
-    {const { points } = $derived(loaded.value)}
+    {const { points } = $derived(zoom)}
     {const common = $derived({
+      zoom,
       label: `${texts.title}: ${texts.measures[measure]}`,
       waiting: !loaded.isCurrent,
       dates: points.map((point) => point.date),
-      notes: seriesNotes(loaded.value, holding === undefined),
+      notes: [
+        ...seriesNotes(zoom.visible, holding === undefined),
+        ...(zoom.failure ? [errorText(zoom.failure.error)] : []),
+      ],
     })}
     {const values = $derived(points.map((point) => point.value))}
     {#if measure === "value"}

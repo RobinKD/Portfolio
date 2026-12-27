@@ -393,31 +393,36 @@ impl Store {
         period: Period,
         currency: Currency,
     ) -> Result<Series<Performance>> {
-        self.series_input(scope, period, currency)?.compute()
+        self.series_input(scope, period, period, currency)?
+            .compute()
     }
 
-    /// Reads what [`series`](Self::series) needs, to compute it while others use the store.
+    /// Reads what a [`series`](Self::series) needs, to compute it while others use the store. Its
+    /// days are those of the window, but its performances still start with the period.
     pub fn series_input(
         &self,
         scope: Scope,
         period: Period,
+        window: Period,
         currency: Currency,
     ) -> Result<SeriesInput> {
         let db = self.connection.unchecked_transaction()?;
         require_scope(&db, scope)?;
-        SeriesInput::read(&db, scope, period, currency)
+        SeriesInput::read(&db, scope, period, window, currency)
     }
 
-    /// How the price of an asset evolves in its currency, and the purchases and sales of the period
+    /// How the price of an asset evolves in its currency on the days of the window, and all the
+    /// purchases and sales of the period
     /// on the same scale: converted if they are in the other currency.
     pub fn price_series(
         &self,
         asset: AssetId,
         period: Period,
+        window: Period,
     ) -> Result<(Series<Amount>, Vec<Trade>)> {
         let db = self.connection.unchecked_transaction()?;
         require_scope(&db, Scope::Asset(asset))?;
-        let prices = series::prices(&db, asset, period)?;
+        let prices = series::prices(&db, asset, period, window)?;
         Ok((prices, series::trades(&db, asset, period)?))
     }
 

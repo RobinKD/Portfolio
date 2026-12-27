@@ -1,19 +1,24 @@
 <script lang="ts">
   import type { Trade } from "../lib/api";
-  import { extremes, type Line } from "../lib/chart";
+  import { dayNumber, extremes, type Line, nearest } from "../lib/chart";
   import type { Unit } from "../lib/format";
   import { formatHeld, formatPrice } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import { dateText, momentText, t } from "../lib/state.svelte";
+  import { inside, reveal, type View, visible } from "../lib/zoom";
+  import type { Zoom } from "../lib/zoom.svelte";
   import LineKey from "./LineKey.svelte";
   import Pages from "./Pages.svelte";
   import Plot from "./Plot.svelte";
+  import ZoomBar from "./ZoomBar.svelte";
 
   /** One or two lines with the same unit, the values of a day, and the same as a table. */
   interface Props {
     label: string;
     /** These values are about to be replaced, so they are hidden. */
     waiting: boolean;
+    zoom: Zoom;
+    /** Also those out of view. */
     dates: string[];
     lines: Line[];
     unit: Unit;
@@ -30,6 +35,7 @@
   let {
     label,
     waiting,
+    zoom,
     dates,
     lines,
     unit,
@@ -41,17 +47,47 @@
   }: Props = $props();
 
   const texts = $derived(t().chart);
-  /** The day to read, kept if the values change. `null` is the last one. */
-  let day = $state<string | null>(null);
-  const index = $derived(day === null ? -1 : dates.indexOf(day));
-  const active = $derived(index < 0 ? null : index);
+  const days = $derived(dates.map(dayNumber));
+  /** Visible indexes, from the first to the one after the last. */
+  const shown = $derived(visible(days, zoom.view));
+  /** The day to read, kept if the values change. `null` is the last one in view. */
+  let day = $state<number | null>(null);
+  /** The day to go back to when a mouse leaves the chart, or a finger scrolls the page. */
+  let kept: number | null = null;
+  const isRead = $derived(
+    day !== null && day >= zoom.period.first && day <= zoom.period.last,
+  );
+  /** Until the finer points arrive, the closest day that is known. */
+  const current = $derived.by(() => {
+    const target = isRead && day !== null ? day : zoom.view.last;
+    const [from, to] = shown;
+    return from < to
+      ? from + nearest(days.slice(from, to), target)
+      : nearest(days, target);
+  });
+
+  function read(index: number, keep: boolean) {
+    const target = days[index];
+    if (target === undefined) return;
+    day = target;
+    if (keep) kept = target;
+    const { view, period } = zoom;
+    if (target < view.first || target > view.last)
+      zoom.show(reveal(view, period, target));
+  }
+
+  /** The day that is read moves with the edge of the view rather than out of it. */
+  function look(view: View | null) {
+    zoom.show(view);
+    if (day !== null) day = inside(day, zoom.view);
+    if (kept !== null) kept = inside(kept, zoom.view);
+  }
   let asTable = $state(false);
 
   const isEmpty = $derived(
     !trades?.length &&
       lines.every(({ values }) => values.every((value) => value === null)),
   );
-  const current = $derived(active ?? dates.length - 1);
   const show = (value: string | null | undefined) =>
     typeof value === "string" ? format(value) : "–";
 
@@ -61,6 +97,12 @@
     const previous = dates[current - 1] ?? "";
     return (trades ?? []).filter(({ date }) => date > previous && date <= day);
   });
+  const shownTrades = $derived(
+    (trades ?? []).filter(({ date }) => {
+      const day = dayNumber(date);
+      return day >= zoom.view.first && day <= zoom.view.last;
+    }),
+  );
   function tradeText(trade: Trade): string {
     const { date, time, unitPrice, entered } = trade;
     const kind = t().transactions.kinds[trade.kind];
@@ -97,13 +139,17 @@
   const description = $derived(
     [
       ...lines.map(({ name, values }) => {
-        const range = extremes(values.filter((value) => value !== null));
+        const range = extremes(
+          values.slice(...shown).filter((value) => value !== null),
+        );
         return range ? texts.range(name, show(range[0]), show(range[1])) : "";
       }),
       texts.keys,
     ].join(" "),
   );
-  const rows = $derived(dates.map((date, index) => ({ date, index })));
+  const rows = $derived(
+    dates.map((date, index) => ({ date, index })).slice(...shown),
+  );
 </script>
 
 <div class={["chart", { waiting }]}>
@@ -144,9 +190,9 @@
           </table>
         {/snippet}
       </Pages>
-      {#if trades?.length}
+      {#if shownTrades.length > 0}
         <h3>{texts.trades}</h3>
-        <Pages items={trades.toReversed()}>
+        <Pages items={shownTrades.toReversed()}>
           {#snippet children(shown: Trade[])}
             <ul aria-label={texts.trades}>
               {#each shown as trade, index (index)}
@@ -171,14 +217,18 @@
         {/if}
       </div>
       <Plot
-        {dates}
+        {days}
+        {shown}
+        {zoom}
         {lines}
-        trades={trades ?? []}
+        trades={shownTrades}
         {unit}
         {fromZero}
-        {active}
-        onread={(index: number | null) =>
-          (day = index === null ? null : (dates[index] ?? null))}
+        {current}
+        {isRead}
+        onread={read}
+        onleave={() => (day = kept)}
+        onview={look}
         {label}
         text={spoken}
         {description}
@@ -200,6 +250,7 @@
         </p>
       {/if}
     {/if}
+    <ZoomBar {zoom} day={days[current] ?? 0} onview={look} />
   {/if}
   {#each notes as note (note)}<p class="hint note">{note}</p>{/each}
 </div>
