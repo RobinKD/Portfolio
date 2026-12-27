@@ -104,6 +104,7 @@ export const en = {
     measures: { value: "Value", gain: "Net gain", return: "Return" },
     shown: "Shown",
     whole: "Whole portfolio",
+    price: "Price",
     marketValue: "Market value",
     investedCapital: "Invested capital",
     netGain: "Net gain since the start of the period",
@@ -118,6 +119,12 @@ export const en = {
     nothing:
       "No value can be shown: a price or an exchange rate is missing on every day.",
     noReturn: "No capital was invested during this period.",
+    adjusted:
+      "Purchases and sales are shown in units of today, adjusted for later splits like the prices.",
+    trades: "Purchases and sales",
+    trade: (kind: string, date: string, quantity: string, price: string) =>
+      `${kind}, ${date}: ${quantity} × ${price}`,
+    others: (count: number) => `, and ${String(count)} more`,
   },
   market: {
     open: "Prices and splits",

@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import Evolution from "../src/components/Evolution.svelte";
+import PriceEvolution from "../src/components/PriceEvolution.svelte";
 import {
   amountScale,
   dateTicks,
@@ -309,5 +310,52 @@ describe("evolution", () => {
     });
     show();
     await screen.findByText(/too large/);
+  });
+});
+
+describe("price evolution", () => {
+  const ASSET = {
+    id: "s1",
+    name: "World",
+    symbol: null,
+    kind: "etf" as const,
+    currency: "USD" as const,
+  };
+
+  it("shows purchases and sales with the price", async () => {
+    const trade = (date: string, kind: string, unitPrice: string) => ({
+      date,
+      kind,
+      quantity: "4",
+      unitPrice,
+    });
+    answer("price_evolution", () => ({
+      prices: {
+        step: 3,
+        points: [
+          { date: "2024-01-01", value: "1.5" },
+          { date: "2024-01-04", value: "2.25" },
+        ],
+        uncertain: false,
+      },
+      trades: [
+        trade("2024-01-01", "buy", "1.4"),
+        trade("2024-01-02", "sell", "2"),
+        trade("2024-01-04", "buy", "2.2"),
+      ],
+      adjusted: true,
+    }));
+    const { container } = render(PriceEvolution, { asset: ASSET, version: {} });
+    expect(await spoken()).toBe(
+      "Jan 4, 2024, Price $2.25, Sale, Jan 2, 2024: 4 × $2.00, and 1 more",
+    );
+    expect(container.querySelectorAll(".plot .trade")).toHaveLength(3);
+    screen.getByText("One value every 3 days");
+    screen.getByText(/in units of today/);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Show as table" }),
+    );
+    const list = screen.getByRole("list", { name: "Purchases and sales" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
   });
 });

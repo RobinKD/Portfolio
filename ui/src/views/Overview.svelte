@@ -12,6 +12,7 @@
   import { api, CURRENCIES, type Holding, type Overview } from "../lib/api";
   import type { MissingData } from "../lib/errors";
   import { formatHeld } from "../lib/format";
+  import { latest } from "../lib/latest.svelte";
   import { language, saveSettings, settings } from "../lib/settings.svelte";
   import {
     accountName,
@@ -27,6 +28,8 @@
   const texts = $derived(t().overview);
   // Computed again when a setting changes or an update ends, and assigned after a change of the data.
   let result = $derived(load());
+
+  const loaded = latest(() => result);
 
   /** Outside the results, so that a form stays open when an update ends. */
   let missing = $state.raw<MissingData[]>([]);
@@ -110,78 +113,83 @@
 {#if missing.length > 0}
   <Missing {missing} onsaved={() => (result = load())} />
 {/if}
-{#await result}
+{#if loaded.failure}
+  <p class="error" role="alert">{errorText(loaded.failure.error)}</p>
+{:else if !loaded.value}
   <p class="empty">{t().loading}</p>
-{:then overview}
+{:else}
+  {const overview = $derived(loaded.value)}
   {const { start, end, portfolio, accounts, holdings } = $derived(overview)}
-  <p class="hint">{texts.range(dateText(start), dateText(end))}</p>
-  <section>
-    <header><h2>{texts.total}</h2></header>
-    {#if overview.splits.length > 0}
-      <PendingSplits
-        splits={overview.splits}
-        onsaved={() => (result = load())}
-      />
-    {/if}
-    {#if "performance" in portfolio}
-      {#each totalNotes(overview, holdings) as note (note)}
-        <p class="hint">{note}</p>
-      {/each}
-      <Figures
-        performance={portfolio.performance}
-        currency={settings.currency}
-      />
-    {:else if portfolio.error.code !== "missing_data"}
-      <p class="error">{errorText(portfolio.error)}</p>
-    {/if}
-  </section>
-  {#if holdings.length > 0}
+  <div class={{ waiting: !loaded.isCurrent }}>
+    <p class="hint">{texts.range(dateText(start), dateText(end))}</p>
     <section>
-      <header><h2>{t().chart.title}</h2></header>
-      <Evolution
-        accounts={accounts.map(({ account }) => account)}
-        currency={settings.currency}
-        version={result}
-      />
+      <header><h2>{texts.total}</h2></header>
+      {#if overview.splits.length > 0}
+        <PendingSplits
+          splits={overview.splits}
+          onsaved={() => (result = load())}
+        />
+      {/if}
+      {#if "performance" in portfolio}
+        {#each totalNotes(overview, holdings) as note (note)}
+          <p class="hint">{note}</p>
+        {/each}
+        <Figures
+          performance={portfolio.performance}
+          currency={settings.currency}
+        />
+      {:else if portfolio.error.code !== "missing_data"}
+        <p class="error">{errorText(portfolio.error)}</p>
+      {/if}
     </section>
-  {/if}
-  <section>
-    <header><h2>{texts.holdings}</h2></header>
-    {#if holdings.length === 0}
-      <p class="empty">{texts.empty}</p>
-    {:else}
-      <Results
-        label={texts.holdings}
-        currency={settings.currency}
-        rows={holdings.map((holding) => ({
-          key: `${holding.account} ${holding.asset}`,
-          name: assetName(holding.asset),
-          detail: detail(holding),
-          notes: notes(holding, overview),
-          outcome: holding.outcome,
-          onopen: () => (opened = holding),
-        }))}
-      />
+    {#if holdings.length > 0}
+      <section>
+        <header><h2>{t().chart.title}</h2></header>
+        <Evolution
+          accounts={accounts.map(({ account }) => account)}
+          currency={settings.currency}
+          version={result}
+        />
+      </section>
     {/if}
-  </section>
-  {#if accounts.length > 0}
     <section>
-      <header><h2>{texts.byAccount}</h2></header>
-      <Results
-        label={texts.byAccount}
-        currency={settings.currency}
-        rows={accounts.map(({ account, outcome }) => ({
-          key: account,
-          name: accountName(account),
-          notes: totalNotes(
-            overview,
-            holdings.filter((holding) => holding.account === account),
-          ),
-          outcome,
-        }))}
-      />
+      <header><h2>{texts.holdings}</h2></header>
+      {#if holdings.length === 0}
+        <p class="empty">{texts.empty}</p>
+      {:else}
+        <Results
+          label={texts.holdings}
+          currency={settings.currency}
+          rows={holdings.map((holding) => ({
+            key: `${holding.account} ${holding.asset}`,
+            name: assetName(holding.asset),
+            detail: detail(holding),
+            notes: notes(holding, overview),
+            outcome: holding.outcome,
+            onopen: () => (opened = holding),
+          }))}
+        />
+      {/if}
     </section>
-  {/if}
+    {#if accounts.length > 0}
+      <section>
+        <header><h2>{texts.byAccount}</h2></header>
+        <Results
+          label={texts.byAccount}
+          currency={settings.currency}
+          rows={accounts.map(({ account, outcome }) => ({
+            key: account,
+            name: accountName(account),
+            notes: totalNotes(
+              overview,
+              holdings.filter((holding) => holding.account === account),
+            ),
+            outcome,
+          }))}
+        />
+      </section>
+    {/if}
+  </div>
 
   {#if opened}
     {const holding = $derived(opened)}
@@ -195,9 +203,7 @@
       onclose={() => (opened = null)}
     />
   {/if}
-{:catch error}
-  <p class="error" role="alert">{errorText(error)}</p>
-{/await}
+{/if}
 
 {#if sale}
   <TransactionForm

@@ -1,6 +1,9 @@
 <script lang="ts">
+  import type { Trade } from "../lib/api";
   import { extremes, type Line } from "../lib/chart";
   import type { Unit } from "../lib/format";
+  import { formatHeld } from "../lib/format";
+  import { language } from "../lib/settings.svelte";
   import { dateText, t } from "../lib/state.svelte";
   import LineKey from "./LineKey.svelte";
   import Pages from "./Pages.svelte";
@@ -17,6 +20,7 @@
     format: (value: string) => string;
     /** For amounts that compare with zero. */
     fromZero?: boolean;
+    trades?: Trade[];
     /** What to know about the values. */
     notes: string[];
     /** Said instead of the chart if it has no value at all. */
@@ -31,6 +35,7 @@
     unit,
     format,
     fromZero = false,
+    trades,
     notes,
     empty,
   }: Props = $props();
@@ -43,16 +48,38 @@
   let asTable = $state(false);
 
   const isEmpty = $derived(
-    lines.every(({ values }) => values.every((value) => value === null)),
+    !trades?.length &&
+      lines.every(({ values }) => values.every((value) => value === null)),
   );
   const current = $derived(active ?? dates.length - 1);
   const show = (value: string | null | undefined) =>
     typeof value === "string" ? format(value) : "–";
 
+  /** Those since the previous day of the chart. */
+  const tradesOfDay = $derived.by(() => {
+    const day = dates[current] ?? "";
+    const previous = dates[current - 1] ?? "";
+    return (trades ?? []).filter(({ date }) => date > previous && date <= day);
+  });
+  const tradeText = ({ kind, date, quantity, unitPrice }: Trade) =>
+    texts.trade(
+      t().transactions.kinds[kind],
+      dateText(date),
+      formatHeld(quantity, language()),
+      format(unitPrice),
+    );
+  const tradesText = $derived.by(() => {
+    const [first, ...others] = tradesOfDay;
+    if (!first) return "";
+    const more = others.length > 0 ? texts.others(others.length) : "";
+    return tradeText(first) + more;
+  });
+
   const spoken = $derived(
     [
       dateText(dates[current] ?? ""),
       ...lines.map(({ name, values }) => `${name} ${show(values[current])}`),
+      tradesText,
     ]
       .filter((text) => text !== "")
       .join(", "),
@@ -107,6 +134,18 @@
           </table>
         {/snippet}
       </Pages>
+      {#if trades?.length}
+        <h3>{texts.trades}</h3>
+        <Pages items={trades.toReversed()}>
+          {#snippet children(shown: Trade[])}
+            <ul aria-label={texts.trades}>
+              {#each shown as trade, index (index)}
+                <li>{tradeText(trade)}</li>
+              {/each}
+            </ul>
+          {/snippet}
+        </Pages>
+      {/if}
     {:else}
       <div class="readout" aria-hidden="true">
         <span>{dateText(dates[current] ?? "")}</span>
@@ -117,10 +156,14 @@
             {name}
           </span>
         {/each}
+        {#if trades}
+          <span class="trades">{tradesText}</span>
+        {/if}
       </div>
       <Plot
         {dates}
         {lines}
+        trades={trades ?? []}
         {unit}
         {fromZero}
         {active}
@@ -130,6 +173,22 @@
         text={spoken}
         {description}
       />
+      {#if trades?.length}
+        <p class="hint">
+          {#each ["buy", "sell"] as const as kind (kind)}
+            <span class="legend">
+              <svg class="key" width="14" height="14" aria-hidden="true">
+                <path
+                  class="trade"
+                  transform="translate(7 7)"
+                  d={kind === "buy" ? "M0 -6L6 5H-6Z" : "M0 6L6 -5H-6Z"}
+                />
+              </svg>
+              {t().transactions.kinds[kind]}
+            </span>
+          {/each}
+        </p>
+      {/if}
     {/if}
   {/if}
   {#each notes as note (note)}<p class="hint note">{note}</p>{/each}

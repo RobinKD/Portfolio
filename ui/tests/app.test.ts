@@ -1,5 +1,11 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
-import { cleanup, render, screen, within } from "@testing-library/svelte";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -88,6 +94,11 @@ async function open(handlers: Record<string, Handler> = {}) {
     transactions: () => [TRANSACTION],
     overview: () => OVERVIEW,
     evolution: () => SERIES,
+    price_evolution: () => ({
+      prices: { ...SERIES, points: [{ date: "2024-06-30", value: "1" }] },
+      trades: [],
+      adjusted: false,
+    }),
     automatic_backups: () => [],
     links: () => ({}),
     update_steps: () => [],
@@ -294,6 +305,38 @@ describe("overview", () => {
       currency: "USD",
     });
     expect(localStorage.getItem("settings")).toContain('"period":"custom"');
+  });
+
+  it("hides the results until those of the new choice arrive", async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    const asked: unknown[] = [];
+    await open({
+      overview: ({ currency }) =>
+        currency === "EUR"
+          ? OVERVIEW
+          : new Promise((resolve) => (finish = resolve)),
+      evolution: (args) => {
+        asked.push(args);
+        return SERIES;
+      },
+    });
+    const total = () => screen.getByRole("heading", { name: "Portfolio" });
+    await screen.findByRole("slider");
+    expect(total().closest(".waiting")).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText("Currency"), "USD");
+    expect(total().closest(".waiting")).not.toBeNull();
+    finish(OVERVIEW);
+    await waitFor(() => {
+      expect(total().closest(".waiting")).toBeNull();
+    });
+    await click("Details: World, Broker, 3.33333333");
+    await within(screen.getByRole("dialog")).findByRole("slider");
+    const period = { kind: "all", start: settings.start, end: settings.end };
+    expect(asked).toEqual([
+      { period, currency: "EUR" },
+      { period, currency: "USD" },
+      { account: "a1", asset: "s1", period, currency: "USD" },
+    ]);
   });
 
   it("sells exactly the reported quantity", async () => {

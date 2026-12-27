@@ -106,6 +106,7 @@ export const fr: Messages = {
     measures: { value: "Valeur", gain: "Gain net", return: "Rendement" },
     shown: "Affichage",
     whole: "Tout le portefeuille",
+    price: "Cours",
     marketValue: "Valeur de marché",
     investedCapital: "Capital investi",
     netGain: "Gain net depuis le début de la période",
@@ -119,6 +120,12 @@ export const fr: Messages = {
     nothing:
       "Aucune valeur à afficher : un cours ou un taux de change manque chaque jour.",
     noReturn: "Aucun capital n’a été investi pendant cette période.",
+    adjusted:
+      "Les achats et les ventes sont en unités d’aujourd’hui, ajustés des fractionnements suivants comme les cours.",
+    trades: "Achats et ventes",
+    trade: (kind, date, quantity, price) =>
+      `${kind}, ${date} : ${quantity} × ${price}`,
+    others: (count) => `, et ${String(count)} de plus`,
   },
   market: {
     open: "Cours et fractionnements",

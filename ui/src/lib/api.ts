@@ -161,6 +161,21 @@ export interface Series<T> {
   uncertain: boolean;
 }
 
+/** A purchase or sale counted in the units of today, like the prices. */
+export interface Trade {
+  date: string;
+  kind: TransactionKind;
+  quantity: string;
+  unitPrice: string;
+}
+
+export interface PriceEvolution {
+  prices: Series<string>;
+  trades: Trade[];
+  /** Whether a split changed the quantity and price of one of them. */
+  adjusted: boolean;
+}
+
 /** The whole portfolio, an account, or one of its holdings. */
 export interface Scope {
   account?: string;
@@ -245,6 +260,8 @@ export const api = {
     invoke<Overview>("overview", { period, currency }),
   evolution: (scope: Scope, period: PeriodChoice, currency: Currency) =>
     invoke<Series<Result>>("evolution", { ...scope, period, currency }),
+  priceEvolution: (asset: string, period: PeriodChoice) =>
+    invoke<PriceEvolution>("price_evolution", { asset, period }),
   /** Asks where to write the file. `false` if the user cancelled. */
   exportBackup: (title: string, password: string | null) =>
     invoke<boolean>("export_backup", { title, password }),

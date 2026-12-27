@@ -277,8 +277,13 @@ dd {
   font-size: 0.875rem;
 }
 
-.readout > span:first-child {
+.readout > span:first-child,
+.readout .trades {
   width: 100%;
+}
+
+.readout .trades {
+  min-height: 1.5rem;
 }
 
 .readout strong {
@@ -289,6 +294,10 @@ dd {
 
 .key {
   vertical-align: middle;
+}
+
+.legend {
+  margin-right: 1rem;
 }
 
 /* Only for screen readers. */
@@ -347,11 +356,16 @@ dd {
 }
 
 /* A ring of the surface separates a marker from what it covers. */
-.dot {
+.dot,
+.trade {
   fill: var(--series);
   stroke: var(--surface);
   stroke-width: 2;
   paint-order: stroke;
+}
+
+.trade {
+  fill: var(--series-2);
 }
 
 /* Shows neither old nor new results, but keeps their place. */

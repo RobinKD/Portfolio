@@ -106,7 +106,7 @@ Seules les cotations en euros ou en dollars sont utilisables. Les cours sont les
 - Achats et ventes avec leur date, leur prix et leurs frais, en euros ou en dollars
 - Fractionnements d'actions (splits)
 - Performance par position, actif, compte ou portefeuille, sur la période choisie
-- Graphiques d'évolution sur la même période : valeur et capital investi, gain net ou rendement, pour le portefeuille, un compte ou une position. Chaque graphique existe aussi en tableau
+- Graphiques d'évolution sur la même période : valeur et capital investi, gain net ou rendement, pour le portefeuille, un compte ou une position ; cours d'un actif avec ses achats et ses ventes. Chaque graphique existe aussi en tableau
 
 ### Comment lire les résultats
 

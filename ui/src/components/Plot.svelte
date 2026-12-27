@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Trade } from "../lib/api";
   import {
     amountScale,
     dateTicks,
@@ -17,6 +18,7 @@
   interface Props {
     dates: string[];
     lines: Line[];
+    trades: Trade[];
     unit: Unit;
     fromZero: boolean;
     /** Index of the day to read. `null` is the last one, without a crosshair. */
@@ -31,6 +33,7 @@
   let {
     dates,
     lines,
+    trades,
     unit,
     fromZero,
     active,
@@ -52,6 +55,8 @@
   const LABEL = 16;
   /** Keys that move by several days. */
   const PAGE = 10;
+  /** Markers closer than this look like one. */
+  const SAME_PLACE = 3;
 
   let width = $state(0);
 
@@ -59,7 +64,10 @@
   const first = $derived(days[0] ?? 0);
   const last = $derived(days.at(-1) ?? 0);
   const amounts = $derived(
-    [...lines.flatMap(({ values }) => values)]
+    [
+      ...lines.flatMap(({ values }) => values),
+      ...trades.map((trade) => trade.unitPrice),
+    ]
       .filter((amount) => amount !== null)
       .map(toNumber),
   );
@@ -152,6 +160,21 @@
     }),
   );
 
+  /** One marker for all those that would hide each other. */
+  const markers = $derived.by(() => {
+    const places: Record<string, { x: number; y: number; buy: boolean }> = {};
+    for (const { date, kind, unitPrice } of trades) {
+      const place = {
+        x: x(dayNumber(date)),
+        y: y(toNumber(unitPrice)),
+        buy: kind === "buy",
+      };
+      const near = [place.x, place.y].map((at) => Math.round(at / SAME_PLACE));
+      places[`${kind} ${near.join(" ")}`] ??= place;
+    }
+    return Object.entries(places).map(([key, place]) => ({ key, ...place }));
+  });
+
   const current = $derived(active ?? dates.length - 1);
 
   function point(event: PointerEvent & { currentTarget: Element }) {
@@ -237,6 +260,13 @@
           {/each}
           {#if shown}{@render dot(shown, stepped)}{/if}
         </g>
+      {/each}
+      {#each markers as { key, x, y, buy } (key)}
+        <path
+          class="trade"
+          transform="translate({x} {y})"
+          d={buy ? "M0 -6L6 5H-6Z" : "M0 6L6 -5H-6Z"}
+        />
       {/each}
       {#if named}
         {#each lines as { name }, index (name)}
