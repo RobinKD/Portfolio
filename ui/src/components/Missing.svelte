@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { api } from "../lib/api";
+  import { api, type Asset } from "../lib/api";
   import type { MissingData } from "../lib/errors";
-  import { assetName, dateText, t } from "../lib/state.svelte";
+  import { assetName, dateText, entities, t } from "../lib/state.svelte";
+  import { startUpdate, update } from "../lib/update.svelte";
+  import LinkForm from "./LinkForm.svelte";
   import ValueForm from "./ValueForm.svelte";
 
   interface Props {
@@ -13,6 +15,13 @@
   let { missing, onsaved }: Props = $props();
 
   let entering = $state.raw<MissingData | null>(null);
+  let linking = $state.raw<Asset | null>(null);
+
+  /** Asset whose price can only be fetched once it has a source. */
+  const unlinked = (item: MissingData) =>
+    item.kind === "price" && !entities.links[item.asset]
+      ? entities.assets.find(({ id }) => id === item.asset)
+      : undefined;
 
   const describe = (item: MissingData) =>
     item.kind === "price"
@@ -28,11 +37,28 @@
 </script>
 
 <div class="missing">
-  <p>{t().overview.missing}</p>
+  <p>
+    {update.available ? t().overview.missingFetch : t().overview.missing}
+  </p>
   <ul>
     {#each missing as item (JSON.stringify(item))}
       <li>
         {describe(item)}
+        {#if update.available}
+          {const asset = $derived(unlinked(item))}
+          {const label = $derived(asset ? t().link.add : t().update.start)}
+          <button
+            class="primary"
+            aria-label={t().actions.of(label, describe(item))}
+            disabled={!asset && update.running}
+            onclick={() => {
+              if (asset) linking = asset;
+              else void startUpdate();
+            }}
+          >
+            {label}
+          </button>
+        {/if}
         <button
           aria-label={t().actions.of(t().overview.enter, describe(item))}
           onclick={() => (entering = item)}
@@ -44,6 +70,9 @@
   </ul>
 </div>
 
+{#if linking}
+  <LinkForm asset={linking} onclose={() => (linking = null)} />
+{/if}
 {#if entering}
   {const item: MissingData = $derived(entering)}
   <ValueForm

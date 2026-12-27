@@ -88,6 +88,11 @@ export const fr: Messages = {
     averageUnitCost: "Prix de revient unitaire",
     sellAll: "Tout vendre",
     incomplete: "Données manquantes",
+    missingFetch:
+      "Mettez à jour, ou associez l’actif à une source, pour compléter les résultats. Vous pouvez aussi saisir ces données :",
+    priceOf: (date: string) => `Cours du ${date}`,
+    oldPrice: (date: string) => `Cours ancien : ${date}`,
+    uncertain: "Résultat incertain : un fractionnement attend votre réponse",
     missing: "Saisissez ces données pour compléter les résultats :",
     missingPrice: (asset, date) =>
       `Cours de ${asset} le ${date}, ou le dernier avant`,
@@ -115,7 +120,64 @@ export const fr: Messages = {
     addRate: "Nouveau taux de change",
     editRate: "Modifier le taux de change",
     rateHint: "Un taux du même jour est remplacé.",
+    origins: { fetched: "Automatique", manual: "Saisi à la main" },
     delete: "Supprimer cette valeur ?",
+  },
+  update: {
+    title: "Cours et taux de change",
+    start: "Mettre à jour les cours",
+    running: (done: number, total: number) =>
+      total === 0
+        ? "Mise à jour des cours…"
+        : `Mise à jour des cours : ${String(done)} sur ${String(total)}`,
+    nothing:
+      "Rien à mettre à jour. Associez un actif à une source pour obtenir ses cours.",
+    last: (time: string) => `Dernière mise à jour : ${time}`,
+    incomplete: (time: string) => `Dernière mise à jour : ${time}, incomplète`,
+    automatic: "Mettre à jour à l’ouverture de l’application",
+    choices: {
+      on: "Oui, au plus toutes les 15 minutes",
+      off: "Non, seulement à la demande",
+    },
+    privacy: [
+      "Yahoo Finance et CoinGecko reçoivent ce que vous tapez dans la recherche d’actifs, les symboles des actifs associés, les dates demandées et, comme tout site web, votre adresse IP. Ils ne reçoivent jamais vos quantités, montants, comptes ou notes.",
+      "Yahoo Finance donne les cours des actions, des fonds et des cryptomonnaies, et les taux de change. Son service n’est pas officiel et peut cesser de fonctionner.",
+      "Données fournies par CoinGecko (www.coingecko.com/en/api), seulement pour les cryptomonnaies qui y sont associées. L’historique est limité à un an.",
+    ],
+  },
+  search: {
+    label: "Nom, symbole ou ISIN",
+    hint: "Ce que vous tapez est envoyé à Yahoo Finance et à CoinGecko.",
+    sources: {
+      yahoo: "Yahoo Finance",
+      coingecko: "CoinGecko (un an d’historique)",
+    },
+    nothing: "Aucun résultat.",
+    unsupported: (currency: string | null) =>
+      currency
+        ? `Cours en ${currency} : seuls l’euro et le dollar américain sont pris en charge.`
+        : "La devise de cette cotation n’est pas connue.",
+    otherCurrency: (currency: string) => `Cet actif est en ${currency}.`,
+    byHand: "Saisir à la main",
+  },
+  link: {
+    add: "Associer à une source",
+    remove: "Dissocier",
+    removeText:
+      "Les cours ne seront plus mis à jour. Ceux déjà enregistrés sont conservés.",
+    linked: (listing: string) => `Cours automatiques : ${listing}`,
+    none: "Aucune source : les cours sont saisis à la main.",
+    replaces:
+      "Les cours automatiques d’une autre source sont remplacés. Les transactions et les cours saisis à la main sont conservés.",
+  },
+  reportedSplit: {
+    found: (asset: string, ratio: string, date: string) =>
+      `${asset} : fractionnement de ${ratio} le ${date}.`,
+    effect: (before: string, after: string) =>
+      `Si vous l’appliquez, ${before} unités deviennent ${after}.`,
+    apply: "Appliquer",
+    ignore: "Ignorer",
+    hint: "Ignorez-le si les quantités saisies en tiennent déjà compte. Sans réponse de votre part, les résultats de cet actif sont incertains, comme les totaux qui le comptent.",
   },
   assets: {
     empty:
@@ -127,7 +189,7 @@ export const fr: Messages = {
       `« ${name} » sera supprimé avec ses fractionnements et ses cours.`,
     currency: "Changer la devise ?",
     currencyText: (from, to) =>
-      `Cet actif a des transactions ou des cours. Leurs montants ne seront pas convertis : 100 ${from} deviendront 100 ${to}.`,
+      `Cet actif a des transactions ou des cours. Leurs montants ne seront pas convertis : 100 ${from} deviendront 100 ${to}. Ses cours automatiques, qui sont en ${from}, seront supprimés.`,
     currencyConfirm: "Changer la devise",
     kinds: {
       stock: "Action",
@@ -213,11 +275,26 @@ export const fr: Messages = {
     accountInUse: "Ce compte a des transactions. Supprimez-les d’abord.",
     assetInUse: "Cet actif a des transactions. Supprimez-les d’abord.",
     dateTaken: (date) => `Il y a déjà un fractionnement le ${date}.`,
+    listingCurrency: (currency: string) =>
+      `Les cours de cette source sont en ${currency}, pas dans la devise de l’actif. Choisissez une autre cotation.`,
     simple: {
+      offline:
+        "La source est injoignable. Vérifiez la connexion à Internet. Les cours connus restent utilisés.",
+      throttled:
+        "La source a reçu trop de demandes. Réessayez dans quelques minutes.",
+      source_unavailable:
+        "La source rencontre un problème. Réessayez plus tard.",
+      source_changed:
+        "La source a répondu de façon inattendue : son format a peut-être changé. Aucun cours n’a été enregistré.",
+      listing_not_found:
+        "La source ne connaît plus ce symbole. Changez la source de l’actif.",
+      no_prices: "La source n’a pas de cours récent pour cet actif.",
       empty_name: "Saisissez un nom.",
       invalid_period: "La période se termine avant de commencer.",
       overflow: "Ces nombres sont trop grands pour le calcul.",
       currency_in_use: "Cet actif a des montants enregistrés.",
+      currency_linked:
+        "Dissociez d’abord cet actif de sa source : ses cours arrivent dans cette devise.",
       newer_schema:
         "Les données ont été écrites par une version plus récente de l’application. Mettez l’application à jour pour les ouvrir. Le fichier n’a pas été modifié.",
       corrupt:

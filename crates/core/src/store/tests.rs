@@ -18,6 +18,7 @@ use crate::{
 const NOW: Timestamp = Timestamp::UNIX_EPOCH;
 const NEXT: Migrations = Migrations::new(&[
     include_str!("../schema.sql"),
+    include_str!("../schema_2.sql"),
     "UPDATE account SET name = name || ' (upgraded)'; CREATE TABLE next (id TEXT) STRICT;",
 ]);
 const KILL_FOLDER: &str = "PORTFOLIO_TEST_KILL_FOLDER";
@@ -221,6 +222,7 @@ fn an_upgrade_does_not_happen_without_its_backup() {
 fn a_failed_upgrade_changes_nothing() {
     const BROKEN: Migrations = Migrations::new(&[
         include_str!("../schema.sql"),
+        include_str!("../schema_2.sql"),
         "DELETE FROM account; CREATE TABLE account (id TEXT);",
     ]);
     let folder = tempfile::tempdir().unwrap();

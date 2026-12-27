@@ -18,6 +18,7 @@ export type AppError =
       entity: "account" | "asset" | "backup" | "other";
     }
   | { code: "date_taken"; date: string }
+  | { code: "listing_currency"; currency: string }
   | { code: SimpleCode };
 
 type SimpleCode = keyof Messages["errors"]["simple"];
@@ -85,6 +86,8 @@ export function describeError(
         : errors.assetInUse;
     case "date_taken":
       return errors.dateTaken(formatDate(error.date, language));
+    case "listing_currency":
+      return errors.listingCurrency(error.currency);
     default:
       return errors.simple[error.code] || errors.unexpected;
   }

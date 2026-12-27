@@ -3,12 +3,12 @@
 use std::collections::BTreeSet;
 
 use jiff::{ToSpan, civil::Date};
-use portfolio_core::{Performance, Period, Scope, Store, domain::Currency};
+use portfolio_core::{Performance, Period, Report, Scope, Store, domain::Currency};
 use serde::{Deserialize, Serialize};
 
 use crate::{
     ApiError,
-    data::{date, decimal_text},
+    data::{SplitData, date, decimal_text},
 };
 
 type Result<T> = std::result::Result<T, ApiError>;
@@ -37,6 +37,25 @@ pub struct Overview {
     portfolio: Outcome,
     accounts: Vec<AccountResult>,
     holdings: Vec<HoldingResult>,
+    /// Splits to apply or ignore. The results of their assets are uncertain until then.
+    splits: Vec<PendingSplitData>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PendingSplitData {
+    #[serde(flatten)]
+    split: SplitData,
+    held_before: String,
+    held_after: String,
+}
+
+/// Day of the price a result uses.
+#[derive(Debug, Serialize)]
+struct PriceDay {
+    date: String,
+    /// More than a week before the end of the period.
+    old: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -51,6 +70,8 @@ struct HoldingResult {
     asset: String,
     /// Units held at the end of the period. Known even if a price is missing.
     quantity: String,
+    /// `None` without a price, or once everything is sold.
+    price: Option<PriceDay>,
     outcome: Outcome,
 }
 
@@ -99,7 +120,8 @@ pub fn overview_of(
 ) -> Result<Overview> {
     let transactions = store.transactions(Scope::Portfolio)?;
     let period = period(choice, today, transactions.first().map(|t| t.date))?;
-    let outcome = |scope| outcome(store, scope, period, currency);
+    let report = store.report(period, currency)?;
+    let outcome = |scope| outcome(&report, scope);
 
     let mut traded = BTreeSet::new();
     let mut traded_in_period = BTreeSet::new();
@@ -111,6 +133,7 @@ pub fn overview_of(
         }
     }
 
+    let week_ago = period.end().saturating_sub(1.week());
     let assets = store.assets()?;
     let mut accounts = Vec::new();
     let mut holdings = Vec::new();
@@ -128,28 +151,37 @@ pub fn overview_of(
             if quantity.is_zero() && !traded_in_period.contains(&holding) {
                 continue;
             }
+            let price = report.closing_price(asset.id);
             holdings.push(HoldingResult {
                 account: account.id.to_string(),
                 asset: asset.id.to_string(),
                 quantity: decimal_text(quantity),
+                price: price.filter(|_| !quantity.is_zero()).map(|price| PriceDay {
+                    date: price.date.to_string(),
+                    old: price.date < week_ago,
+                }),
                 outcome: outcome(Scope::Holding(account.id, asset.id))?,
             });
         }
     }
+    let splits = store.pending_splits()?.into_iter();
+    let splits = splits.map(|pending| PendingSplitData {
+        split: pending.split.into(),
+        held_before: decimal_text(pending.held_before),
+        held_after: decimal_text(pending.held_after),
+    });
     Ok(Overview {
         start: period.start().to_string(),
         end: period.end().to_string(),
         portfolio: outcome(Scope::Portfolio)?,
         accounts,
         holdings,
+        splits: splits.collect(),
     })
 }
 
-fn outcome(store: &Store, scope: Scope, period: Period, currency: Currency) -> Result<Outcome> {
-    match store
-        .performance(scope, period, currency)
-        .map_err(ApiError::from)
-    {
+fn outcome(report: &Report, scope: Scope) -> Result<Outcome> {
+    match report.performance(scope).map_err(ApiError::from) {
         Ok(performance) => Ok(Outcome::Performance(performance.into())),
         // These concern only this scope; anything else fails the whole overview.
         Err(error @ (ApiError::MissingData { .. } | ApiError::Overflow)) => {

@@ -7,7 +7,7 @@ use rust_decimal::Decimal;
 
 use crate::{
     Error, Missing, Result,
-    domain::{Amount, Asset, Currency, Rate, Split, Transaction},
+    domain::{Asset, Currency, PricePoint, Rate, Split, Transaction},
     math::{add, div, mul, sub},
     position::{Event, Position, timeline},
 };
@@ -112,9 +112,9 @@ pub(crate) struct AssetData {
     pub(crate) asset: Asset,
     pub(crate) splits: Vec<Split>,
     /// Latest price on or before [`Period::opening_day`].
-    pub(crate) opening_price: Option<Amount>,
+    pub(crate) opening_price: Option<PricePoint>,
     /// Latest price on or before the end of the period.
-    pub(crate) closing_price: Option<Amount>,
+    pub(crate) closing_price: Option<PricePoint>,
 }
 
 /// One holding: an asset and its transactions in one account.
@@ -296,13 +296,13 @@ impl Calculation<'_> {
         mut position: Position,
         later: impl IntoIterator<Item = &'e Event<'e>>,
         data: &AssetData,
-        price: Option<Amount>,
+        price: Option<PricePoint>,
         date: Date,
     ) -> Result<Decimal> {
         if position.is_empty() {
             return Ok(Decimal::ZERO);
         }
-        let Some(price) = price else {
+        let Some(point) = price else {
             let asset = data.asset.id;
             self.missing.insert(Missing::Price { asset, date });
             // Report a missing rate of the same day in the same go.
@@ -313,7 +313,7 @@ impl Calculation<'_> {
                 position.split(split)?;
             }
         }
-        self.convert(position.value(price)?, data.asset.currency, date)
+        self.convert(position.value(point.price)?, data.asset.currency, date)
     }
 
     /// Converts to the reporting currency with the latest rate on or before the date.

@@ -1,12 +1,22 @@
 <script lang="ts">
+  import type { ComponentProps } from "svelte";
+
   import AssetForm from "../components/AssetForm.svelte";
   import DeleteDialog from "../components/DeleteDialog.svelte";
+  import FormDialog from "../components/FormDialog.svelte";
   import RowActions from "../components/RowActions.svelte";
-  import { api, type Asset } from "../lib/api";
+  import Search from "../components/Search.svelte";
+  import { api, type Asset, type Currency, type Found } from "../lib/api";
   import Market from "./Market.svelte";
   import { entities, t } from "../lib/state.svelte";
+  import { update } from "../lib/update.svelte";
 
-  let editing = $state.raw<{ asset: Asset | null } | null>(null);
+  /** A new asset starts with a search. Its form follows, with what was found or empty. */
+  let searching = $state(false);
+  let editing = $state.raw<Omit<
+    ComponentProps<typeof AssetForm>,
+    "onclose"
+  > | null>(null);
   let opened = $state.raw<Asset | null>(null);
   let deleting = $state.raw<Asset | null>(null);
 </script>
@@ -16,7 +26,14 @@
 {:else}
   <header>
     <h1>{t().nav.assets}</h1>
-    <button class="primary" onclick={() => (editing = { asset: null })}>
+    <button
+      class="primary"
+      onclick={() => {
+        // The demo cannot search.
+        if (update.available) searching = true;
+        else editing = { asset: null };
+      }}
+    >
       {t().actions.add}
     </button>
   </header>
@@ -61,8 +78,30 @@
   {/if}
 {/if}
 
+{#if searching}
+  <FormDialog
+    title={t().assets.add}
+    submitLabel={t().search.byHand}
+    submit={() => {
+      searching = false;
+      editing = { asset: null };
+    }}
+    onclose={() => (searching = false)}
+  >
+    <Search
+      onchoose={(
+        { ticker: symbol, name, kind, listing }: Found,
+        currency: Currency,
+      ) => {
+        searching = false;
+        const found = { symbol, name, kind, listing, currency };
+        editing = { asset: null, found };
+      }}
+    />
+  </FormDialog>
+{/if}
 {#if editing}
-  <AssetForm asset={editing.asset} onclose={() => (editing = null)} />
+  <AssetForm {...editing} onclose={() => (editing = null)} />
 {/if}
 {#if deleting}
   {const asset = $derived(deleting)}

@@ -1,5 +1,12 @@
 /** Entities on screen, and texts and formats in the current language. */
-import { type Account, api, type Asset, type Transaction } from "./api";
+import {
+  type Account,
+  api,
+  type Asset,
+  type Links,
+  type Listing,
+  type Transaction,
+} from "./api";
 import { describeError, type Field, FieldError } from "./errors";
 import { formatDate, formatTime, parseDecimal } from "./format";
 import { en, type Messages } from "./messages/en";
@@ -10,22 +17,26 @@ interface Entities {
   accounts: Account[];
   assets: Asset[];
   transactions: Transaction[];
+  /** By asset. */
+  links: Links;
 }
 
 export const entities: Entities = $state({
   accounts: [],
   assets: [],
   transactions: [],
+  links: {},
 });
 
 /** Reads everything again, after a change. */
 export async function reload(): Promise<void> {
-  const [accounts, assets, transactions] = await Promise.all([
+  const [accounts, assets, transactions, links] = await Promise.all([
     api.accounts(),
     api.assets(),
     api.transactions(),
+    api.links(),
   ]);
-  Object.assign(entities, { accounts, assets, transactions });
+  Object.assign(entities, { accounts, assets, transactions, links });
 }
 
 const messages = { en, fr };
@@ -40,6 +51,16 @@ export function accountName(id: string): string {
 
 export function assetName(id: string): string {
   return entities.assets.find((asset) => asset.id === id)?.name ?? "?";
+}
+
+export function listingText({ source, symbol }: Listing): string {
+  return `${t().search.sources[source]}, ${symbol}`;
+}
+
+/** A value with where it comes from. */
+export function originText(value: string, fetched = false): string {
+  const { origins } = t().market;
+  return `${value} · ${fetched ? origins.fetched : origins.manual}`;
 }
 
 export function errorText(error: unknown): string {

@@ -233,6 +233,35 @@ dd {
   color: var(--danger);
 }
 
+.update {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.error + *,
+.filters + *,
+.missing + .hint {
+  margin-top: 0.75rem;
+}
+
+.missing li > button:first-of-type {
+  margin-left: auto;
+}
+
+.results {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.results button {
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
 .missing {
   padding: 0.75rem 1rem;
   border-left: 4px solid var(--accent);
@@ -247,7 +276,8 @@ dd {
   margin: 0;
 }
 
-.missing ul {
+.missing ul,
+.results {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -282,7 +312,9 @@ thead th {
   overflow-wrap: normal;
 }
 
-th small {
+th small,
+td small,
+.results small {
   display: block;
   font-weight: 400;
 }

@@ -100,6 +100,13 @@ code_enum!(
     }
 );
 code_enum!(
+    /// Service that market data can be fetched from.
+    Source {
+        Yahoo = "yahoo",
+        CoinGecko = "coingecko",
+    }
+);
+code_enum!(
     /// Direction of a transaction.
     TransactionKind {
         Buy = "buy",
@@ -221,6 +228,22 @@ pub struct Split {
     pub denominator: NonZeroU32,
 }
 
+/// Who recorded a price or an exchange rate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Origin {
+    /// The user. A fetched value never replaces it.
+    Manual,
+    Fetched,
+}
+
+/// What a source calls an asset.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listing {
+    pub source: Source,
+    /// Symbol or identifier at the source.
+    pub symbol: Name,
+}
+
 /// Market price of an asset on a day. Identified by asset and date.
 ///
 /// Prices are split-adjusted: a price from before a split is expressed in units of after it.
@@ -230,6 +253,7 @@ pub struct PricePoint {
     pub date: Date,
     /// Price of one unit, in the asset's currency.
     pub price: Amount,
+    pub origin: Origin,
 }
 
 /// Exchange rate of a day. Identified by its date.
@@ -238,4 +262,5 @@ pub struct ExchangeRate {
     pub date: Date,
     /// US dollars for one euro.
     pub usd_per_eur: Rate,
+    pub origin: Origin,
 }

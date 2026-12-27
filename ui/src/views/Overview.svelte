@@ -3,8 +3,10 @@
   import Figures from "../components/Figures.svelte";
   import HoldingDialog from "../components/HoldingDialog.svelte";
   import Missing from "../components/Missing.svelte";
+  import PendingSplits from "../components/PendingSplits.svelte";
   import Results from "../components/Results.svelte";
   import TransactionForm from "../components/TransactionForm.svelte";
+  import UpdateBar from "../components/UpdateBar.svelte";
   import {
     api,
     CURRENCIES,
@@ -22,14 +24,40 @@
     errorText,
     t,
   } from "../lib/state.svelte";
+  import { afterUpdates } from "../lib/update.svelte";
 
   let opened = $state.raw<Holding | null>(null);
   let sale = $state.raw<(Holding & { date: string }) | null>(null);
   const texts = $derived(t().overview);
-  // Computed again when a setting changes, and assigned after a change of the data.
+  // Computed again when a setting changes or an update ends, and assigned after a change of the data.
   let result = $derived(load());
 
+  /** Outside the results, so that a form stays open when an update ends. */
+  let missing = $state.raw<MissingData[]>([]);
+
+  $effect(() => {
+    const shown = result;
+    const show = (found: MissingData[], holdings: Holding[] = []) => {
+      if (shown !== result) return;
+      missing = found;
+      // The details of a holding stay open too, with its new results.
+      opened &&= holdings.find((holding) => isSame(holding, opened)) ?? null;
+    };
+    shown.then(
+      (overview) => {
+        show(missingIn(overview), overview.holdings);
+      },
+      () => {
+        show([]);
+      },
+    );
+  });
+
+  const isSame = (a: Holding, b: Holding | null) =>
+    a.account === b?.account && a.asset === b.asset;
+
   function load() {
+    afterUpdates();
     const { period: kind, start, end } = settings;
     return api.overview({ kind, start, end }, settings.currency);
   }
@@ -48,6 +76,22 @@
     return Object.values(missing);
   }
 
+  function notes({ asset, price }: Holding, { splits }: Overview): string[] {
+    const day = price && dateText(price.date);
+    return [
+      day && (price.old ? texts.oldPrice(day) : texts.priceOf(day)),
+      splits.some((split) => split.asset === asset) && texts.uncertain,
+    ].filter((note) => typeof note === "string");
+  }
+
+  /** The notes of a total: it is as uncertain as what it adds up. */
+  function totalNotes({ splits }: Overview, holdings: Holding[]): string[] {
+    const assets = new Set(splits.map((split) => split.asset));
+    return holdings.some(({ asset }) => assets.has(asset))
+      ? [texts.uncertain]
+      : [];
+  }
+
   function detail({ account, quantity }: Holding): string {
     return `${accountName(account)}, ${formatHeld(quantity, language())}`;
   }
@@ -56,6 +100,7 @@
 <header>
   <h1>{t().nav.overview}</h1>
 </header>
+<UpdateBar />
 <div class="filters">
   <Choice
     label={texts.period}
@@ -84,18 +129,26 @@
   />
 </div>
 
+{#if missing.length > 0}
+  <Missing {missing} onsaved={() => (result = load())} />
+{/if}
 {#await result}
   <p class="empty">{t().loading}</p>
 {:then overview}
   {const { start, end, portfolio, accounts, holdings } = $derived(overview)}
-  {const missing = $derived(missingIn(overview))}
   <p class="hint">{texts.range(dateText(start), dateText(end))}</p>
   <section>
     <header><h2>{texts.total}</h2></header>
-    {#if missing.length > 0}
-      <Missing {missing} onsaved={() => (result = load())} />
+    {#if overview.splits.length > 0}
+      <PendingSplits
+        splits={overview.splits}
+        onsaved={() => (result = load())}
+      />
     {/if}
     {#if "performance" in portfolio}
+      {#each totalNotes(overview, holdings) as note (note)}
+        <p class="hint">{note}</p>
+      {/each}
       <Figures
         performance={portfolio.performance}
         currency={settings.currency}
@@ -116,6 +169,7 @@
           key: `${holding.account} ${holding.asset}`,
           name: assetName(holding.asset),
           detail: detail(holding),
+          notes: notes(holding, overview),
           outcome: holding.outcome,
           onopen: () => (opened = holding),
         }))}
@@ -131,6 +185,10 @@
         rows={accounts.map(({ account, outcome }) => ({
           key: account,
           name: accountName(account),
+          notes: totalNotes(
+            overview,
+            holdings.filter((holding) => holding.account === account),
+          ),
           outcome,
         }))}
       />

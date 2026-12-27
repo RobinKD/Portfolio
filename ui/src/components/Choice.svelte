@@ -4,14 +4,15 @@
     value: T;
     options: readonly { value: T; label: string }[];
     onchange?: () => void;
+    disabled?: boolean;
   }
 
-  let { label, value = $bindable(), options, onchange }: Props = $props();
+  let { label, value = $bindable(), options, ...rest }: Props = $props();
 </script>
 
 <label>
   {label}
-  <select bind:value {onchange}>
+  <select bind:value {...rest}>
     {#each options as option (option.value)}
       <option value={option.value}>{option.label}</option>
     {/each}

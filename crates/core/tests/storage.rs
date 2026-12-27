@@ -94,15 +94,15 @@ fn newer_schema_is_refused_and_left_unchanged() {
     let path = directory.path().join("portfolio.db");
     drop(Store::open(&path, clock()).unwrap());
     let raw = Connection::open(&path).unwrap();
-    raw.pragma_update(None, "user_version", 2).unwrap();
+    raw.pragma_update(None, "user_version", 3).unwrap();
     let before = std::fs::read(&path).unwrap();
 
     let error = Store::open(&path, clock()).unwrap_err();
     assert!(matches!(
         error,
         Error::NewerSchema {
-            found: 2,
-            supported: 1
+            found: 3,
+            supported: 2
         }
     ));
     assert_eq!(std::fs::read(&path).unwrap(), before);

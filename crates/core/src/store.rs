@@ -1,7 +1,7 @@
 //! SQLite storage of the portfolio.
 
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     ffi::OsString,
     fmt, fs, io,
     path::{Path, PathBuf},
@@ -12,22 +12,26 @@ use rusqlite::{Connection, ErrorCode, TransactionBehavior};
 use rust_decimal::Decimal;
 
 use crate::{
-    AutomaticBackups, Backup, Error, Performance, Period, Reason, Result, Summary,
+    AutomaticBackups, Backup, Error, Performance, Period, Reason, Report, Result, Summary,
     backup::{replace_content, write_copy},
     domain::{
-        Account, AccountId, Amount, Asset, AssetId, Currency, ExchangeRate, PricePoint, Split,
+        Account, AccountId, Asset, AssetId, Currency, ExchangeRate, Origin, PricePoint, Split,
         Transaction, TransactionId,
     },
     fault::checkpoint,
     file::{folder_of, remove_partials},
+    market::{Link, ReportedSplit},
     migration::Migrations,
-    performance::{AssetData, Holding, compute},
     position::{Position, check, timeline},
-    record::{Record, insert, require_change, select, select_id, stamp, tombstone, update, upsert},
+    record::{
+        Record, delete_by_hand, insert, require_change, select, select_id, stamp, tombstone,
+        update, upsert,
+    },
 };
 
 /// Migration `n` (from 0) brings a file from schema version `n` to `n + 1`.
-pub(crate) const MIGRATIONS: Migrations = Migrations::new(&[include_str!("schema.sql")]);
+pub(crate) const MIGRATIONS: Migrations =
+    Migrations::new(&[include_str!("schema.sql"), include_str!("schema_2.sql")]);
 
 /// Source of the current time, used to stamp changes.
 pub type Clock = Box<dyn Fn() -> Timestamp + Send>;
@@ -45,6 +49,12 @@ pub enum Scope {
 }
 
 impl Scope {
+    /// Whether the transaction is part of it.
+    pub(crate) fn covers(self, transaction: &Transaction) -> bool {
+        self.account().is_none_or(|id| id == transaction.account)
+            && self.asset().is_none_or(|id| id == transaction.asset)
+    }
+
     fn account(self) -> Option<AccountId> {
         match self {
             Self::Account(account) | Self::Holding(account, _) => Some(account),
@@ -52,7 +62,7 @@ impl Scope {
         }
     }
 
-    fn asset(self) -> Option<AssetId> {
+    pub(crate) fn asset(self) -> Option<AssetId> {
         match self {
             Self::Asset(asset) | Self::Holding(_, asset) => Some(asset),
             Self::Portfolio | Self::Account(_) => None,
@@ -69,7 +79,7 @@ impl Scope {
 /// sale exceed the units held at that moment, in its account, is refused with
 /// [`Error::Oversell`].
 pub struct Store {
-    connection: Connection,
+    pub(crate) connection: Connection,
     clock: Clock,
 }
 
@@ -129,15 +139,18 @@ impl Store {
     }
 
     /// Runs a change in one database transaction, giving it the timestamp to store.
-    fn write(&mut self, change: impl FnOnce(&Connection, &str) -> Result<()>) -> Result<()> {
+    pub(crate) fn write<T>(
+        &mut self,
+        change: impl FnOnce(&Connection, &str) -> Result<T>,
+    ) -> Result<T> {
         let now = stamp((self.clock)());
         // Immediate: the checks must see the state the change applies to.
         let transaction = self
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        change(&transaction, &now)?;
+        let result = change(&transaction, &now)?;
         transaction.commit()?;
-        Ok(())
+        Ok(result)
     }
 
     pub fn add_account(&mut self, account: &Account) -> Result<()> {
@@ -172,12 +185,23 @@ impl Store {
     }
 
     /// Replaces the asset with the same id. A new currency changes the meaning of the recorded
-    /// prices and fees; it does not convert them.
+    /// prices and fees; it does not convert them. Fetched prices are known to be in the old one: they
+    /// are deleted. Refused with [`Error::CurrencyLinked`] while the asset is linked to a source.
     pub fn update_asset(&mut self, asset: &Asset) -> Result<()> {
-        self.write(|db, now| update(db, asset, now))
+        self.write(|db, now| {
+            let id = asset.id.to_string();
+            if select_id::<Asset>(db, &id)?.currency != asset.currency {
+                let links: Vec<Link> = select(db, "asset_id = ?1", &[&id])?;
+                if !links.is_empty() {
+                    return Err(Error::CurrencyLinked);
+                }
+                tombstone::<PricePoint>(db, "asset_id = ?2 AND fetched = 1", &[now, &id])?;
+            }
+            update(db, asset, now)
+        })
     }
 
-    /// Deletes an asset with its splits and prices; refused with [`Error::InUse`] while it has
+    /// Deletes an asset with its splits, prices and link; refused with [`Error::InUse`] while it has
     /// transactions.
     pub fn delete_asset(&mut self, asset: AssetId) -> Result<()> {
         self.write(|db, now| {
@@ -187,6 +211,8 @@ impl Store {
             let values = [now, &asset.to_string()];
             tombstone::<Split>(db, "asset_id = ?2", &values)?;
             tombstone::<PricePoint>(db, "asset_id = ?2", &values)?;
+            tombstone::<Link>(db, "asset_id = ?2", &values)?;
+            tombstone::<ReportedSplit>(db, "asset_id = ?2", &values)?;
             require_change::<Asset>(tombstone::<Asset>(db, "id = ?2", &values)?)
         })
     }
@@ -288,32 +314,43 @@ impl Store {
         read_dated(&self.connection, asset)
     }
 
-    /// Records a price, replacing one of the same asset and date.
+    /// Records a price the user entered, replacing one of the same asset and date.
     pub fn set_price(&mut self, price: &PricePoint) -> Result<()> {
+        let price = PricePoint {
+            origin: Origin::Manual,
+            ..*price
+        };
         self.write(|db, now| {
             require_scope(db, Scope::Asset(price.asset))?;
-            upsert(db, price, now)
+            upsert(db, &price, now)
         })
     }
 
+    /// Deletes a price. No fetched one will take its place.
     pub fn delete_price(&mut self, asset: AssetId, date: Date) -> Result<()> {
-        self.write(|db, now| delete_dated::<PricePoint>(db, asset, date, now))
+        let (asset, date) = (asset.to_string(), date.to_string());
+        self.write(|db, now| {
+            delete_by_hand::<PricePoint>(db, "asset_id = ?2 AND date = ?3", &[now, &asset, &date])
+        })
     }
 
     pub fn prices(&self, asset: AssetId) -> Result<Vec<PricePoint>> {
         read_dated(&self.connection, asset)
     }
 
-    /// Records an exchange rate, replacing one of the same date.
+    /// Records an exchange rate the user entered, replacing one of the same date.
     pub fn set_exchange_rate(&mut self, rate: &ExchangeRate) -> Result<()> {
-        self.write(|db, now| upsert(db, rate, now))
+        let rate = ExchangeRate {
+            origin: Origin::Manual,
+            ..*rate
+        };
+        self.write(|db, now| upsert(db, &rate, now))
     }
 
+    /// Deletes an exchange rate. No fetched one will take its place.
     pub fn delete_exchange_rate(&mut self, date: Date) -> Result<()> {
-        self.write(|db, now| {
-            let deleted = tombstone::<ExchangeRate>(db, "date = ?2", &[now, &date.to_string()])?;
-            require_change::<ExchangeRate>(deleted)
-        })
+        let date = date.to_string();
+        self.write(|db, now| delete_by_hand::<ExchangeRate>(db, "date = ?2", &[now, &date]))
     }
 
     pub fn exchange_rates(&self) -> Result<Vec<ExchangeRate>> {
@@ -331,36 +368,13 @@ impl Store {
         // One read transaction, so that all queries see the same state.
         let db = self.connection.unchecked_transaction()?;
         require_scope(&db, scope)?;
-        let transactions = read_transactions(&db, scope)?;
-        let asset_ids: BTreeSet<_> = transactions.iter().map(|t| t.asset).collect();
-        let mut assets = BTreeMap::new();
-        for asset in asset_ids {
-            assets.insert(asset, read_asset_data(&db, asset, period)?);
-        }
-        let rates = if assets.values().any(|data| data.asset.currency != currency) {
-            read_rates(&db)?
-                .into_iter()
-                .map(|rate| (rate.date, rate.usd_per_eur))
-                .collect()
-        } else {
-            BTreeMap::new()
-        };
+        Report::read(&db, scope, period, currency)?.performance(scope)
+    }
 
-        let mut holdings = BTreeMap::new();
-        for transaction in &transactions {
-            if let Some(data) = assets.get(&transaction.asset) {
-                holdings
-                    .entry((transaction.account, transaction.asset))
-                    .or_insert_with(|| Holding {
-                        data,
-                        transactions: Vec::new(),
-                    })
-                    .transactions
-                    .push(transaction);
-            }
-        }
-        let holdings: Vec<_> = holdings.into_values().collect();
-        compute(&holdings, &rates, period, currency, scope.asset().is_some())
+    /// Reads what the performances of the whole portfolio need, to compute several of them.
+    pub fn report(&self, period: Period, currency: Currency) -> Result<Report> {
+        let db = self.connection.unchecked_transaction()?;
+        Report::read(&db, Scope::Portfolio, period, currency)
     }
 }
 
@@ -448,7 +462,7 @@ fn is_unreadable(error: &Error) -> bool {
     }
 }
 
-fn require_scope(db: &Connection, scope: Scope) -> Result<()> {
+pub(crate) fn require_scope(db: &Connection, scope: Scope) -> Result<()> {
     if let Some(account) = scope.account() {
         select_id::<Account>(db, &account.to_string())?;
     }
@@ -480,11 +494,11 @@ fn delete_dated<T: Record>(db: &Connection, asset: AssetId, date: Date, now: &st
 }
 
 /// Splits or prices of an asset, by date.
-fn read_dated<T: Record>(db: &Connection, asset: AssetId) -> Result<Vec<T>> {
+pub(crate) fn read_dated<T: Record>(db: &Connection, asset: AssetId) -> Result<Vec<T>> {
     select(db, "asset_id = ?1 ORDER BY date", &[&asset.to_string()])
 }
 
-fn read_transactions(db: &Connection, scope: Scope) -> Result<Vec<Transaction>> {
+pub(crate) fn read_transactions(db: &Connection, scope: Scope) -> Result<Vec<Transaction>> {
     let condition = match scope {
         Scope::Portfolio => "TRUE",
         Scope::Account(_) => "account_id = ?1",
@@ -501,23 +515,8 @@ fn read_transactions(db: &Connection, scope: Scope) -> Result<Vec<Transaction>> 
     select(db, &format!("{condition} ORDER BY date, id"), &ids)
 }
 
-fn read_rates(db: &Connection) -> Result<Vec<ExchangeRate>> {
+pub(crate) fn read_rates(db: &Connection) -> Result<Vec<ExchangeRate>> {
     select(db, "TRUE ORDER BY date", &[])
-}
-
-fn read_asset_data(db: &Connection, asset: AssetId, period: Period) -> Result<AssetData> {
-    let id = asset.to_string();
-    let latest_price = |date: Date| -> Result<Option<Amount>> {
-        let condition = "asset_id = ?1 AND date <= ?2 ORDER BY date DESC LIMIT 1";
-        let prices: Vec<PricePoint> = select(db, condition, &[&id, &date.to_string()])?;
-        Ok(prices.first().map(|point| point.price))
-    };
-    Ok(AssetData {
-        asset: select_id(db, &id)?,
-        splits: read_dated(db, asset)?,
-        opening_price: latest_price(period.opening_day())?,
-        closing_price: latest_price(period.end())?,
-    })
 }
 
 #[cfg(test)]

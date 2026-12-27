@@ -1,0 +1,318 @@
+//! Yahoo Finance. Its interface is not documented and may change: every field used is checked.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use jiff::{Timestamp, ToSpan, civil::Date, tz::TimeZone};
+use portfolio_core::{
+    PriceHistory, PriceRequest,
+    domain::{Amount, AssetKind, Currency, Listing, Name, Rate, Source, Split},
+};
+use serde::Deserialize;
+use serde_json::Value;
+
+use crate::{
+    Error, Found, Result,
+    http::{Server, encode},
+    number::{price, ratio},
+    text,
+};
+
+const EUR_USD: &str = "EURUSD=X";
+/// Asked for, and not exceeded whatever comes.
+const MAX_RESULTS: usize = 10;
+
+#[derive(Deserialize)]
+struct SearchAnswer {
+    quotes: Vec<Quote>,
+}
+
+#[derive(Deserialize)]
+struct Quote {
+    /// Missing for what is not listed, such as a private company.
+    symbol: Option<String>,
+    #[serde(rename = "quoteType")]
+    kind: Option<String>,
+    longname: Option<String>,
+    shortname: Option<String>,
+    #[serde(rename = "exchDisp")]
+    exchange: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ChartAnswer {
+    chart: Chart,
+}
+
+#[derive(Deserialize)]
+struct Chart {
+    result: (ChartResult,),
+}
+
+#[derive(Deserialize)]
+struct ChartResult {
+    meta: Meta,
+    /// Missing if there is no price in the whole range.
+    #[serde(default)]
+    timestamp: Vec<i64>,
+    #[serde(default)]
+    events: Events,
+    indicators: Indicators,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Meta {
+    currency: String,
+    symbol: String,
+    exchange_timezone_name: String,
+    data_granularity: String,
+    regular_market_price: Option<f64>,
+    regular_market_time: Option<i64>,
+}
+
+#[derive(Deserialize, Default)]
+struct Events {
+    #[serde(default)]
+    splits: BTreeMap<String, SplitEvent>,
+}
+
+#[derive(Deserialize)]
+struct SplitEvent {
+    date: i64,
+    numerator: f64,
+    denominator: f64,
+}
+
+#[derive(Deserialize)]
+struct Indicators {
+    quote: (Closes,),
+}
+
+#[derive(Deserialize)]
+struct Closes {
+    /// Adjusted for splits but not for dividends, unlike `adjclose`.
+    #[serde(default)]
+    close: Vec<Option<f64>>,
+}
+
+pub(crate) fn search(server: &Server, text: &str) -> Result<Vec<Found>> {
+    let mut quotes = find(server, text)?;
+    // An ISIN, 12 characters with a digit at the end, gives a single listing. Its name gives those
+    // on other exchanges.
+    if text.len() == 12
+        && text.ends_with(|last: char| last.is_ascii_digit())
+        && let [only] = &quotes[..]
+        && let Some(name) = only.longname.clone()
+    {
+        let others = find(server, &name).unwrap_or_default();
+        let others = others.into_iter().filter(|other| {
+            other.longname.as_ref() == Some(&name) && other.symbol != quotes[0].symbol
+        });
+        let others: Vec<_> = others.collect();
+        quotes.extend(others);
+    }
+    let mut found = Vec::new();
+    for quote in quotes {
+        let kind = match quote.kind.as_deref() {
+            Some("EQUITY") => AssetKind::Stock,
+            Some("ETF") => AssetKind::Etf,
+            Some("CRYPTOCURRENCY") => AssetKind::Crypto,
+            Some("MUTUALFUND") => AssetKind::Other,
+            // Indices, exchange rates, futures and options cannot be held here.
+            _ => continue,
+        };
+        let Some(symbol) = quote.symbol.as_deref().and_then(text::code) else {
+            continue;
+        };
+        let names = [quote.longname, quote.shortname].into_iter().flatten();
+        let name = names.filter_map(|name| text::name(&name)).next();
+        let name = name.unwrap_or_else(|| symbol.clone());
+        let exchange = quote.exchange.as_deref().and_then(text::code);
+        // The search only gives the price of a coin in dollars.
+        let coin = symbol
+            .strip_suffix("-USD")
+            .filter(|_| kind == AssetKind::Crypto);
+        let euros = coin.map(|coin| (format!("{coin}-EUR"), name.replace(" USD", " EUR")));
+        for (ticker, name) in [(symbol, name)].into_iter().chain(euros) {
+            let Ok(symbol) = Name::new(&ticker) else {
+                continue;
+            };
+            let source = Source::Yahoo;
+            found.push(Found {
+                listing: Listing { source, symbol },
+                ticker,
+                name,
+                kind,
+                exchange: exchange.clone(),
+                currency: None,
+            });
+        }
+    }
+    // Without the currencies, the results are still useful.
+    let currencies = currencies(server, &found).unwrap_or_default();
+    for item in &mut found {
+        item.currency = currencies.get(&item.ticker).cloned();
+    }
+    let mut seen = BTreeSet::new();
+    found.retain(|item| {
+        // The one in euros is a guess until its currency confirms it.
+        let guessed = item.kind == AssetKind::Crypto && item.ticker.ends_with("-EUR");
+        seen.insert(item.ticker.clone()) && (!guessed || item.currency.is_some())
+    });
+    Ok(found)
+}
+
+fn find(server: &Server, text: &str) -> Result<Vec<Quote>> {
+    let count = MAX_RESULTS.to_string();
+    let query = [("q", text), ("quotesCount", &*count), ("newsCount", "0")];
+    let mut answer: SearchAnswer = server.get("/v1/finance/search", &query)?;
+    answer.quotes.truncate(MAX_RESULTS);
+    Ok(answer.quotes)
+}
+
+fn currencies(server: &Server, found: &[Found]) -> Result<BTreeMap<String, String>> {
+    if found.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let symbols: BTreeSet<_> = found.iter().map(|item| item.ticker.as_str()).collect();
+    let symbols = symbols.into_iter().collect::<Vec<_>>().join(",");
+    let query = [("symbols", &*symbols), ("range", "1d"), ("interval", "1d")];
+    let answer: Value = server.get("/v7/finance/spark", &query)?;
+    let results = answer.pointer("/spark/result").and_then(Value::as_array);
+    let currencies = results.into_iter().flatten().filter_map(|result| {
+        let currency = result.pointer("/response/0/meta/currency")?.as_str()?;
+        Some((
+            result.get("symbol")?.as_str()?.to_owned(),
+            text::code(currency)?,
+        ))
+    });
+    Ok(currencies.collect())
+}
+
+pub(crate) fn check(server: &Server, symbol: &str, currency: Currency) -> Result<()> {
+    let query = [("range", "1d"), ("interval", "1d")];
+    chart(server, symbol, currency, &query).map(|_| ())
+}
+
+pub(crate) fn prices(server: &Server, request: &PriceRequest) -> Result<PriceHistory> {
+    let symbol = request.listing.symbol.as_str();
+    let (from, today) = (request.from(), request.today);
+    let result = history(server, symbol, request.currency, from, today)?;
+    let zone = zone(&result.meta)?;
+    let mut splits = Vec::new();
+    for event in result.events.splits.values() {
+        let (numerator, denominator) = ratio(event.numerator, event.denominator)?;
+        splits.push(Split {
+            asset: request.asset,
+            date: day(event.date, &zone)?,
+            numerator,
+            denominator,
+        });
+    }
+    splits.retain(|split| split.date >= from);
+    splits.sort_by_key(|split| split.date);
+    Ok(PriceHistory {
+        closes: closes(&result, &zone, from, today)?,
+        splits,
+    })
+}
+
+pub(crate) fn rates(server: &Server, from: Date, today: Date) -> Result<BTreeMap<Date, Rate>> {
+    let result = history(server, EUR_USD, Currency::Usd, from, today)?;
+    let closes = closes(&result, &zone(&result.meta)?, from, today)?;
+    let rates = closes.into_iter().map(|(date, price)| {
+        let rate = Rate::new(price.get()).map_err(|_| Error::Unexpected)?;
+        Ok((date, rate))
+    });
+    rates.collect()
+}
+
+fn history(
+    server: &Server,
+    symbol: &str,
+    currency: Currency,
+    from: Date,
+    today: Date,
+) -> Result<ChartResult> {
+    // A day starts up to 14 hours earlier or 12 hours later elsewhere than in UTC. What is too
+    // much is left out below.
+    let second = |date: Date| {
+        let midnight = TimeZone::UTC.to_timestamp(date.at(0, 0, 0, 0));
+        let midnight = midnight.map_err(|_| Error::Unexpected)?;
+        Ok(midnight.as_second().to_string())
+    };
+    let start = second(from.saturating_sub(1.day()))?;
+    let end = second(today.saturating_add(2.days()))?;
+    let query = [
+        ("period1", &*start),
+        ("period2", &*end),
+        ("interval", "1d"),
+        ("events", "split"),
+    ];
+    chart(server, symbol, currency, &query)
+}
+
+fn chart(
+    server: &Server,
+    symbol: &str,
+    currency: Currency,
+    query: &[(&str, &str)],
+) -> Result<ChartResult> {
+    let path = format!("/v8/finance/chart/{}", encode(symbol));
+    let answer: ChartAnswer = server.get(&path, query)?;
+    let (result,) = answer.chart.result;
+    if !result.meta.symbol.eq_ignore_ascii_case(symbol) || result.meta.data_granularity != "1d" {
+        return Err(Error::Unexpected);
+    }
+    // Not converted: "GBp" is a hundredth of a pound.
+    if result.meta.currency != currency.code() {
+        let currency = text::code(&result.meta.currency).ok_or(Error::Unexpected)?;
+        return Err(Error::Currency(currency));
+    }
+    Ok(result)
+}
+
+fn closes(
+    result: &ChartResult,
+    zone: &TimeZone,
+    from: Date,
+    today: Date,
+) -> Result<BTreeMap<Date, Amount>> {
+    let (closes,) = &result.indicators.quote;
+    if closes.close.len() != result.timestamp.len() {
+        return Err(Error::Unexpected);
+    }
+    // It can already be tomorrow at the exchange.
+    let days = from..=today.saturating_add(1.day());
+    let mut prices = BTreeMap::new();
+    for (&time, &close) in result.timestamp.iter().zip(&closes.close) {
+        let date = day(time, zone)?;
+        if let Some(close) = close
+            && let Some(price) = price(close)?
+            && days.contains(&date)
+        {
+            prices.insert(date, price);
+        }
+    }
+    // The day in progress may have no close yet.
+    let meta = &result.meta;
+    if let (Some(time), Some(last)) = (meta.regular_market_time, meta.regular_market_price) {
+        let date = day(time, zone)?;
+        if let Some(price) = price(last)?
+            && days.contains(&date)
+        {
+            prices.entry(date).or_insert(price);
+        }
+    }
+    Ok(prices)
+}
+
+fn zone(meta: &Meta) -> Result<TimeZone> {
+    TimeZone::get(&meta.exchange_timezone_name).map_err(|_| Error::Unexpected)
+}
+
+/// The day at the exchange.
+fn day(second: i64, zone: &TimeZone) -> Result<Date> {
+    let time = Timestamp::from_second(second).map_err(|_| Error::Unexpected)?;
+    Ok(zone.to_datetime(time).date())
+}

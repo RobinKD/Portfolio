@@ -9,6 +9,8 @@
     key: string;
     name: string;
     detail?: string;
+    /** What to know about the result, such as an old price. */
+    notes?: string[];
     outcome: Outcome;
     onopen?: () => void;
   }
@@ -78,6 +80,7 @@
         <th scope="row">
           {row.name}
           {#if row.detail}<small>{row.detail}</small>{/if}
+          {#each row.notes ?? [] as note (note)}<small>{note}</small>{/each}
         </th>
         {#if values}
           {#each values as text, index (index)}

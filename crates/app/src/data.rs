@@ -7,8 +7,8 @@ use jiff::civil::Date;
 use portfolio_core::{
     AutomaticBackup, Error, Summary,
     domain::{
-        Account, Amount, Asset, AssetKind, Currency, ExchangeRate, Name, PricePoint, Quantity,
-        Rate, Split, Transaction, TransactionKind,
+        Account, Amount, Asset, AssetKind, Currency, ExchangeRate, Name, Origin, PricePoint,
+        Quantity, Rate, Split, Transaction, TransactionKind,
     },
 };
 use rust_decimal::Decimal;
@@ -173,6 +173,9 @@ pub struct PriceData {
     asset: String,
     date: String,
     price: String,
+    /// Whether it comes from a source. Not read: what the user saves is entered by hand.
+    #[serde(skip_deserializing)]
+    fetched: bool,
 }
 
 impl From<PricePoint> for PriceData {
@@ -181,6 +184,7 @@ impl From<PricePoint> for PriceData {
             asset: point.asset.to_string(),
             date: point.date.to_string(),
             price: decimal_text(point.price.get()),
+            fetched: point.origin == Origin::Fetched,
         }
     }
 }
@@ -193,6 +197,7 @@ impl TryFrom<PriceData> for PricePoint {
             asset: parse(&data.asset, "asset")?,
             date: date(&data.date)?,
             price: number(&data.price, "price", Amount::new)?,
+            origin: Origin::Manual,
         })
     }
 }
@@ -203,6 +208,8 @@ impl TryFrom<PriceData> for PricePoint {
 pub struct RateData {
     date: String,
     usd_per_eur: String,
+    #[serde(skip_deserializing)]
+    fetched: bool,
 }
 
 impl From<ExchangeRate> for RateData {
@@ -210,6 +217,7 @@ impl From<ExchangeRate> for RateData {
         Self {
             date: rate.date.to_string(),
             usd_per_eur: decimal_text(rate.usd_per_eur.get()),
+            fetched: rate.origin == Origin::Fetched,
         }
     }
 }
@@ -221,6 +229,7 @@ impl TryFrom<RateData> for ExchangeRate {
         Ok(Self {
             date: date(&data.date)?,
             usd_per_eur: number(&data.usd_per_eur, "rate", Rate::new)?,
+            origin: Origin::Manual,
         })
     }
 }

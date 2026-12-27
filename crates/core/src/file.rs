@@ -44,6 +44,8 @@ pub(crate) fn remove_partials(folder: &Path) -> Result<()> {
         let name = entry.file_name();
         let is_partial = name
             .to_str()
+            // SQLite adds a journal next to the file it writes.
+            .map(|name| name.strip_suffix("-journal").unwrap_or(name))
             .is_some_and(|name| name.starts_with(PARTIAL_PREFIX) && name.ends_with(PARTIAL_SUFFIX));
         if is_partial && entry.file_type()?.is_file() {
             fs::remove_file(entry.path())?;

@@ -7,7 +7,7 @@ use portfolio_core::{
     Store,
     domain::{
         Account, AccountId, Amount, Asset, AssetId, AssetKind, Currency, ExchangeRate, Name,
-        PricePoint, Quantity, Rate, Split, Transaction, TransactionId, TransactionKind,
+        Origin, PricePoint, Quantity, Rate, Split, Transaction, TransactionId, TransactionKind,
     },
 };
 use rust_decimal::Decimal;
@@ -33,6 +33,7 @@ pub fn store(today: Date) -> Result<Store> {
         demo.store.set_exchange_rate(&ExchangeRate {
             date: demo.ago(months)?,
             usd_per_eur: Rate::new(Decimal::new(cents, 2))?,
+            origin: Origin::Manual,
         })?;
     }
     let broker = demo.account("Demo Broker", Currency::Eur)?;
@@ -120,6 +121,7 @@ impl Demo {
                 asset,
                 date: self.ago(months)?,
                 price: cents_amount(cents)?,
+                origin: Origin::Manual,
             })?;
         }
         Ok(())

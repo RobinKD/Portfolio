@@ -1,10 +1,11 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
-import { render, screen, within } from "@testing-library/svelte";
+import { cleanup, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "../src/App.svelte";
 import { settings } from "../src/lib/settings.svelte";
+import { startUpdate } from "../src/lib/update.svelte";
 
 const ACCOUNT = { id: "a1", name: "Broker", currency: "EUR" };
 const ASSET = {
@@ -40,6 +41,7 @@ const HOLDING = {
   account: "a1",
   asset: "s1",
   quantity: "3.3333333333333333333333333333",
+  price: { date: "2024-06-28", old: false },
   outcome: { performance: PERFORMANCE },
 };
 const OVERVIEW = {
@@ -48,6 +50,7 @@ const OVERVIEW = {
   portfolio: HOLDING.outcome,
   accounts: [{ account: "a1", outcome: HOLDING.outcome }],
   holdings: [HOLDING],
+  splits: [],
 };
 
 const SUMMARY = {
@@ -79,6 +82,8 @@ async function open(handlers: Record<string, Handler> = {}) {
     transactions: () => [TRANSACTION],
     overview: () => OVERVIEW,
     automatic_backups: () => [],
+    links: () => ({}),
+    update_steps: () => [],
     ...handlers,
   };
   mockIPC((command, args) => {
@@ -111,6 +116,7 @@ beforeEach(() => {
   settings.theme = "system";
   settings.period = "all";
   settings.currency = "EUR";
+  Object.assign(settings, { updated: "", automatic: "off" });
 });
 
 describe("accounts", () => {
@@ -365,6 +371,7 @@ describe("missing data", () => {
       overview: () => ({ ...OVERVIEW, holdings: [holding] }),
       set_exchange_rate: () => null,
     });
+    await screen.findByText(/^Update, or link/);
     await click(
       "Enter: EUR/USD exchange rate on Jan 2, 2020, or the last one before",
     );
@@ -372,6 +379,161 @@ describe("missing data", () => {
     await click("Save");
     const entered = { date: "2020-01-02", usdPerEur: "1.1" };
     expect(calls).toEqual([["set_exchange_rate", { rate: entered }]]);
+  });
+});
+
+describe("sources", () => {
+  const listing = { source: "yahoo", symbol: "WRLD.PA" };
+  const found = (symbol: string, currency: string) => ({
+    ...{ name: `Fund ${symbol}`, ticker: symbol, exchange: "Paris" },
+    ...{ kind: "etf", currency, listing: { ...listing, symbol } },
+  });
+
+  it("creates an asset from a search, links it and updates it", async () => {
+    settings.automatic = "on";
+    const steps: unknown[] = [];
+    const search = vi.fn(({ source }) =>
+      source === "yahoo" ? [found("WRLD.PA", "EUR"), found("X.L", "GBp")] : [],
+    );
+    await open({
+      search_listings: search,
+      link_asset: (args) => (calls.push(["link_asset", args]), null),
+      update_steps: () => [
+        { kind: "prices", asset: "s1" },
+        ...calls.slice(1).map(([, args]) => ({
+          ...{ kind: "prices", asset: (args as { asset: string }).asset },
+        })),
+      ],
+      run_update_step: ({ step }) => (steps.push(step), []),
+    });
+    await click("Assets");
+    await click("Add");
+    await type("Name, symbol or ISIN", "world");
+    expect(search).not.toHaveBeenCalled();
+    const pence = await screen.findByRole("button", { name: /X\.L.*GBp/ });
+    expect(pence).toHaveProperty("disabled", true);
+    await userEvent.click(screen.getByRole("button", { name: /WRLD\.PA/ }));
+    expect(screen.getByLabelText("Currency")).toHaveProperty("disabled", true);
+    await click("Save");
+    const [saved, linked] = calls.map(([, args]) => args as never);
+    expect(saved).toMatchObject({
+      asset: { name: "Fund WRLD.PA", symbol: "WRLD.PA", currency: "EUR" },
+    });
+    expect(linked).toEqual({ asset: ID, listing });
+    expect(steps).toHaveLength(2);
+  });
+
+  it("shows failures and old prices, and asks about a split", async () => {
+    settings.automatic = "on";
+    const split = {
+      ...{ asset: "s1", date: "2024-06-10", numerator: "10" },
+      ...{ denominator: "1", heldBefore: "10", heldAfter: "100" },
+    };
+    const holding = { ...HOLDING, price: { date: "2024-01-05", old: true } };
+    await open({
+      update_steps: () => [{ kind: "prices", asset: "s1" }],
+      run_update_step: () => [{ asset: "s1", error: { code: "throttled" } }],
+      overview: () => ({ ...OVERVIEW, holdings: [holding], splits: [split] }),
+      answer_reported_split: (args) => (calls.push(["answer", args]), null),
+    });
+    expect((await screen.findByRole("alert")).textContent).toContain("World");
+    await screen.findByText("Old price: Jan 5, 2024");
+    expect(screen.getByText(/10 units become 100/)).toBeTruthy();
+    // The holding, its account and the total.
+    expect(screen.getAllByText(/^Uncertain result/)).toHaveLength(3);
+    expect(screen.getByRole("status").textContent).toContain("incomplete");
+    await click("Ignore: World: split 10 for 1 on Jun 10, 2024.");
+    const answer = { asset: "s1", date: "2024-06-10", apply: false };
+    expect(calls).toEqual([["answer", answer]]);
+    expect(settings.updated).not.toBe("");
+  });
+
+  it("updates every asset linked during an update", async () => {
+    settings.automatic = "on";
+    let finish: (value: unknown[]) => void = () => undefined;
+    const steps: unknown[] = [];
+    const run = vi.fn(({ step }) => {
+      steps.push((step as { asset: string }).asset);
+      return steps.length === 1
+        ? new Promise((resolve) => (finish = resolve))
+        : [];
+    });
+    const assets = ["s0", "s1", "s2"];
+    await open({
+      update_steps: () => assets.map((asset) => ({ kind: "prices", asset })),
+      run_update_step: run,
+    });
+    await vi.waitFor(() => {
+      expect(steps).toHaveLength(1);
+    });
+    void startUpdate("s1");
+    void startUpdate("s2");
+    finish([]);
+    await vi.waitFor(() => {
+      expect(steps).toEqual(["s0", "s1", "s2", "s1", "s2"]);
+    });
+  });
+
+  it("shows the new results of an open holding after an update", async () => {
+    settings.automatic = "on";
+    let finish: (value: unknown[]) => void = () => undefined;
+    let quantity = "10";
+    await open({
+      update_steps: () => [{ kind: "prices", asset: "s1" }],
+      run_update_step: () => new Promise((resolve) => (finish = resolve)),
+      overview: () => ({ ...OVERVIEW, holdings: [{ ...HOLDING, quantity }] }),
+    });
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Details: World/ }),
+    );
+    const content = () => screen.getByRole("dialog").textContent;
+    expect(content()).not.toContain("77");
+    quantity = "77";
+    finish([]);
+    await vi.waitFor(() => {
+      expect(content()).toContain("77");
+    });
+  });
+
+  it("does not claim an update when there is nothing to ask for", async () => {
+    settings.automatic = "on";
+    await open({ update_steps: () => [] });
+    await screen.findByText(/^Nothing to update/);
+    expect(settings.updated).toBe("");
+  });
+
+  it("updates when the user comes back, but not too often", async () => {
+    settings.automatic = "on";
+    const steps = vi.fn(() => [{ kind: "rates" }]);
+    await open({ update_steps: steps, run_update_step: () => [] });
+    await screen.findByText(/^Last update/);
+    const comeBack = () =>
+      document.dispatchEvent(new Event("visibilitychange"));
+    comeBack();
+    expect(steps).toHaveBeenCalledTimes(1);
+    settings.updated = "2024-01-01T00:00:00.000Z";
+    comeBack();
+    comeBack();
+    await vi.waitFor(() => {
+      expect(settings.updated).not.toContain("2024");
+    });
+    expect(steps).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks nothing when opening if the user or a recent update says so", async () => {
+    const steps = vi.fn(() => []);
+    Object.assign(settings, {
+      updated: new Date().toISOString(),
+      automatic: "on",
+    });
+    await open({ update_steps: steps });
+    expect(steps).not.toHaveBeenCalled();
+    await click("Update prices");
+    expect(steps).toHaveBeenCalledOnce();
+    cleanup();
+    Object.assign(settings, { updated: "", automatic: "off" });
+    await open({ update_steps: steps });
+    expect(steps).toHaveBeenCalledOnce();
   });
 });
 
@@ -417,7 +579,7 @@ describe("market data", () => {
     await click("Edit: Feb 1, 2024, 4 for 1");
     await type("Units after", "5");
     await click("Save");
-    await click("Delete: Mar 1, 2024, €10.00");
+    await click("Delete: Mar 1, 2024, €10.00 · Entered by hand");
     await click("Delete", screen.getByRole("dialog"));
     expect(calls).toEqual([
       [

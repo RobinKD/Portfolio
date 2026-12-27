@@ -227,7 +227,7 @@ fn creates_edits_and_deletes_splits() {
 fn records_replaces_and_deletes_prices() {
     let app = App::with_holding();
     let of_asset = json!({ "asset": id_of(&app.ok("assets", json!({}))[0]) });
-    let mut price = json!({ "asset": of_asset["asset"], "date": "2024-01-10", "price": "10.123" });
+    let mut price = json!({ "asset": of_asset["asset"], "date": "2024-01-10", "price": "10.123", "fetched": false });
     app.ok("set_price", json!({ "price": price }));
     price["price"] = json!("11");
     app.ok("set_price", json!({ "price": price }));
@@ -251,7 +251,7 @@ fn records_replaces_and_deletes_prices() {
 fn records_replaces_and_deletes_exchange_rates() {
     let app = App::in_memory();
     for value in ["1.05", "1.1"] {
-        let rate = json!({ "date": "2024-01-10", "usdPerEur": value });
+        let rate = json!({ "date": "2024-01-10", "usdPerEur": value, "fetched": false });
         app.ok("set_exchange_rate", json!({ "rate": rate }));
         assert_eq!(app.ok("exchange_rates", json!({})), json!([rate]));
     }

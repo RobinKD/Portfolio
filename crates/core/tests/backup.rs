@@ -13,8 +13,9 @@ use std::{
 use common::{account, add_holding, asset, buy, clock, date, price, rate, sell, split};
 use jiff::Timestamp;
 use portfolio_core::{
-    AutomaticBackups, Backup, Clock, Error, Period, Reason, Result, Scope, Store, Summary,
-    domain::Currency,
+    AutomaticBackups, Backup, Clock, Error, Period, PriceHistory, Reason, Recorded, Result, Scope,
+    Store, Summary,
+    domain::{Amount, Currency, Listing, Name, Source},
 };
 use rusqlite::Connection;
 use tempfile::TempDir;
@@ -43,6 +44,19 @@ impl Fixture {
         store.delete_transaction(deleted.id).unwrap();
         store.set_price(&price(&share, "2024-01-02", "3")).unwrap();
         store.set_exchange_rate(&rate("2024-01-02", "1.1")).unwrap();
+        let listing = Listing {
+            source: Source::Yahoo,
+            symbol: Name::new("SHR").unwrap(),
+        };
+        store.link_asset(share.id, &listing).unwrap();
+        let day = date("2024-01-31");
+        let request = store.price_request(share.id, day).unwrap().unwrap();
+        let history = PriceHistory {
+            closes: [(day, Amount::new(3.into()).unwrap())].into(),
+            splits: vec![split(&share, "2024-01-30", 5, 1)],
+        };
+        let recorded = store.record_prices(&request, &history).unwrap();
+        assert_eq!(recorded, Recorded::Saved);
         let unused = asset("Unused", Currency::Eur);
         store.add_asset(&unused).unwrap();
         store.set_price(&price(&unused, "2024-01-02", "3")).unwrap();
@@ -88,19 +102,38 @@ impl Fixture {
     }
 }
 
-/// Every row of every table, as SQL text.
+/// Every row of every table, as text.
 fn dump(path: &Path) -> Vec<String> {
+    let mut columns = VERSION_1.map(|(table, _)| (table, "*")).to_vec();
+    columns.extend([("market_link", "*"), ("reported_split", "*")]);
+    dump_columns(path, &columns)
+}
+
+/// Columns of version 1 of the schema.
+const VERSION_1: [(&str, &str); 6] = [
+    ("account", "id, name, currency, updated_at, deleted_at"),
+    (
+        "asset",
+        "id, name, symbol, kind, currency, updated_at, deleted_at",
+    ),
+    (
+        "transaction",
+        "id, account_id, asset_id, kind, date, quantity, unit_price, fee, note, updated_at, deleted_at",
+    ),
+    (
+        "split",
+        "asset_id, date, numerator, denominator, updated_at, deleted_at",
+    ),
+    ("price", "asset_id, date, price, updated_at, deleted_at"),
+    ("exchange_rate", "date, usd_per_eur, updated_at, deleted_at"),
+];
+
+fn dump_columns(path: &Path, tables: &[(&str, &str)]) -> Vec<String> {
     let db = Connection::open(path).unwrap();
     let mut rows = Vec::new();
-    for table in [
-        "account",
-        "asset",
-        "transaction",
-        "split",
-        "price",
-        "exchange_rate",
-    ] {
-        let mut statement = db.prepare(&format!("SELECT * FROM \"{table}\"")).unwrap();
+    for (table, columns) in tables {
+        let sql = format!("SELECT {columns} FROM \"{table}\"");
+        let mut statement = db.prepare(&sql).unwrap();
         let columns = statement.column_count();
         let found = statement.query_map([], |row| {
             let values = (0..columns).map(|index| row.get_ref(index).map(|v| format!("{v:?}")));
@@ -134,7 +167,7 @@ fn a_file_of_the_first_pre_release_keeps_its_rows_and_results() {
     }
     drop(written);
     let content = fs::read(&path).unwrap();
-    let rows = dump(&path);
+    let rows = dump_columns(&path, &VERSION_1);
 
     // Market value, net gain and return the pre-release showed.
     let results = |store: &Store| {
@@ -159,21 +192,70 @@ fn a_file_of_the_first_pre_release_keeps_its_rows_and_results() {
             let (value, gain) = (result.market_value.normalize(), result.net_gain.normalize());
             assert_eq!(format!("{value} {gain} {percent}"), expected);
         }
+        let period = Period::new(date("2020-02-29"), date("2026-12-27")).unwrap();
+        let accounts = store.accounts().unwrap();
+        let assets = store.assets().unwrap();
+        let scopes = accounts.iter().map(|account| Scope::Account(account.id));
+        let scopes = scopes.chain(assets.iter().map(|asset| Scope::Asset(asset.id)));
+        let values: Vec<_> = scopes
+            .map(|scope| {
+                let result = store.performance(scope, period, Currency::Eur).unwrap();
+                let (value, gain) = (result.market_value, result.net_gain);
+                format!(
+                    "{} {}",
+                    value.round_dp(9).normalize(),
+                    gain.round_dp(9).normalize()
+                )
+            })
+            .collect();
+        assert_eq!(
+            values,
+            [
+                "3010.950877887 2374.432976347",
+                "3126.005858877 1386.06637063",
+                "4063.499999055 2648.848476825",
+                "2073.456737709 1111.650870151",
+                "0 0"
+            ]
+        );
     };
     let store = Store::open(&path, clock()).unwrap();
     results(&store);
     let copy = folder.path().join("copy.portfolio-backup");
     store.back_up(&copy).unwrap();
     drop(store);
-    assert!(
-        fs::read(&path).unwrap() == content,
-        "opening changed the file"
-    );
+    // Opening it upgraded the schema and kept every value, after a backup of the file.
+    assert_eq!(dump_columns(&path, &VERSION_1), rows);
+    let by_hand =
+        "SELECT (SELECT sum(fetched) FROM price) + (SELECT sum(fetched) FROM exchange_rate)
+                       + (SELECT count(*) FROM market_link)";
+    let upgraded = Connection::open(&path).unwrap();
+    let fetched: i64 = upgraded.query_row(by_hand, [], |row| row.get(0)).unwrap();
+    assert_eq!(fetched, 0);
+    let automatic = AutomaticBackups::of(&path);
+    let [before] = automatic.list().unwrap()[..] else {
+        panic!("one backup expected");
+    };
+    assert_eq!(before.reason, Reason::Update);
+    let kept = folder.path().join("backups").join(before.name());
+    assert_eq!(dump_columns(&kept, &VERSION_1), rows);
+    let version = |path: &Path| -> i64 {
+        let db = Connection::open(path).unwrap();
+        db.pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap()
+    };
+    assert_eq!((version(&kept), version(&path)), (1, 2));
+
+    // A backup made by the pre-release can be read too.
+    let old = Backup::read(&content[..], folder.path()).unwrap();
+    let restored = folder.path().join("restored.db");
+    results(&Store::restore(&restored, &old, clock()).unwrap());
+    assert_eq!(dump_columns(&restored, &VERSION_1), rows);
 
     let backup = Backup::read(File::open(&copy).unwrap(), folder.path()).unwrap();
     let store = Store::restore(&path, &backup, clock()).unwrap();
     results(&store);
-    assert_eq!(dump(&path), rows);
+    assert_eq!(dump_columns(&path, &VERSION_1), rows);
 }
 
 #[test]
@@ -182,7 +264,8 @@ fn a_round_trip_keeps_every_row() {
     let copy = fixture.back_up();
     let rows = dump(&fixture.path("portfolio.db"));
     assert_eq!(
-        rows.iter()
+        dump_columns(&copy, &VERSION_1)
+            .iter()
             .filter(|row| !row.ends_with("\"Null\"]"))
             .count(),
         3
@@ -343,12 +426,20 @@ fn values_the_application_cannot_write_are_refused() {
         "UPDATE split SET denominator = 0",
         "UPDATE price SET price = ''",
         "UPDATE exchange_rate SET usd_per_eur = '0'",
+        "UPDATE exchange_rate SET fetched = 2",
+        "UPDATE market_link SET source = 'other'",
+        "UPDATE market_link SET symbol = ''",
+        "UPDATE market_link SET fetched_since = 'always'",
+        "UPDATE reported_split SET ignored = -1",
+        "UPDATE reported_split SET numerator = 0",
         "UPDATE exchange_rate SET updated_at = 'yesterday'",
         "UPDATE account SET updated_at = '2024-01-01T00:00:00Z'",
         "UPDATE price SET deleted_at = '' WHERE deleted_at IS NOT NULL",
         // In use, yet deleted.
         "UPDATE account SET deleted_at = updated_at",
         "UPDATE asset SET deleted_at = updated_at",
+        "DELETE FROM \"transaction\"; DELETE FROM price; DELETE FROM split; DELETE FROM reported_split;
+         UPDATE asset SET deleted_at = updated_at",
     ] {
         let error = fixture.refused(sql);
         assert!(matches!(error, Error::Corrupt { .. }), "{sql}: {error}");
@@ -479,8 +570,10 @@ fn only_the_last_automatic_backups_are_kept() {
         fs::write(backups.join(name), "mine").unwrap();
     }
     // Left by a kill.
-    let partial = backups.join(".portfolio-abc123.partial");
-    fs::write(&partial, "SQLite").unwrap();
+    let partials = ["", "-journal"].map(|end| backups.join(format!(".portfolio-a1.partial{end}")));
+    for partial in &partials {
+        fs::write(partial, "SQLite").unwrap();
+    }
     let of_a_folder = "automatic-1970-01-01T00-00-00.000000Z-before-restore.portfolio-backup";
     fs::create_dir(backups.join(of_a_folder)).unwrap();
 
@@ -512,7 +605,7 @@ fn only_the_last_automatic_backups_are_kept() {
         Err(Error::NotFound(_))
     ));
 
-    assert!(!partial.exists());
+    assert!(!partials.iter().any(|partial| partial.exists()));
 
     let newest = automatic.list().unwrap()[0];
     assert_eq!(newest.reason, Reason::Restore);

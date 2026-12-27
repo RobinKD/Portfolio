@@ -1,10 +1,15 @@
 //! The application on Tauri's test runtime, without a window system.
 
-use std::path::{Path, PathBuf};
+use std::{
+    ops::Deref,
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use jiff::{Timestamp, civil::Date};
 use portfolio_app::{ApiError, FileChooser, Files, OtherInstallation, Portfolio, with_commands};
 use portfolio_core::{Store, domain::AccountId};
+use portfolio_market::Client;
 use serde_json::{Value, json};
 use tauri::{
     WebviewWindow, WebviewWindowBuilder,
@@ -15,7 +20,7 @@ use tauri::{
 use tauri_plugin_dialog::FilePath;
 
 /// The day the tests run on.
-fn today() -> Date {
+pub fn today() -> Date {
     Date::constant(2025, 3, 31)
 }
 
@@ -37,8 +42,20 @@ impl FileChooser for Chooser {
 }
 
 pub struct App {
-    window: WebviewWindow<MockRuntime>,
+    pub window: Window,
     _app: tauri::App<MockRuntime>,
+}
+
+/// What calls the commands, from any thread.
+#[derive(Clone)]
+pub struct Window(WebviewWindow<MockRuntime>);
+
+impl Deref for App {
+    type Target = Window;
+
+    fn deref(&self) -> &Window {
+        &self.window
+    }
 }
 
 impl App {
@@ -66,16 +83,25 @@ impl App {
     }
 
     fn with(portfolio: Portfolio, file: Option<PathBuf>) -> Self {
+        // Nothing answers on this port: a test never reaches the real sources.
+        let nowhere = "http://127.0.0.1:9";
+        let client = Client::with_servers(nowhere, nowhere, Duration::from_secs(5));
+        Self::asking(client, portfolio, file)
+    }
+
+    pub fn asking(client: Client, portfolio: Portfolio, file: Option<PathBuf>) -> Self {
         let mut context = mock_context(noop_assets());
         context.package_info_mut().name = "Test build".to_owned();
         let app = with_commands(mock_builder())
             .manage(portfolio)
+            .manage(client)
             .manage(Files(Box::new(Chooser { file })))
             .build(context)
             .unwrap();
         let window = WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default())
             .build()
             .unwrap();
+        let window = Window(window);
         Self { window, _app: app }
     }
 
@@ -102,7 +128,9 @@ impl App {
         );
         app
     }
+}
 
+impl Window {
     /// Without an identifier, an entity to save is a new one and gets a random one.
     pub fn call(&self, command: &str, mut arguments: Value) -> Result<Value, Value> {
         if let Some(entity) = command.strip_prefix("save_")
@@ -123,7 +151,7 @@ impl App {
             headers: tauri::http::HeaderMap::default(),
             invoke_key: INVOKE_KEY.to_owned(),
         };
-        get_ipc_response(&self.window, request).map(|body| body.deserialize().unwrap())
+        get_ipc_response(&self.0, request).map(|body| body.deserialize().unwrap())
     }
 
     #[track_caller]
