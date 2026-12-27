@@ -1,0 +1,329 @@
+//! Mapping between domain types and database rows, and the queries all tables share.
+
+use std::{num::NonZeroU32, str::FromStr};
+
+use jiff::civil::Date;
+use rusqlite::{Connection, Row, params_from_iter, types::Value};
+use rust_decimal::Decimal;
+
+use crate::{
+    Error, Result,
+    domain::{
+        Account, Amount, Asset, AssetKind, Currency, ExchangeRate, Name, PricePoint, Quantity,
+        Rate, Split, Transaction, TransactionKind,
+    },
+};
+
+/// A type stored as one row of a table.
+pub(crate) trait Record: Sized {
+    const TABLE: &'static str;
+    /// Columns of the values, starting with the primary key.
+    const COLUMNS: &'static [&'static str];
+
+    /// Values in the order of `COLUMNS`.
+    fn values(&self) -> Vec<Value>;
+    /// Reads and validates a row.
+    fn read(fields: &Fields<'_>) -> Result<Self>;
+}
+
+/// Inserts a new row.
+pub(crate) fn insert<T: Record>(db: &Connection, record: &T, now: &str) -> Result<()> {
+    execute_insert(db, record, now, "")
+}
+
+/// Inserts a row or replaces the one with the same key, even if it was deleted.
+pub(crate) fn upsert<T: Record>(db: &Connection, record: &T, now: &str) -> Result<()> {
+    let assignments: String = T::COLUMNS
+        .iter()
+        .map(|column| format!("{column} = excluded.{column}, "))
+        .collect();
+    let conflict = format!(
+        "ON CONFLICT DO UPDATE SET {assignments} updated_at = excluded.updated_at, deleted_at = NULL"
+    );
+    execute_insert(db, record, now, &conflict)
+}
+
+fn execute_insert<T: Record>(db: &Connection, record: &T, now: &str, conflict: &str) -> Result<()> {
+    let sql = format!(
+        "INSERT INTO \"{}\" ({}, updated_at) VALUES ({}?) {conflict}",
+        T::TABLE,
+        T::COLUMNS.join(", "),
+        "?, ".repeat(T::COLUMNS.len()),
+    );
+    db.execute(&sql, params_from_iter(stamped_values(record, now)))?;
+    Ok(())
+}
+
+/// Replaces the live row with the same `id`.
+pub(crate) fn update<T: Record>(db: &Connection, record: &T, now: &str) -> Result<()> {
+    let sql = format!(
+        "UPDATE \"{}\" SET ({}, updated_at) = ({}?) WHERE id = ?1 AND deleted_at IS NULL",
+        T::TABLE,
+        T::COLUMNS.join(", "),
+        "?, ".repeat(T::COLUMNS.len()),
+    );
+    require_change::<T>(db.execute(&sql, params_from_iter(stamped_values(record, now)))?)
+}
+
+fn stamped_values<T: Record>(record: &T, now: &str) -> impl Iterator<Item = Value> {
+    record
+        .values()
+        .into_iter()
+        .chain([Value::from(now.to_owned())])
+}
+
+/// Marks the live rows matching the condition as deleted and returns their number. Its parameters
+/// start at `?2`; `values` starts with the timestamp.
+pub(crate) fn tombstone<T: Record>(
+    db: &Connection,
+    condition: &str,
+    values: &[&str],
+) -> Result<usize> {
+    let sql = format!(
+        "UPDATE \"{}\" SET deleted_at = ?1, updated_at = ?1
+         WHERE deleted_at IS NULL AND {condition}",
+        T::TABLE
+    );
+    Ok(db.execute(&sql, params_from_iter(values))?)
+}
+
+/// Turns "no row changed" into [`Error::NotFound`].
+pub(crate) fn require_change<T: Record>(changed_rows: usize) -> Result<()> {
+    if changed_rows == 0 {
+        Err(Error::NotFound(T::TABLE))
+    } else {
+        Ok(())
+    }
+}
+
+/// Reads the live rows matching `condition`, which may end with an `ORDER BY` clause.
+pub(crate) fn select<T: Record>(
+    db: &Connection,
+    condition: &str,
+    values: &[&str],
+) -> Result<Vec<T>> {
+    let sql = format!(
+        "SELECT {} FROM \"{}\" WHERE deleted_at IS NULL AND {condition}",
+        T::COLUMNS.join(", "),
+        T::TABLE
+    );
+    db.prepare(&sql)?
+        .query_and_then(params_from_iter(values), |row| {
+            T::read(&Fields {
+                row,
+                table: T::TABLE,
+                columns: T::COLUMNS,
+            })
+        })?
+        .collect()
+}
+
+/// Reads the live row with this `id`.
+pub(crate) fn select_id<T: Record>(db: &Connection, id: &str) -> Result<T> {
+    select(db, "id = ?1", &[id])?
+        .into_iter()
+        .next()
+        .ok_or(Error::NotFound(T::TABLE))
+}
+
+/// The columns of a row, read by position. A value the application could not have written gives
+/// [`Error::Corrupt`].
+pub(crate) struct Fields<'a> {
+    row: &'a Row<'a>,
+    table: &'static str,
+    columns: &'static [&'static str],
+}
+
+impl Fields<'_> {
+    fn corrupt(&self, index: usize) -> Error {
+        let column = self.columns.get(index).copied().unwrap_or("?");
+        Error::Corrupt {
+            table: self.table,
+            column,
+        }
+    }
+
+    fn get<T>(&self, index: usize, parse: impl FnOnce(&str) -> Option<T>) -> Result<T> {
+        let text: String = self.row.get(index)?;
+        parse(&text).ok_or_else(|| self.corrupt(index))
+    }
+
+    fn id<T: FromStr>(&self, index: usize) -> Result<T> {
+        self.get(index, |text| text.parse().ok())
+    }
+
+    fn date(&self, index: usize) -> Result<Date> {
+        // Dates are compared as text, so only their canonical form is valid.
+        self.get(index, |text| {
+            text.parse()
+                .ok()
+                .filter(|date: &Date| date.to_string() == text)
+        })
+    }
+
+    fn decimal<T>(&self, index: usize, new: fn(Decimal) -> Result<T>) -> Result<T> {
+        self.get(index, |text| new(Decimal::from_str_exact(text).ok()?).ok())
+    }
+
+    fn split_part(&self, index: usize) -> Result<NonZeroU32> {
+        let value: i64 = self.row.get(index)?;
+        let part = u32::try_from(value).ok().and_then(NonZeroU32::new);
+        part.ok_or_else(|| self.corrupt(index))
+    }
+}
+
+fn text(value: impl ToString) -> Value {
+    Value::Text(value.to_string())
+}
+
+impl Record for Account {
+    const TABLE: &'static str = "account";
+    const COLUMNS: &'static [&'static str] = &["id", "name", "currency"];
+
+    fn values(&self) -> Vec<Value> {
+        vec![
+            text(self.id),
+            text(self.name.as_str()),
+            text(self.currency.code()),
+        ]
+    }
+
+    fn read(fields: &Fields<'_>) -> Result<Self> {
+        Ok(Self {
+            id: fields.id(0)?,
+            name: fields.get(1, |text| Name::new(text).ok())?,
+            currency: fields.get(2, Currency::from_code)?,
+        })
+    }
+}
+
+impl Record for Asset {
+    const TABLE: &'static str = "asset";
+    const COLUMNS: &'static [&'static str] = &["id", "name", "symbol", "kind", "currency"];
+
+    fn values(&self) -> Vec<Value> {
+        vec![
+            text(self.id),
+            text(self.name.as_str()),
+            self.symbol
+                .as_ref()
+                .map(|symbol| symbol.as_str().to_owned())
+                .into(),
+            text(self.kind.code()),
+            text(self.currency.code()),
+        ]
+    }
+
+    fn read(fields: &Fields<'_>) -> Result<Self> {
+        let symbol: Option<String> = fields.row.get(2)?;
+        Ok(Self {
+            id: fields.id(0)?,
+            name: fields.get(1, |text| Name::new(text).ok())?,
+            symbol: symbol
+                .map(|text| Name::new(&text).map_err(|_| fields.corrupt(2)))
+                .transpose()?,
+            kind: fields.get(3, AssetKind::from_code)?,
+            currency: fields.get(4, Currency::from_code)?,
+        })
+    }
+}
+
+impl Record for Transaction {
+    const TABLE: &'static str = "transaction";
+    const COLUMNS: &'static [&'static str] = &[
+        "id",
+        "account_id",
+        "asset_id",
+        "kind",
+        "date",
+        "quantity",
+        "unit_price",
+        "fee",
+        "note",
+    ];
+
+    fn values(&self) -> Vec<Value> {
+        vec![
+            text(self.id),
+            text(self.account),
+            text(self.asset),
+            text(self.kind.code()),
+            text(self.date),
+            text(self.quantity.get()),
+            text(self.unit_price.get()),
+            text(self.fee.get()),
+            self.note.clone().into(),
+        ]
+    }
+
+    fn read(fields: &Fields<'_>) -> Result<Self> {
+        Ok(Self {
+            id: fields.id(0)?,
+            account: fields.id(1)?,
+            asset: fields.id(2)?,
+            kind: fields.get(3, TransactionKind::from_code)?,
+            date: fields.date(4)?,
+            quantity: fields.decimal(5, Quantity::new)?,
+            unit_price: fields.decimal(6, Amount::new)?,
+            fee: fields.decimal(7, Amount::new)?,
+            note: fields.row.get(8)?,
+        })
+    }
+}
+
+impl Record for Split {
+    const TABLE: &'static str = "split";
+    const COLUMNS: &'static [&'static str] = &["asset_id", "date", "numerator", "denominator"];
+
+    fn values(&self) -> Vec<Value> {
+        let (numerator, denominator) = (self.numerator.get(), self.denominator.get());
+        vec![
+            text(self.asset),
+            text(self.date),
+            numerator.into(),
+            denominator.into(),
+        ]
+    }
+
+    fn read(fields: &Fields<'_>) -> Result<Self> {
+        Ok(Self {
+            asset: fields.id(0)?,
+            date: fields.date(1)?,
+            numerator: fields.split_part(2)?,
+            denominator: fields.split_part(3)?,
+        })
+    }
+}
+
+impl Record for PricePoint {
+    const TABLE: &'static str = "price";
+    const COLUMNS: &'static [&'static str] = &["asset_id", "date", "price"];
+
+    fn values(&self) -> Vec<Value> {
+        vec![text(self.asset), text(self.date), text(self.price.get())]
+    }
+
+    fn read(fields: &Fields<'_>) -> Result<Self> {
+        Ok(Self {
+            asset: fields.id(0)?,
+            date: fields.date(1)?,
+            price: fields.decimal(2, Amount::new)?,
+        })
+    }
+}
+
+impl Record for ExchangeRate {
+    const TABLE: &'static str = "exchange_rate";
+    const COLUMNS: &'static [&'static str] = &["date", "usd_per_eur"];
+
+    fn values(&self) -> Vec<Value> {
+        vec![text(self.date), text(self.usd_per_eur.get())]
+    }
+
+    fn read(fields: &Fields<'_>) -> Result<Self> {
+        Ok(Self {
+            date: fields.date(0)?,
+            usd_per_eur: fields.decimal(1, Rate::new)?,
+        })
+    }
+}
