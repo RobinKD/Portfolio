@@ -13,7 +13,7 @@ use rusqlite::{Connection, OpenFlags};
 use crate::{
     Error, Result,
     backup::write_copy,
-    file::{folder_of, remove_partials, replace_file},
+    file::{folder_of, remove_partials, replace_file, sync_folder},
 };
 
 const FOLDER: &str = "backups";
@@ -189,6 +189,9 @@ impl AutomaticBackups {
         }
         // Only now does it stay: an incomplete copy would mislead.
         let _ = folder.keep();
+        // The caller then replaces the original: these new folders must not vanish in a power cut.
+        sync_folder(&self.folder);
+        sync_folder(folder_of(&self.folder));
         Ok(())
     }
 

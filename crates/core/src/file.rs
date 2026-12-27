@@ -27,10 +27,14 @@ pub fn replace_file(
     fill(&mut partial)?;
     partial.as_file().sync_all()?;
     partial.persist(target).map_err(|error| error.error)?;
-    // The new name survives a power cut once the folder is written too. Not every file system can
-    // do this on demand, and the file is complete either way.
-    let _ = File::open(folder).and_then(|folder| folder.sync_all());
+    sync_folder(folder);
     Ok(())
+}
+
+/// A new name survives a power cut once its folder is written too. Not every file system can do
+/// this on demand, and the files are complete either way.
+pub(crate) fn sync_folder(folder: &Path) {
+    let _ = File::open(folder).and_then(|folder| folder.sync_all());
 }
 
 /// Deletes what a killed [`replace_file`] left in the folder.
