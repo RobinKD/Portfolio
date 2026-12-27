@@ -50,17 +50,17 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 | Signing key | The owner created it and keeps it; the workflow reads it from four repository secrets |
 | Back from a form with unsaved input | Ask for confirmation, in M3 |
 | Asset search | By name, symbol or ISIN when creating an asset, in M2.1 with the automatic prices |
+| Backup password | Optional, none by default (announced to the owner) |
 | Linux installation | A `flake.nix` is one of the supported ways to install |
 
 ## Status and next steps
 
-- **Current milestone / increment:** M1.4, data exchange between release and pre-release
-- **Done:** project setup; M1.1, calculation engine and storage; M1.2, Tauri application on Linux; M1.3, `flake.nix`, AppImage, APK and pre-releases
-- **Next:** M2, prices and charts
-- **To verify on the owner's machine:** date picker, look on a real desktop, following the system theme, keyboard use; AppImage on an older distribution; on a phone: data kept after an update (the owner tried 0.1.0-dev.1 on a phone: start, display, keyboard, back button and dates work)
+- **Current milestone / increment:** M2.1, automatic prices and asset search
+- **Done:** project setup; M1.1, calculation engine and storage; M1.2, Tauri application on Linux; M1.3, `flake.nix`, AppImage, APK and pre-releases; M1.4, backup, restore and exchange between release and pre-release
+- **Next:** the rest of M2
+- **To verify on the owner's machine:** date picker, look on a real desktop, following the system theme, keyboard use; AppImage on an older distribution; on a phone: data kept after an update, export and import through the document picker, time taken by the password check (the owner tried 0.1.0-dev.1 on a phone: start, display, keyboard, back button and dates work)
 - **Open follow-ups:**
-  - M1.4: decide whether Nix should install Portfolio Dev from `agent/dev`; it installs the normal application and its data folder for now
-  - M1.4: the interface chooses the id of new entries, so that saving again after a failed refresh can't create a duplicate
+  - A second running instance empties the temporary folder of the first: an export or import under way there fails, without data loss; a lock file would fix it
   - M2: batch write with one final check, for automatic prices and import; read the exchange rates once per overview
   - Before 2027-04-17: GitHub removes the `ubuntu-22.04` runner that builds the AppImage
   - Never rename `prerelease.yml`: its run number is Android's version code, which must only increase

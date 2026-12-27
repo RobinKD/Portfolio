@@ -36,3 +36,5 @@ One-line rules added after a finding this role should have caught. Keep them sho
 - List keys come from ids or data, never from displayed text, which can repeat.
 - Use a secret only in a job where no build script or dependency has run, and never on a manual or pull request run.
 - On Android, `allowBackup="false"` is not enough: exclude the data in `dataExtractionRules` too.
+- A confirmation names exactly what it confirms, so that a slower operation can't take its place.
+- Never let the user write a file over one the application has open.
