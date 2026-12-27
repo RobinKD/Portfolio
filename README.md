@@ -10,19 +10,37 @@ Le projet s'inspire des fonctions de [Ghostfolio](https://github.com/ghostfolio/
 
 ## État du projet
 
-Le projet est en développement. **Il n'y a pas encore d'application à installer**, ni de pre-release publiée. L'application Linux peut être lancée depuis les sources (voir [Développement](#développement)).
+Le projet est en développement. **Aucune version stable n'est publiée.** La première pre-release paraîtra au prochain envoi sur la branche `agent/dev`, sur la page [Releases](https://github.com/RobinKD/portfolio/releases). L'APK y sera ajouté quand sa [clé de signature](#clé-de-signature-android) sera configurée, et n'a pas encore été essayé sur un téléphone.
 
 | Étape | Contenu | État |
 |---|---|---|
 | M1.1 | Calcul de performance et stockage | Terminé |
 | M1.2 | Application Linux, en français et en anglais, thème clair ou sombre | Terminé |
-| M1.3 | Installation : `flake.nix`, AppImage, premier APK, pre-releases automatiques | Prévu |
+| M1.3 | Installation : `flake.nix`, AppImage, premier APK, pre-releases automatiques | Terminé |
+| M1.4 | Sauvegarde, export et import complets entre version stable et pre-release | Prévu |
 | M2 | Cours automatiques, graphiques, dividendes, espèces, actifs manuels et dettes, import et export | Prévu |
 | M3 | Application Android complète, synchronisation chiffrée par wifi | Prévu |
 | M4 | Alertes et liste de suivi | Prévu |
 | M5 | Répartition, comparaison avec un indice, analyse des risques, simulateur FIRE | Prévu |
 
 ## Installation
+
+Les pre-releases s'appellent **Portfolio Dev**. Elles s'installent à côté d'une future version stable et gardent leurs données à part. Sauvegardez vos données avant chaque mise à jour : sous Linux, fermez l'application et copiez le dossier `~/.local/share/io.github.robinkd.portfolio.dev`. Sous Android, il n'y a pas encore de sauvegarde.
+
+### Linux avec l'AppImage
+
+Il faut un système x86_64 avec glibc 2.35 ou plus récent : Ubuntu 22.04, Debian 12, Fedora 36 ou plus récent. Téléchargez le fichier `.AppImage` de la dernière [pre-release](https://github.com/RobinKD/portfolio/releases), puis :
+
+```bash
+chmod +x Portfolio-Dev-*.AppImage
+./Portfolio-Dev-*.AppImage
+```
+
+Si le système ne peut pas monter l'AppImage (erreur « FUSE »), ajoutez `--appimage-extract-and-run`.
+
+### Android
+
+Il faut Android 7 ou plus récent, un processeur arm64 et une version à jour d'Android System WebView. Ouvrez le fichier `.apk` de la dernière [pre-release](https://github.com/RobinKD/portfolio/releases) sur le téléphone et autorisez l'installation depuis cette source.
 
 ### Linux avec Nix
 
@@ -103,6 +121,38 @@ npm --prefix ui run tauri build -- --bundles appimage
 Une AppImage demande une version de glibc au moins aussi récente que celle du système qui l'a construite.
 
 Les décisions, les règles et toutes les commandes sont dans [`AGENTS.md`](AGENTS.md).
+
+### Application Android
+
+Il faut un JDK 21 et le SDK Android avec `platforms;android-37.0`, `build-tools;37.0.0` et `ndk;29.0.14206865` ; `ANDROID_HOME` désigne le SDK et `NDK_HOME` ce NDK. L'APK obtenu n'est pas signé, donc pas installable tel quel :
+
+```bash
+rustup target add aarch64-linux-android
+npm --prefix ui run tauri android build -- --apk --target aarch64 --config crates/app/tauri.dev-android.conf.json
+```
+
+### Clé de signature Android
+
+Android n'accepte une mise à jour que si elle est signée avec la même clé que la version installée. Les pre-releases n'ont donc pas d'APK tant que le propriétaire du dépôt n'a pas créé sa clé, une seule fois, sur son ordinateur :
+
+```bash
+keytool -genkeypair -keystore portfolio.jks -storetype PKCS12 -alias portfolio \
+  -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Portfolio"
+```
+
+`keytool` fait partie de Java (avec Nix : `nix shell nixpkgs#jdk21_headless`) et demande un mot de passe à choisir. Ajoutez ensuite les quatre secrets avec [`gh`](https://cli.github.com), qui demande chaque valeur sans l'afficher :
+
+```bash
+base64 -w0 portfolio.jks | gh secret set ANDROID_KEYSTORE_BASE64 --repo RobinKD/portfolio
+gh secret set ANDROID_KEYSTORE_PASSWORD --repo RobinKD/portfolio
+gh secret set ANDROID_KEY_ALIAS --repo RobinKD/portfolio
+gh secret set ANDROID_KEY_PASSWORD --repo RobinKD/portfolio
+```
+
+L'alias est `portfolio`, et les deux mots de passe sont le même. Sans `gh`, les secrets s'ajoutent sur GitHub dans *Settings > Secrets and variables > Actions*.
+
+> [!CAUTION]
+> Gardez une copie de `portfolio.jks` et de son mot de passe en lieu sûr, hors du dépôt. Sans eux, il faudrait désinstaller l'application, et perdre ses données, pour installer une version suivante. Ne les partagez jamais : ils permettent de publier une fausse mise à jour.
 
 ## Avertissement
 

@@ -3,7 +3,9 @@ name: CI
 
 on:
   push:
+    branches-ignore: [agent/dev]   # prerelease.yml runs these checks there, then builds
   pull_request:
+  workflow_call:
   schedule:
     - cron: "17 5 * * 1"   # weekly (Monday 05:17 UTC): catches new advisories and toolchain drift
   workflow_dispatch:
@@ -12,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
