@@ -228,6 +228,10 @@ dd {
   background: var(--surface);
 }
 
+.missing + .figures {
+  margin-top: 1rem;
+}
+
 .missing p {
   margin: 0;
 }

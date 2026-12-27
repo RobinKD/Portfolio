@@ -292,6 +292,45 @@ describe("overview", () => {
   });
 });
 
+describe("missing data", () => {
+  const missing = (...items: unknown[]) => ({
+    error: { code: "missing_data", missing: items },
+  });
+  const price = (asset: string) => ({
+    kind: "price",
+    asset,
+    date: "2024-06-30",
+  });
+
+  it("tells two assets with the same name apart", async () => {
+    const outcome = missing(price("s1"), price("s2"));
+    await open({
+      assets: () => [ASSET, { ...ASSET, id: "s2" }],
+      overview: () => ({ ...OVERVIEW, portfolio: outcome }),
+      set_price: () => null,
+    });
+    const buttons = await screen.findAllByRole("button", { name: /^Enter/ });
+    expect(buttons).toHaveLength(2);
+  });
+
+  it("lets the user enter what only a holding needs", async () => {
+    // The average cost of a holding needs the rate of a purchase before the period.
+    const rate = { kind: "exchange_rate", date: "2020-01-02" };
+    const holding = { ...HOLDING, outcome: missing(rate) };
+    await open({
+      overview: () => ({ ...OVERVIEW, holdings: [holding] }),
+      set_exchange_rate: () => null,
+    });
+    await click(
+      "Enter: EUR/USD exchange rate on Jan 2, 2020, or the last one before",
+    );
+    await type("Dollars for one euro", "1.1");
+    await click("Save");
+    const entered = { date: "2020-01-02", usdPerEur: "1.1" };
+    expect(calls).toEqual([["set_exchange_rate", { rate: entered }]]);
+  });
+});
+
 describe("market data", () => {
   it("shows a long list in pages, from the newest", async () => {
     const rates = Array.from({ length: 150 }, (_, index) => ({

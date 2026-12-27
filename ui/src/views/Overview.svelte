@@ -5,7 +5,14 @@
   import Missing from "../components/Missing.svelte";
   import Results from "../components/Results.svelte";
   import TransactionForm from "../components/TransactionForm.svelte";
-  import { api, CURRENCIES, type Holding, PERIODS } from "../lib/api";
+  import {
+    api,
+    CURRENCIES,
+    type Holding,
+    type Overview,
+    PERIODS,
+  } from "../lib/api";
+  import type { MissingData } from "../lib/errors";
   import { formatHeld } from "../lib/format";
   import { language, saveSettings, settings } from "../lib/settings.svelte";
   import {
@@ -25,6 +32,20 @@
   function load() {
     const { period: kind, start, end } = settings;
     return api.overview({ kind, start, end }, settings.currency);
+  }
+
+  /** Data to enter. A holding can need more than the portfolio, for its average cost. */
+  function missingIn({ portfolio, accounts, holdings }: Overview) {
+    const results = [{ outcome: portfolio }, ...accounts, ...holdings];
+    const missing: Record<string, MissingData> = {};
+    for (const { outcome } of results) {
+      if ("error" in outcome && outcome.error.code === "missing_data") {
+        for (const item of outcome.error.missing) {
+          missing[JSON.stringify(item)] = item;
+        }
+      }
+    }
+    return Object.values(missing);
   }
 
   function detail({ account, quantity }: Holding): string {
@@ -65,21 +86,21 @@
 
 {#await result}
   <p class="empty">{t().loading}</p>
-{:then { start, end, portfolio, accounts, holdings }}
+{:then overview}
+  {const { start, end, portfolio, accounts, holdings } = $derived(overview)}
+  {const missing = $derived(missingIn(overview))}
   <p class="hint">{texts.range(dateText(start), dateText(end))}</p>
   <section>
     <header><h2>{texts.total}</h2></header>
+    {#if missing.length > 0}
+      <Missing {missing} onsaved={() => (result = load())} />
+    {/if}
     {#if "performance" in portfolio}
       <Figures
         performance={portfolio.performance}
         currency={settings.currency}
       />
-    {:else if portfolio.error.code === "missing_data"}
-      <Missing
-        missing={portfolio.error.missing}
-        onsaved={() => (result = load())}
-      />
-    {:else}
+    {:else if portfolio.error.code !== "missing_data"}
       <p class="error">{errorText(portfolio.error)}</p>
     {/if}
   </section>

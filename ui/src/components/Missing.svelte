@@ -30,7 +30,7 @@
 <div class="missing">
   <p>{t().overview.missing}</p>
   <ul>
-    {#each missing as item (describe(item))}
+    {#each missing as item (JSON.stringify(item))}
       <li>
         {describe(item)}
         <button
