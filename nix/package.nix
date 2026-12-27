@@ -11,12 +11,17 @@
   writableTmpDirAsHomeHook,
   webkitgtk_4_1,
   toolchain,
+  # Configuration over tauri.conf.json, for the pre-releases.
+  overlay ? null,
 }:
 let
   inherit (lib) fileset;
   root = ../.;
   manifest = lib.importTOML ../Cargo.toml;
-  config = lib.importJSON ../crates/app/tauri.conf.json;
+  config = lib.recursiveUpdate (lib.importJSON ../crates/app/tauri.conf.json) (
+    lib.optionalAttrs (overlay != null) (lib.importJSON overlay)
+  );
+  name = config.mainBinaryName or "portfolio";
   inherit (manifest.workspace.package) version;
 
   ui = buildNpmPackage {
@@ -39,7 +44,7 @@ let
   };
 in
 rustPlatform.buildRustPackage {
-  pname = "portfolio";
+  pname = name;
   inherit version;
   src = fileset.toSource {
     inherit root;
@@ -57,6 +62,10 @@ rustPlatform.buildRustPackage {
   preBuild = ''
     mkdir ui && cp -r ${ui} ui/dist
     export LIBSQLITE3_SYS_USE_PKG_CONFIG=0
+  ''
+  + lib.optionalString (overlay != null) ''
+    # The variable `tauri build --config` sets.
+    export TAURI_CONFIG="$(cat ${overlay})"
   '';
   buildFeatures = [ "custom-protocol" ];
   cargoBuildFlags = [
@@ -76,12 +85,12 @@ rustPlatform.buildRustPackage {
   desktopItems = [
     # Same content as the one Tauri generates for the AppImage.
     (makeDesktopItem {
-      name = "portfolio";
+      inherit name;
       desktopName = config.productName;
       comment = config.bundle.shortDescription;
-      exec = "portfolio";
-      icon = "portfolio";
-      startupWMClass = "portfolio";
+      exec = name;
+      icon = name;
+      startupWMClass = name;
       categories = [
         "Office"
         "Finance"
@@ -89,17 +98,18 @@ rustPlatform.buildRustPackage {
     })
   ];
   postInstall = ''
+    ${lib.optionalString (name != "portfolio") "mv $out/bin/portfolio $out/bin/${name}"}
     icons=$out/share/icons/hicolor
-    install -Dm644 crates/app/icons/icon.svg $icons/scalable/apps/portfolio.svg
-    install -Dm644 crates/app/icons/32x32.png $icons/32x32/apps/portfolio.png
-    install -Dm644 crates/app/icons/128x128.png $icons/128x128/apps/portfolio.png
-    install -Dm644 crates/app/icons/128x128@2x.png $icons/256x256/apps/portfolio.png
+    install -Dm644 crates/app/icons/icon.svg $icons/scalable/apps/${name}.svg
+    install -Dm644 crates/app/icons/32x32.png $icons/32x32/apps/${name}.png
+    install -Dm644 crates/app/icons/128x128.png $icons/128x128/apps/${name}.png
+    install -Dm644 crates/app/icons/128x128@2x.png $icons/256x256/apps/${name}.png
   '';
 
   meta = {
     description = "Personal, serverless portfolio tracker";
     homepage = "https://github.com/RobinKD/portfolio";
-    mainProgram = "portfolio";
+    mainProgram = name;
     platforms = lib.platforms.linux;
   };
 }

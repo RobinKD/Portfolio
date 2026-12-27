@@ -12,10 +12,8 @@ export type AssetKind = (typeof ASSET_KINDS)[number];
 export const TRANSACTION_KINDS = ["buy", "sell"] as const;
 export type TransactionKind = (typeof TRANSACTION_KINDS)[number];
 
-/** Entity to save: without `id`, it is a new one. */
-export type Draft<T extends { id: string }> = Omit<T, "id"> & {
-  id: string | null;
-};
+/** Identifier of a new entry. Chosen here, so that saving it again can't create a second one. */
+export const newId = () => crypto.randomUUID();
 
 export interface Account {
   id: string;
@@ -141,16 +139,16 @@ export interface AutomaticBackup {
 export const api = {
   appInfo: () => invoke<AppInfo>("app_info"),
   accounts: () => invoke<Account[]>("accounts"),
-  saveAccount: (account: Draft<Account>) =>
-    invoke<null>("save_account", { account }),
+  saveAccount: (account: Account, isNew: boolean) =>
+    invoke<null>("save_account", { account, isNew }),
   deleteAccount: (id: string) => invoke<null>("delete_account", { id }),
   assets: () => invoke<Asset[]>("assets"),
-  saveAsset: (asset: Draft<Asset>, currencyConfirmed: boolean) =>
-    invoke<null>("save_asset", { asset, currencyConfirmed }),
+  saveAsset: (asset: Asset, isNew: boolean, currencyConfirmed: boolean) =>
+    invoke<null>("save_asset", { asset, isNew, currencyConfirmed }),
   deleteAsset: (id: string) => invoke<null>("delete_asset", { id }),
   transactions: () => invoke<Transaction[]>("transactions"),
-  saveTransaction: (transaction: Draft<Transaction>) =>
-    invoke<null>("save_transaction", { transaction }),
+  saveTransaction: (transaction: Transaction, isNew: boolean) =>
+    invoke<null>("save_transaction", { transaction, isNew }),
   deleteTransaction: (id: string) => invoke<null>("delete_transaction", { id }),
   heldQuantity: (account: string, asset: string, date: string) =>
     invoke<string>("held_quantity", { account, asset, date }),
@@ -171,10 +169,19 @@ export const api = {
   overview: (period: PeriodChoice, currency: Currency) =>
     invoke<Overview>("overview", { period, currency }),
   /** Asks where to write the file. `false` if the user cancelled. */
-  exportBackup: (title: string) => invoke<boolean>("export_backup", { title }),
-  /** Asks for a file and reads it. `null` if the user cancelled. */
+  exportBackup: (title: string, password: string | null) =>
+    invoke<boolean>("export_backup", { title, password }),
+  /**
+   * Asks for a file and reads it. `null` if the user cancelled. After the error `password_needed`,
+   * `unlockBackup` reads the same file.
+   */
   importBackup: (title: string) =>
     invoke<Comparison | null>("import_backup", { title }),
+  unlockBackup: (password: string) =>
+    invoke<Comparison>("unlock_backup", { password }),
+  /** Name of the other installation whose data can be copied. */
+  otherInstallation: () => invoke<string | null>("other_installation"),
+  openOtherInstallation: () => invoke<Comparison>("open_other_installation"),
   automaticBackups: () => invoke<AutomaticBackup[]>("automatic_backups"),
   openAutomaticBackup: (name: string) =>
     invoke<Comparison>("open_automatic_backup", { name }),

@@ -1,6 +1,7 @@
 # Starts the application on fictitious data and waits until its window shows an interface. A window
 # that stays blank has very few colours.
 {
+  lib,
   runCommand,
   dbus,
   imagemagick,
@@ -16,7 +17,7 @@ runCommand "portfolio-starts"
       xvfb-run
     ];
     script = ''
-      portfolio --demo &
+      ${lib.getExe portfolio} --demo &
       for _ in $(seq 60); do
         sleep 1
         kill -0 $! || exit 1

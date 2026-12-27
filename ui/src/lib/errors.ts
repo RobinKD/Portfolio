@@ -32,6 +32,13 @@ export class FieldError extends Error {
   }
 }
 
+/** Thrown by a form for a mistake that is not in a single field. */
+export class FormError extends Error {
+  constructor(readonly code: SimpleCode) {
+    super(code);
+  }
+}
+
 export interface Names {
   account: (id: string) => string;
   asset: (id: string) => string;

@@ -40,3 +40,4 @@ node_modules/
 
 # A backup is a real portfolio too.
 *.portfolio-backup
+*.portfolio-backup.age

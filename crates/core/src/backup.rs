@@ -5,15 +5,15 @@
 
 use std::{
     fmt,
-    fs::{File, Permissions},
+    fs::{self, File, Permissions},
     io::{self, Read, Write},
     os::unix::{ffi::OsStrExt, fs::PermissionsExt},
     path::Path,
 };
 
 use jiff::Timestamp;
-use rusqlite::{Connection, config::DbConfig, types::ValueRef};
-use tempfile::TempDir;
+use rusqlite::{Connection, OpenFlags, config::DbConfig, types::ValueRef};
+use tempfile::{NamedTempFile, TempDir};
 
 use crate::{
     Error, Result,
@@ -97,6 +97,19 @@ impl Backup {
     /// [`Error::Io`] means that the file is damaged, or that this application did not write it.
     pub fn read(source: impl Read, workspace: &Path) -> Result<Self> {
         Self::read_with(source, workspace, MIGRATIONS)
+    }
+
+    /// Reads the database of another installation, even while it is used. Nothing is written to that
+    /// file or next to it.
+    pub fn of_database(database: &Path, workspace: &Path) -> Result<Self> {
+        if fs::metadata(database)?.len() > MAX_SIZE {
+            return Err(Error::TooLarge);
+        }
+        let source = Connection::open_with_flags(database, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        distrust(&source)?;
+        let copy = NamedTempFile::new_in(workspace)?;
+        write_copy(&source, copy.path())?;
+        Self::read(File::open(copy.path())?, workspace)
     }
 
     pub(crate) fn read_with(

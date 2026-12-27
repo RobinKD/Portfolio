@@ -3,7 +3,7 @@
 //! They are marked `async` to run outside the main thread, which draws the window.
 
 use portfolio_core::{
-    Scope, Store,
+    Error, Scope, Store,
     domain::{Account, Asset, ExchangeRate, PricePoint, Split, Transaction},
 };
 use serde::Serialize;
@@ -40,14 +40,18 @@ pub fn accounts(portfolio: State<'_, Portfolio>) -> Result<Vec<AccountData>> {
 }
 
 #[command(async)]
-pub fn save_account(portfolio: State<'_, Portfolio>, account: AccountData) -> Result<()> {
-    let is_new = account.id.is_none();
+pub fn save_account(
+    portfolio: State<'_, Portfolio>,
+    account: AccountData,
+    is_new: bool,
+) -> Result<()> {
     let account = Account::try_from(account)?;
     portfolio.with(|store| {
-        if is_new {
+        if !is_new {
+            return Ok(store.update_account(&account)?);
+        }
+        if !was_added(store.account(account.id), &account)? {
             store.add_account(&account)?;
-        } else {
-            store.update_account(&account)?;
         }
         Ok(())
     })
@@ -71,12 +75,15 @@ pub fn save_asset(
     portfolio: State<'_, Portfolio>,
     asset: AssetData,
     currency_confirmed: bool,
+    is_new: bool,
 ) -> Result<()> {
-    let is_new = asset.id.is_none();
     let asset = Asset::try_from(asset)?;
     portfolio.with(|store| {
         if is_new {
-            return Ok(store.add_asset(&asset)?);
+            if !was_added(store.asset(asset.id), &asset)? {
+                store.add_asset(&asset)?;
+            }
+            return Ok(());
         }
         if !currency_confirmed
             && store.asset(asset.id)?.currency != asset.currency
@@ -104,14 +111,15 @@ pub fn transactions(portfolio: State<'_, Portfolio>) -> Result<Vec<TransactionDa
 pub fn save_transaction(
     portfolio: State<'_, Portfolio>,
     transaction: TransactionData,
+    is_new: bool,
 ) -> Result<()> {
-    let is_new = transaction.id.is_none();
     let transaction = Transaction::try_from(transaction)?;
     portfolio.with(|store| {
-        if is_new {
+        if !is_new {
+            return Ok(store.update_transaction(&transaction)?);
+        }
+        if !was_added(store.transaction(transaction.id), &transaction)? {
             store.add_transaction(&transaction)?;
-        } else {
-            store.update_transaction(&transaction)?;
         }
         Ok(())
     })
@@ -222,6 +230,17 @@ pub fn overview(
     let currency = parse_currency(currency)?;
     let today = portfolio.today();
     portfolio.with(|store| overview_of(store, &period, currency, today))
+}
+
+/// Whether a new entry was already saved, for example by a first try whose answer was lost. An entry
+/// that differs is another one, which must not be replaced.
+fn was_added<T: PartialEq>(existing: portfolio_core::Result<T>, new: &T) -> Result<bool> {
+    match existing {
+        Ok(existing) if existing == *new => Ok(true),
+        Ok(_) => Err(ApiError::IdTaken),
+        Err(Error::NotFound(_)) => Ok(false),
+        Err(error) => Err(error.into()),
+    }
 }
 
 fn has_amounts(store: &Store, asset: &Asset) -> Result<bool> {

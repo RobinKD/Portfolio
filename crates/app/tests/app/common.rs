@@ -3,8 +3,8 @@
 use std::path::{Path, PathBuf};
 
 use jiff::{Timestamp, civil::Date};
-use portfolio_app::{ApiError, FileChooser, Files, Portfolio, with_commands};
-use portfolio_core::Store;
+use portfolio_app::{ApiError, FileChooser, Files, OtherInstallation, Portfolio, with_commands};
+use portfolio_core::{Store, domain::AccountId};
 use serde_json::{Value, json};
 use tauri::{
     WebviewWindow, WebviewWindowBuilder,
@@ -26,6 +26,7 @@ struct Chooser {
 
 impl FileChooser for Chooser {
     fn target(&self, _title: &str, name: &str) -> Option<FilePath> {
+        let name = name.strip_suffix(".age").unwrap_or(name);
         assert_eq!(name, "portfolio-2025-03-31.portfolio-backup");
         self.source("")
     }
@@ -52,6 +53,16 @@ impl App {
     /// With the database of this folder, and a user who always chooses this file.
     pub fn in_folder(folder: &Path, file: Option<PathBuf>) -> Self {
         Self::with(Portfolio::in_folder(folder.to_owned(), today), file)
+    }
+
+    /// With the database of this folder, and the folder `release` next to it to copy data from.
+    pub fn next_to_release(folder: &Path) -> Self {
+        let release = OtherInstallation {
+            name: "Release".to_owned(),
+            identifier: "release".to_owned(),
+        };
+        let portfolio = Portfolio::in_folder(folder.to_owned(), today);
+        Self::with(portfolio.with_other(Some(release)), None)
     }
 
     fn with(portfolio: Portfolio, file: Option<PathBuf>) -> Self {
@@ -92,7 +103,17 @@ impl App {
         app
     }
 
-    pub fn call(&self, command: &str, arguments: Value) -> Result<Value, Value> {
+    /// Without an identifier, an entity to save is a new one and gets a random one.
+    pub fn call(&self, command: &str, mut arguments: Value) -> Result<Value, Value> {
+        if let Some(entity) = command.strip_prefix("save_")
+            && arguments["isNew"].is_null()
+        {
+            let is_new = arguments[entity]["id"].is_null();
+            if is_new {
+                arguments[entity]["id"] = json!(AccountId::random().to_string());
+            }
+            arguments["isNew"] = json!(is_new);
+        }
         let request = InvokeRequest {
             cmd: command.to_owned(),
             callback: CallbackFn(0),

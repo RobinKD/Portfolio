@@ -263,3 +263,38 @@ fn records_replaces_and_deletes_exchange_rates() {
     app.ok("delete_exchange_rate", json!({ "date": "2024-01-10" }));
     assert_eq!(app.ok("exchange_rates", json!({})), json!([]));
 }
+
+#[test]
+fn saving_a_new_entry_again_neither_duplicates_nor_replaces() {
+    let app = App::with_holding();
+    let mut buy = transaction(&app, "buy", "2024-01-10", "2");
+    buy["id"] = json!("11111111-1111-4111-8111-111111111111");
+    let account = json!({ "id": buy["account"], "name": "Broker", "currency": "EUR" });
+    let asset = app.ok("assets", json!({}))[0].clone();
+    for (command, list, key, entity) in [
+        ("save_transaction", "transactions", "transaction", buy),
+        ("save_account", "accounts", "account", account),
+        ("save_asset", "assets", "asset", asset),
+    ] {
+        let save = |entity: &serde_json::Value| {
+            let arguments = json!({ key: entity, "isNew": true, "currencyConfirmed": false });
+            app.call(command, arguments)
+        };
+        save(&entity).unwrap();
+        save(&entity).unwrap();
+        let saved = app.ok(list, json!({}));
+        assert_eq!(saved.as_array().unwrap().len(), 1);
+
+        let mut other = entity.clone();
+        let field = if key == "transaction" { "note" } else { "name" };
+        other[field] = json!("Something else");
+        assert_eq!(save(&other), Err(json!({ "code": "id_taken" })));
+        assert_eq!(app.ok(list, json!({})), saved);
+
+        if key == "transaction" {
+            app.ok("delete_transaction", json!({ "id": id_of(&entity) }));
+            assert_eq!(save(&entity), Err(json!({ "code": "id_taken" })));
+            assert_eq!(app.ok(list, json!({})), json!([]));
+        }
+    }
+}

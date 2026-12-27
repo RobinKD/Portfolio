@@ -41,6 +41,8 @@ export const en = {
     name: "Name",
     note: "Note",
     numerator: "Units after",
+    password: "Password",
+    password_repeated: "Repeat the password",
     price: "Price",
     quantity: "Quantity",
     rate: "Dollars for one euro",
@@ -153,7 +155,7 @@ export const en = {
     export: "Export a backup",
     import: "Import a backup",
     exportHint:
-      "A backup file holds your whole portfolio, including deleted entries. It is not encrypted: anyone who has the file can read it.",
+      "A backup file holds your whole portfolio, including deleted entries.",
     importHint:
       "Importing a backup replaces the whole portfolio. You first see what it contains.",
     exported: "The backup is saved.",
@@ -173,6 +175,15 @@ export const en = {
       "The backup replaces everything. The unreadable file is first copied to the backups folder of the application.",
     replace: "Replace",
     demo: "Backups are not available in the demo: its data is fictitious and is not saved.",
+    chooseFile: "Choose the file",
+    withoutPassword: "Without a password, anyone who has the file can read it.",
+    withPassword:
+      "The file is encrypted. If you lose the password, nobody can recover the content.",
+    unlock: "Backup with a password",
+    unlockHint:
+      "Enter the password chosen for this backup. If it is lost, the backup can’t be opened.",
+    open: "Open",
+    copy: (name: string) => `Copy the data of ${name}`,
     reasons: {
       "before-restore": "Before an import",
       "before-update": "Before an update",
@@ -214,6 +225,13 @@ export const en = {
       backup_damaged:
         "This backup is damaged or holds inconsistent data. It can’t be imported.",
       backup_too_large: "This file is too large to be a backup of a portfolio.",
+      backup_too_costly:
+        "The password of this backup needs more memory to check than a phone can spare. Export it again from this application.",
+      password_needed: "This backup needs a password.",
+      wrong_password: "This password is not the right one.",
+      id_taken:
+        "Another entry has the same identifier. Close this window and enter it again.",
+      passwords_differ: "The two passwords are not the same.",
       file_unreadable:
         "The file can’t be read. Check that it still exists, and that there is free space on this device.",
       file_not_written:

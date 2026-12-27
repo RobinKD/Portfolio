@@ -42,6 +42,8 @@ export const fr: Messages = {
     name: "Nom",
     note: "Note",
     numerator: "Unités après",
+    password: "Mot de passe",
+    password_repeated: "Répétez le mot de passe",
     price: "Cours",
     quantity: "Quantité",
     rate: "Dollars pour un euro",
@@ -157,7 +159,7 @@ export const fr: Messages = {
     export: "Exporter une sauvegarde",
     import: "Importer une sauvegarde",
     exportHint:
-      "Un fichier de sauvegarde contient tout votre portefeuille, y compris les éléments supprimés. Il n’est pas chiffré : toute personne qui a le fichier peut le lire.",
+      "Un fichier de sauvegarde contient tout votre portefeuille, y compris les éléments supprimés.",
     importHint:
       "Importer une sauvegarde remplace tout le portefeuille. Vous voyez d’abord ce qu’elle contient.",
     exported: "La sauvegarde est enregistrée.",
@@ -177,6 +179,16 @@ export const fr: Messages = {
       "La sauvegarde remplace tout. Le fichier illisible est d’abord copié dans le dossier des sauvegardes de l’application.",
     replace: "Remplacer",
     demo: "Les sauvegardes ne sont pas disponibles dans la démo : ses données sont fictives et ne sont pas enregistrées.",
+    chooseFile: "Choisir le fichier",
+    withoutPassword:
+      "Sans mot de passe, toute personne qui a le fichier peut le lire.",
+    withPassword:
+      "Le fichier est chiffré. Si vous perdez le mot de passe, personne ne pourra récupérer le contenu.",
+    unlock: "Sauvegarde avec mot de passe",
+    unlockHint:
+      "Saisissez le mot de passe choisi pour cette sauvegarde. S’il est perdu, elle ne peut plus être ouverte.",
+    open: "Ouvrir",
+    copy: (name) => `Copier les données de ${name}`,
     reasons: {
       "before-restore": "Avant un import",
       "before-update": "Avant une mise à jour",
@@ -221,6 +233,13 @@ export const fr: Messages = {
         "Cette sauvegarde est endommagée ou contient des données incohérentes. Elle ne peut pas être importée.",
       backup_too_large:
         "Ce fichier est trop grand pour être une sauvegarde de portefeuille.",
+      backup_too_costly:
+        "Vérifier le mot de passe de cette sauvegarde demande plus de mémoire qu’un téléphone ne peut en donner. Exportez-la à nouveau depuis cette application.",
+      password_needed: "Cette sauvegarde demande un mot de passe.",
+      wrong_password: "Ce n’est pas le bon mot de passe.",
+      id_taken:
+        "Un autre élément a le même identifiant. Fermez cette fenêtre et recommencez la saisie.",
+      passwords_differ: "Les deux mots de passe sont différents.",
       file_unreadable:
         "Le fichier ne peut pas être lu. Vérifiez qu’il existe encore et qu’il reste de la place sur l’appareil.",
       file_not_written:

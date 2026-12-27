@@ -87,9 +87,11 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 ## Layout
 
 ```
-crates/core/    portfolio-core: domain types, calculations, SQLite storage; no interface or network code
-crates/app/     portfolio-app: Tauri application; thin commands around portfolio-core, database file, window
-                tauri.dev*.conf.json: name and identifier of the pre-releases, "Portfolio Dev"
+crates/core/    portfolio-core: domain types, calculations, SQLite storage, backups; no interface or network code
+crates/app/     portfolio-app: Tauri application; thin commands around portfolio-core, database file, window,
+                file dialogs, passwords of backups
+                tauri.dev*.conf.json: name and identifier of the pre-releases, "Portfolio Dev", and the
+                installation they can copy data from
                 gen/android/: Android project, generated once by `tauri android init`, then edited
 .github/        checks (ci.yml), pre-release on every push to agent/dev (prerelease.yml), APK signing
 flake.nix       Nix package, checks and development shell; details in nix/
@@ -117,7 +119,7 @@ docs/           agent workflow, standards and language rules
 | Build the AppImage | `npm --prefix ui run tauri build -- --bundles appimage` |
 | Build the APK (unsigned; SDK in the README) | `npm --prefix ui run tauri android build -- --apk --target aarch64 --config crates/app/tauri.dev-android.conf.json` |
 | Check the workflows | `actionlint` |
-| Nix: build, test and start it | `nix flake check` |
+| Nix: build, test and start it, also as Portfolio Dev | `nix flake check` |
 | Nix: shell with the tools above, except the Android SDK and its JDK | `nix develop` |
 | Try it on fictitious data | `target/release/portfolio --demo` |
 

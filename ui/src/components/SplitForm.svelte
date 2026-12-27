@@ -22,8 +22,13 @@
     denominator: split?.denominator ?? "1",
   });
 
+  // svelte-ignore state_referenced_locally
+  let savedDate = split?.date ?? null;
+
   async function submit() {
-    await api.saveSplit(draft, split?.date ?? null);
+    await api.saveSplit(draft, savedDate);
+    // If only the refresh fails, saving again must change this entry.
+    savedDate = draft.date;
     await onsaved();
     onclose();
   }

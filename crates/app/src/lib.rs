@@ -10,6 +10,7 @@ mod demo;
 mod error;
 mod files;
 mod overview;
+mod password;
 mod portfolio;
 mod store_file;
 
@@ -17,15 +18,19 @@ use std::path::Path;
 
 use files::SystemChooser;
 use jiff::{ZonedDateTime, civil::Date};
+use serde::Deserialize;
 use tauri::{App, Builder, Manager, RunEvent, Runtime, WebviewWindowBuilder};
 
 pub use error::ApiError;
 pub use files::{FileChooser, Files};
-pub use portfolio::Portfolio;
+pub use portfolio::{OtherInstallation, Portfolio};
 pub use store_file::open as open_store;
 
 /// Option to try the application on fictitious data, without touching its data folder.
 const DEMO_OPTION: &str = "--demo";
+
+/// Where the Tauri configuration names the installation to copy data from.
+const OTHER_INSTALLATION: &str = "other-installation";
 
 /// Entry point on Android, called by `MainActivity`.
 #[cfg(mobile)]
@@ -85,6 +90,9 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::overview,
         backup_commands::export_backup,
         backup_commands::import_backup,
+        backup_commands::unlock_backup,
+        backup_commands::other_installation,
+        backup_commands::open_other_installation,
         backup_commands::automatic_backups,
         backup_commands::open_automatic_backup,
         backup_commands::restore_backup,
@@ -99,7 +107,7 @@ fn setup(app: &App, demo_folder: Option<&Path>) -> tauri::Result<()> {
         Portfolio::demo(today)
     } else {
         match app.path().app_data_dir() {
-            Ok(folder) => Portfolio::in_folder(folder, today),
+            Ok(folder) => Portfolio::in_folder(folder, today).with_other(other_installation(app)),
             Err(_) => Portfolio::new(Err(ApiError::StoreUnavailable), today),
         }
     });
@@ -114,6 +122,12 @@ fn setup(app: &App, demo_folder: Option<&Path>) -> tauri::Result<()> {
         window.build()?;
     }
     Ok(())
+}
+
+/// Only the configuration of the pre-releases names one: the application never reads from them.
+fn other_installation(app: &App) -> Option<OtherInstallation> {
+    let config = app.config().plugins.0.get(OTHER_INSTALLATION)?;
+    OtherInstallation::deserialize(config.clone()).ok()
 }
 
 fn today() -> Date {

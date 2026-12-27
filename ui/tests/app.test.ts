@@ -58,6 +58,9 @@ const SUMMARY = {
 };
 const COMPARISON = { backup: SUMMARY, current: { ...SUMMARY, assets: 8 } };
 
+/** Identifier the interface chose for a new entry. */
+const ID: unknown = expect.stringMatching(/^[0-9a-f-]{36}$/);
+
 type Handler = (args: Record<string, unknown>) => unknown;
 
 /** Commands the interface called, except those that only read. */
@@ -114,9 +117,36 @@ describe("accounts", () => {
     await type("Name", "Bank");
     await userEvent.selectOptions(screen.getByLabelText("Currency"), "USD");
     await click("Save");
-    const account = { id: null, name: "Bank", currency: "USD" };
-    expect(calls).toEqual([["save_account", { account }]]);
+    const account = { id: ID, name: "Bank", currency: "USD" };
+    expect(calls).toEqual([["save_account", { account, isNew: true }]]);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("saves the same account again when only the refresh failed", async () => {
+    let refreshed = false;
+    await open({
+      save_account: () => ((refreshed = false), null),
+      accounts: () => {
+        if (calls.length > 0 && !refreshed) {
+          refreshed = true;
+          fail({ code: "database" })();
+        }
+        return [];
+      },
+    });
+    await click("Accounts");
+    await click("Add");
+    await type("Name", "Bank");
+    await click("Save");
+    expect(screen.getByRole("alert")).toBeTruthy();
+    await type("Name", "Bank 2");
+    await click("Save");
+    const saved = calls.map(([, args]) => args as Record<string, object>);
+    expect(saved[0]).toMatchObject({ account: { id: ID }, isNew: true });
+    expect(saved[1]).toMatchObject({
+      account: { ...saved[0]?.["account"], name: "Bank 2" },
+      isNew: false,
+    });
   });
 
   it("asks before deleting, and explains a refusal", async () => {
@@ -144,8 +174,8 @@ describe("assets", () => {
     await click("Change the currency");
     const asset = { ...ASSET, currency: "USD" };
     expect(calls).toEqual([
-      ["save_asset", { asset, currencyConfirmed: false }],
-      ["save_asset", { asset, currencyConfirmed: true }],
+      ["save_asset", { asset, isNew: false, currencyConfirmed: false }],
+      ["save_asset", { asset, isNew: false, currencyConfirmed: true }],
     ]);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -163,13 +193,13 @@ describe("transactions", () => {
     await click("Enregistrer");
     const transaction = {
       ...TRANSACTION,
-      id: null,
+      id: ID,
       date: "2024-03-05",
       quantity: "0.1000000000000000000001",
       unitPrice: "12.5",
       note: "",
     };
-    expect(calls).toEqual([["save_transaction", { transaction }]]);
+    expect(calls).toEqual([["save_transaction", { transaction, isNew: true }]]);
   });
 
   it("refuses an ambiguous number and keeps the form", async () => {
@@ -410,13 +440,56 @@ describe("market data", () => {
 describe("backups", () => {
   it("exports, unless the user cancels", async () => {
     let chosen = false;
-    await open({ export_backup: () => chosen });
+    const passwords: unknown[] = [];
+    await open({
+      export_backup: ({ password }) => (passwords.push(password), chosen),
+    });
     await click("Settings");
     await click("Export a backup");
+    expect(screen.getByText(/anyone who has the file can read/)).toBeTruthy();
+    await click("Choose the file");
     expect(screen.queryByText("The backup is saved.")).toBeNull();
     chosen = true;
-    await click("Export a backup");
+    await type("Password (optional)", "secret");
+    expect(screen.getByText(/nobody can recover/)).toBeTruthy();
+    await click("Choose the file");
+    expect(screen.getByRole("alert").textContent).toContain("not the same");
+    await type("Repeat the password", "secret");
+    await click("Choose the file");
     expect(screen.getByText("The backup is saved.")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(passwords).toEqual([null, "secret"]);
+  });
+
+  it("asks for the password of an encrypted backup", async () => {
+    await open({
+      import_backup: fail({ code: "password_needed" }),
+      unlock_backup: ({ password }) =>
+        password === "right" ? COMPARISON : fail({ code: "wrong_password" })(),
+    });
+    await click("Settings");
+    await click("Import a backup");
+    await type("Password", "wrong");
+    await click("Open");
+    expect(screen.getByRole("alert").textContent).toContain("not the right");
+    await type("Password", "right");
+    await click("Open");
+    expect(screen.getByText("Replace the portfolio?")).toBeTruthy();
+    await click("Cancel");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(calls).toEqual([["forget_backup", {}]]);
+  });
+
+  it("offers the data of the other installation", async () => {
+    await open({
+      other_installation: () => "Portfolio",
+      open_other_installation: () => COMPARISON,
+    });
+    await click("Settings");
+    await userEvent.click(
+      await screen.findByText("Copy the data of Portfolio"),
+    );
+    expect(screen.getByText("Replace the portfolio?")).toBeTruthy();
   });
 
   it("replaces the portfolio only after a confirmation", async () => {

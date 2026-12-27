@@ -1,7 +1,9 @@
 //! Errors as the interface receives them.
 
+use std::io::ErrorKind;
+
 use portfolio_core::{Error, Missing};
-use rusqlite::ErrorCode;
+use rusqlite::{ErrorCode, ffi::SQLITE_CONSTRAINT_PRIMARYKEY};
 use serde::Serialize;
 
 /// A stable `code` with the data its translation needs. It never holds SQL or a file path.
@@ -51,6 +53,13 @@ pub enum ApiError {
     BackupNewer,
     BackupDamaged,
     BackupTooLarge,
+    /// Its password would take too much memory to check.
+    BackupTooCostly,
+    /// The chosen file is encrypted: ask for its password, then unlock it.
+    PasswordNeeded,
+    WrongPassword,
+    /// Another entry already has the identifier of the new one.
+    IdTaken,
     FileUnreadable,
     FileNotWritten,
 }
@@ -63,11 +72,25 @@ impl ApiError {
             Error::NotAPortfolio => Self::NotABackup,
             Error::NewerSchema { .. } => Self::BackupNewer,
             Error::TooLarge => Self::BackupTooLarge,
+            // An encrypted file that was cut short or changed.
+            Error::Io(error)
+                if matches!(
+                    error.kind(),
+                    ErrorKind::InvalidData | ErrorKind::UnexpectedEof
+                ) =>
+            {
+                Self::BackupDamaged
+            }
             Error::Io(_) => Self::FileUnreadable,
             Error::Sqlite(error) => match error.sqlite_error_code() {
-                Some(ErrorCode::DiskFull | ErrorCode::SystemIoFailure | ErrorCode::CannotOpen) => {
-                    Self::FileUnreadable
-                }
+                // Read-only: the other application was killed and has to repair its file itself.
+                Some(
+                    ErrorCode::DiskFull
+                    | ErrorCode::SystemIoFailure
+                    | ErrorCode::CannotOpen
+                    | ErrorCode::ReadOnly
+                    | ErrorCode::DatabaseBusy,
+                ) => Self::FileUnreadable,
                 _ => Self::BackupDamaged,
             },
             _ => Self::BackupDamaged,
@@ -133,6 +156,13 @@ impl From<Error> for ApiError {
 }
 
 fn from_sqlite(error: &rusqlite::Error) -> ApiError {
+    // A deleted entry keeps its identifier.
+    if error
+        .sqlite_error()
+        .is_some_and(|error| error.extended_code.get() == SQLITE_CONSTRAINT_PRIMARYKEY)
+    {
+        return ApiError::IdTaken;
+    }
     match error.sqlite_error_code() {
         Some(ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt) => ApiError::Corrupt,
         Some(ErrorCode::CannotOpen | ErrorCode::PermissionDenied | ErrorCode::ReadOnly) => {

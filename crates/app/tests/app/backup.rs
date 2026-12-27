@@ -206,8 +206,141 @@ fn the_demo_neither_exports_nor_imports() {
         "import_backup",
         "automatic_backups",
         "restore_backup",
+        "other_installation",
     ] {
         let error = app.err(command, json!({ "title": TITLE }));
         assert_eq!(error, json!({ "code": "demo" }), "{command}");
     }
+}
+
+/// What the interface sends for a password.
+fn protected(password: &str) -> Value {
+    json!({ "title": TITLE, "password": password })
+}
+
+#[test]
+fn a_password_protects_a_backup() {
+    let Fixture { folder, app } = Fixture::new("Broker");
+    assert_eq!(app.ok("export_backup", protected("correct horse")), true);
+    let content = fs::read(file_of(folder.path())).unwrap();
+    assert!(content.starts_with(b"age-encryption.org/v1\n-> scrypt "));
+    assert!(!content.windows(6).any(|bytes| bytes == b"Broker"));
+    add_account(&app, "Later");
+
+    let code = |code: &str| json!({ "code": code });
+    let unlock = |password: &str| app.call("unlock_backup", json!({ "password": password }));
+    unlock("correct horse").unwrap_err();
+    let import = || app.err("import_backup", json!({ "title": TITLE }));
+    assert_eq!(import(), code("password_needed"));
+    app.err("restore_backup", json!({}));
+    assert_eq!(unlock("wrong"), Err(code("wrong_password")));
+    assert_eq!(unlock(""), Err(code("wrong_password")));
+    assert_eq!(unlock("correct horse").unwrap()["backup"]["accounts"], 1);
+    app.ok("restore_backup", json!({}));
+    assert_eq!(names(&app), ["Broker"]);
+
+    // Cut short or changed, at the end, in the content and in the header.
+    let header = content.windows(5).position(|bytes| bytes == b"\n--- ");
+    let mut changed = content.clone();
+    changed[header.unwrap() + 10] ^= 1;
+    let mut flipped = content.clone();
+    flipped[content.len() / 2] ^= 1;
+    for damaged in [
+        &content[..content.len() - 1],
+        &content[..content.len() / 2],
+        &changed,
+        &flipped,
+    ] {
+        fs::write(file_of(folder.path()), damaged).unwrap();
+        assert_eq!(import(), code("password_needed"));
+        assert_eq!(unlock("correct horse"), Err(code("backup_damaged")));
+    }
+    let temporary = folder.path().join("data/temporary");
+    app.ok("forget_backup", json!({}));
+    assert_eq!(fs::read_dir(temporary).unwrap().count(), 0);
+}
+
+#[test]
+fn an_encrypted_file_cannot_exhaust_the_device() {
+    let Fixture { folder, app } = Fixture::new("Broker");
+    let refused = |header: &str| {
+        fs::write(file_of(folder.path()), header).unwrap();
+        app.err("import_backup", json!({ "title": TITLE }));
+        app.err("unlock_backup", json!({ "password": "any" }))
+    };
+    let header = |stanza: &str| {
+        let (key, mac) = ("A".repeat(43), "A".repeat(43));
+        let nonce = "0123456789abcdef";
+        format!("age-encryption.org/v1\n-> {stanza}\n{key}\n--- {mac}\n{nonce}")
+    };
+    let salt = "A".repeat(22);
+    let costly = refused(&header(&format!("scrypt {salt} 30")));
+    assert_eq!(costly, json!({ "code": "backup_too_costly" }));
+    let for_a_key = refused(&header(&format!("X25519 {}", "A".repeat(43))));
+    assert_eq!(for_a_key, json!({ "code": "not_a_backup" }));
+    let endless = refused(&header(&"-> a\n\n".repeat(100_000)));
+    assert_eq!(endless, json!({ "code": "backup_damaged" }));
+}
+
+/// Name, content and modification time of every file of a folder.
+fn state(folder: &Path) -> Vec<(PathBuf, Vec<u8>, std::time::SystemTime)> {
+    let entries = fs::read_dir(folder).unwrap().map(|entry| {
+        let path = entry.unwrap().path();
+        let modified = fs::metadata(&path).unwrap().modified().unwrap();
+        (path.clone(), fs::read(path).unwrap(), modified)
+    });
+    let mut files: Vec<_> = entries.collect();
+    files.sort();
+    files
+}
+
+#[test]
+fn copies_the_release_without_touching_it() {
+    let parent = tempfile::tempdir().unwrap();
+    let release_folder = parent.path().join("release");
+    let app = App::next_to_release(&parent.path().join("dev"));
+    add_account(&app, "Replaced");
+    assert_eq!(app.ok("other_installation", json!({})), json!(null));
+    let missing = json!({ "code": "not_found", "entity": "backup" });
+    assert_eq!(app.err("open_other_installation", json!({})), missing);
+    assert!(!release_folder.exists());
+
+    // The release is running, and in the middle of a change.
+    let release = App::in_folder(&release_folder, None);
+    add_account(&release, "Broker");
+    let database = release_folder.join("portfolio.db");
+    let mut connection = rusqlite::Connection::open(&database).unwrap();
+    let change = connection.transaction().unwrap();
+    change
+        .execute("UPDATE account SET name = 'Unfinished'", [])
+        .unwrap();
+    let before = state(&release_folder);
+    assert_eq!(app.ok("other_installation", json!({})), "Release");
+    let comparison = app.ok("open_other_installation", json!({}));
+    assert_eq!(comparison["backup"]["accounts"], 1);
+    app.ok("restore_backup", json!({}));
+    assert_eq!(names(&app), ["Broker"]);
+    assert_eq!(state(&release_folder), before);
+    drop(change);
+    // It can go on, and the copy has its own life.
+    add_account(&release, "Later");
+    assert_eq!(names(&app), ["Broker"]);
+
+    let list = app.ok("automatic_backups", json!({}));
+    assert_eq!(list.as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn a_release_with_a_newer_format_is_left_alone() {
+    let parent = tempfile::tempdir().unwrap();
+    let release_folder = parent.path().join("release");
+    drop(App::in_folder(&release_folder, None));
+    let connection = rusqlite::Connection::open(release_folder.join("portfolio.db")).unwrap();
+    connection.pragma_update(None, "user_version", 999).unwrap();
+    drop(connection);
+    let before = state(&release_folder);
+    let app = App::next_to_release(&parent.path().join("dev"));
+    let error = app.err("open_other_installation", json!({}));
+    assert_eq!(error, json!({ "code": "backup_newer" }));
+    assert_eq!(state(&release_folder), before);
 }

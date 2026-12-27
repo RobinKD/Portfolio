@@ -2,7 +2,10 @@
   import { onMount } from "svelte";
 
   import { api, type AutomaticBackup, type Comparison } from "../lib/api";
+  import { isAppError } from "../lib/errors";
   import { errorText, t, timeText } from "../lib/state.svelte";
+  import ExportDialog from "./ExportDialog.svelte";
+  import PasswordDialog from "./PasswordDialog.svelte";
   import RestoreDialog from "./RestoreDialog.svelte";
 
   interface Props {
@@ -15,12 +18,20 @@
   let { canExport, onrestored }: Props = $props();
 
   let automatic = $state.raw<AutomaticBackup[]>([]);
+  let other = $state.raw<string | null>(null);
+  let exporting = $state(false);
+  let locked = $state(false);
   let comparison = $state.raw<Comparison | null>(null);
   let error = $state.raw<unknown>(null);
   let exported = $state(false);
   let busy = $state(false);
 
-  onMount(() => run(async () => (automatic = await api.automaticBackups())));
+  onMount(() =>
+    run(async () => {
+      automatic = await api.automaticBackups();
+      other = await api.otherInstallation();
+    }),
+  );
 
   /** One at a time: the dialogs of the system do not block this window. */
   async function run(action: () => Promise<unknown>) {
@@ -37,29 +48,50 @@
     }
   }
 
-  const exportFile = async () =>
-    (exported = await api.exportBackup(t().backup.export));
-  const importFile = async () =>
-    (comparison = await api.importBackup(t().backup.import));
+  async function importFile() {
+    try {
+      comparison = await api.importBackup(t().backup.import);
+    } catch (cause) {
+      if (!isAppError(cause) || cause.code !== "password_needed") throw cause;
+      locked = true;
+    }
+  }
+  const copyOther = async () =>
+    (comparison = await api.openOtherInstallation());
   const open = async (name: string) =>
     (comparison = await api.openAutomaticBackup(name));
+
+  function forget() {
+    locked = false;
+    comparison = null;
+    void api.forgetBackup();
+  }
 </script>
 
 <section aria-labelledby="backup-title">
   <h2 id="backup-title">{t().backup.title}</h2>
-  {#if canExport}
-    <p>{t().backup.exportHint}</p>
-  {/if}
   <p>{t().backup.importHint}</p>
   <div class="actions start">
     {#if canExport}
-      <button class="primary" disabled={busy} onclick={() => run(exportFile)}>
+      <button
+        class="primary"
+        disabled={busy}
+        onclick={() => {
+          exporting = true;
+          exported = false;
+        }}
+      >
         {t().backup.export}
       </button>
     {/if}
     <button disabled={busy} onclick={() => run(importFile)}>
       {t().backup.import}
     </button>
+    {#if other !== null}
+      <button disabled={busy} onclick={() => run(copyOther)}>
+        {t().backup.copy(other)}
+      </button>
+    {/if}
   </div>
   <div role="status">
     {#if exported}<p>{t().backup.exported}</p>{/if}
@@ -102,13 +134,20 @@
   {/if}
 </section>
 
-{#if comparison}
-  <RestoreDialog
-    {comparison}
-    {onrestored}
-    onclose={() => {
-      comparison = null;
-      void api.forgetBackup();
+{#if exporting}
+  <ExportDialog
+    onexported={() => {
+      exporting = false;
+      exported = true;
     }}
+    onclose={() => (exporting = false)}
+  />
+{/if}
+{#if comparison}
+  <RestoreDialog {comparison} {onrestored} onclose={forget} />
+{:else if locked}
+  <PasswordDialog
+    onunlocked={(content: Comparison) => (comparison = content)}
+    onclose={forget}
   />
 {/if}

@@ -6,7 +6,7 @@ Le projet s'inspire des fonctions de [Ghostfolio](https://github.com/ghostfolio/
 
 > [!WARNING]
 > **Les pre-releases sont utilisées à vos risques et périls.**
-> Elles sont créées automatiquement à chaque envoi sur la branche de développement, sans vérification manuelle. Elles peuvent contenir des erreurs de calcul, ne pas démarrer ou rendre vos données illisibles. Sauvegardez vos données avant chaque mise à jour et ne vous fiez pas à une pre-release pour une décision financière.
+> Elles sont créées automatiquement à chaque envoi sur la branche de développement, sans vérification manuelle. Elles peuvent contenir des erreurs de calcul, ne pas démarrer ou rendre vos données illisibles. [Sauvegardez vos données](#sauvegarde-et-échange) avant chaque mise à jour et ne vous fiez pas à une pre-release pour une décision financière.
 
 ## État du projet
 
@@ -17,7 +17,7 @@ Le projet est en développement. **Aucune version stable n'est publiée.** La pr
 | M1.1 | Calcul de performance et stockage | Terminé |
 | M1.2 | Application Linux, en français et en anglais, thème clair ou sombre | Terminé |
 | M1.3 | Installation : `flake.nix`, AppImage, premier APK, pre-releases automatiques | Terminé |
-| M1.4 | Sauvegarde, export et import complets entre version stable et pre-release | Prévu |
+| M1.4 | Sauvegarde, export et import complets entre version stable et pre-release | Terminé |
 | M2 | Cours automatiques, graphiques, dividendes, espèces, actifs manuels et dettes, import et export | Prévu |
 | M3 | Application Android complète, synchronisation chiffrée par wifi | Prévu |
 | M4 | Alertes et liste de suivi | Prévu |
@@ -25,7 +25,7 @@ Le projet est en développement. **Aucune version stable n'est publiée.** La pr
 
 ## Installation
 
-Les pre-releases s'appellent **Portfolio Dev**. Elles s'installent à côté d'une future version stable et gardent leurs données à part. Sauvegardez vos données avant chaque mise à jour : sous Linux, fermez l'application et copiez le dossier `~/.local/share/io.github.robinkd.portfolio.dev`. Sous Android, il n'y a pas encore de sauvegarde.
+Les pre-releases s'appellent **Portfolio Dev**. Elles s'installent à côté d'une future version stable et gardent leurs données à part. [Exportez une sauvegarde](#sauvegarde-et-échange) avant chaque mise à jour.
 
 ### Linux avec l'AppImage
 
@@ -47,22 +47,44 @@ Il faut Android 7 ou plus récent, un processeur arm64 et une version à jour d'
 Le fichier `flake.nix` construit l'application depuis les sources, pour x86_64 et aarch64. La première construction prend plusieurs minutes. Pour essayer l'application avec des données fictives, puis l'installer :
 
 ```bash
-nix run "github:RobinKD/portfolio?ref=agent/dev" -- --demo
-nix profile add "github:RobinKD/portfolio?ref=agent/dev"
+nix run "github:RobinKD/portfolio?ref=agent/dev#portfolio-dev" -- --demo
+nix profile add "github:RobinKD/portfolio?ref=agent/dev#portfolio-dev"
 ```
 
 Si les flakes ne sont pas activés, ajoutez `--extra-experimental-features "nix-command flakes"` après `nix`.
 
-Installée ainsi, l'application s'appelle **Portfolio**, sans « Dev », et ses données sont dans `~/.local/share/io.github.robinkd.portfolio` : c'est ce dossier qu'il faut sauvegarder, et une future version stable l'utilisera aussi.
+Installée ainsi, l'application est la même que celle des pre-releases : **Portfolio Dev**, avec ses propres données. Sans `#portfolio-dev`, Nix installe **Portfolio**, dont une future version stable utilisera aussi les données. Si vous aviez installé cette version-là depuis `agent/dev`, Portfolio Dev propose de copier ses données.
 
 > [!WARNING]
 > La branche `agent/dev` est la version en développement : le même avertissement que pour les pre-releases s'applique.
+
+## Sauvegarde et échange
+
+Tout se trouve dans *Réglages > Sauvegarde*.
+
+**Une sauvegarde contient tout le portefeuille** : comptes, actifs, transactions, fractionnements, cours et taux de change, ainsi que les éléments supprimés et les dates de modification, utiles à la future synchronisation. Elle ne contient pas la langue ni le thème.
+
+| Pour | Faire |
+|---|---|
+| Sauvegarder | *Exporter une sauvegarde*, puis choisir où écrire le fichier `.portfolio-backup`. Gardez-le sur un autre appareil. |
+| Restaurer | *Importer une sauvegarde*. L'application compare le fichier au portefeuille actuel et demande une confirmation. |
+| Passer de Portfolio à Portfolio Dev | Sous Linux, dans Portfolio Dev : *Copier les données de Portfolio*, qui ne modifie pas Portfolio. Sous Android : exporter depuis l'une, importer dans l'autre. |
+| Revenir à Portfolio | Exporter depuis Portfolio Dev, importer dans Portfolio. Une version plus ancienne refuse une sauvegarde dont le format est plus récent. |
+| Changer de téléphone | Exporter sur l'ancien, copier le fichier sur le nouveau, puis l'y importer. Android ne transfère pas les données de l'application. |
+
+- **Importer remplace tout** : les deux portefeuilles ne sont pas fusionnés.
+- **Mot de passe** : il est facultatif. Sans lui, toute personne qui a le fichier peut le lire. **Un mot de passe perdu ne peut pas être récupéré.** Le fichier est alors au format [age](https://age-encryption.org) : `age --decrypt -o copie.portfolio-backup fichier.age` l'ouvre aussi.
+- **Sauvegardes automatiques** : l'application en crée une avant chaque import et avant une mise à jour qui change le format des données. Elle garde les 10 dernières, non chiffrées, dans le dossier `backups` de ses données. Elles ne protègent pas d'une panne ni d'une désinstallation sous Android.
+- **Données illisibles** : l'écran d'erreur permet aussi d'importer ou de restaurer. Le fichier illisible est d'abord copié dans `backups`, et cette copie n'est jamais supprimée.
+
+Sous Linux, les données sont dans `~/.local/share/io.github.robinkd.portfolio`, avec `.dev` à la fin pour Portfolio Dev.
 
 ## Ce que fait déjà l'application
 
 - Saisie des comptes, des actifs, des transactions, des fractionnements, des cours et des taux de change
 - Vue d'ensemble du portefeuille, des comptes et des positions, en euros ou en dollars, sur la période choisie
 - Signalement des cours et des taux manquants, avec leur date
+- Sauvegarde, restauration et échange du portefeuille complet
 - Mode démo sur des données fictives
 - Français et anglais, thème clair ou sombre, au choix ou selon le système
 

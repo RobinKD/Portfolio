@@ -2,25 +2,49 @@
 
 use std::{
     fmt,
-    io::Read,
+    fs::File,
+    io::{self, Read},
     path::{Path, PathBuf},
     sync::{Mutex, MutexGuard, PoisonError},
 };
 
+use age::secrecy::SecretString;
 use jiff::civil::Date;
 use portfolio_core::{Backup, Store};
+use serde::Deserialize;
+use tempfile::NamedTempFile;
 
-use crate::{ApiError, data::Comparison, store_file};
+use crate::{ApiError, data::Comparison, password, store_file};
 
 type Result<T> = std::result::Result<T, ApiError>;
+
+/// More than the largest backup takes once encrypted.
+const MAX_ENCRYPTED_SIZE: u64 = 300 << 20;
+
+/// What the last file chosen by the user gave.
+enum Pending {
+    Nothing,
+    /// A private copy of an encrypted file, to try several passwords.
+    Locked(NamedTempFile),
+    /// Read and shown, it waits for the confirmation.
+    Ready(Backup),
+}
+
+/// Another installation on this computer whose data can be copied.
+#[derive(Debug, Clone, Deserialize)]
+pub struct OtherInstallation {
+    pub name: String,
+    /// Tauri identifier, which is the name of its data folder next to the one of this application.
+    pub identifier: String,
+}
 
 /// The open portfolio, or the reason why it could not be opened, which every command then returns.
 pub struct Portfolio {
     store: Mutex<Result<Store>>,
     /// Folder of the database, unless it is in memory.
     folder: Option<PathBuf>,
-    /// Backup that was read and shown, and waits for the confirmation of the user.
-    pending: Mutex<Option<Backup>>,
+    other: Option<OtherInstallation>,
+    pending: Mutex<Pending>,
     today: fn() -> Date,
     demo: bool,
 }
@@ -38,7 +62,8 @@ impl Portfolio {
         Self {
             store: Mutex::new(store),
             folder: None,
-            pending: Mutex::new(None),
+            other: None,
+            pending: Mutex::new(Pending::Nothing),
             today,
             demo: false,
         }
@@ -52,6 +77,13 @@ impl Portfolio {
             folder: Some(folder),
             ..Self::new(Err(ApiError::StoreUnavailable), today)
         }
+    }
+
+    /// Allows copying the data of another installation.
+    #[must_use]
+    pub fn with_other(mut self, other: Option<OtherInstallation>) -> Self {
+        self.other = other;
+        self
     }
 
     /// Fictitious data in memory, shown as such.
@@ -87,36 +119,87 @@ impl Portfolio {
         self.folder.as_deref().ok_or(ApiError::StoreUnavailable)
     }
 
-    /// Reads a backup and keeps it for [`Self::restore`].
-    pub(crate) fn prepare(&self, source: impl Read) -> Result<Comparison> {
-        let workspace = store_file::workspace(self.folder()?);
-        let workspace = workspace.map_err(|_| ApiError::StoreUnavailable)?;
-        let backup = Backup::read(source, &workspace).map_err(ApiError::from_backup)?;
+    /// Name and database of the other installation, if it has one.
+    pub(crate) fn other(&self) -> Result<Option<(&str, PathBuf)>> {
+        let folder = self.folder()?;
+        Ok(self.other.as_ref().and_then(|other| {
+            let database = store_file::database(&folder.with_file_name(&other.identifier));
+            database
+                .is_file()
+                .then_some((other.name.as_str(), database))
+        }))
+    }
+
+    /// Reads a backup and keeps it for [`Self::restore`]. An encrypted one is kept for
+    /// [`Self::unlock`], with [`ApiError::PasswordNeeded`].
+    pub(crate) fn prepare(&self, source: File) -> Result<Comparison> {
+        let unreadable = |_| ApiError::FileUnreadable;
+        let workspace = self.workspace()?;
+        // Copied first, because a document of Android can't always be read twice.
+        let mut copy = NamedTempFile::new_in(&workspace).map_err(unreadable)?;
+        let mut source = source.take(MAX_ENCRYPTED_SIZE);
+        if io::copy(&mut source, &mut copy).map_err(unreadable)? == MAX_ENCRYPTED_SIZE {
+            return Err(ApiError::BackupTooLarge);
+        }
+        let content = copy.reopen().map_err(unreadable)?;
+        if password::is_encrypted(&content).map_err(unreadable)? {
+            *lock(&self.pending) = Pending::Locked(copy);
+            return Err(ApiError::PasswordNeeded);
+        }
+        let content = copy.reopen().map_err(unreadable)?;
+        self.keep(Backup::read(content, &workspace))
+    }
+
+    /// Reads the encrypted backup. After a wrong password, another can be tried.
+    pub(crate) fn unlock(&self, password: SecretString) -> Result<Comparison> {
+        let file = match &*lock(&self.pending) {
+            Pending::Locked(file) => file.reopen().map_err(|_| ApiError::FileUnreadable)?,
+            _ => return Err(ApiError::NotFound { entity: "backup" }),
+        };
+        let content = password::decrypt(file, password)?;
+        self.keep(Backup::read(content, &self.workspace()?))
+    }
+
+    /// Reads the data of the other installation, like a backup.
+    pub(crate) fn prepare_other(&self) -> Result<Comparison> {
+        let missing = ApiError::NotFound { entity: "backup" };
+        let (_, database) = self.other()?.ok_or(missing)?;
+        self.keep(Backup::of_database(&database, &self.workspace()?))
+    }
+
+    fn keep(&self, backup: portfolio_core::Result<Backup>) -> Result<Comparison> {
+        let backup = backup.map_err(ApiError::from_backup)?;
         let comparison = Comparison {
             backup: backup.summary().into(),
             // A portfolio that cannot be read can still be replaced.
             current: self.with(|store| Ok(store.summary()?)).ok().map(Into::into),
         };
-        *lock(&self.pending) = Some(backup);
+        *lock(&self.pending) = Pending::Ready(backup);
         Ok(comparison)
     }
 
     pub(crate) fn forget_prepared(&self) {
-        *lock(&self.pending) = None;
+        *lock(&self.pending) = Pending::Nothing;
     }
 
     /// Replaces the portfolio by the prepared backup. After a failure, both are as they were.
     pub(crate) fn restore(&self) -> Result<()> {
         let folder = self.folder()?;
         let mut pending = lock(&self.pending);
-        let backup = pending
-            .as_ref()
-            .ok_or(ApiError::NotFound { entity: "backup" })?;
+        let Pending::Ready(backup) = &*pending else {
+            return Err(ApiError::NotFound { entity: "backup" });
+        };
         // Held to the end, so that no other command writes to a portfolio about to be replaced.
         let mut store = lock(&self.store);
         *store = Ok(store_file::restore(folder, backup)?);
-        *pending = None;
+        *pending = Pending::Nothing;
         Ok(())
+    }
+
+    /// Private folder for temporary copies.
+    pub(crate) fn workspace(&self) -> Result<PathBuf> {
+        let workspace = store_file::workspace(self.folder()?);
+        workspace.map_err(|_| ApiError::StoreUnavailable)
     }
 }
 
