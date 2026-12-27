@@ -1,0 +1,5 @@
+# Pin the latest stable Rust release (check https://releases.rs or `rustup check`).
+[toolchain]
+channel = "1.xx.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

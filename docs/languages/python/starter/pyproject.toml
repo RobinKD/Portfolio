@@ -1,0 +1,24 @@
+# Starter tool configuration for Python projects (see docs/languages/python/README.md).
+# Create the project with `uv init --package <name>`, then copy these sections into its pyproject.toml
+# and add the tools: `uv add --dev ruff mypy pytest`.
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+# E/W pycodestyle, F pyflakes, I isort, B bugbear, UP pyupgrade, SIM simplify, N naming,
+# S bandit (security), RUF ruff-specific, PT pytest style, C4 comprehensions, PTH pathlib,
+# T20 no print, DTZ timezone-aware datetimes, BLE blind except, RET returns, ERA commented-out code.
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "N", "S", "RUF", "PT", "C4", "PTH", "T20", "DTZ", "BLE", "RET", "ERA"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]  # assert is how pytest works
+
+[tool.mypy]
+strict = true
+warn_unreachable = true
+
+[tool.pytest.ini_options]
+addopts = ["--strict-markers", "--strict-config", "-ra"]
+testpaths = ["tests"]
+xfail_strict = true

@@ -1,0 +1,16 @@
+# Paste into the workspace Cargo.toml, then add `[lints] workspace = true` to every crate.
+# Single-crate project: use [lints.rust] and [lints.clippy] instead of the workspace tables.
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+print_stdout = "warn"   # use tracing; allow with #[expect] in CLI output code
+print_stderr = "warn"
