@@ -53,6 +53,12 @@ const OVERVIEW = {
   splits: [],
 };
 
+const SERIES = {
+  step: 1,
+  points: [{ date: "2024-06-30", value: PERFORMANCE }],
+  uncertain: false,
+};
+
 const SUMMARY = {
   accounts: 2,
   assets: 7,
@@ -81,6 +87,7 @@ async function open(handlers: Record<string, Handler> = {}) {
     assets: () => [ASSET],
     transactions: () => [TRANSACTION],
     overview: () => OVERVIEW,
+    evolution: () => SERIES,
     automatic_backups: () => [],
     links: () => ({}),
     update_steps: () => [],

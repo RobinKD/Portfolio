@@ -98,6 +98,27 @@ export const en = {
       `EUR/USD exchange rate on ${date}, or the last one before`,
     enter: "Enter",
   },
+  chart: {
+    title: "Evolution",
+    measure: "Chart",
+    measures: { value: "Value", gain: "Net gain", return: "Return" },
+    shown: "Shown",
+    whole: "Whole portfolio",
+    marketValue: "Market value",
+    investedCapital: "Invested capital",
+    netGain: "Net gain since the start of the period",
+    returnPercent: "Return since the start of the period",
+    range: (name: string, low: string, high: string) =>
+      `${name}: from ${low} to ${high}.`,
+    keys: "Use the arrow keys to read each day.",
+    table: "Show as table",
+    chart: "Show as chart",
+    step: (days: number) => `One value every ${String(days)} days`,
+    gaps: "No value on days when a price or an exchange rate is missing",
+    nothing:
+      "No value can be shown: a price or an exchange rate is missing on every day.",
+    noReturn: "No capital was invested during this period.",
+  },
   market: {
     open: "Prices and splits",
     prices: "Prices",

@@ -1,19 +1,15 @@
 <script lang="ts">
   import Choice from "../components/Choice.svelte";
+  import Evolution from "../components/Evolution.svelte";
   import Figures from "../components/Figures.svelte";
   import HoldingDialog from "../components/HoldingDialog.svelte";
   import Missing from "../components/Missing.svelte";
   import PendingSplits from "../components/PendingSplits.svelte";
+  import PeriodFilter from "../components/PeriodFilter.svelte";
   import Results from "../components/Results.svelte";
   import TransactionForm from "../components/TransactionForm.svelte";
   import UpdateBar from "../components/UpdateBar.svelte";
-  import {
-    api,
-    CURRENCIES,
-    type Holding,
-    type Overview,
-    PERIODS,
-  } from "../lib/api";
+  import { api, CURRENCIES, type Holding, type Overview } from "../lib/api";
   import type { MissingData } from "../lib/errors";
   import { formatHeld } from "../lib/format";
   import { language, saveSettings, settings } from "../lib/settings.svelte";
@@ -102,25 +98,7 @@
 </header>
 <UpdateBar />
 <div class="filters">
-  <Choice
-    label={texts.period}
-    bind:value={settings.period}
-    options={PERIODS.map((period) => ({
-      value: period,
-      label: texts.periods[period],
-    }))}
-    onchange={saveSettings}
-  />
-  {#if settings.period === "custom"}
-    <label>
-      {texts.start}
-      <input type="date" bind:value={settings.start} onchange={saveSettings} />
-    </label>
-    <label>
-      {texts.end}
-      <input type="date" bind:value={settings.end} onchange={saveSettings} />
-    </label>
-  {/if}
+  <PeriodFilter />
   <Choice
     label={t().fields.currency}
     bind:value={settings.currency}
@@ -157,6 +135,16 @@
       <p class="error">{errorText(portfolio.error)}</p>
     {/if}
   </section>
+  {#if holdings.length > 0}
+    <section>
+      <header><h2>{t().chart.title}</h2></header>
+      <Evolution
+        accounts={accounts.map(({ account }) => account)}
+        currency={settings.currency}
+        version={result}
+      />
+    </section>
+  {/if}
   <section>
     <header><h2>{texts.holdings}</h2></header>
     {#if holdings.length === 0}

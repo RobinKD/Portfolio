@@ -3,6 +3,7 @@
   import { formatHeld } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import { accountName, assetName, errorText, t } from "../lib/state.svelte";
+  import Evolution from "./Evolution.svelte";
   import Figures from "./Figures.svelte";
   import FormDialog from "./FormDialog.svelte";
 
@@ -38,4 +39,9 @@
     </p>
     <p>{errorText(holding.outcome.error)}</p>
   {/if}
+  <Evolution
+    holding={{ account: holding.account, asset: holding.asset }}
+    {currency}
+    version={holding}
+  />
 </FormDialog>

@@ -19,7 +19,8 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M1.3 | Installation : `flake.nix`, AppImage, premier APK, pre-releases automatiques | Terminé |
 | M1.4 | Sauvegarde, export et import complets entre version stable et pre-release | Terminé |
 | M2.1 | Cours et taux de change automatiques, recherche d'actifs | Terminé |
-| M2 | Graphiques, dividendes, espèces, actifs manuels et dettes, import et export | Prévu |
+| M2.2 | Graphiques d'évolution | Terminé |
+| M2 | Dividendes, espèces, actifs manuels et dettes, import et export | Prévu |
 | M3 | Application Android complète, synchronisation chiffrée par wifi | Prévu |
 | M4 | Alertes et liste de suivi | Prévu |
 | M5 | Répartition, comparaison avec un indice, analyse des risques, simulateur FIRE | Prévu |
@@ -105,6 +106,7 @@ Seules les cotations en euros ou en dollars sont utilisables. Les cours sont les
 - Achats et ventes avec leur date, leur prix et leurs frais, en euros ou en dollars
 - Fractionnements d'actions (splits)
 - Performance par position, actif, compte ou portefeuille, sur la période choisie
+- Graphiques d'évolution sur la même période : valeur et capital investi, gain net ou rendement, pour le portefeuille, un compte ou une position. Chaque graphique existe aussi en tableau
 
 ### Comment lire les résultats
 
@@ -113,6 +115,7 @@ Seules les cotations en euros ou en dollars sont utilisables. Les cours sont les
 - **Gain réalisé** : ventes de la période moins le coût d'achat des unités vendues.
 - **Gain net** : gain de la période seulement, frais déduits. Les unités déjà détenues comptent à partir de leur valeur au début de la période.
 - **Rendement** : gain net divisé par le capital moyen des jours où une position était ouverte. Ce capital part lui aussi de la valeur au début de la période.
+- **Graphiques** : chaque point donne les chiffres de la période allant de son premier jour à ce jour-là, donc le dernier point est égal à la vue d'ensemble. Une longue période montre au plus 400 jours, à intervalles réguliers. Un jour sans cours ou sans taux de change laisse un trou, jamais une estimation.
 
 Les gains réalisé et latent, moins les frais, ne donnent donc le gain net que si la période commence avant le premier achat. Convertir un ancien achat demande le taux de change de sa date : s'il manque, l'application propose de le saisir.
 

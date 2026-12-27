@@ -145,6 +145,28 @@ export interface Overview {
   splits: PendingSplit[];
 }
 
+/** The figures of the overview for the period from its first day to one day. */
+export interface Result {
+  marketValue: string;
+  investedCapital: string;
+  netGain: string;
+  returnPercent: string | null;
+}
+
+/** Days of a chart: the first one, then one every `step` days, and the last one. */
+export interface Series<T> {
+  step: number;
+  /** `null` if a price or an exchange rate is missing. */
+  points: { date: string; value: T | null }[];
+  uncertain: boolean;
+}
+
+/** The whole portfolio, an account, or one of its holdings. */
+export interface Scope {
+  account?: string;
+  asset?: string;
+}
+
 export interface AppInfo {
   name: string;
   demo: boolean;
@@ -221,6 +243,8 @@ export const api = {
     invoke<UpdateFailure[]>("run_update_step", { step, currency }),
   overview: (period: PeriodChoice, currency: Currency) =>
     invoke<Overview>("overview", { period, currency }),
+  evolution: (scope: Scope, period: PeriodChoice, currency: Currency) =>
+    invoke<Series<Result>>("evolution", { ...scope, period, currency }),
   /** Asks where to write the file. `false` if the user cancelled. */
   exportBackup: (title: string, password: string | null) =>
     invoke<boolean>("export_backup", { title, password }),

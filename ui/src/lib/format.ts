@@ -114,6 +114,52 @@ export function formatPrice(
   });
 }
 
+/** Unit of the vertical axis of a chart. */
+export type Unit = Currency | "percent";
+
+const COMPACT_FROM = 4;
+const SCIENTIFIC_FROM = 15;
+const SCIENTIFIC_BELOW = -7;
+
+/**
+ * Label of an axis: short, but with enough digits to tell two marks apart. Marks are multiples of
+ * ten to the power `exponent`, and the largest is about ten to the power `magnitude`.
+ */
+export function formatTick(
+  value: string,
+  unit: Unit,
+  { exponent, magnitude }: { exponent: number; magnitude: number },
+  language: Language,
+): string {
+  const style: Intl.NumberFormatOptions =
+    unit === "percent" ? { style: "unit", unit } : money(unit);
+  if (magnitude >= SCIENTIFIC_FROM || magnitude <= SCIENTIFIC_BELOW) {
+    const digits = { minimumFractionDigits: 0, maximumFractionDigits: 2 };
+    if (/^-?0e/.test(value))
+      return format("0", language, { ...style, ...digits });
+    const notation = "scientific";
+    return format(value, language, { ...style, ...digits, notation });
+  }
+  const thousands = Math.floor(magnitude / 3) * 3;
+  const digits = Math.max(0, thousands - exponent);
+  if (magnitude >= COMPACT_FROM && digits <= 2) {
+    return format(value, language, {
+      ...style,
+      notation: "compact",
+      minimumFractionDigits: 0,
+      maximumFractionDigits: digits,
+    });
+  }
+  const decimals = Math.max(0, -exponent);
+  // An amount has cents or none: 0.50, not 0.5.
+  const shown = decimals === 1 && unit !== "percent" ? 2 : decimals;
+  return format(value, language, {
+    ...style,
+    minimumFractionDigits: shown,
+    maximumFractionDigits: shown,
+  });
+}
+
 function money(currency: Currency): Intl.NumberFormatOptions {
   return { style: "currency", currency, currencyDisplay: "narrowSymbol" };
 }
@@ -124,6 +170,22 @@ export function formatDate(date: string, language: Language): string {
   if (Number.isNaN(day.getTime())) return date;
   const options = { dateStyle: "medium", timeZone: "UTC" } as const;
   return new Intl.DateTimeFormat(language, options).format(day);
+}
+
+const AXIS_DATES = {
+  day: { day: "numeric", month: "short" },
+  month: { month: "short", year: "numeric" },
+  year: { year: "numeric" },
+} as const;
+
+/** Label of a time axis. */
+export function formatAxisDate(
+  date: Date,
+  style: keyof typeof AXIS_DATES,
+  language: Language,
+): string {
+  const options = { ...AXIS_DATES[style], timeZone: "UTC" } as const;
+  return new Intl.DateTimeFormat(language, options).format(date);
 }
 
 /** Formats a UTC time such as 2024-01-31T12:00:00Z in the time zone of the device. */
