@@ -272,21 +272,27 @@ fn a_file_of_the_first_pre_release_keeps_its_rows_and_results() {
     assert_eq!(dump_columns(&path, &VERSION_1), rows);
 }
 
+/// Writes a file of version 2 of the schema, then changes it without the application.
+fn write_schema_2(path: &Path, change: &str) {
+    let written = Connection::open(path).unwrap();
+    for sql in [
+        "PRAGMA foreign_keys = OFF",
+        include_str!("../src/schema.sql"),
+        include_str!("../src/schema_2.sql"),
+        include_str!("files/written-by-schema-2.sql"),
+        "PRAGMA user_version = 2",
+        change,
+    ] {
+        written.execute_batch(sql).unwrap();
+    }
+}
+
 /// Files with fetched prices, answers about splits, and deleted rows of deleted assets.
 #[test]
 fn a_file_of_the_second_schema_keeps_its_rows_and_results() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("portfolio.db");
-    let written = Connection::open(&path).unwrap();
-    for sql in [
-        include_str!("../src/schema.sql"),
-        include_str!("../src/schema_2.sql"),
-        include_str!("files/written-by-schema-2.sql"),
-        "PRAGMA user_version = 2",
-    ] {
-        written.execute_batch(sql).unwrap();
-    }
-    drop(written);
+    write_schema_2(&path, "");
     let content = fs::read(&path).unwrap();
     let columns = [&VERSION_1[..], &VERSION_2[..]].concat();
     let rows = dump_columns(&path, &columns);
@@ -597,7 +603,18 @@ fn unreadable_files_are_kept_aside() {
     let page = damaged.len() - 4096;
     damaged[page..].fill(0xff);
 
-    for content in [&b"not a database"[..], &newer, &damaged] {
+    // Its transactions had the currency of an asset that is gone, so it can't be upgraded.
+    let orphans = {
+        let path = fixture.path("old.db");
+        write_schema_2(&path, "DELETE FROM asset");
+        let content = fs::read(&path).unwrap();
+        let error = Store::open(&path, clock()).unwrap_err();
+        assert!(matches!(error, Error::Corrupt { .. }), "{error}");
+        assert_eq!(fs::read(&path).unwrap(), content);
+        content
+    };
+
+    for content in [&b"not a database"[..], &newer, &damaged, &orphans] {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("portfolio.db");
         // Twice at the same time of the clock: nothing is overwritten.
