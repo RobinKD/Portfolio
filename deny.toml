@@ -27,7 +27,14 @@ allow = [
 confidence-threshold = 0.9
 # Not every allowed license is used by every project; don't warn about that.
 unused-allowed-license = "allow"
-exceptions = []
+# The owner accepts MPL-2.0 for the dependencies of Tauri, crate by crate.
+exceptions = [
+    { crate = "cssparser", allow = ["MPL-2.0"] },
+    { crate = "cssparser-macros", allow = ["MPL-2.0"] },
+    { crate = "dtoa-short", allow = ["MPL-2.0"] },
+    { crate = "option-ext", allow = ["MPL-2.0"] },
+    { crate = "selectors", allow = ["MPL-2.0"] },
+]
 
 [licenses.private]
 # Don't check the license of the project's own crates marked `publish = false`.

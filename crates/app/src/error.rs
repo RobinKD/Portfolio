@@ -1,0 +1,114 @@
+//! Errors as the interface receives them.
+
+use portfolio_core::{Error, Missing};
+use rusqlite::ErrorCode;
+use serde::Serialize;
+
+/// A stable `code` with the data its translation needs. It never holds SQL or a file path.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "code", rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum ApiError {
+    EmptyName,
+    /// Text that is not a number, date or code the field accepts, or a number with too many digits.
+    Invalid {
+        field: &'static str,
+    },
+    NotPositive {
+        field: &'static str,
+    },
+    Negative {
+        field: &'static str,
+    },
+    InvalidPeriod,
+    Overflow,
+    Oversell {
+        account: String,
+        asset: String,
+        date: String,
+    },
+    MissingData {
+        missing: Vec<MissingData>,
+    },
+    NotFound {
+        entity: &'static str,
+    },
+    InUse {
+        entity: &'static str,
+    },
+    DateTaken {
+        date: String,
+    },
+    /// The new currency would change the meaning of recorded amounts: ask, then save as confirmed.
+    CurrencyInUse,
+    NewerSchema,
+    Corrupt,
+    StoreUnavailable,
+    Database,
+}
+
+/// Market data to enter before a result can be computed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum MissingData {
+    Price { asset: String, date: String },
+    ExchangeRate { date: String },
+}
+
+impl From<&Missing> for MissingData {
+    fn from(missing: &Missing) -> Self {
+        match missing {
+            Missing::Price { asset, date } => Self::Price {
+                asset: asset.to_string(),
+                date: date.to_string(),
+            },
+            Missing::ExchangeRate { date } => Self::ExchangeRate {
+                date: date.to_string(),
+            },
+        }
+    }
+}
+
+impl From<Error> for ApiError {
+    fn from(error: Error) -> Self {
+        match error {
+            Error::EmptyName => Self::EmptyName,
+            // `data` names the field itself; these only cover values it does not build.
+            Error::NotPositive(_) => Self::NotPositive { field: "amount" },
+            Error::Negative(_) => Self::Negative { field: "amount" },
+            Error::InvalidPeriod => Self::InvalidPeriod,
+            Error::Overflow => Self::Overflow,
+            Error::Oversell {
+                account,
+                asset,
+                date,
+            } => Self::Oversell {
+                account: account.to_string(),
+                asset: asset.to_string(),
+                date: date.to_string(),
+            },
+            Error::MissingData(missing) => Self::MissingData {
+                missing: missing.iter().map(MissingData::from).collect(),
+            },
+            Error::NotFound(entity) => Self::NotFound { entity },
+            Error::InUse(entity) => Self::InUse { entity },
+            Error::DateTaken(date) => Self::DateTaken {
+                date: date.to_string(),
+            },
+            Error::NewerSchema { .. } => Self::NewerSchema,
+            Error::Corrupt { .. } => Self::Corrupt,
+            Error::Sqlite(error) => from_sqlite(&error),
+            _ => Self::Database,
+        }
+    }
+}
+
+fn from_sqlite(error: &rusqlite::Error) -> ApiError {
+    match error.sqlite_error_code() {
+        Some(ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt) => ApiError::Corrupt,
+        Some(ErrorCode::CannotOpen | ErrorCode::PermissionDenied | ErrorCode::ReadOnly) => {
+            ApiError::StoreUnavailable
+        }
+        _ => ApiError::Database,
+    }
+}

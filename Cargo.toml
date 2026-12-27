@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core"]
+members = ["crates/app", "crates/core"]
 
 [workspace.package]
 version = "0.1.0"
@@ -10,8 +10,13 @@ publish = false
 
 [workspace.dependencies]
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
+portfolio-core = { path = "crates/core" }
 rusqlite = { version = "0.44.0", default-features = false, features = ["bundled"] }
 rust_decimal = { version = "1.43.0", default-features = false, features = ["std"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tauri = "2.13.1"
+tauri-build = "2.8.1"
 tempfile = "3.27.0"
 thiserror = "2.0.24"
 uuid = { version = "1.30.0", features = ["v4"] }
