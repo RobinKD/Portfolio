@@ -474,6 +474,24 @@ describe("sources", () => {
     });
   });
 
+  it("updates when the user comes back, but not too often", async () => {
+    settings.automatic = "on";
+    const steps = vi.fn(() => []);
+    await open({ update_steps: steps });
+    await screen.findByText(/^Last update/);
+    const comeBack = () =>
+      document.dispatchEvent(new Event("visibilitychange"));
+    comeBack();
+    expect(steps).toHaveBeenCalledTimes(1);
+    settings.updated = "2024-01-01T00:00:00.000Z";
+    comeBack();
+    comeBack();
+    await vi.waitFor(() => {
+      expect(settings.updated).not.toContain("2024");
+    });
+    expect(steps).toHaveBeenCalledTimes(2);
+  });
+
   it("asks nothing when opening if the user or a recent update says so", async () => {
     const steps = vi.fn(() => []);
     Object.assign(settings, {

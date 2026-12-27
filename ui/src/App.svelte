@@ -59,6 +59,11 @@
     updateOnOpening();
   }
 
+  /** Android keeps the application in the background for days: coming back opens it again. */
+  function onvisibilitychange() {
+    if (!document.hidden && !update.running) updateOnOpening();
+  }
+
   /** Shows the portfolio that replaced the current one. */
   function restart() {
     settings.updated = "";
@@ -67,6 +72,8 @@
     loading = load();
   }
 </script>
+
+<svelte:document {onvisibilitychange} />
 
 {#await loading}
   <p class="empty">{t().loading}</p>
