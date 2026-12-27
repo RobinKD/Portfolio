@@ -233,12 +233,23 @@ fn a_listing_found_is_linked_and_its_split_applied() {
         "heldBefore": "1", "heldAfter": "10",
     });
     assert_eq!(overview["splits"], json!([split]));
+    let uncertain = || {
+        let period = json!({ "kind": "all" });
+        let results = json!({ "period": period, "currency": "EUR" });
+        let prices = json!({ "period": period, "asset": id });
+        (
+            app.ok("evolution", results)["uncertain"].clone(),
+            app.ok("price_evolution", prices)["prices"]["uncertain"].clone(),
+        )
+    };
+    assert_eq!(uncertain(), (json!(true), json!(true)));
     let price = json!({ "date": "2025-03-31", "old": false });
     assert_eq!(overview["holdings"][0]["price"], price);
     let apply = json!({ "asset": id, "date": "2025-03-31", "apply": true });
     app.ok("answer_reported_split", apply);
     let overview = app.ok("overview", all);
     assert_eq!(overview["splits"], json!([]));
+    assert_eq!(uncertain(), (json!(false), json!(false)));
     assert_eq!(overview["holdings"][0]["quantity"], "10");
     app.ok("unlink_asset", json!({ "asset": id }));
     assert_eq!(app.ok("links", json!({})), json!({}));
