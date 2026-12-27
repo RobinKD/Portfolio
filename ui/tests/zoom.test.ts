@@ -325,6 +325,13 @@ describe("the zoom of a chart", () => {
     await waitFor(() => {
       expect(range()).toBe(WHOLE);
     });
+    // The zoom of the earlier period is forgotten too.
+    await select("Shown", "a1");
+    await click("All, since the first transaction");
+    await select("Shown", "a2");
+    await waitFor(() => {
+      expect(range()).toBe(WHOLE);
+    });
   });
 
   it("says when the finer points can't be read, and does not insist", async () => {

@@ -90,6 +90,11 @@ export function zoomed<T>(source: Source<T>): Zoomed<T> {
     wanted ? `${toText(wanted.first)} ${toText(wanted.last)}` : "",
   );
 
+  $effect(() => {
+    // Or it would come back with an earlier period.
+    if (chosen && chosen.key !== source.key()) chosen = null;
+  });
+
   let asking = false;
   let closed = false;
   // Without its chart nothing here changes any more, so an unfinished zoom would ask for ever.
