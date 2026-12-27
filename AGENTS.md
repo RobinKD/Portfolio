@@ -1,11 +1,11 @@
-# <Project name>
+# Portfolio
 
 > **Source of truth for every AI coding agent on this repository** (Claude Code, Codex, Cursor, Copilot, Gemini, ...).
 > The tool-specific files (`CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `.claude/agents/`) only point here and to `docs/workflow/agents/`. Change rules here, not there.
 >
-> This file starts as a skeleton. Replace every `<placeholder>`, delete what doesn't apply, and keep it current as the project evolves.
+> Keep this file current as the project evolves.
 
-<One paragraph: what the project is, who uses it, where it runs (OS, devices, services it talks to).>
+A personal, serverless portfolio tracker inspired by Ghostfolio (features only: its code is AGPL, never copy it). It runs on Linux and Android, stores everything locally, and syncs between the owner's devices over the same wifi network. The repository is public: test data is always fictitious.
 
 ## Instruction files
 
@@ -18,7 +18,6 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 | Coding standards (dependencies, checks, tests, code, docs) | `docs/standards/coding.md` |
 | Efficiency (tokens and time) | `docs/standards/efficiency.md` |
 | Continuous integration | `docs/standards/ci.md`, template `.github/workflows/ci.yml` |
-| Python | `docs/languages/python/README.md`, starter config `docs/languages/python/starter/` |
 | Rust | `docs/languages/rust/README.md`, starter config `docs/languages/rust/starter/` |
 | Archived status and decisions | `docs/history.md` |
 
@@ -26,58 +25,70 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 
 | Topic | Decision |
 |---|---|
-| Language | <e.g. Rust (see docs/languages/rust/README.md), Python (see docs/languages/python/README.md)> |
-| Main frameworks / libraries | <name and pinned version> |
-| Storage | <e.g. SQLite, Postgres, files> |
-| External services | <APIs, accounts, ports> |
-| Target platforms | <...> |
-| First milestone | <...> |
+| Language | Rust for all logic (`docs/languages/rust/README.md`), TypeScript for the interface, a little Kotlin for Android background work |
+| Main frameworks / libraries | Tauri 2; exact versions are pinned in `Cargo.toml` |
+| Storage | Local SQLite file on each device, no server |
+| External services | Yahoo Finance and CoinGecko for prices (M2); no other service |
+| Target platforms | Linux (including installation through `flake.nix`) and Android |
+| First milestone | M1 |
 
 ## Owner decisions log
 
-Decisions taken during the work. They are binding like the table above. Add a row whenever the owner decides something, including answers to questions an agent asked.
-
 | Topic | Decision |
 |---|---|
-| <topic> | <decision> |
+| Base features | Several accounts and assets, purchases with their own price and date, performance, wifi sync, configurable alerts |
+| Extra features | Automatic prices, multi-currency, dividends and interest, splits, CSV/JSON import and export, cash balances, manual assets and debts, tags/notes/filters, evolution charts, allocation, benchmark, best/worst assets and streaks, treemap, X-ray, watchlist, market mood, dark theme, French and English |
+| Left out | Public sharing, multi-user, public API, AI features, and every other Ghostfolio feature not listed above |
+| FIRE simulator | Left out until the owner decides |
+| Currencies | Euro and US dollar |
+| Linux installation | A `flake.nix` is one of the supported ways to install |
 
 ## Status and next steps
 
-- **Current milestone / increment:** <...>
-- **Done:** <...>
-- **Next:** <...>
-- **To verify on the owner's machine:** <things agents can't test: hardware, external accounts, GUI look and feel>
-- **Open follow-ups:** <small items to carry into a named later increment>
+- **Current milestone / increment:** M1.1, calculation engine and storage
+- **Done:** project setup
+- **Next:** M1.2, Tauri application on Linux and `flake.nix`
+- **To verify on the owner's machine:** nothing yet
+- **Open follow-ups:** none
 
 ## Milestones
 
-### M1: <name>
-- <feature>
+### M1: Portfolio on Linux
+- M1.1: Rust core: accounts, assets, transactions, splits, EUR/USD conversion, performance, SQLite storage
+- M1.2: Tauri application (French/English, dark theme) to enter and view all of this, installable with `flake.nix`
 
-### M2: <name>
-- <feature>
+### M2: Data and charts
+- Automatic prices and exchange rates, evolution charts, dividends and interest, cash balances, manual assets and debts, import and export
+
+### M3: Android and sync
+- Android application, encrypted wifi sync with device pairing
+
+### M4: Alerts
+- Price, percentage and portfolio value alerts, background checks, watchlist
+
+### M5: Analysis
+- Allocation, treemap, benchmark, best/worst assets and streaks, X-ray, tags/notes/filters, market mood
 
 ## Layout
 
 ```
-<repository tree with one line per top-level folder or module, and what lives there>
+crates/core/    portfolio-core: domain types, calculations, SQLite storage; no interface or network code
+docs/           agent workflow, standards and language rules
 ```
 
 ## Commands
 
 | Task | Command |
 |---|---|
-| Format | `<e.g. cargo fmt --all>` |
-| Lint | `<e.g. cargo clippy --workspace --all-targets -- -D warnings>` |
-| Test | `<e.g. cargo test --workspace>` |
-| Run | `<...>` |
-| Run without external services | `<e.g. --mock flag>` |
-| Benchmarks | `<...>` |
+| Format | `cargo fmt --all` |
+| Lint | `cargo clippy --workspace --all-targets --locked -- -D warnings` |
+| Test | `cargo test --workspace --locked` |
+| Audit | `cargo deny check` |
 
 ## Git workflow
 
 - **Never commit or push to `main`.** The owner merges into `main`, manually or through pull requests.
-- All approved work goes to the integration branch **`<dev branch, e.g. agent/dev>`**. If a session starts on another branch, base the work on `origin/<dev branch>` (create it from `main` if it doesn't exist yet).
+- All approved work goes to the integration branch **`agent/dev`**. If a session starts on another branch, base the work on `origin/agent/dev` (create it from `main` if it doesn't exist yet).
 - Temporary work branches and worktrees stay local and are never pushed. Remove them when finished.
 - Push only work the owner has explicitly approved, and only to the integration branch. Approval for one task doesn't carry over to the next.
 - Open a pull request only when the owner asks for one.
@@ -114,7 +125,7 @@ Steps:
 2. **Implement.** Write the brief from `docs/workflow/brief-template.md`: it is all the Implementer knows. The Implementer first pins the "must stay unchanged" behaviour with tests, then implements, and returns an acceptance checklist mapping every requirement to its code and test.
 3. **Review.** Give the Reviewer the brief and the diff, not the Implementer's report, so its judgement stays independent. It returns one commit per fix, with the reason (and numbers for performance).
 4. **Integrate.** Check every patch yourself and spot-check claims. Correctness wins over security, and security wins over speed. Run format, lint and the full test suite on the result.
-5. **Regression check (Risky tier).** Run the Regression tester with the baseline (`origin/<dev branch>`), the candidate and the intended behaviour changes. Fix any regression and repeat.
+5. **Regression check (Risky tier).** Run the Regression tester with the baseline (`origin/agent/dev`), the candidate and the intended behaviour changes. Fix any regression and repeat.
 6. **Approval.** Report to the owner using `docs/workflow/approval-report.md`, then wait for explicit approval or requested changes. Don't push unapproved work.
 7. **Push and learn.** After approval, commit to the integration branch, push, and update "Status and next steps". If a type of finding came up that a role should have caught, add a one-line rule to that role's "Lessons learned". Offer to open a pull request to `main`.
 
@@ -131,7 +142,7 @@ Steps:
 - **What agents can't run** (hardware, external accounts, GUI look and feel): test the logic with unit tests, fakes or mocks, run the app in a headless or mock mode where possible, and give the owner a checklist to verify on their machine.
 - **Destructive actions** (deleting data, overwriting files, dropping caches or schemas, migrations that old versions can't read): ask first, and tell the owner what to back up.
 - **Privacy and secrets:** no secrets in code, logs or commits. Mask account ids and tokens in logs. Never send the owner's personal details to an external service without asking.
-- **Usage limits:** pause when the 5-hour usage limit is close to <80>% or the weekly limit close to <95>%. Check it before launching agents and between workflow steps. When pausing, stop running agents, tell the owner, and schedule a resume just after the reset if your tool allows it.
+- **Usage limits:** pause when the 5-hour usage limit is close to 80% or the weekly limit close to 95%. Check it before launching agents and between workflow steps. When pausing, stop running agents, tell the owner, and schedule a resume just after the reset if your tool allows it.
 - **Disk space:** each worktree builds its own artifacts. Delete build output of finished worktrees and remove the worktrees.
 - **Keep this file current:** record every owner decision in the log, and update "Status and next steps" after each increment.
 
@@ -146,7 +157,7 @@ Full rules: `docs/standards/efficiency.md`. The essentials:
 
 ## Coding standards
 
-Full rules: `docs/standards/coding.md`, language rules in `docs/languages/` (Python, Rust), CI rules in `docs/standards/ci.md`. The essentials:
+Full rules: `docs/standards/coding.md`, language rules in `docs/languages/` (Rust), CI rules in `docs/standards/ci.md`. The essentials:
 - **New dependencies:** latest stable release (never a pre-release), checked on the registry, not from memory. It must be maintained (a release in roughly the last 12 months), free of known advisories, and under a compatible license. Prefer the standard library or an existing dependency first.
 - **Pinning:** pin versions and commit the lockfile. Pin the toolchain to the latest stable release (`rust-toolchain.toml`, `.nvmrc`, `.python-version`, ...).
 - **Upgrades:** versions stay pinned during feature work. Once per milestone, a dedicated upgrade task moves dependencies and toolchain to the latest stable versions, runs the audit tool, and goes through the normal workflow.

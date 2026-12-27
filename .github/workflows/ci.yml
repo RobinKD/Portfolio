@@ -1,6 +1,4 @@
-# CI template (see docs/standards/ci.md). Keep the job for each language the project uses and delete the others.
-# On first use, check each action's latest release and pin it to its full commit SHA
-# (`uses: owner/action@<sha> # vX.Y.Z`); the milestone upgrade task keeps them current.
+# See docs/standards/ci.md. Actions are pinned to a commit; the milestone upgrade task moves them.
 name: CI
 
 on:
@@ -21,48 +19,17 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  python:
-    name: Python
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    # Libraries: test every supported Python version (see docs/languages/python/README.md).
-    # strategy:
-    #   matrix:
-    #     python: ["3.x", "3.y"]
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@v6
-        with:
-          enable-cache: true
-          # python-version: ${{ matrix.python }}   # with the matrix above
-      - name: Install (locked)
-        run: uv sync --locked
-      - name: Format
-        run: uv run ruff format --check .
-      - name: Lint
-        run: uv run ruff check --output-format=github .
-      - name: Type check
-        run: uv run mypy src tests
-      - name: Tests
-        run: uv run pytest -q
-      - name: Audit dependencies
-        run: |
-          uv export --frozen --format requirements-txt --no-emit-project -o requirements-audit.txt
-          uvx pip-audit --disable-pip --strict -r requirements-audit.txt
-
   rust:
     name: Rust
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install toolchain from rust-toolchain.toml
         run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
       # Add system packages the build needs here, e.g.:
       # - run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev
       - name: Format
@@ -72,4 +39,4 @@ jobs:
       - name: Tests
         run: cargo test --workspace --locked
       - name: Audit, licenses, sources
-        uses: EmbarkStudios/cargo-deny-action@v2
+        uses: EmbarkStudios/cargo-deny-action@bf6969bd3a28ab1842040f7b8c52369e73543eba # v2.1.5

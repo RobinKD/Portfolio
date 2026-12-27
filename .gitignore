@@ -1,4 +1,4 @@
-# Keep: lockfiles (Cargo.lock, uv.lock), rust-toolchain.toml, .python-version,
+# Keep: lockfiles (Cargo.lock), rust-toolchain.toml,
 # AGENTS.md, .claude/agents/, .github/, .env.example.
 # Editor and OS files (.vscode/, .idea/, *.swp, .DS_Store) belong in your global gitignore.
 
@@ -18,21 +18,9 @@ CLAUDE.local.md
 # --- Rust ---
 /target/
 
-# --- Python ---
-__pycache__/
-*.py[cod]
-.venv/
-.mypy_cache/
-.ruff_cache/
-.pytest_cache/
-.coverage
-htmlcov/
-build/
-dist/
-*.egg-info/
-requirements-audit.txt
-
-# --- Local app data and logs (adjust per project) ---
+# --- Local app data and logs (never commit a real portfolio) ---
 *.log
 *.db
 *.sqlite
+*.db-wal
+*.db-shm
