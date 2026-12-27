@@ -373,6 +373,12 @@ dd {
   visibility: hidden;
 }
 
+/* What is hidden loses the focus, and an update that ends must not take it from the keyboard. */
+.waiting :focus {
+  visibility: visible;
+  opacity: 0;
+}
+
 .update {
   display: flex;
   flex-wrap: wrap;
