@@ -13,6 +13,8 @@
 
   const texts = $derived(t().reportedSplit);
   let error = $state.raw<unknown>(null);
+  /** A second click would answer again. */
+  let busy = $state(false);
 
   const describe = (split: PendingSplit) =>
     texts.found(
@@ -22,11 +24,14 @@
     );
 
   async function answer(split: PendingSplit, apply: boolean) {
+    busy = true;
+    error = null;
     try {
       await api.answerSplit(split, apply);
       onsaved();
     } catch (cause) {
       error = cause;
+      busy = false;
     }
   }
 </script>
@@ -48,6 +53,7 @@
             {const label = $derived(apply ? texts.apply : texts.ignore)}
             <button
               aria-label={t().actions.of(label, describe(split))}
+              disabled={busy}
               onclick={() => answer(split, apply)}
             >
               {label}

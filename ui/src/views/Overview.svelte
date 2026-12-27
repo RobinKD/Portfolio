@@ -78,6 +78,14 @@
     ].filter((note) => typeof note === "string");
   }
 
+  /** The notes of a total: it is as uncertain as what it adds up. */
+  function totalNotes({ splits }: Overview, holdings: Holding[]): string[] {
+    const assets = new Set(splits.map((split) => split.asset));
+    return holdings.some(({ asset }) => assets.has(asset))
+      ? [texts.uncertain]
+      : [];
+  }
+
   function detail({ account, quantity }: Holding): string {
     return `${accountName(account)}, ${formatHeld(quantity, language())}`;
   }
@@ -132,6 +140,9 @@
       />
     {/if}
     {#if "performance" in portfolio}
+      {#each totalNotes(overview, holdings) as note (note)}
+        <p class="hint">{note}</p>
+      {/each}
       <Figures
         performance={portfolio.performance}
         currency={settings.currency}
@@ -168,6 +179,10 @@
         rows={accounts.map(({ account, outcome }) => ({
           key: account,
           name: accountName(account),
+          notes: totalNotes(
+            overview,
+            holdings.filter((holding) => holding.account === account),
+          ),
           outcome,
         }))}
       />

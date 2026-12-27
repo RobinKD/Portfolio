@@ -128,6 +128,7 @@ export const en = {
         ? "Updating prices…"
         : `Updating prices: ${String(done)} of ${String(total)}`,
     last: (time: string) => `Last update: ${time}`,
+    incomplete: (time: string) => `Last update: ${time}, incomplete`,
     automatic: "Update when the application opens",
     choices: {
       on: "Yes, at most every 15 minutes",
@@ -171,7 +172,7 @@ export const en = {
       `If you apply it, ${before} units become ${after}.`,
     apply: "Apply",
     ignore: "Ignore",
-    hint: "Ignore it if the quantities you entered already count this split. Until you answer, the results of this asset are uncertain.",
+    hint: "Ignore it if the quantities you entered already count this split. Until you answer, the results of this asset are uncertain, and so are the totals that include it.",
   },
   assets: {
     empty: "No asset yet. Add the shares, funds or coins you hold.",
@@ -182,7 +183,7 @@ export const en = {
       `“${name}” will be deleted with its splits and prices.`,
     currency: "Change the currency?",
     currencyText: (from: string, to: string) =>
-      `This asset has transactions or prices. Their amounts will not be converted: 100 ${from} will become 100 ${to}.`,
+      `This asset has transactions or prices. Their amounts will not be converted: 100 ${from} will become 100 ${to}. Its automatic prices, which are in ${from}, will be deleted.`,
     currencyConfirm: "Change the currency",
     kinds: {
       stock: "Share",

@@ -131,6 +131,7 @@ export const fr: Messages = {
         ? "Mise à jour des cours…"
         : `Mise à jour des cours : ${String(done)} sur ${String(total)}`,
     last: (time: string) => `Dernière mise à jour : ${time}`,
+    incomplete: (time: string) => `Dernière mise à jour : ${time}, incomplète`,
     automatic: "Mettre à jour à l’ouverture de l’application",
     choices: {
       on: "Oui, au plus toutes les 15 minutes",
@@ -174,7 +175,7 @@ export const fr: Messages = {
       `Si vous l’appliquez, ${before} unités deviennent ${after}.`,
     apply: "Appliquer",
     ignore: "Ignorer",
-    hint: "Ignorez-le si les quantités saisies en tiennent déjà compte. Sans réponse de votre part, les résultats de cet actif sont incertains.",
+    hint: "Ignorez-le si les quantités saisies en tiennent déjà compte. Sans réponse de votre part, les résultats de cet actif sont incertains, comme les totaux qui le comptent.",
   },
   assets: {
     empty:
@@ -186,7 +187,7 @@ export const fr: Messages = {
       `« ${name} » sera supprimé avec ses fractionnements et ses cours.`,
     currency: "Changer la devise ?",
     currencyText: (from, to) =>
-      `Cet actif a des transactions ou des cours. Leurs montants ne seront pas convertis : 100 ${from} deviendront 100 ${to}.`,
+      `Cet actif a des transactions ou des cours. Leurs montants ne seront pas convertis : 100 ${from} deviendront 100 ${to}. Ses cours automatiques, qui sont en ${from}, seront supprimés.`,
     currencyConfirm: "Changer la devise",
     kinds: {
       stock: "Action",
