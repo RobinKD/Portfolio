@@ -570,8 +570,10 @@ fn only_the_last_automatic_backups_are_kept() {
         fs::write(backups.join(name), "mine").unwrap();
     }
     // Left by a kill.
-    let partial = backups.join(".portfolio-abc123.partial");
-    fs::write(&partial, "SQLite").unwrap();
+    let partials = ["", "-journal"].map(|end| backups.join(format!(".portfolio-a1.partial{end}")));
+    for partial in &partials {
+        fs::write(partial, "SQLite").unwrap();
+    }
     let of_a_folder = "automatic-1970-01-01T00-00-00.000000Z-before-restore.portfolio-backup";
     fs::create_dir(backups.join(of_a_folder)).unwrap();
 
@@ -603,7 +605,7 @@ fn only_the_last_automatic_backups_are_kept() {
         Err(Error::NotFound(_))
     ));
 
-    assert!(!partial.exists());
+    assert!(!partials.iter().any(|partial| partial.exists()));
 
     let newest = automatic.list().unwrap()[0];
     assert_eq!(newest.reason, Reason::Restore);
