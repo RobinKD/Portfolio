@@ -11,9 +11,10 @@ permissions:
   contents: read
 
 # A running build finishes, because a cancelled one could leave a pre-release without its files.
-# Of the pushes waiting meanwhile, GitHub only builds the last one.
+# Of the pushes waiting meanwhile, GitHub only builds the last one. A build started by hand has its
+# own group: it would replace a waiting push, which would then never be published.
 concurrency:
-  group: prerelease-${{ github.ref }}
+  group: prerelease-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
 
 env:
