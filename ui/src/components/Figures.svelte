@@ -1,0 +1,57 @@
+<script lang="ts">
+  import type { Currency, Performance } from "../lib/api";
+  import {
+    formatGain,
+    formatHeld,
+    formatMoney,
+    formatPercent,
+    formatUnitCost,
+  } from "../lib/format";
+  import { language } from "../lib/settings.svelte";
+  import { t } from "../lib/state.svelte";
+  import Gain from "./Gain.svelte";
+
+  interface Props {
+    performance: Performance;
+    currency: Currency;
+    /** Units held, for a single holding. */
+    quantity?: string;
+  }
+
+  let { performance, currency, quantity }: Props = $props();
+
+  const texts = $derived(t().overview);
+  const money = (value: string) => formatMoney(value, currency, language());
+  const gain = (value: string) => formatGain(value, currency, language());
+</script>
+
+{#snippet figure(label: string, text: string)}
+  <div>
+    <dt>{label}</dt>
+    <dd><Gain {text} /></dd>
+  </div>
+{/snippet}
+
+<dl class="figures">
+  {#if quantity !== undefined}
+    {@render figure(t().fields.quantity, formatHeld(quantity, language()))}
+    {@render figure(
+      texts.averageUnitCost,
+      performance.averageUnitCost === null
+        ? "–"
+        : formatUnitCost(performance.averageUnitCost, currency, language()),
+    )}
+  {/if}
+  {@render figure(texts.marketValue, money(performance.marketValue))}
+  {@render figure(texts.investedCapital, money(performance.investedCapital))}
+  {@render figure(texts.netGain, gain(performance.netGain))}
+  {@render figure(
+    texts.returnPercent,
+    performance.returnPercent === null
+      ? "–"
+      : formatPercent(performance.returnPercent, language()),
+  )}
+  {@render figure(texts.realisedGain, gain(performance.realisedGain))}
+  {@render figure(texts.unrealisedGain, gain(performance.unrealisedGain))}
+  {@render figure(texts.fees, money(performance.fees))}
+</dl>

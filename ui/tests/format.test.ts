@@ -3,8 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   editDecimal,
   formatDate,
+  formatGain,
+  formatHeld,
+  formatMoney,
+  formatPercent,
   formatPrice,
   formatQuantity,
+  formatUnitCost,
   parseDecimal,
   today,
 } from "../src/lib/format";
@@ -82,6 +87,26 @@ describe("formatting", () => {
     expect(formatPrice("0.00001234", "USD", "en")).toBe("$0.00001234");
     expect(plain(formatPrice("1234.5", "EUR", "fr"))).toBe("1 234,50 €");
     expect(plain(formatPrice("1234.5", "USD", "fr"))).toBe("1 234,50 $");
+  });
+
+  it("rounds results without passing through a float", () => {
+    expect(formatMoney("9007199254740993.125", "EUR", "en")).toBe(
+      "€9,007,199,254,740,993.13",
+    );
+    expect(formatHeld("3.3333333333333333333333333333", "en")).toBe(
+      "3.33333333",
+    );
+    expect(plain(formatUnitCost("0.0000123456", "EUR", "fr"))).toBe(
+      "0,00001235 €",
+    );
+  });
+
+  it("gives gains a sign, except when they round to zero", () => {
+    expect(formatGain("12.5", "EUR", "en")).toBe("+€12.50");
+    expect(plain(formatGain("-1234.567", "USD", "fr"))).toBe("-1 234,57 $");
+    expect(formatGain("-0.001", "EUR", "en")).toBe("€0.00");
+    expect(formatPercent("-3.456", "en")).toBe("-3.46%");
+    expect(plain(formatPercent("12.5", "fr"))).toBe("+12,50 %");
   });
 
   it("formats dates without shifting the day", () => {

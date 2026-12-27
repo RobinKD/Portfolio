@@ -46,9 +46,60 @@ function format(
 }
 
 const ALL_DIGITS = 28;
+/** Enough for any real holding, and short when a split left an endless fraction. */
+const RESULT_DIGITS = 8;
 
 export function formatQuantity(value: string, language: Language): string {
   return format(value, language, { maximumFractionDigits: ALL_DIGITS });
+}
+
+/** Quantity that results from a calculation. */
+export function formatHeld(value: string, language: Language): string {
+  return format(value, language, { maximumFractionDigits: RESULT_DIGITS });
+}
+
+/** Average cost of one unit, which results from a calculation. */
+export function formatUnitCost(
+  value: string,
+  currency: Currency,
+  language: Language,
+): string {
+  return format(value, language, {
+    ...money(currency),
+    maximumFractionDigits: RESULT_DIGITS,
+  });
+}
+
+/** Amount rounded to cents. */
+export function formatMoney(
+  value: string,
+  currency: Currency,
+  language: Language,
+): string {
+  return format(value, language, money(currency));
+}
+
+/** Gain with its sign, so that it does not depend on a colour. */
+export function formatGain(
+  value: string,
+  currency: Currency,
+  language: Language,
+): string {
+  return format(value, language, {
+    ...money(currency),
+    signDisplay: "exceptZero",
+  });
+}
+
+/** Percentage with its sign: "12.5" is 12.5 %. */
+export function formatPercent(value: string, language: Language): string {
+  return format(value, language, {
+    style: "unit",
+    unit: "percent",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    signDisplay: "exceptZero",
+  });
 }
 
 /** Price of one unit, with every digit entered. */

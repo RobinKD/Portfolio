@@ -7,19 +7,24 @@
   import { errorText, reload, t } from "./lib/state.svelte";
   import Accounts from "./views/Accounts.svelte";
   import Assets from "./views/Assets.svelte";
+  import Overview from "./views/Overview.svelte";
+  import Rates from "./views/Rates.svelte";
   import Settings from "./views/Settings.svelte";
   import Transactions from "./views/Transactions.svelte";
 
   const VIEWS = {
+    overview: Overview,
     transactions: Transactions,
     assets: Assets,
     accounts: Accounts,
+    rates: Rates,
     settings: Settings,
   };
   const SECTIONS = Object.keys(VIEWS) as (keyof typeof VIEWS)[];
 
-  let section = $state<keyof typeof VIEWS>("transactions");
+  let section = $state<keyof typeof VIEWS>("overview");
   let name = $state("");
+  let demo = $state(false);
   let loading = $state(load());
 
   const View = $derived(VIEWS[section]);
@@ -39,7 +44,7 @@
   });
 
   async function load() {
-    name = (await api.appInfo()).name;
+    ({ name, demo } = await api.appInfo());
     await reload();
   }
 </script>
@@ -49,6 +54,9 @@
 {:then}
   <div class="bar">
     <strong>{name}</strong>
+    {#if demo}
+      <span class="badge">{t().demo}</span>
+    {/if}
     <nav aria-label={t().nav.label}>
       {#each SECTIONS as key (key)}
         <button

@@ -102,6 +102,7 @@ docs/           agent workflow, standards and language rules
 | Interface: audit | `npm --prefix ui run audit` |
 | Run the application | `npm --prefix ui run tauri dev` |
 | Build the application | `npm --prefix ui run tauri build` |
+| Try it on fictitious data | `target/release/portfolio --demo` |
 
 ## Git workflow
 

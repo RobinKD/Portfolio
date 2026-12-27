@@ -15,7 +15,7 @@ Le projet est en développement. **Il n'y a pas encore d'application à installe
 | Étape | Contenu | État |
 |---|---|---|
 | M1.1 | Calcul de performance et stockage | Terminé |
-| M1.2 | Application Linux, en français et en anglais, thème clair ou sombre | En cours |
+| M1.2 | Application Linux, en français et en anglais, thème clair ou sombre | Terminé |
 | M1.3 | Installation : `flake.nix`, AppImage, premier APK, pre-releases automatiques | Prévu |
 | M2 | Cours automatiques, graphiques, dividendes, espèces, actifs manuels et dettes, import et export | Prévu |
 | M3 | Application Android complète, synchronisation chiffrée par wifi | Prévu |
@@ -24,7 +24,10 @@ Le projet est en développement. **Il n'y a pas encore d'application à installe
 
 ## Ce que fait déjà l'application
 
-- Saisie des comptes, des actifs et des transactions
+- Saisie des comptes, des actifs, des transactions, des fractionnements, des cours et des taux de change
+- Vue d'ensemble du portefeuille, des comptes et des positions, en euros ou en dollars, sur la période choisie
+- Signalement des cours et des taux manquants, avec leur date
+- Mode démo sur des données fictives
 - Français et anglais, thème clair ou sombre, au choix ou selon le système
 
 ## Ce que fait déjà le moteur
@@ -56,6 +59,13 @@ npm --prefix ui ci
 npm --prefix ui run tauri dev
 cargo test --workspace --locked
 npm --prefix ui test
+```
+
+Pour essayer l'application avec des données fictives, sans toucher aux vôtres :
+
+```bash
+npm --prefix ui run tauri build
+./target/release/portfolio --demo
 ```
 
 Les décisions, les règles et toutes les commandes sont dans [`AGENTS.md`](AGENTS.md).

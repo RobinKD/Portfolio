@@ -5,16 +5,25 @@
 
   interface Props {
     title: string;
-    submitLabel?: string;
+    /** `null` leaves out the button. */
+    submitLabel?: string | null;
+    cancelLabel?: string;
     danger?: boolean;
     /** Saves the form. A failure is shown and keeps the dialog open. */
-    submit: () => Promise<void>;
+    submit: () => Promise<void> | void;
     onclose: () => void;
     children: Snippet;
   }
 
-  let { title, submitLabel, danger, submit, onclose, children }: Props =
-    $props();
+  let {
+    title,
+    submitLabel,
+    cancelLabel,
+    danger,
+    submit,
+    onclose,
+    children,
+  }: Props = $props();
 
   const id = $props.id();
   let error = $state.raw<unknown>(null);
@@ -62,10 +71,14 @@
       <p class="error" role="alert" {@attach reveal}>{errorText(error)}</p>
     {/if}
     <div class="actions">
-      <button type="button" onclick={onclose}>{t().actions.cancel}</button>
-      <button type="submit" class={danger ? "danger" : "primary"}>
-        {submitLabel ?? t().actions.save}
+      <button type="button" onclick={onclose}>
+        {cancelLabel ?? t().actions.cancel}
       </button>
+      {#if submitLabel !== null}
+        <button type="submit" class={danger ? "danger" : "primary"}>
+          {submitLabel ?? t().actions.save}
+        </button>
+      {/if}
     </div>
   </form>
 </dialog>

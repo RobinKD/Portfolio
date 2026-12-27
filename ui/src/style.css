@@ -8,6 +8,7 @@
   --control: #7b8a92;
   --accent: #0f5c63;
   --on-accent: #ffffff;
+  --gain: #1c6b35;
   --danger: #a3221d;
   --on-danger: #ffffff;
   --error-surface: #fdeceb;
@@ -23,6 +24,7 @@
   --control: #758891;
   --accent: #6fcbd3;
   --on-accent: #0b2326;
+  --gain: #83d69b;
   --danger: #ff9d96;
   --on-danger: #37100d;
   --error-surface: #3a2120;
@@ -158,6 +160,91 @@ small {
   padding: 0.75rem;
   border-left: 4px solid var(--danger);
   background: var(--error-surface);
+}
+
+.badge {
+  padding: 0.125rem 0.625rem;
+  border: 1px solid var(--accent);
+  border-radius: 1rem;
+  color: var(--accent);
+  font-size: 0.875rem;
+}
+
+section {
+  margin-top: 1.75rem;
+}
+
+section > header {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 0.75rem;
+  max-width: 48rem;
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+}
+
+section > .figures {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--surface);
+}
+
+dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+dd {
+  margin: 0;
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.gain {
+  color: var(--gain);
+}
+
+.loss {
+  color: var(--danger);
+}
+
+.missing {
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--accent);
+  background: var(--surface);
+}
+
+.missing p {
+  margin: 0;
+}
+
+.missing ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.missing li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 0.5rem;
 }
 
 table {
