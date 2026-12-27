@@ -42,6 +42,7 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 | FIRE simulator | Included, in M5 |
 | MPL-2.0 dependencies | Accepted, because Tauri needs them |
 | Builds | GitHub Actions build an APK and a Linux AppImage, and publish them as a pre-release on every push to `agent/dev`; the README warns that pre-releases are used at your own risk |
+| Data between release and pre-release | The owner can import, export or sync the local database between the two. Plan: both install side by side with separate data, exchange a full backup file, and later sync like two devices |
 | Currencies | Euro and US dollar |
 | Return calculation | Net gain divided by the average invested capital over the days with an open position; weighted average cost (default chosen by the agent and announced to the owner) |
 | Linux installation | A `flake.nix` is one of the supported ways to install |
@@ -62,12 +63,13 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 - M1.1: Rust core: accounts, assets, transactions, splits, EUR/USD conversion, performance, SQLite storage
 - M1.2: Tauri application (French/English, dark theme) to enter and view all of this
 - M1.3: `flake.nix`, AppImage, first APK, and automatic pre-releases
+- M1.4: pre-release installed next to the release with its own data, full backup export and import, direct copy from the release on Linux, automatic backup before a schema migration or an import
 
 ### M2: Data and charts
 - Automatic prices and exchange rates, evolution charts, dividends and interest, cash balances, manual assets and debts, import and export
 
 ### M3: Android and sync
-- Android interface polish, encrypted wifi sync with device pairing
+- Android interface polish, encrypted wifi sync with device pairing, also usable between release and pre-release on one device
 
 ### M4: Alerts
 - Price, percentage and portfolio value alerts, background checks, watchlist
