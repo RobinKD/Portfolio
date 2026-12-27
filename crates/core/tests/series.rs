@@ -5,11 +5,11 @@ mod common;
 
 use std::ops::Range;
 
-use common::{account, asset, buy, clock, price, rate, sell, split};
+use common::{account, add_holding, asset, buy, clock, date, dec, price, rate, sell, split};
 use jiff::{ToSpan, civil::Date};
 use portfolio_core::{
-    Error, Period, Scope, Store,
-    domain::{Account, Amount, Asset, Currency, Transaction},
+    Error, Performance, Period, Scope, Series, Store, Trade,
+    domain::{Account, Amount, Asset, Currency, Transaction, TransactionKind},
 };
 use rust_decimal::Decimal;
 
@@ -169,4 +169,268 @@ fn results_keep_every_digit() {
         }
     }
     assert_eq!((computed, digest), (3618, 18_274_462_211_759_873_300));
+}
+
+#[test]
+fn every_point_is_the_performance_of_the_period_until_then() {
+    let (mut computed, mut gaps) = (0, 0);
+    // Long samples have more than one day between two points.
+    for (seed, days) in (100..140)
+        .map(|seed| (seed, 60))
+        .chain([(1, 900), (2, 1500)])
+    {
+        let mut sample = Sample::new(seed, days);
+        for currency in [Currency::Eur, Currency::Usd] {
+            let period = sample.period(days);
+            for &scope in &sample.scopes {
+                let series = sample.store.series(scope, period, currency).unwrap();
+                for (day, point) in series.points {
+                    let until = Period::new(period.start(), day).unwrap();
+                    match sample.store.performance(scope, until, currency) {
+                        Ok(expected) => assert_eq!(point, Some(expected), "{seed} {scope:?} {day}"),
+                        Err(Error::MissingData(_)) => {
+                            assert_eq!(point, None, "{seed} {scope:?} {day}");
+                            gaps += 1;
+                        }
+                        Err(error) => panic!("{error}"),
+                    }
+                    computed += 1;
+                }
+            }
+        }
+    }
+    assert!(
+        gaps > 1000 && computed - gaps > 5000,
+        "{gaps} of {computed}"
+    );
+}
+
+#[cfg(test)]
+fn period(start: &str, end: &str) -> Period {
+    Period::new(date(start), date(end)).unwrap()
+}
+
+/// Market value, invested capital, net gain and return of each day.
+#[cfg(test)]
+fn figures(series: Series<Performance>) -> Vec<Option<[Decimal; 4]>> {
+    let points = series.points.into_iter();
+    let figures = points.map(|(_, point)| {
+        point.map(|p| {
+            let percent = p.return_percent.unwrap().round_dp(4);
+            [p.market_value, p.invested_capital, p.net_gain, percent]
+        })
+    });
+    figures.collect()
+}
+
+#[cfg(test)]
+fn row(figures: [&str; 4]) -> Option<[Decimal; 4]> {
+    Some(figures.map(dec))
+}
+
+#[test]
+fn a_day_without_a_price_is_a_gap() {
+    let mut store = Store::open_in_memory(clock()).unwrap();
+    let (account, asset) = add_holding(&mut store, Currency::Eur);
+    let purchase = buy(&account, &asset, "2024-01-02", "10", "100");
+    store.add_transaction(&purchase).unwrap();
+    store
+        .set_price(&price(&asset, "2024-01-04", "120"))
+        .unwrap();
+
+    let period = period("2024-01-01", "2024-01-05");
+    let series = store.series(Scope::Portfolio, period, Currency::Eur);
+    let points = series.unwrap().points;
+    // Nothing is held on the first day, so nothing is missing: its value is zero.
+    let first = points[0].1.as_ref().unwrap();
+    assert_eq!((first.market_value, first.return_percent), (dec("0"), None));
+    assert_eq!((&points[1].1, &points[2].1), (&None, &None));
+    // 10 * 120 on 1000 invested.
+    for (day, point) in &points[3..] {
+        let point = point.as_ref().unwrap();
+        assert_eq!(
+            (point.market_value, point.net_gain),
+            (dec("1200"), dec("200")),
+            "{day}"
+        );
+    }
+}
+
+#[test]
+fn a_split_changes_the_units_but_not_the_value() {
+    let mut store = Store::open_in_memory(clock()).unwrap();
+    let (account, asset) = add_holding(&mut store, Currency::Eur);
+    let purchase = buy(&account, &asset, "2024-01-01", "10", "100");
+    store.add_transaction(&purchase).unwrap();
+    store.set_split(&split(&asset, "2024-01-03", 4, 1)).unwrap();
+    let purchase = buy(&account, &asset, "2024-01-03", "8", "30");
+    store.add_transaction(&purchase).unwrap();
+    // Prices are adjusted: 25 is 100 before the split.
+    store.set_price(&price(&asset, "2024-01-01", "25")).unwrap();
+    store.set_price(&price(&asset, "2024-01-03", "30")).unwrap();
+
+    let period = period("2024-01-01", "2024-01-03");
+    let series = store.series(Scope::Portfolio, period, Currency::Eur);
+    // 10 * 4 * 25 twice, then 48 * 30. Capital: 1000, 1000 and 1240, on average 1080.
+    let expected = [
+        row(["1000", "1000", "0", "0"]),
+        row(["1000", "1000", "0", "0"]),
+        row(["1440", "1240", "200", "18.5185"]),
+    ];
+    assert_eq!(figures(series.unwrap()), expected);
+
+    let (prices, trades) = store.price_series(asset.id, period).unwrap();
+    let prices: Vec<_> = prices
+        .points
+        .iter()
+        .map(|(_, p)| p.unwrap().get())
+        .collect();
+    assert_eq!(prices, ["25", "25", "30"].map(dec));
+    let trade = |day, quantity, unit_price, adjusted| Trade {
+        date: date(day),
+        kind: TransactionKind::Buy,
+        quantity: dec(quantity),
+        unit_price: dec(unit_price),
+        adjusted,
+    };
+    // On the day of the split, units are the new ones already.
+    let expected = [
+        trade("2024-01-01", "40", "25", true),
+        trade("2024-01-03", "8", "30", false),
+    ];
+    assert_eq!(trades, expected);
+}
+
+#[test]
+fn a_dollar_asset_follows_the_rate_of_each_day() {
+    let mut store = Store::open_in_memory(clock()).unwrap();
+    let (account, asset) = add_holding(&mut store, Currency::Usd);
+    for (day, value) in [("2024-01-01", "1.1"), ("2024-01-02", "1.25")] {
+        store.set_exchange_rate(&rate(day, value)).unwrap();
+    }
+    for (day, value) in [("01", "110"), ("03", "125"), ("05", "150")] {
+        let point = price(&asset, &format!("2024-01-{day}"), value);
+        store.set_price(&point).unwrap();
+    }
+    for transaction in [
+        buy(&account, &asset, "2024-01-01", "10", "110"),
+        buy(&account, &asset, "2024-01-04", "10", "125"),
+        sell(&account, &asset, "2024-01-05", "10", "150"),
+    ] {
+        store.add_transaction(&transaction).unwrap();
+    }
+    let period = period("2024-01-01", "2024-01-05");
+    let scope = Scope::Holding(account.id, asset.id);
+    let series = store.series(scope, period, Currency::Eur);
+    let expected = [
+        // 1100 / 1.1
+        row(["1000", "1000", "0", "0"]),
+        // Only the rate changed: 1100 / 1.25.
+        row(["880", "1000", "-120", "-12"]),
+        // 1250 / 1.25
+        row(["1000", "1000", "0", "0"]),
+        row(["2000", "2000", "0", "0"]),
+        // Sold for 1200, and 1200 left, of 2000. Capital: 3 days of 1000 and 2 of 2000.
+        row(["1200", "1000", "400", "28.5714"]),
+    ];
+    assert_eq!(figures(series.unwrap()), expected);
+}
+
+#[test]
+fn a_long_period_has_regular_steps_and_both_ends() {
+    let mut store = Store::open_in_memory(clock()).unwrap();
+    let (_, asset) = add_holding(&mut store, Currency::Eur);
+    for (start, end, step, count) in [
+        ("2024-01-01", "2024-01-01", 1, 1),
+        ("2024-01-01", "2025-02-03", 1, 400),
+        ("2024-01-01", "2025-02-04", 2, 201),
+        ("2015-01-01", "2025-01-01", 10, 367),
+        ("0001-01-01", "9999-12-31", 9154, 400),
+    ] {
+        let (series, _) = store.price_series(asset.id, period(start, end)).unwrap();
+        assert_eq!((series.step, series.points.len()), (step, count), "{end}");
+        let days: Vec<_> = series.points.iter().map(|(day, _)| *day).collect();
+        assert_eq!((days[0], days[count - 1]), (date(start), date(end)));
+        let steps = days.windows(2).map(|pair| pair[0].duration_until(pair[1]));
+        let steps: Vec<_> = steps.map(|step| step.as_hours() / 24).collect();
+        let (last, others) = steps.split_last().unwrap_or((&1, &[]));
+        assert!(others.iter().all(|&days| days == i64::from(step)));
+        assert!((1..=i64::from(step)).contains(last));
+    }
+}
+
+#[test]
+fn an_overflow_concerns_only_its_series() {
+    let mut store = Store::open_in_memory(clock()).unwrap();
+    let (account, huge) = add_holding(&mut store, Currency::Eur);
+    let normal = asset("Other", Currency::Eur);
+    store.add_asset(&normal).unwrap();
+    let largest = Decimal::MAX.to_string();
+    store
+        .set_price(&price(&huge, "2024-01-02", &largest))
+        .unwrap();
+    store.set_price(&price(&normal, "2024-01-01", "1")).unwrap();
+    for asset in [&huge, &normal] {
+        let purchase = buy(&account, asset, "2024-01-02", "2", "1");
+        store.add_transaction(&purchase).unwrap();
+    }
+    let period = period("2024-01-01", "2024-01-02");
+    let series = |scope| store.series(scope, period, Currency::Eur);
+    assert!(matches!(series(Scope::Portfolio), Err(Error::Overflow)));
+    assert!(series(Scope::Asset(normal.id)).is_ok());
+}
+
+/// `cargo test --release -p portfolio-core --test series -- --ignored --nocapture`
+#[test]
+#[ignore = "measures the time"]
+#[expect(clippy::print_stdout, reason = "the time is the result")]
+fn time_of_a_large_portfolio() {
+    const DAYS: i32 = 3650;
+    for transactions in [600, 10_000] {
+        let mut store = Store::open_in_memory(clock()).unwrap();
+        let accounts = ["A", "B", "C"].map(account);
+        for account in &accounts {
+            store.add_account(account).unwrap();
+        }
+        let days: Vec<_> = (0..DAYS)
+            .map(|day| (FIRST_DAY + day.days()).to_string())
+            .collect();
+        let mut numbers = Numbers(7);
+        let assets: Vec<_> = (0..20)
+            .map(|number| {
+                let currency = [Currency::Eur, Currency::Usd][number % 2];
+                asset(&format!("Asset {number}"), currency)
+            })
+            .collect();
+        for asset in &assets {
+            store.add_asset(asset).unwrap();
+            for day in &days {
+                let value = numbers.amount(9_000..90_000).to_string();
+                store.set_price(&price(asset, day, &value)).unwrap();
+            }
+        }
+        for day in &days {
+            let value = numbers.amount(900..1300).to_string();
+            store.set_exchange_rate(&rate(day, &value)).unwrap();
+        }
+        for number in 0..transactions {
+            let day = &numbers.day(3000).to_string();
+            let (quantity, value) = (numbers.amount(1..9000), numbers.amount(9_000..90_000));
+            let (quantity, value) = (quantity.to_string(), value.to_string());
+            let (account, asset) = (&accounts[number % 3], &assets[number % 20]);
+            let purchase = buy(account, asset, day, &quantity, &value);
+            store.add_transaction(&purchase).unwrap();
+        }
+        let period = period(&days[0], &days[days.len() - 1]);
+        let start = std::time::Instant::now();
+        let series = store
+            .series(Scope::Portfolio, period, Currency::Eur)
+            .unwrap();
+        let elapsed = start.elapsed();
+        assert!(series.points.iter().all(|(_, point)| point.is_some()));
+        println!(
+            "{transactions} transactions, {} points: {elapsed:?}",
+            series.points.len()
+        );
+    }
 }

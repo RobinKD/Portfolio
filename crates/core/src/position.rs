@@ -71,6 +71,13 @@ impl Position {
         divisor: 1,
     };
 
+    pub(crate) fn holding(quantity: Quantity) -> Self {
+        Self {
+            scaled: quantity.get(),
+            divisor: 1,
+        }
+    }
+
     pub(crate) fn is_empty(&self) -> bool {
         self.scaled.is_zero()
     }

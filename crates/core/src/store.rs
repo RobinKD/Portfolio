@@ -12,11 +12,12 @@ use rusqlite::{Connection, ErrorCode, TransactionBehavior};
 use rust_decimal::Decimal;
 
 use crate::{
-    AutomaticBackups, Backup, Error, Performance, Period, Reason, Report, Result, Summary,
+    AutomaticBackups, Backup, Error, Performance, Period, Reason, Report, Result, Series, Summary,
+    Trade,
     backup::{replace_content, write_copy},
     domain::{
-        Account, AccountId, Asset, AssetId, Currency, ExchangeRate, Origin, PricePoint, Split,
-        Transaction, TransactionId,
+        Account, AccountId, Amount, Asset, AssetId, Currency, ExchangeRate, Origin, PricePoint,
+        Split, Transaction, TransactionId,
     },
     fault::checkpoint,
     file::{folder_of, remove_partials},
@@ -27,6 +28,7 @@ use crate::{
         Record, delete_by_hand, insert, require_change, select, select_id, stamp, tombstone,
         update, upsert,
     },
+    series,
 };
 
 /// Migration `n` (from 0) brings a file from schema version `n` to `n + 1`.
@@ -368,13 +370,40 @@ impl Store {
         // One read transaction, so that all queries see the same state.
         let db = self.connection.unchecked_transaction()?;
         require_scope(&db, scope)?;
-        Report::read(&db, scope, period, currency)?.performance(scope)
+        Report::read(&db, scope, period.start(), vec![period.end()], currency)?.performance(scope)
+    }
+
+    /// How the performance of the scope evolves: each point is exactly what
+    /// [`performance`](Self::performance) gives for the period from the same start to that day.
+    pub fn series(
+        &self,
+        scope: Scope,
+        period: Period,
+        currency: Currency,
+    ) -> Result<Series<Performance>> {
+        let db = self.connection.unchecked_transaction()?;
+        require_scope(&db, scope)?;
+        series::performances(&db, scope, period, currency)
+    }
+
+    /// How the price of an asset evolves in its currency, and the purchases and sales of the period
+    /// on the same scale.
+    pub fn price_series(
+        &self,
+        asset: AssetId,
+        period: Period,
+    ) -> Result<(Series<Amount>, Vec<Trade>)> {
+        let db = self.connection.unchecked_transaction()?;
+        require_scope(&db, Scope::Asset(asset))?;
+        let prices = series::prices(&db, asset, period)?;
+        Ok((prices, series::trades(&db, asset, period)?))
     }
 
     /// Reads what the performances of the whole portfolio need, to compute several of them.
     pub fn report(&self, period: Period, currency: Currency) -> Result<Report> {
         let db = self.connection.unchecked_transaction()?;
-        Report::read(&db, Scope::Portfolio, period, currency)
+        let end = vec![period.end()];
+        Report::read(&db, Scope::Portfolio, period.start(), end, currency)
     }
 }
 
