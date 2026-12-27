@@ -22,8 +22,18 @@ pub use store_file::open as open_store;
 /// Option to try the application on fictitious data, without touching its data folder.
 const DEMO_OPTION: &str = "--demo";
 
+/// Entry point on Android, called by `MainActivity`.
+#[cfg(mobile)]
+#[tauri::mobile_entry_point]
+fn run_on_mobile() {
+    #[expect(
+        clippy::expect_used,
+        reason = "without a window there is no other way to report it: Tauri logs it and stops"
+    )]
+    run().expect("the application cannot start");
+}
+
 /// Starts the application and returns when it is closed.
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() -> tauri::Result<()> {
     let demo = std::env::args().any(|argument| argument == DEMO_OPTION);
     // The web engine creates cache files even for a private window: they go to a temporary folder.

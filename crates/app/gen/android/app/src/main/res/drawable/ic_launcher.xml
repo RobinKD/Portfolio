@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same shapes as icons/icon.svg, for Android 7. Later versions use drawable-v26. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path
+        android:fillColor="@color/icon_background"
+        android:pathData="M128,16h256a112,112 0 0 1 112,112v256a112,112 0 0 1 -112,112h-256a112,112 0 0 1 -112,-112v-256a112,112 0 0 1 112,-112z" />
+    <path
+        android:fillAlpha="0.65"
+        android:fillColor="#ffffff"
+        android:pathData="M128,280h40a16,16 0 0 1 16,16v88a16,16 0 0 1 -16,16h-40a16,16 0 0 1 -16,-16v-88a16,16 0 0 1 16,-16z" />
+    <path
+        android:fillAlpha="0.85"
+        android:fillColor="#ffffff"
+        android:pathData="M236,208h40a16,16 0 0 1 16,16v160a16,16 0 0 1 -16,16h-40a16,16 0 0 1 -16,-16v-160a16,16 0 0 1 16,-16z" />
+    <path
+        android:fillAlpha="1"
+        android:fillColor="#ffffff"
+        android:pathData="M344,112h40a16,16 0 0 1 16,16v256a16,16 0 0 1 -16,16h-40a16,16 0 0 1 -16,-16v-256a16,16 0 0 1 16,-16z" />
+</vector>

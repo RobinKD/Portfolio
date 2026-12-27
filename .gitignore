@@ -8,6 +8,9 @@
 !.env.example
 *.pem
 *.key
+*.jks
+*.keystore
+*.p12
 credentials*.json
 
 # --- AI coding tools: local, per-person files ---

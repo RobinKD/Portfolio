@@ -23,8 +23,8 @@ custom-protocol = ["tauri/custom-protocol"]
 tauri-build.workspace = true
 
 [dependencies]
-# The time zone of the system tells which day it is.
-jiff = { workspace = true, features = ["tz-system", "tzdb-zoneinfo"] }
+# The time zone of the system tells which day it is. Android keeps its time zones concatenated.
+jiff = { workspace = true, features = ["tz-system", "tzdb-concatenated", "tzdb-zoneinfo"] }
 portfolio-core.workspace = true
 rusqlite.workspace = true
 rust_decimal.workspace = true
