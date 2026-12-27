@@ -293,6 +293,20 @@ describe("overview", () => {
 });
 
 describe("market data", () => {
+  it("shows a long list in pages, from the newest", async () => {
+    const rates = Array.from({ length: 150 }, (_, index) => ({
+      date: `${String(1900 + index)}-01-01`,
+      usdPerEur: "1.1",
+    }));
+    await open({ exchange_rates: () => rates });
+    await click("Exchange rates");
+    await screen.findByText("Jan 1, 2049");
+    expect(screen.getAllByRole("rowheader")).toHaveLength(100);
+    await click("Next");
+    expect(screen.getAllByRole("rowheader")).toHaveLength(50);
+    expect(screen.getByText("Jan 1, 1900")).toBeTruthy();
+  });
+
   it("fills in the quantity held when selling", async () => {
     await open({ held_quantity: () => "2.5" });
     await click("Transactions");

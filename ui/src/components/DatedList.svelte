@@ -1,6 +1,7 @@
 <script lang="ts" generics="T extends { date: string }">
   import { dateText, t } from "../lib/state.svelte";
   import DeleteDialog from "./DeleteDialog.svelte";
+  import Pages from "./Pages.svelte";
   import RowActions from "./RowActions.svelte";
 
   /** Values identified by their day, from the newest. */
@@ -32,25 +33,29 @@
   {#if items.length === 0}
     <p class="empty">{empty}</p>
   {:else}
-    <table aria-label={title}>
-      <tbody>
-        {#each items.toReversed() as item (item.date)}
-          <tr>
-            <th scope="row">{dateText(item.date)}</th>
-            <td>{text(item)}</td>
-            <td class="row-actions">
-              <RowActions
-                name={describe(item)}
-                onedit={() => {
-                  onedit(item);
-                }}
-                ondelete={() => (deleting = item)}
-              />
-            </td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
+    <Pages items={items.toReversed()}>
+      {#snippet children(shown: T[])}
+        <table aria-label={title}>
+          <tbody>
+            {#each shown as item (item.date)}
+              <tr>
+                <th scope="row">{dateText(item.date)}</th>
+                <td>{text(item)}</td>
+                <td class="row-actions">
+                  <RowActions
+                    name={describe(item)}
+                    onedit={() => {
+                      onedit(item);
+                    }}
+                    ondelete={() => (deleting = item)}
+                  />
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      {/snippet}
+    </Pages>
   {/if}
 </section>
 
