@@ -99,7 +99,8 @@
 
   /** What became of the day given back to the source. */
   const outcome = $derived.by(() => {
-    if (restored === null) return "";
+    // Deleted by hand since then: the source has nothing to do with it.
+    if (restored === null || deleted.includes(restored)) return "";
     const texts = t().market;
     const day = dateText(restored);
     const price = prices.find(({ date }) => date === restored);
@@ -107,9 +108,11 @@
       return price.fetched ? texts.restored(day, priceText(price)) : "";
     if (update.running || revision !== update.revision)
       return texts.restoring(day);
-    const { failures } = update;
+    const { failures, done, total } = update;
+    // The rates or another asset can fail alone. The update can also stop before this asset.
     const failure =
-      failures.find((failure) => failure.asset === asset.id) ?? failures[0];
+      failures.find((failure) => failure.asset === asset.id) ??
+      (done < total || total === 0 ? failures[0] : undefined);
     return failure
       ? texts.notRestored(day, errorText(failure.error))
       : texts.nothingToRestore(day);

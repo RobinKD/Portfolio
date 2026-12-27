@@ -298,6 +298,38 @@ describe("prices on the chart", () => {
     await screen.findByText(/^The source has no price for Feb 10, 2024: /);
   });
 
+  it("does not blame the source for what did not come from it", async () => {
+    deleted = ["2024-02-10"];
+    // The rates and another asset failed, but the source answered for this one.
+    source = () => [
+      { asset: null, error: { code: "throttled" } },
+      { asset: "s2", error: { code: "offline" } },
+    ];
+    await open();
+    await slider();
+    await click("Back to the automatic price: Feb 10, 2024, Deleted by hand");
+    await confirm("Back to the automatic price");
+    await screen.findByText(/^The source has no price for Feb 10, 2024: /);
+
+    // The price of the day came back, and the user deletes it.
+    deleted = ["2024-02-08"];
+    delete prices["2024-02-08"];
+    source = () => {
+      prices["2024-02-08"] = automatic("2024-02-08");
+      return [];
+    };
+    await read("2024-02-10");
+    await click("Add a price for this day");
+    await enter("5");
+    await click("Back to the automatic price: Feb 8, 2024, Deleted by hand");
+    await confirm("Back to the automatic price");
+    await screen.findByText(/^The automatic price of Feb 8, 2024 is back/);
+    await read("2024-02-08");
+    await click("Delete this price");
+    await confirm("Delete");
+    expect(screen.queryByText(/^The source has no price/)).toBeNull();
+  });
+
   it("only offers it for an asset with a source", async () => {
     links = {};
     entities.links = {};
