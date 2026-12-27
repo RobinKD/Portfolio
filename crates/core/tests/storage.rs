@@ -5,7 +5,7 @@ mod common;
 
 use common::{account, add_holding, asset, buy, clock, date, dec, price, rate, sell, split};
 use portfolio_core::{
-    Error, Scope, Store,
+    Error, Period, Scope, Store,
     domain::{AccountId, Amount, Currency, Name, Quantity, Rate},
 };
 use rusqlite::Connection;
@@ -245,6 +245,44 @@ fn same_day_sale_and_uneven_splits_are_exact() {
     store
         .add_transaction(&sell(&account, &asset, "2024-04-01", "10", "10"))
         .unwrap();
+}
+
+#[test]
+fn selling_the_reported_quantity_closes_the_position() {
+    // After a 1:3 split, 2 units are 2/3, reported rounded up; 1 unit is 1/3, rounded down.
+    for units in ["2", "1"] {
+        let mut store = Store::open_in_memory(clock()).unwrap();
+        let (account, asset) = add_holding(&mut store, Currency::Eur);
+        store
+            .add_transaction(&buy(&account, &asset, "2024-01-02", units, "10"))
+            .unwrap();
+        store.set_split(&split(&asset, "2024-02-01", 1, 3)).unwrap();
+        store.set_price(&price(&asset, "2024-02-01", "30")).unwrap();
+        let february = Period::new(date("2024-02-01"), date("2024-02-29")).unwrap();
+        store.set_price(&price(&asset, "2024-01-02", "30")).unwrap();
+        let held = |store: &Store| {
+            let scope = Scope::Asset(asset.id);
+            let performance = store.performance(scope, february, Currency::Eur);
+            performance.unwrap().quantity.unwrap()
+        };
+        let reported = held(&store).to_string();
+        store
+            .add_transaction(&sell(&account, &asset, "2024-02-02", &reported, "30"))
+            .unwrap();
+        // Nothing is left: not even one unit in the last decimal can be sold.
+        let rest = sell(
+            &account,
+            &asset,
+            "2024-02-03",
+            "0.0000000000000000000000000001",
+            "30",
+        );
+        assert!(matches!(
+            store.add_transaction(&rest),
+            Err(Error::Oversell { .. })
+        ));
+        assert_eq!(held(&store), dec("0"));
+    }
 }
 
 #[test]

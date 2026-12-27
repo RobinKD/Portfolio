@@ -112,16 +112,18 @@ impl Position {
 
     fn sell(&mut self, sale: &Transaction, cost: Decimal) -> Result<Decimal> {
         let sold = self.scale(sale.quantity)?;
+        // `quantity` rounds what a split made endless, such as 2/3. Selling the number it reports
+        // sells everything, instead of being refused or leaving a unit in the last decimal.
+        if sold == self.scaled || sale.quantity.get() == self.quantity()? {
+            *self = Self::EMPTY;
+            return Ok(cost);
+        }
         if sold > self.scaled {
             return Err(Error::Oversell {
                 account: sale.account,
                 asset: sale.asset,
                 date: sale.date,
             });
-        }
-        if sold == self.scaled {
-            *self = Self::EMPTY;
-            return Ok(cost);
         }
         let cost_sold = div(mul(cost, sold)?, self.scaled)?;
         self.scaled = sub(self.scaled, sold)?;
