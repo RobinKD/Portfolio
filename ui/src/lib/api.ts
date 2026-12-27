@@ -54,11 +54,46 @@ export interface Price {
   asset: string;
   date: string;
   price: string;
+  /** Whether it comes from a source. Not read when saving. */
+  fetched?: boolean;
 }
 
 export interface ExchangeRate {
   date: string;
   usdPerEur: string;
+  fetched?: boolean;
+}
+
+export interface Listing {
+  source: "yahoo" | "coingecko";
+  symbol: string;
+}
+
+/** What a source calls each linked asset. */
+export type Links = Partial<Record<string, Listing>>;
+
+export interface Found {
+  listing: Listing;
+  ticker: string;
+  name: string;
+  kind: AssetKind;
+  exchange: string | null;
+  currency: string | null;
+}
+
+/** A split its source reports and the portfolio does not have. */
+export interface PendingSplit extends Split {
+  heldBefore: string;
+  heldAfter: string;
+}
+
+export type UpdateStep =
+  { kind: "prices"; asset: string } | { kind: "coins" | "rates" };
+
+export interface UpdateFailure {
+  /** `null` for the exchange rates. */
+  asset: string | null;
+  error: AppError;
 }
 
 export const PERIODS = [
@@ -96,6 +131,8 @@ export interface Holding {
   account: string;
   asset: string;
   quantity: string;
+  /** Last price of the period. `old` is more than a week before its end. */
+  price: { date: string; old: boolean } | null;
   outcome: Outcome;
 }
 
@@ -105,6 +142,7 @@ export interface Overview {
   portfolio: Outcome;
   accounts: { account: string; outcome: Outcome }[];
   holdings: Holding[];
+  splits: PendingSplit[];
 }
 
 export interface AppInfo {
@@ -168,6 +206,19 @@ export const api = {
     invoke<null>("set_exchange_rate", { rate }),
   deleteExchangeRate: (date: string) =>
     invoke<null>("delete_exchange_rate", { date }),
+  search: (source: Listing["source"], text: string) =>
+    invoke<Found[]>("search_listings", { source, text }),
+  links: () => invoke<Links>("links"),
+  /** Asks the source first: refused if its prices are in another currency. */
+  linkAsset: (asset: string, listing: Listing) =>
+    invoke<null>("link_asset", { asset, listing }),
+  unlinkAsset: (asset: string) => invoke<null>("unlink_asset", { asset }),
+  answerSplit: ({ asset, date }: Split, apply: boolean) =>
+    invoke<null>("answer_reported_split", { asset, date, apply }),
+  updateSteps: (currency: Currency) =>
+    invoke<UpdateStep[]>("update_steps", { currency }),
+  runUpdateStep: (step: UpdateStep, currency: Currency) =>
+    invoke<UpdateFailure[]>("run_update_step", { step, currency }),
   overview: (period: PeriodChoice, currency: Currency) =>
     invoke<Overview>("overview", { period, currency }),
   /** Asks where to write the file. `false` if the user cancelled. */

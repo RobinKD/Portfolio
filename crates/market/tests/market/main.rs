@@ -11,7 +11,7 @@ use portfolio_core::{
     PriceHistory, PriceRequest, Store,
     domain::{Asset, AssetId, AssetKind, Currency, Listing, Name, Source, Split},
 };
-use portfolio_market::{Client, Error};
+use portfolio_market::{Client, Error, Found};
 
 const SPLIT: &str = include_str!("answers/yahoo-split.json");
 const RATES: &str = include_str!("answers/yahoo-rates.json");
@@ -50,10 +50,6 @@ fn request(source: Source, symbol: &str, currency: Currency, today: &str) -> Pri
 
 fn share() -> PriceRequest {
     request(Source::Yahoo, "NVDA", Currency::Usd, "2024-06-14")
-}
-
-fn coin(id: &str) -> PriceRequest {
-    request(Source::CoinGecko, id, Currency::Eur, "2026-12-27")
 }
 
 fn closes(history: &PriceHistory) -> Vec<String> {
@@ -226,15 +222,13 @@ fn a_throttled_source_is_left_alone() {
         header: "Retry-After: 1".to_owned(),
         ..status(429)
     });
-    let coingecko = Fake::new(|_| ok("{}"));
+    let coingecko = Fake::new(|_| ok(include_str!("answers/coingecko-search.json")));
     let client = client(&yahoo, &coingecko);
     for _ in 0..3 {
         assert_eq!(client.prices(&share()), Err(Error::Throttled));
     }
     assert_eq!(yahoo.requests().len(), 1);
-    // The other source is still asked.
-    client.current_coins(&[coin("bitcoin")]).unwrap();
-    assert_eq!(coingecko.requests().len(), 1);
+    client.search(Source::CoinGecko, "bitcoin").unwrap();
     std::thread::sleep(Duration::from_millis(1050));
     assert_eq!(client.prices(&share()), Err(Error::Throttled));
     assert_eq!(yahoo.requests().len(), 2);
@@ -255,6 +249,52 @@ fn large_and_slow_answers_are_cut_short() {
     assert!(start.elapsed() < Duration::from_secs(5));
 }
 
+/// Ticker, exchange and currency.
+fn listed(found: &[Found]) -> Vec<(&str, Option<&str>, Option<&str>)> {
+    let found = found.iter();
+    found
+        .map(|f| (&*f.ticker, f.exchange.as_deref(), f.currency.as_deref()))
+        .collect()
+}
+
+#[test]
+fn an_isin_finds_every_exchange() {
+    let (client, fake) = answering(|path| match path {
+        _ if path.contains("q=IE00B4L5Y983&") => ok(include_str!("answers/yahoo-isin.json")),
+        _ if path.contains("q=iShares%20Core") => ok(include_str!("answers/yahoo-name.json")),
+        _ if path.contains("/spark?") => ok(include_str!("answers/yahoo-currencies.json")),
+        _ => status(404),
+    });
+    let found = client.search(Source::Yahoo, "IE00B4L5Y983").unwrap();
+    let rows = listed(&found);
+    assert_eq!(rows[0], ("IWDA.L", Some("London"), None));
+    assert_eq!(rows[1], ("IWDA.AS", Some("Amsterdam"), Some("EUR")));
+    assert_eq!(rows.len(), 6);
+    assert_eq!(found[1].kind, AssetKind::Etf);
+    assert_eq!(found[1].name, "iShares Core MSCI World UCITS ETF USD (Acc)");
+    assert_eq!(fake.requests().len(), 3);
+}
+
+#[test]
+fn coins_are_found_in_both_currencies() {
+    let (client, _fake) = answering(|path| match path {
+        _ if path.contains("/spark?") => ok(include_str!("answers/yahoo-currencies.json")),
+        _ if path.contains("/finance/search?") => ok(include_str!("answers/yahoo-coins.json")),
+        _ => ok(include_str!("answers/coingecko-search.json")),
+    });
+    // Futures are left out, and a coin in euros that does not exist too.
+    let found = client.search(Source::Yahoo, "bitcoin").unwrap();
+    let tickers: Vec<_> = found.iter().map(|found| &found.ticker).collect();
+    let expected = ["BTC-USD", "BTC-EUR", "BTCC-B.TO", "BTCC-U.TO", "BCH-USD"];
+    assert_eq!(tickers, expected);
+    assert_eq!(found[1].name, "Bitcoin EUR");
+
+    let found = client.search(Source::CoinGecko, "bitcoin").unwrap();
+    assert_eq!(found.len(), 10);
+    assert_eq!(listed(&found)[1], ("BTC", None, Some("USD")));
+    assert_eq!(found[1].listing.symbol.as_str(), "bitcoin");
+}
+
 #[test]
 fn reads_prices_of_coingecko() {
     let (client, fake) = answering(|path| {
@@ -264,6 +304,7 @@ fn reads_prices_of_coingecko() {
             include_str!("answers/coingecko-chart.json")
         })
     });
+    let coin = |id: &str| request(Source::CoinGecko, id, Currency::Eur, "2026-12-27");
     let history = client.prices(&coin("ethereum")).unwrap();
     // The price at midnight is the close of the day before; the last one is from today.
     let expected = [
@@ -283,9 +324,12 @@ fn reads_prices_of_coingecko() {
         (day, price.get().to_string()),
         (date("2026-12-27"), "1492.35".to_owned())
     );
+    assert_eq!(client.check(&requests[0].listing, Currency::Eur), Ok(()));
+    let unknown = client.check(&requests[1].listing, Currency::Eur);
+    assert_eq!(unknown, Err(Error::NotFound));
     let sent = fake.requests();
     assert!(
         sent[0].starts_with("GET /api/v3/coins/ethereum/market_chart?vs_currency=eur&days=11&")
     );
-    assert!(sent.len() == 2 && sent[1].contains("%2C"));
+    assert!(sent.len() == 4 && sent[1].contains("%2C"));
 }

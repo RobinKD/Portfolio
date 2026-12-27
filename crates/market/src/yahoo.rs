@@ -1,21 +1,40 @@
 //! Yahoo Finance. Its interface is not documented and may change: every field used is checked.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::{Timestamp, ToSpan, civil::Date, tz::TimeZone};
 use portfolio_core::{
     PriceHistory, PriceRequest,
-    domain::{Amount, Currency, Rate, Split},
+    domain::{Amount, AssetKind, Currency, Listing, Name, Rate, Source, Split},
 };
 use serde::Deserialize;
+use serde_json::Value;
 
 use crate::{
-    Error, Result,
+    Error, Found, Result,
     http::{Server, encode},
     number::{price, ratio},
 };
 
 const EUR_USD: &str = "EURUSD=X";
+const MAX_RESULTS: &str = "10";
+
+#[derive(Deserialize)]
+struct SearchAnswer {
+    quotes: Vec<Quote>,
+}
+
+#[derive(Deserialize)]
+struct Quote {
+    /// Missing for what is not listed, such as a private company.
+    symbol: Option<String>,
+    #[serde(rename = "quoteType")]
+    kind: Option<String>,
+    longname: Option<String>,
+    shortname: Option<String>,
+    #[serde(rename = "exchDisp")]
+    exchange: Option<String>,
+}
 
 #[derive(Deserialize)]
 struct ChartAnswer {
@@ -72,6 +91,105 @@ struct Closes {
     /// Adjusted for splits but not for dividends, unlike `adjclose`.
     #[serde(default)]
     close: Vec<Option<f64>>,
+}
+
+pub(crate) fn search(server: &Server, text: &str) -> Result<Vec<Found>> {
+    let mut quotes = find(server, text)?;
+    // An ISIN, 12 characters with a digit at the end, gives a single listing. Its name gives those
+    // on other exchanges.
+    if text.len() == 12
+        && text.ends_with(|last: char| last.is_ascii_digit())
+        && let [only] = &quotes[..]
+        && let Some(name) = only.longname.clone()
+    {
+        let others = find(server, &name).unwrap_or_default();
+        let others = others.into_iter().filter(|other| {
+            other.longname.as_ref() == Some(&name) && other.symbol != quotes[0].symbol
+        });
+        let others: Vec<_> = others.collect();
+        quotes.extend(others);
+    }
+    let mut found = Vec::new();
+    for quote in quotes {
+        let kind = match quote.kind.as_deref() {
+            Some("EQUITY") => AssetKind::Stock,
+            Some("ETF") => AssetKind::Etf,
+            Some("CRYPTOCURRENCY") => AssetKind::Crypto,
+            Some("MUTUALFUND") => AssetKind::Other,
+            // Indices, exchange rates, futures and options cannot be held here.
+            _ => continue,
+        };
+        let Some(symbol) = quote.symbol else {
+            continue;
+        };
+        let name = quote.longname.or(quote.shortname);
+        let name = name.unwrap_or_else(|| symbol.clone());
+        // The search only gives the price of a coin in dollars.
+        let coin = symbol
+            .strip_suffix("-USD")
+            .filter(|_| kind == AssetKind::Crypto);
+        let euros = coin.map(|coin| (format!("{coin}-EUR"), name.replace(" USD", " EUR")));
+        for (ticker, name) in [(symbol, name)].into_iter().chain(euros) {
+            let Ok(symbol) = Name::new(&ticker) else {
+                continue;
+            };
+            let source = Source::Yahoo;
+            found.push(Found {
+                listing: Listing { source, symbol },
+                ticker,
+                name,
+                kind,
+                exchange: quote.exchange.clone(),
+                currency: None,
+            });
+        }
+    }
+    // Without the currencies, the results are still useful.
+    let currencies = currencies(server, &found).unwrap_or_default();
+    for item in &mut found {
+        item.currency = currencies.get(&item.ticker).cloned();
+    }
+    let mut seen = BTreeSet::new();
+    found.retain(|item| {
+        // The one in euros is a guess until its currency confirms it.
+        let guessed = item.kind == AssetKind::Crypto && item.ticker.ends_with("-EUR");
+        seen.insert(item.ticker.clone()) && (!guessed || item.currency.is_some())
+    });
+    Ok(found)
+}
+
+fn find(server: &Server, text: &str) -> Result<Vec<Quote>> {
+    let query = [
+        ("q", text),
+        ("quotesCount", MAX_RESULTS),
+        ("newsCount", "0"),
+    ];
+    let answer: SearchAnswer = server.get("/v1/finance/search", &query)?;
+    Ok(answer.quotes)
+}
+
+fn currencies(server: &Server, found: &[Found]) -> Result<BTreeMap<String, String>> {
+    if found.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let symbols: BTreeSet<_> = found.iter().map(|item| item.ticker.as_str()).collect();
+    let symbols = symbols.into_iter().collect::<Vec<_>>().join(",");
+    let query = [("symbols", &*symbols), ("range", "1d"), ("interval", "1d")];
+    let answer: Value = server.get("/v7/finance/spark", &query)?;
+    let results = answer.pointer("/spark/result").and_then(Value::as_array);
+    let currencies = results.into_iter().flatten().filter_map(|result| {
+        let currency = result.pointer("/response/0/meta/currency")?.as_str()?;
+        Some((
+            result.get("symbol")?.as_str()?.to_owned(),
+            currency.to_owned(),
+        ))
+    });
+    Ok(currencies.collect())
+}
+
+pub(crate) fn check(server: &Server, symbol: &str, currency: Currency) -> Result<()> {
+    let query = [("range", "1d"), ("interval", "1d")];
+    chart(server, symbol, currency, &query).map(|_| ())
 }
 
 pub(crate) fn prices(server: &Server, request: &PriceRequest) -> Result<PriceHistory> {

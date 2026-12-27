@@ -18,7 +18,8 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M1.2 | Application Linux, en français et en anglais, thème clair ou sombre | Terminé |
 | M1.3 | Installation : `flake.nix`, AppImage, premier APK, pre-releases automatiques | Terminé |
 | M1.4 | Sauvegarde, export et import complets entre version stable et pre-release | Terminé |
-| M2 | Cours automatiques, graphiques, dividendes, espèces, actifs manuels et dettes, import et export | Prévu |
+| M2.1 | Cours et taux de change automatiques, recherche d'actifs | Terminé |
+| M2 | Graphiques, dividendes, espèces, actifs manuels et dettes, import et export | Prévu |
 | M3 | Application Android complète, synchronisation chiffrée par wifi | Prévu |
 | M4 | Alertes et liste de suivi | Prévu |
 | M5 | Répartition, comparaison avec un indice, analyse des risques, simulateur FIRE | Prévu |
@@ -82,11 +83,21 @@ Sous Linux, les données sont dans `~/.local/share/io.github.robinkd.portfolio`,
 ## Ce que fait déjà l'application
 
 - Saisie des comptes, des actifs, des transactions, des fractionnements, des cours et des taux de change
+- Recherche d'un actif par nom, symbole ou ISIN, puis cours et taux de change automatiques, à l'ouverture et à la demande ; une valeur saisie à la main n'est jamais remplacée
 - Vue d'ensemble du portefeuille, des comptes et des positions, en euros ou en dollars, sur la période choisie
-- Signalement des cours et des taux manquants, avec leur date
+- Signalement des cours et des taux manquants ou anciens, et des fractionnements à confirmer
 - Sauvegarde, restauration et échange du portefeuille complet
 - Mode démo sur des données fictives
 - Français et anglais, thème clair ou sombre, au choix ou selon le système
+
+### Cours automatiques
+
+| Source | Contenu | Limites |
+|---|---|---|
+| Yahoo Finance | Actions, ETF, fonds, principales cryptomonnaies, taux EUR/USD | Service non officiel, qui peut changer ou s'arrêter |
+| CoinGecko : [Data provided by CoinGecko](https://www.coingecko.com/en/api) | Cryptomonnaies | Un an d'historique, peu de demandes par minute |
+
+Seules les cotations en euros ou en dollars sont utilisables. Les cours sont les clôtures ajustées des fractionnements, pas des dividendes. Si la source signale un fractionnement que vous n'avez pas saisi, l'application montre son effet et vous demande de l'appliquer ou de l'ignorer.
 
 ## Ce que fait déjà le moteur
 
@@ -108,7 +119,7 @@ Les gains réalisé et latent, moins les frais, ne donnent donc le gain net que 
 ## Données et vie privée
 
 - Les données sont dans un fichier SQLite local, **non chiffré**, que seul votre utilisateur peut lire : protégez l'accès à votre appareil.
-- L'application n'envoie rien aujourd'hui. À partir de M2, elle interrogera Yahoo Finance et CoinGecko pour les cours : ces services verront quels actifs sont demandés, mais ni les quantités ni les montants.
+- L'application ne contacte que Yahoo Finance et CoinGecko. Ils reçoivent le texte de vos recherches, les symboles des actifs associés, les dates demandées et votre adresse IP, jamais les quantités, les montants, les comptes ni les notes. Les mises à jour à l'ouverture se désactivent dans *Réglages* : seuls la recherche et le bouton de mise à jour contactent alors ces services. Le mode démo n'en contacte aucun.
 
 ## Développement
 

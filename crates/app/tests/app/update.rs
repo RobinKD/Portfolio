@@ -49,6 +49,18 @@ fn linked(assets: &[(Source, &str, Currency)], fake: &Fake) -> App {
     App::asking(client, Portfolio::new(Ok(store), today), None)
 }
 
+/// One unit on 2025-03-28.
+fn buy(app: &Window, name: &str) {
+    let account = json!({ "name": "Broker", "currency": "EUR" });
+    app.ok("save_account", json!({ "account": account }));
+    let purchase = json!({
+        "account": id_of(&app.ok("accounts", json!({}))[0]), "asset": asset(app, name),
+        "kind": "buy", "date": "2025-03-28", "quantity": "1", "unitPrice": "1", "fee": "0",
+        "note": null,
+    });
+    app.ok("save_transaction", json!({ "transaction": purchase }));
+}
+
 /// Runs a whole update and returns what failed.
 fn update(app: &Window) -> Vec<Value> {
     let steps = app.ok("update_steps", json!({ "currency": "EUR" }));
@@ -97,14 +109,7 @@ fn one_failing_asset_does_not_stop_the_others() {
         (Source::Yahoo, "GOOD", Currency::Usd),
     ];
     let app = linked(&assets, &fake);
-    let account = json!({ "name": "Broker", "currency": "EUR" });
-    app.ok("save_account", json!({ "account": account }));
-    let purchase = json!({
-        "account": id_of(&app.ok("accounts", json!({}))[0]), "asset": asset(&app, "GOOD"),
-        "kind": "buy", "date": "2025-03-28", "quantity": "1", "unitPrice": "1", "fee": "0",
-        "note": null,
-    });
-    app.ok("save_transaction", json!({ "transaction": purchase }));
+    buy(&app, "GOOD");
     let failures = update(&app);
     let failed = |name: &str| {
         let asset = asset(&app, name);
@@ -134,10 +139,10 @@ fn coins_share_a_request_for_their_current_prices() {
     let app = linked(&coins, &fake);
     assert_eq!(update(&app), [] as [Value; 0]);
     assert_eq!(prices(&app, "one"), FETCHED);
-    assert_eq!(fake.requests().len(), 3);
+    assert_eq!(fake.requests().len(), 2);
     // The rest is known: one request is enough.
     assert_eq!(update(&app), [] as [Value; 0]);
-    assert_eq!(fake.requests().len(), 4);
+    assert_eq!(fake.requests().len(), 3);
     assert_eq!(prices(&app, "two")[1], "2025-03-31 2.5");
 }
 
@@ -181,4 +186,60 @@ fn known_prices_stay_without_a_network_and_the_demo_asks_nothing() {
         json!({ "code": "source_unavailable" })
     );
     assert_eq!(prices(&app, "SHARE").len(), 1);
+}
+
+#[test]
+fn a_listing_found_is_linked_and_its_split_applied() {
+    let fake = Fake::new(|path| match path {
+        _ if path.contains("/finance/search?") => ok(
+            r#"{"quotes":[{"symbol":"SHR","quoteType":"EQUITY","longname":"Share","exchDisp":"Paris"}]}"#,
+        ),
+        _ if path.contains("/spark?") => ok(
+            r#"{"spark":{"result":[{"symbol":"SHR","response":[{"meta":{"currency":"EUR"}}]}]}}"#,
+        ),
+        _ => ok(
+            r#"{"chart":{"result":[{"meta":{"currency":"EUR","symbol":"SHR",
+            "exchangeTimezoneName":"UTC","dataGranularity":"1d"},"timestamp":[1743422400],
+            "events":{"splits":{"x":{"date":1743422400,"numerator":10,"denominator":1}}},
+            "indicators":{"quote":[{"close":[1.5]}]}}]}}"#,
+        ),
+    });
+    let dollars = (Source::Yahoo, "DOLLARS", Currency::Usd);
+    let app = linked(&[(Source::Yahoo, "OLD", Currency::Eur), dollars], &fake);
+    let id = asset(&app, "OLD");
+    let search = json!({ "source": "yahoo", "text": " share " });
+    let listing = json!({ "source": "yahoo", "symbol": "SHR" });
+    let found = json!([{
+        "listing": listing, "ticker": "SHR", "name": "Share", "kind": "stock",
+        "exchange": "Paris", "currency": "EUR",
+    }]);
+    assert_eq!(app.ok("search_listings", search), found);
+    let other = json!({ "asset": asset(&app, "DOLLARS"), "listing": listing });
+    let refused = json!({ "code": "listing_currency", "currency": "EUR" });
+    assert_eq!(app.err("link_asset", other.clone()), refused);
+    app.ok("unlink_asset", other);
+    app.ok("link_asset", json!({ "asset": id, "listing": listing }));
+    let links = json!({ &id: listing });
+    assert_eq!(app.ok("links", json!({})), links);
+    buy(&app, "OLD");
+    assert_eq!(update(&app), [] as [Value; 0]);
+    let fetched = app.ok("prices", json!({ "asset": id }))[0]["fetched"].clone();
+    assert_eq!(fetched, true);
+
+    let all = json!({ "period": { "kind": "all" }, "currency": "EUR" });
+    let overview = app.ok("overview", all.clone());
+    let split = json!({
+        "asset": id, "date": "2025-03-31", "numerator": "10", "denominator": "1",
+        "heldBefore": "1", "heldAfter": "10",
+    });
+    assert_eq!(overview["splits"], json!([split]));
+    let price = json!({ "date": "2025-03-31", "old": false });
+    assert_eq!(overview["holdings"][0]["price"], price);
+    let apply = json!({ "asset": id, "date": "2025-03-31", "apply": true });
+    app.ok("answer_reported_split", apply);
+    let overview = app.ok("overview", all);
+    assert_eq!(overview["splits"], json!([]));
+    assert_eq!(overview["holdings"][0]["quantity"], "10");
+    app.ok("unlink_asset", json!({ "asset": id }));
+    assert_eq!(app.ok("links", json!({})), json!({}));
 }

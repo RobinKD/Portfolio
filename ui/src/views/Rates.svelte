@@ -4,11 +4,16 @@
   import { api, type ExchangeRate } from "../lib/api";
   import { formatQuantity } from "../lib/format";
   import { language } from "../lib/settings.svelte";
-  import { errorText, t } from "../lib/state.svelte";
+  import { errorText, originText, t } from "../lib/state.svelte";
+  import { afterUpdates } from "../lib/update.svelte";
 
   let rates = $state.raw<ExchangeRate[]>([]);
   let editing = $state.raw<{ rate: ExchangeRate | null } | null>(null);
   let loading = $state(load());
+
+  $effect(() => {
+    if (afterUpdates() > 0) load().catch(() => undefined);
+  });
 
   async function load() {
     rates = await api.exchangeRates();
@@ -22,7 +27,10 @@
     empty={t().market.noRate}
     items={rates}
     text={(rate: ExchangeRate) =>
-      `1 € = ${formatQuantity(rate.usdPerEur, language())} $`}
+      originText(
+        `1 € = ${formatQuantity(rate.usdPerEur, language())} $`,
+        rate.fetched,
+      )}
     onadd={() => (editing = { rate: null })}
     onedit={(rate: ExchangeRate) => (editing = { rate })}
     remove={async ({ date }: ExchangeRate) => {

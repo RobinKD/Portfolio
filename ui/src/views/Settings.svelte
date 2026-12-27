@@ -2,6 +2,7 @@
   import Backups from "../components/Backups.svelte";
   import Choice from "../components/Choice.svelte";
   import {
+    AUTOMATIC_CHOICES,
     LANGUAGE_CHOICES,
     saveSettings,
     settings,
@@ -45,6 +46,24 @@
     onchange={saveSettings}
   />
 </div>
+<section aria-labelledby="prices-title">
+  <h2 id="prices-title">{t().update.title}</h2>
+  <div class="form">
+    <Choice
+      label={t().update.automatic}
+      bind:value={settings.automatic}
+      options={AUTOMATIC_CHOICES.map((choice) => ({
+        value: choice,
+        label: t().update.choices[choice],
+      }))}
+      onchange={saveSettings}
+      disabled={demo}
+    />
+  </div>
+  {#each t().update.privacy as text (text)}
+    <p>{text}</p>
+  {/each}
+</section>
 {#if demo}
   <section aria-labelledby="backup-title">
     <h2 id="backup-title">{t().backup.title}</h2>

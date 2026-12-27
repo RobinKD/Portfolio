@@ -7,6 +7,7 @@
   import { isUnopened } from "./lib/errors";
   import { language, settings } from "./lib/settings.svelte";
   import { errorText, reload, t } from "./lib/state.svelte";
+  import { update, updateOnOpening } from "./lib/update.svelte";
   import Accounts from "./views/Accounts.svelte";
   import Assets from "./views/Assets.svelte";
   import Overview from "./views/Overview.svelte";
@@ -53,11 +54,15 @@
 
   async function load() {
     ({ name, demo } = await api.appInfo());
+    update.available = !demo;
     await reload();
+    updateOnOpening();
   }
 
   /** Shows the portfolio that replaced the current one. */
   function restart() {
+    settings.updated = "";
+    update.failures = [];
     section = "overview";
     loading = load();
   }

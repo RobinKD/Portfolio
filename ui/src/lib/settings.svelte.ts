@@ -3,6 +3,7 @@ import { CURRENCIES, type Currency, type PeriodKind, PERIODS } from "./api";
 import { type Language, today } from "./format";
 
 export const LANGUAGE_CHOICES = ["system", "fr", "en"] as const;
+export const AUTOMATIC_CHOICES = ["on", "off"] as const;
 export const THEME_CHOICES = ["system", "light", "dark"] as const;
 
 const KEY = "settings";
@@ -11,6 +12,10 @@ const DEFAULTS = {
   language: "system" as (typeof LANGUAGE_CHOICES)[number],
   theme: "system" as (typeof THEME_CHOICES)[number],
   currency: "EUR" as Currency,
+  /** Whether prices are updated when the application opens. */
+  automatic: "on" as (typeof AUTOMATIC_CHOICES)[number],
+  /** UTC time of the last complete update, or nothing. */
+  updated: "",
   period: "all" as PeriodKind,
   /** Custom period. */
   start: `${today().slice(0, 4)}-01-01`,
@@ -43,6 +48,8 @@ function load(): typeof DEFAULTS {
     language: pick(LANGUAGE_CHOICES, "language", DEFAULTS.language),
     theme: pick(THEME_CHOICES, "theme", DEFAULTS.theme),
     currency: pick(CURRENCIES, "currency", DEFAULTS.currency),
+    automatic: pick(AUTOMATIC_CHOICES, "automatic", DEFAULTS.automatic),
+    updated: typeof stored["updated"] === "string" ? stored["updated"] : "",
     period: pick(PERIODS, "period", DEFAULTS.period),
     start: day("start", DEFAULTS.start),
     end: day("end", DEFAULTS.end),

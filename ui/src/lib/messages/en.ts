@@ -87,6 +87,11 @@ export const en = {
     sellAll: "Sell all",
     incomplete: "Data missing",
     missing: "Enter this data to complete the results:",
+    missingFetch:
+      "Update, or link the asset to a source, to complete the results. You can also enter the data by hand:",
+    priceOf: (date: string) => `Price of ${date}`,
+    oldPrice: (date: string) => `Old price: ${date}`,
+    uncertain: "Uncertain result: a split waits for your answer",
     missingPrice: (asset: string, date: string) =>
       `Price of ${asset} on ${date}, or the last one before`,
     missingRate: (date: string) =>
@@ -113,6 +118,60 @@ export const en = {
     editRate: "Edit exchange rate",
     rateHint: "A rate of the same day is replaced.",
     delete: "Delete this value?",
+    origins: { fetched: "Automatic", manual: "Entered by hand" },
+  },
+  update: {
+    title: "Prices and exchange rates",
+    start: "Update prices",
+    running: (done: number, total: number) =>
+      total === 0
+        ? "Updating prices…"
+        : `Updating prices: ${String(done)} of ${String(total)}`,
+    last: (time: string) => `Last update: ${time}`,
+    automatic: "Update when the application opens",
+    choices: {
+      on: "Yes, at most every 15 minutes",
+      off: "No, only on request",
+    },
+    privacy: [
+      "Yahoo Finance and CoinGecko receive what you type in the asset search, the symbols of the linked assets, the dates asked for and, like any website, your IP address. They never receive your quantities, amounts, accounts or notes.",
+      "Yahoo Finance gives the prices of shares, funds and coins, and the exchange rates. Its service is unofficial and may stop working.",
+      "Data provided by CoinGecko (www.coingecko.com/en/api), only for the coins linked to it. It gives one year of history.",
+    ],
+  },
+  search: {
+    label: "Name, symbol or ISIN",
+    hint: "What you type is sent to Yahoo Finance and CoinGecko.",
+    sources: {
+      yahoo: "Yahoo Finance",
+      coingecko: "CoinGecko (one year of history)",
+    },
+    nothing: "Nothing found.",
+    unsupported: (currency: string | null) =>
+      currency
+        ? `Prices in ${currency}: only euros and US dollars are supported.`
+        : "The currency of this listing is not known.",
+    otherCurrency: (currency: string) => `This asset is in ${currency}.`,
+    byHand: "Enter by hand",
+  },
+  link: {
+    add: "Link to a source",
+    remove: "Unlink",
+    removeText:
+      "Prices will no longer be updated. Those already recorded are kept.",
+    linked: (listing: string) => `Automatic prices: ${listing}`,
+    none: "No source: prices are entered by hand.",
+    replaces:
+      "Automatic prices of another source are replaced. Transactions and prices entered by hand are kept.",
+  },
+  reportedSplit: {
+    found: (asset: string, ratio: string, date: string) =>
+      `${asset}: split ${ratio} on ${date}.`,
+    effect: (before: string, after: string) =>
+      `If you apply it, ${before} units become ${after}.`,
+    apply: "Apply",
+    ignore: "Ignore",
+    hint: "Ignore it if the quantities you entered already count this split. Until you answer, the results of this asset are uncertain.",
   },
   assets: {
     empty: "No asset yet. Add the shares, funds or coins you hold.",
@@ -207,7 +266,19 @@ export const en = {
     accountInUse: "This account has transactions. Delete them first.",
     assetInUse: "This asset has transactions. Delete them first.",
     dateTaken: (date: string) => `There is already a split on ${date}.`,
+    listingCurrency: (currency: string) =>
+      `The prices of this source are in ${currency}, not in the currency of the asset. Choose another listing.`,
     simple: {
+      offline:
+        "The source can’t be reached. Check the internet connection. The known prices are still used.",
+      throttled:
+        "The source received too many requests. Try again in a few minutes.",
+      source_unavailable: "The source has a problem. Try again later.",
+      source_changed:
+        "The source answered in an unexpected way: its format may have changed. No price was recorded.",
+      listing_not_found:
+        "The source does not know this symbol any more. Change the source of the asset.",
+      no_prices: "The source has no recent price for this asset.",
       empty_name: "Enter a name.",
       invalid_period: "The period ends before it starts.",
       overflow: "These numbers are too large to calculate with.",

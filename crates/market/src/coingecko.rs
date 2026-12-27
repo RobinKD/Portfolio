@@ -5,23 +5,62 @@ use std::collections::BTreeMap;
 use jiff::{Timestamp, ToSpan, civil::Date, tz::TimeZone};
 use portfolio_core::{
     PriceHistory, PriceRequest,
-    domain::{Amount, Currency},
+    domain::{Amount, AssetKind, Currency, Listing, Name, Source},
 };
 use serde::Deserialize;
 
 use crate::{
-    Error, Result,
+    Error, Found, Result,
     http::{Server, encode},
     number::price,
 };
 
 /// Oldest prices it gives without a key.
 const MAX_DAYS: i64 = 365;
+/// The most valuable coins come first; many worthless ones have the same name.
+const MAX_COINS: usize = 5;
+
+#[derive(Deserialize)]
+struct SearchAnswer {
+    coins: Vec<Coin>,
+}
+
+#[derive(Deserialize)]
+struct Coin {
+    id: String,
+    name: String,
+    symbol: String,
+}
 
 #[derive(Deserialize)]
 struct ChartAnswer {
     /// Time in milliseconds, and price at that time.
     prices: Vec<(i64, f64)>,
+}
+
+/// A coin has a price in every currency: it is found once in euros and once in dollars.
+pub(crate) fn search(server: &Server, text: &str) -> Result<Vec<Found>> {
+    let answer: SearchAnswer = server.get("/api/v3/search", &[("query", text)])?;
+    let mut found = Vec::new();
+    for coin in answer.coins.into_iter().take(MAX_COINS) {
+        let Ok(id) = Name::new(&coin.id) else {
+            continue;
+        };
+        for currency in [Currency::Eur, Currency::Usd] {
+            found.push(Found {
+                listing: Listing {
+                    source: Source::CoinGecko,
+                    symbol: id.clone(),
+                },
+                ticker: coin.symbol.clone(),
+                name: coin.name.clone(),
+                kind: AssetKind::Crypto,
+                exchange: None,
+                currency: Some(currency.code().to_owned()),
+            });
+        }
+    }
+    Ok(found)
 }
 
 /// Prices of several coins now, by identifier. Unknown ones are left out.

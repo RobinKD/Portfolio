@@ -1,11 +1,20 @@
 <script lang="ts">
   import DatedList from "../components/DatedList.svelte";
+  import DeleteDialog from "../components/DeleteDialog.svelte";
+  import LinkForm from "../components/LinkForm.svelte";
   import SplitForm from "../components/SplitForm.svelte";
   import ValueForm from "../components/ValueForm.svelte";
   import { api, type Asset, type Price, type Split } from "../lib/api";
   import { formatPrice } from "../lib/format";
   import { language } from "../lib/settings.svelte";
-  import { errorText, t } from "../lib/state.svelte";
+  import {
+    entities,
+    errorText,
+    listingText,
+    originText,
+    t,
+  } from "../lib/state.svelte";
+  import { afterUpdates, update } from "../lib/update.svelte";
 
   interface Props {
     asset: Asset;
@@ -18,7 +27,14 @@
   let splits = $state.raw<Split[]>([]);
   let editingPrice = $state.raw<{ price: Price | null } | null>(null);
   let editingSplit = $state.raw<{ split: Split | null } | null>(null);
+  let dialog = $state<"link" | "unlink" | null>(null);
   let loading = $state(load());
+  const listing = $derived(entities.links[asset.id]);
+
+  $effect(() => {
+    // An update brought new prices. A failure is shown when the asset is opened again.
+    if (afterUpdates() > 0) load().catch(() => undefined);
+  });
 
   async function load() {
     [prices, splits] = await Promise.all([
@@ -33,6 +49,18 @@
   <button onclick={onback}>{t().actions.back}</button>
 </header>
 
+{#if update.available}
+  <div class="update">
+    <p class="hint">
+      {listing ? t().link.linked(listingText(listing)) : t().link.none}
+    </p>
+    <button onclick={() => (dialog = "link")}>{t().link.add}</button>
+    {#if listing}
+      <button onclick={() => (dialog = "unlink")}>{t().link.remove}</button>
+    {/if}
+  </div>
+{/if}
+
 {#await loading then}
   <DatedList
     title={t().market.prices}
@@ -40,7 +68,10 @@
     empty={t().market.noPrice}
     items={prices}
     text={(price: Price) =>
-      formatPrice(price.price, asset.currency, language())}
+      originText(
+        formatPrice(price.price, asset.currency, language()),
+        price.fetched,
+      )}
     onadd={() => (editingPrice = { price: null })}
     onedit={(price: Price) => (editingPrice = { price })}
     remove={async ({ date }: Price) => {
@@ -67,6 +98,17 @@
   <button onclick={() => (loading = load())}>{t().actions.retry}</button>
 {/await}
 
+{#if dialog === "link"}
+  <LinkForm {asset} onclose={() => (dialog = null)} />
+{:else if dialog === "unlink"}
+  <DeleteDialog
+    title={t().actions.of(t().link.remove, asset.name)}
+    label={t().link.remove}
+    text={t().link.removeText}
+    remove={() => api.unlinkAsset(asset.id)}
+    onclose={() => (dialog = null)}
+  />
+{/if}
 {#if editingPrice}
   {const price: Price | null = $derived(editingPrice.price)}
   <ValueForm

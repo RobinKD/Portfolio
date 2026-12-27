@@ -173,6 +173,9 @@ pub struct PriceData {
     asset: String,
     date: String,
     price: String,
+    /// Whether it comes from a source. Not read: what the user saves is entered by hand.
+    #[serde(skip_deserializing)]
+    fetched: bool,
 }
 
 impl From<PricePoint> for PriceData {
@@ -181,6 +184,7 @@ impl From<PricePoint> for PriceData {
             asset: point.asset.to_string(),
             date: point.date.to_string(),
             price: decimal_text(point.price.get()),
+            fetched: point.origin == Origin::Fetched,
         }
     }
 }
@@ -204,6 +208,8 @@ impl TryFrom<PriceData> for PricePoint {
 pub struct RateData {
     date: String,
     usd_per_eur: String,
+    #[serde(skip_deserializing)]
+    fetched: bool,
 }
 
 impl From<ExchangeRate> for RateData {
@@ -211,6 +217,7 @@ impl From<ExchangeRate> for RateData {
         Self {
             date: rate.date.to_string(),
             usd_per_eur: decimal_text(rate.usd_per_eur.get()),
+            fetched: rate.origin == Origin::Fetched,
         }
     }
 }

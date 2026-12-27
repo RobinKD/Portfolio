@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     ApiError,
-    data::{date, decimal_text},
+    data::{SplitData, date, decimal_text},
 };
 
 type Result<T> = std::result::Result<T, ApiError>;
@@ -37,6 +37,25 @@ pub struct Overview {
     portfolio: Outcome,
     accounts: Vec<AccountResult>,
     holdings: Vec<HoldingResult>,
+    /// Splits to apply or ignore. The results of their assets are uncertain until then.
+    splits: Vec<PendingSplitData>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PendingSplitData {
+    #[serde(flatten)]
+    split: SplitData,
+    held_before: String,
+    held_after: String,
+}
+
+/// Day of the price a result uses.
+#[derive(Debug, Serialize)]
+struct PriceDay {
+    date: String,
+    /// More than a week before the end of the period.
+    old: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -51,6 +70,8 @@ struct HoldingResult {
     asset: String,
     /// Units held at the end of the period. Known even if a price is missing.
     quantity: String,
+    /// `None` without a price, or once everything is sold.
+    price: Option<PriceDay>,
     outcome: Outcome,
 }
 
@@ -112,6 +133,7 @@ pub fn overview_of(
         }
     }
 
+    let week_ago = period.end().saturating_sub(1.week());
     let assets = store.assets()?;
     let mut accounts = Vec::new();
     let mut holdings = Vec::new();
@@ -129,20 +151,32 @@ pub fn overview_of(
             if quantity.is_zero() && !traded_in_period.contains(&holding) {
                 continue;
             }
+            let price = report.closing_price(asset.id);
             holdings.push(HoldingResult {
                 account: account.id.to_string(),
                 asset: asset.id.to_string(),
                 quantity: decimal_text(quantity),
+                price: price.filter(|_| !quantity.is_zero()).map(|price| PriceDay {
+                    date: price.date.to_string(),
+                    old: price.date < week_ago,
+                }),
                 outcome: outcome(Scope::Holding(account.id, asset.id))?,
             });
         }
     }
+    let splits = store.pending_splits()?.into_iter();
+    let splits = splits.map(|pending| PendingSplitData {
+        split: pending.split.into(),
+        held_before: decimal_text(pending.held_before),
+        held_after: decimal_text(pending.held_after),
+    });
     Ok(Overview {
         start: period.start().to_string(),
         end: period.end().to_string(),
         portfolio: outcome(Scope::Portfolio)?,
         accounts,
         holdings,
+        splits: splits.collect(),
     })
 }
 

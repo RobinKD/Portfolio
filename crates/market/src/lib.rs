@@ -1,6 +1,6 @@
 //! Client of the services that prices and exchange rates come from: Yahoo Finance and CoinGecko.
 //!
-//! Only symbols and dates leave the device. What comes back is not trusted:
+//! Only the text of a search, symbols and dates leave the device. What comes back is not trusted:
 //! an answer that does not look exactly as expected is refused as a whole, never guessed.
 
 mod coingecko;
@@ -13,7 +13,7 @@ use std::{collections::BTreeMap, time::Duration};
 use jiff::civil::Date;
 use portfolio_core::{
     PriceHistory, PriceRequest,
-    domain::{Amount, AssetId, Currency, Rate, Source},
+    domain::{Amount, AssetId, AssetKind, Currency, Listing, Rate, Source},
 };
 
 use http::Server;
@@ -46,6 +46,19 @@ pub enum Error {
     Unexpected,
 }
 
+/// A listing found by a search.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Found {
+    pub listing: Listing,
+    /// Symbol to show, which is not always what the source uses.
+    pub ticker: String,
+    pub name: String,
+    pub kind: AssetKind,
+    pub exchange: Option<String>,
+    /// Code the source gives, such as `EUR`, or `GBp` for pence. `None` if it is not known.
+    pub currency: Option<String>,
+}
+
 /// Both sources. Requests block, one answer at a time.
 #[derive(Debug)]
 pub struct Client {
@@ -66,6 +79,27 @@ impl Client {
         Self {
             yahoo: Server::new(yahoo, timeout),
             coingecko: Server::new(coingecko, timeout),
+        }
+    }
+
+    /// Finds listings by name, symbol or ISIN. Those the application cannot use because of their
+    /// currency are included; what cannot be held, such as an index, is not.
+    pub fn search(&self, source: Source, text: &str) -> Result<Vec<Found>> {
+        match source {
+            Source::Yahoo => yahoo::search(&self.yahoo, text),
+            Source::CoinGecko => coingecko::search(&self.coingecko, text),
+        }
+    }
+
+    /// Checks that the listing exists and has prices in this currency.
+    pub fn check(&self, listing: &Listing, currency: Currency) -> Result<()> {
+        match listing.source {
+            Source::Yahoo => yahoo::check(&self.yahoo, listing.symbol.as_str(), currency),
+            Source::CoinGecko => {
+                let id = listing.symbol.as_str();
+                let found = coingecko::current(&self.coingecko, &[id], currency)?;
+                found.contains_key(id).then_some(()).ok_or(Error::NotFound)
+            }
         }
     }
 

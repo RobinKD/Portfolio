@@ -1,35 +1,51 @@
 <script lang="ts">
-  import { api, type Asset, ASSET_KINDS, CURRENCIES, newId } from "../lib/api";
+  import {
+    api,
+    type Asset,
+    ASSET_KINDS,
+    CURRENCIES,
+    type Listing,
+    newId,
+  } from "../lib/api";
   import { isAppError } from "../lib/errors";
-  import { reload, t } from "../lib/state.svelte";
+  import { entities, listingText, reload, t } from "../lib/state.svelte";
+  import { startUpdate } from "../lib/update.svelte";
   import Choice from "./Choice.svelte";
   import FormDialog from "./FormDialog.svelte";
 
   interface Props {
     asset: Asset | null;
+    /** Result of the search a new asset comes from. */
+    found?: (Omit<Asset, "id"> & { listing: Listing }) | null;
     onclose: () => void;
   }
 
-  let { asset, onclose }: Props = $props();
+  let { asset, found, onclose }: Props = $props();
 
   // The dialog is created anew for each asset.
   // svelte-ignore state_referenced_locally
   const draft = $state({
     id: asset?.id ?? newId(),
-    name: asset?.name ?? "",
-    symbol: asset?.symbol ?? "",
-    kind: asset?.kind ?? "etf",
-    currency: asset?.currency ?? "EUR",
+    name: (asset ?? found)?.name ?? "",
+    symbol: (asset ?? found)?.symbol ?? "",
+    kind: (asset ?? found)?.kind ?? "etf",
+    currency: (asset ?? found)?.currency ?? "EUR",
   });
   // svelte-ignore state_referenced_locally
   let isNew = asset === null;
   let confirming = $state(false);
+
+  const listing = $derived(found?.listing ?? entities.links[draft.id]);
 
   async function save(currencyConfirmed: boolean) {
     await api.saveAsset(draft, isNew, currencyConfirmed);
     // If only the refresh fails, saving again must change this entry.
     isNew = false;
     await reload();
+    if (found) {
+      await api.linkAsset(draft.id, found.listing);
+      void startUpdate(draft.id);
+    }
     onclose();
   }
 
@@ -64,7 +80,11 @@
     label={t().fields.currency}
     bind:value={draft.currency}
     options={CURRENCIES.map((code) => ({ value: code, label: code }))}
+    disabled={listing !== undefined}
   />
+  {#if listing}
+    <p class="hint">{t().link.linked(listingText(listing))}</p>
+  {/if}
 </FormDialog>
 
 {#if confirming && asset}

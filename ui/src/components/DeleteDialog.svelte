@@ -4,12 +4,13 @@
 
   interface Props {
     title: string;
+    label?: string;
     text: string;
     remove: () => Promise<unknown>;
     onclose: () => void;
   }
 
-  let { title, text, remove, onclose }: Props = $props();
+  let { title, label, text, remove, onclose }: Props = $props();
 
   async function submit() {
     await remove();
@@ -18,6 +19,12 @@
   }
 </script>
 
-<FormDialog {title} submitLabel={t().actions.delete} danger {submit} {onclose}>
+<FormDialog
+  {title}
+  submitLabel={label ?? t().actions.delete}
+  danger
+  {submit}
+  {onclose}
+>
   <p>{text}</p>
 </FormDialog>

@@ -152,7 +152,9 @@ fn update_coins(portfolio: &Portfolio, client: &Client) -> Result<Vec<Failure>> 
         }
         Ok(requests)
     })?;
-    let current = client.current_coins(&requests);
+    // The others need their history, which ends with the current price.
+    let known = requests.iter().filter(|request| request.needs_only(today));
+    let current = client.current_coins(&known.cloned().collect::<Vec<_>>());
     let failures = requests.iter().filter_map(|request| {
         let updated = match &current {
             Ok(current) => {
