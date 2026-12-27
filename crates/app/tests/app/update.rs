@@ -15,7 +15,7 @@ use portfolio_market::Client;
 use serde_json::{Value, json};
 
 use crate::{
-    common::{App, Window, id_of, today},
+    common::{App, Window, id_of, now},
     fake::{Answer, Fake, ok, status},
 };
 
@@ -46,7 +46,7 @@ fn linked(assets: &[(Source, &str, Currency)], fake: &Fake) -> App {
         store.link_asset(asset.id, &listing).unwrap();
     }
     let client = Client::with_servers(&fake.address, &fake.address, Duration::from_secs(5));
-    App::asking(client, Portfolio::new(Ok(store), today), None)
+    App::asking(client, Portfolio::new(Ok(store), now), None)
 }
 
 /// One unit on 2025-03-28.
@@ -176,6 +176,8 @@ fn known_prices_stay_without_a_network_and_the_demo_asks_nothing() {
     assert_eq!(app.err("update_steps", json!({ "currency": "EUR" })), demo);
     let step = json!({ "step": { "kind": "coins" }, "currency": "EUR" });
     assert_eq!(app.err("run_update_step", step), demo);
+    let moment = json!({ "asset": "", "date": "2025-03-28", "at": null, "currency": "EUR" });
+    assert_eq!(app.err("propose_price", moment), demo);
 
     let fake = Fake::new(|_| status(503));
     let app = linked(&[(Source::Yahoo, "SHARE", Currency::Eur)], &fake);
@@ -253,4 +255,134 @@ fn a_listing_found_is_linked_and_its_split_applied() {
     assert_eq!(overview["holdings"][0]["quantity"], "10");
     app.ok("unlink_asset", json!({ "asset": id }));
     assert_eq!(app.ok("links", json!({})), json!({}));
+}
+
+#[test]
+fn a_proposed_price_is_converted_and_stores_nothing() {
+    let fake = Fake::new(|path| match path {
+        _ if path.contains("EURUSD") => chart("EURUSD=X", "USD"),
+        // The prices of the day do not exist.
+        _ if path.contains("interval=1h") => status(422),
+        _ => chart("SHARE", "USD"),
+    });
+    let assets = [
+        (Source::Yahoo, "SHARE", Currency::Usd),
+        (Source::Yahoo, "OTHER", Currency::Usd),
+    ];
+    let app = linked(&assets, &fake);
+    app.ok("unlink_asset", json!({ "asset": asset(&app, "OTHER") }));
+    let propose = |name: &str, date: &str, at: Value, currency: &str| {
+        let asset = asset(&app, name);
+        let moment = json!({ "asset": asset, "date": date, "at": at, "currency": currency });
+        app.call("propose_price", moment)
+    };
+    let close = |price: &str, converted: Value| {
+        json!({
+            "price": price, "currency": if converted.is_null() { "USD" } else { "EUR" },
+            "date": "2025-03-28", "time": null, "precision": "day", "beforeSplit": false,
+            "converted": converted,
+        })
+    };
+    let plain = propose("SHARE", "2025-03-30", json!("10:00"), "USD").unwrap();
+    assert_eq!(plain, close("1.25", Value::Null));
+    // A Sunday: the rate of the source is that of Friday.
+    let converted = |rate: &str, date: &str| json!({ "price": "1.25", "currency": "USD", "usdPerEur": rate, "rateDate": date });
+    let friday = propose("SHARE", "2025-03-30", Value::Null, "EUR").unwrap();
+    assert_eq!(friday, close("1", converted("1.25", "2025-03-28")));
+    assert_eq!(app.ok("exchange_rates", json!({})), json!([]));
+    assert_eq!(prices(&app, "SHARE"), Vec::<String>::new());
+
+    // The rate in the portfolio needs no request. 1.25 / 1.1 = 1.13636...
+    let asked = fake.requests().len();
+    let rate = json!({ "date": "2025-03-30", "usdPerEur": "1.1" });
+    app.ok("set_exchange_rate", json!({ "rate": rate }));
+    let stored = propose("SHARE", "2025-03-30", Value::Null, "EUR").unwrap();
+    assert_eq!(stored, close("1.13636", converted("1.1", "2025-03-30")));
+    assert_eq!(fake.requests().len(), asked + 1);
+
+    for (name, date, at, expected) in [
+        (
+            "SHARE",
+            "2025-03-31",
+            json!("22:01"),
+            json!({ "code": "in_future" }),
+        ),
+        (
+            "SHARE",
+            "2025-04-01",
+            Value::Null,
+            json!({ "code": "in_future" }),
+        ),
+        (
+            "SHARE",
+            "2025-03-31",
+            json!("9"),
+            json!({ "code": "invalid", "field": "time" }),
+        ),
+        (
+            "OTHER",
+            "2025-03-28",
+            Value::Null,
+            json!({ "code": "not_found", "entity": "link" }),
+        ),
+        (
+            "SHARE",
+            "2025-03-01",
+            Value::Null,
+            json!({ "code": "no_prices" }),
+        ),
+    ] {
+        assert_eq!(
+            propose(name, date, at, "USD").unwrap_err(),
+            expected,
+            "{date}"
+        );
+    }
+}
+
+/// On the last day of March, Paris is two hours ahead of UTC.
+#[test]
+fn a_proposed_price_has_the_time_of_the_user() {
+    let answer = String::from_utf8(chart("SHARE", "EUR").body).unwrap();
+    let fake = Fake::new(move |_| {
+        ok(answer.replace(
+            "\"dataGranularity\"",
+            "\"regularMarketTime\":1743436500,\"regularMarketPrice\":1.5,\"dataGranularity\"",
+        ))
+    });
+    let app = linked(&[(Source::Yahoo, "SHARE", Currency::Eur)], &fake);
+    let asset = asset(&app, "SHARE");
+    let moment = json!({ "asset": asset, "date": "2025-03-31", "at": null, "currency": "EUR" });
+    let latest = app.ok("propose_price", moment);
+    assert_eq!(latest["time"], "17:55");
+    assert_eq!(latest["precision"], "latest");
+    assert_eq!(latest["price"], "1.5");
+}
+
+#[test]
+fn a_rate_of_the_portfolio_replaces_a_source_that_fails() {
+    let fake = Fake::new(|path| {
+        if path.contains("EURUSD") {
+            status(503)
+        } else {
+            chart("SHARE", "USD")
+        }
+    });
+    let app = linked(&[(Source::Yahoo, "SHARE", Currency::Usd)], &fake);
+    let asset = asset(&app, "SHARE");
+    let moment = json!({ "asset": asset, "date": "2025-03-30", "at": null, "currency": "EUR" });
+    let missing = app.err("propose_price", moment.clone());
+    assert_eq!(missing, json!({ "code": "source_unavailable" }));
+    for (date, expected) in [
+        ("2025-03-22", Err(missing.clone())),
+        ("2025-03-23", Ok(json!("2025-03-23"))),
+    ] {
+        let rate = json!({ "date": date, "usdPerEur": "1.1" });
+        app.ok("set_exchange_rate", json!({ "rate": rate }));
+        let proposed = app.call("propose_price", moment.clone());
+        assert_eq!(
+            proposed.map(|p| p["converted"]["rateDate"].clone()),
+            expected
+        );
+    }
 }

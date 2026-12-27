@@ -6,7 +6,7 @@ use std::{
     time::Duration,
 };
 
-use jiff::{Timestamp, civil::Date};
+use jiff::{Timestamp, ZonedDateTime, tz::TimeZone};
 use portfolio_app::{ApiError, FileChooser, Files, OtherInstallation, Portfolio, with_commands};
 use portfolio_core::{Store, domain::AccountId};
 use portfolio_market::Client;
@@ -19,9 +19,10 @@ use tauri::{
 };
 use tauri_plugin_dialog::FilePath;
 
-/// The day the tests run on.
-pub fn today() -> Date {
-    Date::constant(2025, 3, 31)
+/// When the tests run: 2025-03-31 at 22:00 in Paris.
+pub fn now() -> ZonedDateTime {
+    let now: Timestamp = "2025-03-31T20:00:00Z".parse().unwrap();
+    now.to_zoned_datetime(TimeZone::get("Europe/Paris").unwrap())
 }
 
 /// Chooses the same file every time, or cancels.
@@ -60,16 +61,16 @@ impl Deref for App {
 
 impl App {
     pub fn new(store: Result<Store, ApiError>) -> Self {
-        Self::with(Portfolio::new(store, today), None)
+        Self::with(Portfolio::new(store, now), None)
     }
 
     pub fn demo() -> Self {
-        Self::with(Portfolio::demo(today), None)
+        Self::with(Portfolio::demo(now), None)
     }
 
     /// With the database of this folder, and a user who always chooses this file.
     pub fn in_folder(folder: &Path, file: Option<PathBuf>) -> Self {
-        Self::with(Portfolio::in_folder(folder.to_owned(), today), file)
+        Self::with(Portfolio::in_folder(folder.to_owned(), now), file)
     }
 
     /// With the database of this folder, and the folder `release` next to it to copy data from.
@@ -78,7 +79,7 @@ impl App {
             name: "Release".to_owned(),
             identifier: "release".to_owned(),
         };
-        let portfolio = Portfolio::in_folder(folder.to_owned(), today);
+        let portfolio = Portfolio::in_folder(folder.to_owned(), now);
         Self::with(portfolio.with_other(Some(release)), file)
     }
 

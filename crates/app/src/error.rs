@@ -49,6 +49,12 @@ pub enum ApiError {
     SourceChanged,
     ListingNotFound,
     NoPrices,
+    /// The source no longer gives prices of this day, but only later ones.
+    PriceTooOld,
+    /// The time of a price to propose is still to come.
+    InFuture,
+    /// No exchange rate to convert a proposed price.
+    NoRate,
     /// The prices of the listing are not in the currency of the asset.
     ListingCurrency {
         currency: String,
@@ -181,6 +187,8 @@ impl From<portfolio_market::Error> for ApiError {
             Error::Unavailable => Self::SourceUnavailable,
             Error::NotFound => Self::ListingNotFound,
             Error::NoPrices => Self::NoPrices,
+            Error::TooOld => Self::PriceTooOld,
+            Error::Future => Self::InFuture,
             Error::Currency(currency) => Self::ListingCurrency { currency },
             _ => Self::SourceChanged,
         }

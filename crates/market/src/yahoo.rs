@@ -1,6 +1,11 @@
 //! Yahoo Finance. Its interface is not documented and may change: every field used is checked.
 
-use std::collections::{BTreeMap, BTreeSet};
+mod quote;
+
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    num::NonZeroU32,
+};
 
 use jiff::{Timestamp, ToSpan, civil::Date, tz::TimeZone};
 use portfolio_core::{
@@ -17,7 +22,10 @@ use crate::{
     text,
 };
 
+pub(crate) use quote::quote;
+
 const EUR_USD: &str = "EURUSD=X";
+const DAILY: &str = "1d";
 /// Asked for, and not exceeded whatever comes.
 const MAX_RESULTS: usize = 10;
 
@@ -68,6 +76,36 @@ struct Meta {
     data_granularity: String,
     regular_market_price: Option<f64>,
     regular_market_time: Option<i64>,
+    current_trading_period: Option<TradingPeriods>,
+    /// Sessions of each day, for prices during the day.
+    #[serde(default)]
+    trading_periods: Vec<Vec<Session>>,
+}
+
+#[derive(Deserialize)]
+struct TradingPeriods {
+    regular: Session,
+}
+
+/// Start and end of the trade, in seconds.
+#[derive(Deserialize)]
+struct Session {
+    start: i64,
+    end: i64,
+}
+
+impl Session {
+    fn bounds(&self) -> Result<(Timestamp, Timestamp)> {
+        let time = |second| Timestamp::from_second(second).map_err(|_| Error::Unexpected);
+        Ok((time(self.start)?, time(self.end)?))
+    }
+}
+
+/// A split and its first day at the exchange.
+struct DatedSplit {
+    date: Date,
+    numerator: NonZeroU32,
+    denominator: NonZeroU32,
 }
 
 #[derive(Deserialize, Default)]
@@ -190,7 +228,7 @@ fn currencies(server: &Server, found: &[Found]) -> Result<BTreeMap<String, Strin
 }
 
 pub(crate) fn check(server: &Server, symbol: &str, currency: Currency) -> Result<()> {
-    let query = [("range", "1d"), ("interval", "1d")];
+    let query = [("range", "1d"), ("interval", DAILY)];
     chart(server, symbol, currency, &query).map(|_| ())
 }
 
@@ -199,22 +237,31 @@ pub(crate) fn prices(server: &Server, request: &PriceRequest) -> Result<PriceHis
     let (from, today) = (request.from(), request.today);
     let result = history(server, symbol, request.currency, from, today)?;
     let zone = zone(&result.meta)?;
-    let mut splits = Vec::new();
-    for event in result.events.splits.values() {
-        let (numerator, denominator) = ratio(event.numerator, event.denominator)?;
-        splits.push(Split {
-            asset: request.asset,
-            date: day(event.date, &zone)?,
-            numerator,
-            denominator,
-        });
-    }
-    splits.retain(|split| split.date >= from);
+    let splits = splits(&result, &zone)?.into_iter();
+    let splits = splits.map(|split| Split {
+        asset: request.asset,
+        date: split.date,
+        numerator: split.numerator,
+        denominator: split.denominator,
+    });
+    let mut splits: Vec<_> = splits.filter(|split| split.date >= from).collect();
     splits.sort_by_key(|split| split.date);
     Ok(PriceHistory {
         closes: closes(&result, &zone, from, today)?,
         splits,
     })
+}
+
+fn splits(result: &ChartResult, zone: &TimeZone) -> Result<Vec<DatedSplit>> {
+    let events = result.events.splits.values().map(|event| {
+        let (numerator, denominator) = ratio(event.numerator, event.denominator)?;
+        Ok(DatedSplit {
+            date: day(event.date, zone)?,
+            numerator,
+            denominator,
+        })
+    });
+    events.collect()
 }
 
 pub(crate) fn rates(server: &Server, from: Date, today: Date) -> Result<BTreeMap<Date, Rate>> {
@@ -246,7 +293,7 @@ fn history(
     let query = [
         ("period1", &*start),
         ("period2", &*end),
-        ("interval", "1d"),
+        ("interval", DAILY),
         ("events", "split"),
     ];
     chart(server, symbol, currency, &query)
@@ -261,7 +308,10 @@ fn chart(
     let path = format!("/v8/finance/chart/{}", encode(symbol));
     let answer: ChartAnswer = server.get(&path, query)?;
     let (result,) = answer.chart.result;
-    if !result.meta.symbol.eq_ignore_ascii_case(symbol) || result.meta.data_granularity != "1d" {
+    // It can answer with longer intervals than those asked for.
+    let interval = query.iter().find(|(name, _)| *name == "interval");
+    let is_interval = interval.is_some_and(|(_, asked)| *asked == result.meta.data_granularity);
+    if !result.meta.symbol.eq_ignore_ascii_case(symbol) || !is_interval {
         return Err(Error::Unexpected);
     }
     // Not converted: "GBp" is a hundredth of a pound.

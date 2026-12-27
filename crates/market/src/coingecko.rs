@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use jiff::{Timestamp, ToSpan, civil::Date, tz::TimeZone};
+use jiff::{SignedDuration, Timestamp, ToSpan, civil::Date, tz::TimeZone};
 use portfolio_core::{
     PriceHistory, PriceRequest,
     domain::{Amount, AssetKind, Currency, Listing, Name, Source},
@@ -13,11 +13,18 @@ use crate::{
     Error, Found, Result,
     http::{Server, encode},
     number::price,
+    quote::{At, Moment, Quote, QuoteTime, Step},
     text,
 };
 
 /// Oldest prices it gives without a key.
 const MAX_DAYS: i64 = 365;
+/// The limit moves on while the request travels.
+const MARGIN: SignedDuration = SignedDuration::from_mins(10);
+/// Several values, even if one is missing.
+const LOOK_BACK: SignedDuration = SignedDuration::from_hours(6);
+/// Between the values five minutes apart and those one hour apart.
+const SHORT_STEP: SignedDuration = SignedDuration::from_mins(15);
 /// The most valuable coins come first; many worthless ones have the same name.
 const MAX_COINS: usize = 5;
 
@@ -68,12 +75,12 @@ pub(crate) fn search(server: &Server, text: &str) -> Result<Vec<Found>> {
     Ok(found)
 }
 
-/// Prices of several coins now, by identifier. Unknown ones are left out.
+/// Prices of several coins now and their times, by identifier. Unknown ones are left out.
 pub(crate) fn current(
     server: &Server,
     ids: &[&str],
     currency: Currency,
-) -> Result<BTreeMap<String, (Date, Amount)>> {
+) -> Result<BTreeMap<String, (Timestamp, Amount)>> {
     let code = currency.code().to_lowercase();
     let ids = ids.join(",");
     let query = [
@@ -97,10 +104,87 @@ pub(crate) fn current(
         )]
         let time = Timestamp::from_second(time as i64).map_err(|_| Error::Unexpected)?;
         if let Some(price) = price(last)? {
-            prices.insert(id, (TimeZone::UTC.to_datetime(time).date(), price));
+            prices.insert(id, (time, price));
         }
     }
     Ok(prices)
+}
+
+/// The last price at the moment. A coin is never split, so nothing has to be undone.
+///
+/// Each value is the price at its own time, unlike the bars of Yahoo. They are five minutes apart
+/// for the last day, and one hour before (checked on 2026-12-27).
+pub(crate) fn quote(
+    server: &Server,
+    id: &str,
+    currency: Currency,
+    moment: &Moment,
+) -> Result<Quote> {
+    let quote = |time, price: Amount| Quote {
+        price: price.get(),
+        time,
+        before_split: false,
+    };
+    let limit = match moment.at {
+        At::Now => {
+            let current = current(server, &[id], currency)?;
+            let (time, price) = *current.get(id).ok_or(Error::NotFound)?;
+            return Ok(quote(QuoteTime::At(time, Step::Latest), price));
+        }
+        At::Time(time) => time,
+        // The day ends at midnight in UTC. It can be over for the user only.
+        At::Close => {
+            let midnight = moment.date.saturating_add(1.day()).at(0, 0, 0, 0);
+            let midnight = TimeZone::UTC.to_timestamp(midnight);
+            midnight.map_err(|_| Error::Unexpected)?.min(moment.now)
+        }
+    };
+    let before = |time: Timestamp, span| time.checked_sub(span).map_err(|_| Error::Unexpected);
+    let oldest = before(
+        moment.now,
+        SignedDuration::from_hours(24 * MAX_DAYS) - MARGIN,
+    )?;
+    if limit <= oldest {
+        return Err(Error::TooOld);
+    }
+    let start = before(limit, LOOK_BACK)?
+        .max(oldest)
+        .as_second()
+        .to_string();
+    let end = limit.as_second().to_string();
+    let code = currency.code().to_lowercase();
+    let query = [
+        ("vs_currency", &*code),
+        ("from", &*start),
+        ("to", &*end),
+        ("precision", "full"),
+    ];
+    let path = format!("/api/v3/coins/{}/market_chart/range", encode(id));
+    let answer: ChartAnswer = server.get(&path, &query)?;
+    let mut known = Vec::new();
+    for (time, value) in answer.prices {
+        let time = Timestamp::from_millisecond(time).map_err(|_| Error::Unexpected)?;
+        if let Some(price) = price(value)?
+            && time <= limit
+        {
+            known.push((time, price));
+        }
+    }
+    known.sort_by_key(|(time, _)| *time);
+    let &(time, price) = known.last().ok_or(Error::NoPrices)?;
+    if moment.at == At::Close && limit < moment.now {
+        return Ok(quote(QuoteTime::Close(moment.date), price));
+    }
+    let step = match &known[..] {
+        [.., (previous, _), _] if previous.duration_until(time) < SHORT_STEP => Step::FiveMinutes,
+        _ => Step::Hour,
+    };
+    Ok(quote(QuoteTime::At(time, step), price))
+}
+
+/// Its days are those of UTC.
+pub(crate) fn day(time: Timestamp) -> Date {
+    TimeZone::UTC.to_datetime(time).date()
 }
 
 pub(crate) fn prices(server: &Server, request: &PriceRequest) -> Result<PriceHistory> {
@@ -127,7 +211,7 @@ pub(crate) fn prices(server: &Server, request: &PriceRequest) -> Result<PriceHis
         let before = time
             .saturating_sub(1.millisecond())
             .map_err(|_| Error::Unexpected)?;
-        let date = TimeZone::UTC.to_datetime(before).date();
+        let date = day(before);
         if let Some(price) = price(value)?
             && days.contains(&date)
         {

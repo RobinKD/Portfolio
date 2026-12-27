@@ -1,11 +1,12 @@
 //! Client of the services that prices and exchange rates come from: Yahoo Finance and CoinGecko.
 //!
-//! Only the text of a search, symbols and dates leave the device. What comes back is not trusted:
+//! Only the text of a search, symbols, dates and times leave the device. What comes back is not trusted:
 //! an answer that does not look exactly as expected is refused as a whole, never guessed.
 
 mod coingecko;
 mod http;
 mod number;
+mod quote;
 mod text;
 mod yahoo;
 
@@ -18,6 +19,8 @@ use portfolio_core::{
 };
 
 use http::Server;
+
+pub use quote::{Moment, Quote, QuoteTime, Step};
 
 const YAHOO: &str = "https://query1.finance.yahoo.com";
 const COINGECKO: &str = "https://api.coingecko.com";
@@ -40,6 +43,10 @@ pub enum Error {
     NotFound,
     #[error("the source has no price for these days")]
     NoPrices,
+    #[error("the source no longer has prices this old")]
+    TooOld,
+    #[error("the moment is in the future")]
+    Future,
     /// Neither the currency asked for nor one that could be converted.
     #[error("the prices are in {0}")]
     Currency(String),
@@ -116,6 +123,15 @@ impl Client {
             .ok_or(Error::NoPrices)
     }
 
+    /// The last price known at a moment, as precise as the source still has it.
+    pub fn quote(&self, listing: &Listing, currency: Currency, moment: &Moment) -> Result<Quote> {
+        let symbol = listing.symbol.as_str();
+        match listing.source {
+            Source::Yahoo => yahoo::quote(&self.yahoo, symbol, currency, moment),
+            Source::CoinGecko => coingecko::quote(&self.coingecko, symbol, currency, moment),
+        }
+    }
+
     /// Prices of all the coins now, in one request per currency because CoinGecko accepts few.
     /// Coins it does not know, and other listings, are left out.
     pub fn current_coins(
@@ -135,13 +151,13 @@ impl Client {
             let current = coingecko::current(&self.coingecko, &ids, currency)?;
             for (asset, coin) in coins {
                 let price = current.get(coin.symbol.as_str());
-                prices.extend(price.map(|price| (asset, *price)));
+                prices.extend(price.map(|&(time, price)| (asset, (coingecko::day(time), price))));
             }
         }
         Ok(prices)
     }
 
-    /// US dollars for one euro at the close of each day.
+    /// US dollars for one euro at the close of each day. It can already be tomorrow at the source.
     pub fn rates(&self, from: Date, today: Date) -> Result<BTreeMap<Date, Rate>> {
         yahoo::rates(&self.yahoo, from, today)
     }
