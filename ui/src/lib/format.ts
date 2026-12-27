@@ -134,7 +134,10 @@ export function formatTick(
   const style: Intl.NumberFormatOptions =
     unit === "percent" ? { style: "unit", unit } : money(unit);
   if (magnitude >= SCIENTIFIC_FROM || magnitude <= SCIENTIFIC_BELOW) {
-    const digits = { minimumFractionDigits: 0, maximumFractionDigits: 2 };
+    const digits = {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: Math.max(0, magnitude - exponent),
+    };
     if (/^-?0e/.test(value))
       return format("0", language, { ...style, ...digits });
     const notation = "scientific";

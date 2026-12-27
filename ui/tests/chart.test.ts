@@ -78,6 +78,15 @@ describe("amount axis", () => {
       [0, 9e26],
       ["€0", "€5E26"],
     ],
+    // Close to each other, and too large or too small to write in full.
+    [
+      [5e17, 5.00004e17],
+      ["€5E17", "€5.00001E17", "€5.00004E17"],
+    ],
+    [
+      [3.1e-7, 3.107e-7],
+      ["€3.1E-7", "€3.102E-7", "€3.108E-7"],
+    ],
   ])("labels %j with round amounts", (values, expected) => {
     expect(labels(values)).toEqual(expect.arrayContaining(expected));
     expect(new Set(labels(values)).size).toBe(labels(values).length);
