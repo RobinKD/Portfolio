@@ -62,6 +62,30 @@ fn reports_the_portfolio_its_accounts_and_its_holdings() {
 }
 
 #[test]
+fn compares_with_the_purchase_price_in_a_short_period() {
+    let app = App::with_holding();
+    let asset = app.ok("assets", json!({}))[0].clone();
+    trade(&app, "buy", &asset, "2024-03-01", "10", "20");
+    set_price(&app, &asset, "2025-02-28", "24");
+    set_price(&app, &asset, "2025-03-31", "30");
+
+    // Over the month, 10 x (30 - 24) = 60 on 240. Since the purchase, 10 x (30 - 20) = 100.
+    let performance = json!({
+        "marketValue": "300",
+        "investedCapital": "200",
+        "netGain": "60",
+        "returnPercent": "25",
+        "realisedGain": "0",
+        "unrealisedGain": "100",
+        "fees": "0",
+        "averageUnitCost": null,
+    });
+    let result = overview(&app, "month");
+    assert_eq!(result["portfolio"]["performance"], performance);
+    assert_eq!(result["accounts"][0]["outcome"]["performance"], performance);
+}
+
+#[test]
 fn starts_periods_after_the_day_they_compare_with() {
     let app = App::in_memory();
     for (kind, start) in [

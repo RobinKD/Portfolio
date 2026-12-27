@@ -46,16 +46,23 @@ impl Period {
 
 /// Performance of a holding or a group of holdings over a [`Period`].
 ///
-/// Amounts are in [`currency`](Self::currency) and not rounded. The gains are gains *of the
-/// period*: units already held when it starts count as if bought at their start value. This makes
-/// `realised_gain + unrealised_gain - fees == net_gain` hold (up to the last decimal). For gains
-/// against the original purchase prices, start the period on or before the first purchase.
+/// Amounts are in [`currency`](Self::currency) and not rounded. Two kinds of gains are reported:
+///
+/// - `net_gain` and `return_percent` are those *of the period*: units already held when it starts
+///   count from their start value;
+/// - `realised_gain` and `unrealised_gain` compare with the purchase prices, whenever the units
+///   were bought. `market_value - invested_capital == unrealised_gain` always holds.
+///
+/// So `realised_gain + unrealised_gain - fees == net_gain` holds (up to the last decimal) only if
+/// nothing was held when the period starts, for instance if it covers the whole history. Otherwise,
+/// the first two include what the units held had gained before.
 ///
 /// # Return on average invested capital
 ///
 /// `return_percent` is `net_gain / average_invested_capital * 100`. The average gives each
 /// calendar day of the period on which units were held at any moment the same weight:
 ///
+/// - the capital starts from the start value, unlike `invested_capital`;
 /// - the capital of a day is the capital at the start of the day plus the purchases of the day; the
 ///   cost of units sold leaves the capital on the next day;
 /// - the day of the first purchase and the day of the last sale therefore both count, and a
@@ -81,11 +88,13 @@ pub struct Performance {
     pub buys: Decimal,
     /// Sales of the period, without fees.
     pub sells: Decimal,
-    /// Capital at the end: start value + purchases - cost of units sold.
+    /// Weighted average purchase cost of the units held at the end, without fees and including
+    /// purchases before the period.
     pub invested_capital: Decimal,
-    /// Average capital over the days with an open position; `None` without such a day.
+    /// Average capital over the days with an open position, starting from the start value; `None`
+    /// without such a day. Only explains `return_percent`: not the average of `invested_capital`.
     pub average_invested_capital: Option<Decimal>,
-    /// Sales minus the cost of the units sold.
+    /// Sales of the period minus the purchase cost of the units sold.
     pub realised_gain: Decimal,
     /// Market value minus invested capital.
     pub unrealised_gain: Decimal,
@@ -162,40 +171,36 @@ impl Calculation<'_> {
         let (until_end, after) = events.split_at(last);
         let (before, during) = until_end.split_at(first);
 
-        let mut position = Position::EMPTY;
-        for event in before {
-            position.apply(*event, Decimal::ZERO)?;
-        }
+        let (mut position, purchase_cost) = self.open_position(before, data.asset.currency)?;
         let opening_day = self.period.opening_day();
         let later = during.iter().chain(after);
         let start_value = self.value(position, later, data, data.opening_price, opening_day)?;
 
-        let capital = self.run_period(&mut position, start_value, during, data.asset.currency)?;
+        let start = Costs {
+            purchase: purchase_cost,
+            capital: start_value,
+        };
+        let purchase_cost = self.run_period(&mut position, start, during, data.asset.currency)?;
         let end_value = self.value(position, after, data, data.closing_price, self.period.end)?;
 
         let totals = &mut self.totals;
         totals.start_value = add(totals.start_value, start_value)?;
         totals.end_value = add(totals.end_value, end_value)?;
-        totals.capital = add(totals.capital, capital)?;
-        // Only a single asset reports these. A group must not fail because the rate of a purchase
-        // from before the period is missing.
-        if self.single_asset && !position.is_empty() {
+        totals.purchase_cost = add(totals.purchase_cost, purchase_cost)?;
+        if self.single_asset {
             totals.quantity = add(totals.quantity, position.quantity()?)?;
-            let cost = self.purchase_cost(until_end, data.asset.currency)?;
-            self.totals.purchase_cost = add(self.totals.purchase_cost, cost)?;
         }
         Ok(())
     }
 
-    /// Applies the events of the period and returns the capital left at its end.
+    /// Applies the events of the period and returns the purchase cost of the units left at its end.
     fn run_period(
         &mut self,
         position: &mut Position,
-        start_value: Decimal,
+        mut costs: Costs,
         events: &[Event<'_>],
         currency: Currency,
     ) -> Result<Decimal> {
-        let mut capital = start_value;
         let mut uncounted = day_number(self.period.start);
         for day in events.chunk_by(|a, b| a.date() == b.date()) {
             let sales = day.partition_point(|event| !matches!(event, Event::Sell(_)));
@@ -204,22 +209,27 @@ impl Calculation<'_> {
                 continue;
             };
             if !position.is_empty() {
-                self.totals.count_days(uncounted, today, capital)?;
+                self.totals.count_days(uncounted, today, costs.capital)?;
             }
             for event in splits_and_buys {
                 position.apply(*event, Decimal::ZERO)?;
                 if let Event::Buy(buy) = event {
                     let amount = self.record_fee_and_convert(buy, currency)?;
-                    capital = add(capital, amount)?;
+                    costs.purchase = add(costs.purchase, amount)?;
+                    costs.capital = add(costs.capital, amount)?;
                     self.totals.buys = add(self.totals.buys, amount)?;
                 }
             }
             if !position.is_empty() {
-                self.totals.count_days(today, today + 1, capital)?;
+                self.totals.count_days(today, today + 1, costs.capital)?;
             }
             for event in sells {
-                let cost = position.apply(*event, capital)?;
-                capital = sub(capital, cost)?;
+                // Both costs lose the share of the units sold: only the second sale is kept.
+                let mut same_position = *position;
+                let capital = same_position.apply(*event, costs.capital)?;
+                costs.capital = sub(costs.capital, capital)?;
+                let cost = position.apply(*event, costs.purchase)?;
+                costs.purchase = sub(costs.purchase, cost)?;
                 if let Event::Sell(sale) = event {
                     let amount = self.record_fee_and_convert(sale, currency)?;
                     self.totals.sells = add(self.totals.sells, amount)?;
@@ -231,9 +241,9 @@ impl Calculation<'_> {
         }
         if !position.is_empty() {
             let end = day_number(self.period.end) + 1;
-            self.totals.count_days(uncounted, end, capital)?;
+            self.totals.count_days(uncounted, end, costs.capital)?;
         }
-        Ok(capital)
+        Ok(costs.purchase)
     }
 
     /// Adds the fee to the totals and returns the amount without fee.
@@ -247,8 +257,12 @@ impl Calculation<'_> {
         self.convert(gross_amount(transaction)?, currency, transaction.date)
     }
 
-    /// Weighted average cost of the units held after `events`, at their original purchase prices.
-    fn purchase_cost(&mut self, events: &[Event<'_>], currency: Currency) -> Result<Decimal> {
+    /// The units held after the events before the period, and their weighted average purchase cost.
+    fn open_position(
+        &mut self,
+        events: &[Event<'_>],
+        currency: Currency,
+    ) -> Result<(Position, Decimal)> {
         // Purchases before the position was last empty no longer matter, and neither do their
         // exchange rates: a missing one must not fail the calculation.
         let mut position = Position::EMPTY;
@@ -258,6 +272,9 @@ impl Calculation<'_> {
                 reopened = index;
             }
             position.apply(*event, Decimal::ZERO)?;
+        }
+        if position.is_empty() {
+            return Ok((position, Decimal::ZERO));
         }
 
         let mut position = Position::EMPTY;
@@ -269,7 +286,7 @@ impl Calculation<'_> {
                 cost = add(cost, amount)?;
             }
         }
-        Ok(cost)
+        Ok((position, cost))
     }
 
     /// Value of a position on a day. Prices are adjusted for all splits, so the units are too, with
@@ -315,6 +332,14 @@ impl Calculation<'_> {
     }
 }
 
+/// What the units held cost, counted in two ways.
+struct Costs {
+    /// At their purchase prices.
+    purchase: Decimal,
+    /// At their start value, or purchase prices if bought during the period: capital of the return.
+    capital: Decimal,
+}
+
 /// Sums over the holdings, in the reporting currency.
 #[derive(Default)]
 struct Totals {
@@ -324,7 +349,6 @@ struct Totals {
     end_value: Decimal,
     buys: Decimal,
     sells: Decimal,
-    capital: Decimal,
     realised_gain: Decimal,
     fees: Decimal,
     /// Sum over days of the capital of each day.
@@ -373,10 +397,10 @@ impl Totals {
             market_value: self.end_value,
             buys: self.buys,
             sells: self.sells,
-            invested_capital: self.capital,
+            invested_capital: self.purchase_cost,
             average_invested_capital,
             realised_gain: self.realised_gain,
-            unrealised_gain: sub(self.end_value, self.capital)?,
+            unrealised_gain: sub(self.end_value, self.purchase_cost)?,
             fees: self.fees,
             net_gain,
             return_percent,

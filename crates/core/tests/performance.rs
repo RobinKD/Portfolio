@@ -60,7 +60,13 @@ impl Fixture {
     }
 
     fn run(&self, start: &str, end: &str, currency: Currency) -> Performance {
-        checked(self.try_run(start, end, currency))
+        let result = self.try_run(start, end, currency);
+        let transactions = self.store.transactions(Scope::Portfolio).unwrap();
+        if transactions.iter().any(|t| t.date < date(start)) {
+            checked(result)
+        } else {
+            checked_from_the_first_purchase(result)
+        }
     }
 }
 
@@ -73,14 +79,20 @@ fn period(start: &str, end: &str) -> Period {
 #[cfg(test)]
 fn checked(result: Result<Performance, Error>) -> Performance {
     let p = result.unwrap();
-    assert_eq!(
-        (p.realised_gain + p.unrealised_gain - p.fees - p.net_gain).round_dp(20),
-        dec("0")
-    );
+    assert_eq!(p.market_value - p.invested_capital, p.unrealised_gain);
     assert_eq!(
         p.net_gain,
         p.market_value - p.start_value - p.buys + p.sells - p.fees
     );
+    p
+}
+
+/// Also checks the identity that needs a period starting without any position.
+#[cfg(test)]
+fn checked_from_the_first_purchase(result: Result<Performance, Error>) -> Performance {
+    let p = checked(result);
+    let gain = p.realised_gain + p.unrealised_gain - p.fees;
+    assert_eq!((gain - p.net_gain).round_dp(20), dec("0"));
     p
 }
 
@@ -169,12 +181,13 @@ fn period_starting_while_holding() {
     let p = f.run("2024-01-01", "2024-01-10", EUR);
     // Start value at the close of December 31: 10 * 150 = 1500 (latest price: December 29).
     assert_eq!((p.start_value, p.buys), (dec("1500"), dec("0")));
-    // Units sold cost 4 * 150 = 600: realised 680 - 600 = 80; unrealised 6 * 180 - 900 = 180.
+    // Bought at 100: realised 680 - 4 * 100 = 280; unrealised 6 * 180 - 6 * 100 = 480.
+    assert_eq!(p.invested_capital, dec("600"));
     assert_eq!(
         (p.realised_gain, p.unrealised_gain),
-        (dec("80"), dec("180"))
+        (dec("280"), dec("480"))
     );
-    // The fee was paid before the period.
+    // Net 1080 - 1500 + 680 = 260. The fee was paid before the period.
     assert_eq!((p.fees, p.net_gain), (dec("0"), dec("260")));
     // The average cost is still the purchase price.
     assert_eq!(p.average_unit_cost, Some(dec("100")));
@@ -228,6 +241,72 @@ fn return_of_a_short_period_starts_from_the_start_value() {
         assert_eq!(p.average_invested_capital, Some(dec("1493.75")));
         assert_eq!(rounded(p.return_percent), Some(dec("29.9916")));
     }
+}
+
+#[test]
+fn gains_of_a_short_period_compare_with_the_purchase_prices() {
+    let mut f = old_holdings();
+    f.rate("2023-06-01", "1.25");
+    // Bought for 1000 / 1.25 = 800, now 20 units: the 15 left cost 600 and the 5 sold 200.
+    let holding = Scope::Holding(f.account.id, f.asset.id);
+    // The euro share cost 300 and is worth 500.
+    let groups = [Scope::Account(f.account.id), Scope::Portfolio];
+    let expected = [
+        (holding, "600", "600", "795.60"),
+        (groups[0], "900", "800", "994.60"),
+        (groups[1], "900", "800", "994.60"),
+    ];
+    for (scope, invested, unrealised, net) in expected {
+        let january = period("2024-01-01", "2024-01-10");
+        let short = checked(f.store.performance(scope, january, EUR));
+        // Since the purchase, all fees count: 200 + 600 - 2 - 3 / 1.25 = 795.60, and for the euro
+        // share 200 - 1 = 199.
+        let all = period("2023-06-01", "2024-01-10");
+        let all = checked_from_the_first_purchase(f.store.performance(scope, all, EUR));
+        for p in [&short, &all] {
+            assert_eq!(p.invested_capital, dec(invested));
+            assert_eq!(
+                (p.realised_gain, p.unrealised_gain),
+                (dec("200"), dec(unrealised))
+            );
+        }
+        assert_eq!(all.net_gain, dec(net));
+    }
+}
+
+#[test]
+fn missing_rate_of_an_old_purchase_is_listed() {
+    let f = old_holdings();
+    let january = period("2024-01-01", "2024-01-10");
+    let purchase = Missing::ExchangeRate {
+        date: date("2023-06-01"),
+    };
+    for scope in [
+        Scope::Holding(f.account.id, f.asset.id),
+        Scope::Asset(f.asset.id),
+        Scope::Account(f.account.id),
+        Scope::Portfolio,
+    ] {
+        let result = f.store.performance(scope, january, EUR);
+        assert!(
+            matches!(&result, Err(Error::MissingData(missing)) if *missing == [purchase]),
+            "{result:?}"
+        );
+    }
+}
+
+#[test]
+fn sale_of_the_period_needs_the_rate_of_its_purchase() {
+    let mut f = Fixture::new(USD);
+    f.buy("2023-01-02", "10", "10", "0");
+    f.sell("2024-01-05", "10", "12", "0");
+    f.price("2023-12-31", "11");
+    f.rate("2023-12-31", "1.10");
+    let missing = Missing::ExchangeRate {
+        date: date("2023-01-02"),
+    };
+    let result = f.try_run("2024-01-01", "2024-01-10", EUR);
+    assert!(matches!(result, Err(Error::MissingData(list)) if list == [missing]));
 }
 
 #[test]
@@ -311,6 +390,12 @@ fn split_between_purchase_and_sale() {
     // Starting on the split day: start value 1100, net 1050 - 1100 + 300 = 250.
     let p = f.run("2024-01-04", "2024-01-10", EUR);
     assert_eq!((p.start_value, p.net_gain), (dec("1100"), dec("250")));
+    // The purchase cost is the same whenever the period starts.
+    assert_eq!(p.invested_capital, dec("750"));
+    assert_eq!(
+        (p.realised_gain, p.unrealised_gain),
+        (dec("50"), dec("300"))
+    );
 }
 
 #[test]
@@ -329,7 +414,7 @@ fn aggregates_use_the_aggregated_capital() {
         .set_price(&price(&dollars, "2024-01-10", "25"))
         .unwrap();
     let january = period("2024-01-01", "2024-01-10");
-    let run = |scope| checked(f.store.performance(scope, january, EUR));
+    let run = |scope| checked_from_the_first_purchase(f.store.performance(scope, january, EUR));
 
     // First account: +10 %. Second: (1100 - 2000) / 2000 = -45 %.
     let p = run(Scope::Holding(f.account.id, f.asset.id));
@@ -358,6 +443,8 @@ fn aggregates_use_the_aggregated_capital() {
         (p.net_gain, p.average_invested_capital),
         (dec("-760"), Some(dec("2080")))
     );
+    // 1000 + 2000 + 160.
+    assert_eq!(p.invested_capital, dec("3160"));
     assert_eq!(rounded(p.return_percent), Some(dec("-36.5385")));
 }
 
@@ -392,27 +479,6 @@ fn missing_prices_and_rates_are_listed() {
 }
 
 #[test]
-fn groups_do_not_need_rates_from_before_the_period() {
-    let mut f = Fixture::new(USD);
-    f.buy("2020-01-01", "10", "8", "0");
-    f.price("2023-12-31", "10");
-    f.price("2024-01-10", "12");
-    f.rate("2023-12-31", "1.25");
-    let january = period("2024-01-01", "2024-01-10");
-    // Start 100 / 1.25 = 80, end 120 / 1.25 = 96: gain 16 on a capital of 80.
-    for scope in [Scope::Portfolio, Scope::Account(f.account.id)] {
-        let p = checked(f.store.performance(scope, january, EUR));
-        assert_eq!((p.net_gain, p.return_percent), (dec("16"), Some(dec("20"))));
-    }
-    // The average purchase price of one asset does need the rate of its purchase.
-    let result = f.store.performance(Scope::Asset(f.asset.id), january, EUR);
-    let purchase = Missing::ExchangeRate {
-        date: date("2020-01-01"),
-    };
-    assert!(matches!(result, Err(Error::MissingData(missing)) if missing == [purchase]));
-}
-
-#[test]
 fn data_of_a_closed_position_is_not_needed() {
     let mut f = Fixture::new(USD);
     f.buy("2023-01-02", "10", "10", "0");
@@ -420,9 +486,15 @@ fn data_of_a_closed_position_is_not_needed() {
     f.rate("2024-01-01", "1.25");
     f.buy("2024-01-02", "10", "10", "0");
     f.price("2024-01-02", "10");
-    // No rate exists for the purchase of 2023, which no longer affects the average cost.
-    let p = f.run("2024-01-01", "2024-01-10", EUR);
-    assert_eq!(p.average_unit_cost, Some(dec("8")));
+    // No rate exists for the purchase of 2023, which no longer affects the purchase cost, whether
+    // the units held were bought during the period or before it.
+    for start in ["2024-01-01", "2024-01-05"] {
+        let p = f.run(start, "2024-01-10", EUR);
+        assert_eq!(p.average_unit_cost, Some(dec("8")));
+        let january = period(start, "2024-01-10");
+        let p = checked(f.store.performance(Scope::Portfolio, january, EUR));
+        assert_eq!(p.invested_capital, dec("80"));
+    }
 }
 
 #[test]
