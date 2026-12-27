@@ -356,6 +356,110 @@ fn dollar_asset_reported_in_euros() {
     );
 }
 
+/// A dollar share bought in euros and dollars, with fees in both.
+#[cfg(test)]
+fn mixed_purchases() -> Fixture {
+    let mut f = Fixture::new(USD);
+    let mut first = buy(&f.account, &f.asset, "2024-01-01", "10", "100");
+    first.price_currency = EUR;
+    first.time = Some("23:59".parse().unwrap());
+    f.add(first, "2.20");
+    let mut second = buy(&f.account, &f.asset, "2024-01-03", "10", "120");
+    second.fee_currency = EUR;
+    f.add(second, "1");
+    let mut sale = sell(&f.account, &f.asset, "2024-01-05", "5", "130");
+    (sale.price_currency, sale.fee_currency) = (EUR, EUR);
+    f.add(sale, "3");
+    f.price("2024-01-06", "130");
+    f
+}
+
+#[test]
+fn purchases_in_both_currencies() {
+    let mut f = mixed_purchases();
+    f.rate("2024-01-01", "1.10");
+    f.rate("2024-01-03", "1.20");
+    f.rate("2024-01-05", "1.25");
+    f.rate("2024-01-06", "1.30");
+    let p = f.run("2024-01-01", "2024-01-06", EUR);
+    // Purchases 1000 + 1200 / 1.20 = 2000 for 20 units; the 15 left cost 1500, worth 1500.
+    assert_eq!((p.buys, p.invested_capital), (dec("2000"), dec("1500")));
+    assert_eq!((p.sells, p.realised_gain), (dec("650"), dec("150")));
+    // Fees 2.20 / 1.10 + 1 + 3 = 6.
+    assert_eq!((p.fees, p.net_gain), (dec("6"), dec("144")));
+    // Capital: 2 days of 1000, 3 of 2000, 1 of 1500; / 6 = 1583.33.
+    assert_eq!(rounded(p.return_percent), Some(dec("9.0947")));
+
+    let p = f.run("2024-01-01", "2024-01-06", USD);
+    // Purchases 1000 * 1.10 + 1200 = 2300; the 15 left cost 1725, worth 1950.
+    assert_eq!((p.buys, p.invested_capital), (dec("2300"), dec("1725")));
+    // Sale 650 * 1.25 = 812.50, of units that cost 575.
+    assert_eq!((p.sells, p.realised_gain), (dec("812.5"), dec("237.5")));
+    // Fees 2.20 + 1 * 1.20 + 3 * 1.25 = 7.15. Gain 1950 + 812.50 - 2300 - 7.15.
+    assert_eq!((p.fees, p.net_gain), (dec("7.15"), dec("455.35")));
+}
+
+#[test]
+fn an_amount_in_the_reporting_currency_needs_no_rate() {
+    let mut f = Fixture::new(USD);
+    let mut purchase = buy(&f.account, &f.asset, "2024-01-01", "3", "33.33");
+    (purchase.price_currency, purchase.fee_currency) = (EUR, EUR);
+    f.add(purchase, "1");
+    f.price("2024-01-10", "44");
+    // Only the value needs one.
+    f.rate("2024-01-10", "1.10");
+    let p = f.run("2024-01-01", "2024-01-10", EUR);
+    assert_eq!(
+        (p.invested_capital, p.market_value),
+        (dec("99.99"), dec("120"))
+    );
+    assert_eq!(p.average_unit_cost, Some(dec("33.33")));
+    // Also for what was bought before the period.
+    f.price("2023-12-31", "44");
+    f.rate("2024-01-04", "1.10");
+    let later = f.run("2024-01-05", "2024-01-10", EUR);
+    assert_eq!(later.invested_capital, dec("99.99"));
+    // In dollars, the purchase needs the rate of its day.
+    let result = f.try_run("2024-01-01", "2024-01-10", USD);
+    let missing = Missing::ExchangeRate {
+        date: date("2024-01-01"),
+    };
+    assert!(matches!(result, Err(Error::MissingData(list)) if list == [missing]));
+}
+
+#[test]
+fn a_euro_asset_bought_in_dollars_needs_a_rate() {
+    let mut f = Fixture::new(EUR);
+    let mut purchase = buy(&f.account, &f.asset, "2024-01-02", "10", "11");
+    purchase.price_currency = USD;
+    f.add(purchase, "0");
+    f.price("2024-01-02", "10");
+    let result = f.try_run("2024-01-01", "2024-01-10", EUR);
+    let missing = Missing::ExchangeRate {
+        date: date("2024-01-02"),
+    };
+    assert!(matches!(result, Err(Error::MissingData(list)) if list == [missing]));
+    f.rate("2024-01-02", "1.10");
+    let p = f.run("2024-01-01", "2024-01-10", EUR);
+    assert_eq!((p.invested_capital, p.net_gain), (dec("100"), dec("0")));
+}
+
+/// It would be a new meaning for an amount the user entered.
+#[test]
+fn a_new_currency_of_the_asset_leaves_its_transactions_as_they_are() {
+    let mut f = Fixture::new(USD);
+    f.buy("2024-01-01", "10", "11", "1.10");
+    f.rate("2024-01-01", "1.10");
+    let before = f.store.transactions(Scope::Portfolio).unwrap();
+    f.asset.currency = EUR;
+    f.store.update_asset(&f.asset).unwrap();
+    f.price("2024-01-01", "12");
+    assert_eq!(f.store.transactions(Scope::Portfolio).unwrap(), before);
+    let p = f.run("2024-01-01", "2024-01-01", EUR);
+    assert_eq!((p.invested_capital, p.fees), (dec("100"), dec("1")));
+    assert_eq!(p.market_value, dec("120"));
+}
+
 #[test]
 fn split_between_purchase_and_sale() {
     let mut f = Fixture::new(EUR);

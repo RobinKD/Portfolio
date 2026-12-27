@@ -128,6 +128,20 @@ const VERSION_1: [(&str, &str); 6] = [
     ("exchange_rate", "date, usd_per_eur, updated_at, deleted_at"),
 ];
 
+/// Columns that version 2 added.
+const VERSION_2: [(&str, &str); 4] = [
+    ("price", "asset_id, date, fetched"),
+    ("exchange_rate", "date, fetched"),
+    (
+        "market_link",
+        "asset_id, source, symbol, fetched_since, updated_at, deleted_at",
+    ),
+    (
+        "reported_split",
+        "asset_id, date, numerator, denominator, ignored, updated_at, deleted_at",
+    ),
+];
+
 fn dump_columns(path: &Path, tables: &[(&str, &str)]) -> Vec<String> {
     let db = Connection::open(path).unwrap();
     let mut rows = Vec::new();
@@ -244,7 +258,7 @@ fn a_file_of_the_first_pre_release_keeps_its_rows_and_results() {
         db.pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap()
     };
-    assert_eq!((version(&kept), version(&path)), (1, 2));
+    assert_eq!((version(&kept), version(&path)), (1, 3));
 
     // A backup made by the pre-release can be read too.
     let old = Backup::read(&content[..], folder.path()).unwrap();
@@ -256,6 +270,75 @@ fn a_file_of_the_first_pre_release_keeps_its_rows_and_results() {
     let store = Store::restore(&path, &backup, clock()).unwrap();
     results(&store);
     assert_eq!(dump_columns(&path, &VERSION_1), rows);
+}
+
+/// Writes a file of version 2 of the schema, then changes it without the application.
+fn write_schema_2(path: &Path, change: &str) {
+    let written = Connection::open(path).unwrap();
+    for sql in [
+        "PRAGMA foreign_keys = OFF",
+        include_str!("../src/schema.sql"),
+        include_str!("../src/schema_2.sql"),
+        include_str!("files/written-by-schema-2.sql"),
+        "PRAGMA user_version = 2",
+        change,
+    ] {
+        written.execute_batch(sql).unwrap();
+    }
+}
+
+/// Files with fetched prices, answers about splits, and deleted rows of deleted assets.
+#[test]
+fn a_file_of_the_second_schema_keeps_its_rows_and_results() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("portfolio.db");
+    write_schema_2(&path, "");
+    let content = fs::read(&path).unwrap();
+    let columns = [&VERSION_1[..], &VERSION_2[..]].concat();
+    let rows = dump_columns(&path, &columns);
+
+    let results = |store: &Store| {
+        for (start, currency, expected) in [
+            (
+                "2025-02-03",
+                Currency::Eur,
+                "6515.5142853632654799420832978 731.50211229043490448644290306 13.090037323111928175351713715",
+            ),
+            (
+                "2025-07-01",
+                Currency::Usd,
+                "7649.86532244501 914.71202036501 13.289625583866136653025036768",
+            ),
+        ] {
+            let period = Period::new(date(start), date("2025-12-31")).unwrap();
+            let result = store.performance(Scope::Portfolio, period, currency);
+            let result = result.unwrap();
+            let percent = result.return_percent.unwrap().normalize();
+            let (value, gain) = (result.market_value.normalize(), result.net_gain.normalize());
+            assert_eq!(format!("{value} {gain} {percent}"), expected);
+        }
+    };
+    results(&Store::open(&path, clock()).unwrap());
+    assert_eq!(dump_columns(&path, &columns), rows);
+    // Deleted transactions too take the currency of their asset, which can be deleted.
+    let currencies = |path: &Path| -> Vec<String> {
+        let db = Connection::open(path).unwrap();
+        let sql = "SELECT asset.currency || price_currency || fee_currency || ifnull(time, '')
+                   FROM \"transaction\" JOIN asset ON asset.id = asset_id
+                   ORDER BY \"transaction\".rowid";
+        let mut statement = db.prepare(sql).unwrap();
+        let rows = statement.query_map([], |row| row.get(0)).unwrap();
+        rows.map(rusqlite::Result::unwrap).collect()
+    };
+    let (euros, dollars) = ("EUREUREUR", "USDUSDUSD");
+    let expected = [euros, euros, dollars, dollars, dollars, dollars, dollars];
+    assert_eq!(currencies(&path), expected);
+
+    let old = Backup::read(&content[..], folder.path()).unwrap();
+    let restored = folder.path().join("restored.db");
+    results(&Store::restore(&restored, &old, clock()).unwrap());
+    assert_eq!(dump_columns(&restored, &columns), rows);
+    assert_eq!(currencies(&restored), expected);
 }
 
 #[test]
@@ -423,6 +506,10 @@ fn values_the_application_cannot_write_are_refused() {
         "UPDATE \"transaction\" SET quantity = '1e5'",
         "UPDATE \"transaction\" SET date = '2024-1-2'",
         "UPDATE \"transaction\" SET fee = 'NaN' WHERE deleted_at IS NOT NULL",
+        "UPDATE \"transaction\" SET time = '9:30'",
+        "UPDATE \"transaction\" SET time = '09:30:00'",
+        "UPDATE \"transaction\" SET price_currency = 'GBP'",
+        "UPDATE \"transaction\" SET fee_currency = 'eur' WHERE deleted_at IS NOT NULL",
         "UPDATE split SET denominator = 0",
         "UPDATE price SET price = ''",
         "UPDATE exchange_rate SET usd_per_eur = '0'",
@@ -516,7 +603,18 @@ fn unreadable_files_are_kept_aside() {
     let page = damaged.len() - 4096;
     damaged[page..].fill(0xff);
 
-    for content in [&b"not a database"[..], &newer, &damaged] {
+    // Its transactions had the currency of an asset that is gone, so it can't be upgraded.
+    let orphans = {
+        let path = fixture.path("old.db");
+        write_schema_2(&path, "DELETE FROM asset");
+        let content = fs::read(&path).unwrap();
+        let error = Store::open(&path, clock()).unwrap_err();
+        assert!(matches!(error, Error::Corrupt { .. }), "{error}");
+        assert_eq!(fs::read(&path).unwrap(), content);
+        content
+    };
+
+    for content in [&b"not a database"[..], &newer, &damaged, &orphans] {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("portfolio.db");
         // Twice at the same time of the clock: nothing is overwritten.

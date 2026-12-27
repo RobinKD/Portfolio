@@ -10,6 +10,7 @@
     accountName,
     assetName,
     dateText,
+    momentText,
     entities,
     t,
   } from "../lib/state.svelte";
@@ -21,11 +22,6 @@
     entities.accounts.length > 0 && entities.assets.length > 0,
   );
   const newestFirst = $derived(entities.transactions.toReversed());
-
-  function price(amount: string, transaction: Transaction): string {
-    const asset = entities.assets.find(({ id }) => id === transaction.asset);
-    return formatPrice(amount, asset?.currency ?? "EUR", language());
-  }
 
   function describe(transaction: Transaction): string {
     return t().transactions.deleteText(
@@ -77,21 +73,31 @@
                   <small>{transaction.note}</small>
                 {/if}
               </th>
-              <td data-label={t().fields.date}>{dateText(transaction.date)}</td>
-              <td data-label={t().fields.kind}>
+              <td data-label={t().fields.date}>
+                {momentText(transaction.date, transaction.time)}
+              </td>
+              <td data-label={t().fields.kind} class="kind">
                 {t().transactions.kinds[transaction.kind]}
               </td>
-              <td data-label={t().fields.account}>
+              <td data-label={t().fields.account} class="account">
                 {accountName(transaction.account)}
               </td>
               <td data-label={t().fields.quantity} class="number">
                 {formatQuantity(transaction.quantity, language())}
               </td>
               <td data-label={t().fields.unit_price} class="number">
-                {price(transaction.unitPrice, transaction)}
+                {formatPrice(
+                  transaction.unitPrice,
+                  transaction.priceCurrency,
+                  language(),
+                )}
               </td>
               <td data-label={t().fields.fee} class="number">
-                {price(transaction.fee, transaction)}
+                {formatPrice(
+                  transaction.fee,
+                  transaction.feeCurrency,
+                  language(),
+                )}
               </td>
               <td class="row-actions">
                 <RowActions

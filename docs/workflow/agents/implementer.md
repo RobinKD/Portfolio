@@ -40,3 +40,4 @@ One-line rules added after a finding this role should have caught. Keep them sho
 - Never let the user write a file over one the application has open.
 - Text from a service is untrusted: limit its length and remove control and direction characters before showing it.
 - A mark such as "uncertain" also belongs on every total that includes the marked value.
+- Before hiding what overflows (`overflow: hidden`), look for content that only scrolling showed, such as long amounts on a phone.

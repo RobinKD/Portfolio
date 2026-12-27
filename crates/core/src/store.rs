@@ -28,12 +28,16 @@ use crate::{
         Record, delete_by_hand, insert, require_change, select, select_id, stamp, tombstone,
         update, upsert,
     },
+    report::latest_prices,
     series::{self, SeriesInput},
 };
 
 /// Migration `n` (from 0) brings a file from schema version `n` to `n + 1`.
-pub(crate) const MIGRATIONS: Migrations =
-    Migrations::new(&[include_str!("schema.sql"), include_str!("schema_2.sql")]);
+pub(crate) const MIGRATIONS: Migrations = Migrations::new(&[
+    include_str!("schema.sql"),
+    include_str!("schema_2.sql"),
+    include_str!("schema_3.sql"),
+]);
 
 /// Source of the current time, used to stamp changes.
 pub type Clock = Box<dyn Fn() -> Timestamp + Send>;
@@ -186,9 +190,10 @@ impl Store {
         self.write(|db, now| insert(db, asset, now))
     }
 
-    /// Replaces the asset with the same id. A new currency changes the meaning of the recorded
-    /// prices and fees; it does not convert them. Fetched prices are known to be in the old one: they
-    /// are deleted. Refused with [`Error::CurrencyLinked`] while the asset is linked to a source.
+    /// Replaces the asset with the same id. A new currency changes the meaning of the prices the
+    /// user recorded; it does not convert them. Fetched prices are known to be in the old one: they
+    /// are deleted. Transactions keep their amounts and their own currencies. Refused with
+    /// [`Error::CurrencyLinked`] while the asset is linked to a source.
     pub fn update_asset(&mut self, asset: &Asset) -> Result<()> {
         self.write(|db, now| {
             let id = asset.id.to_string();
@@ -359,6 +364,13 @@ impl Store {
         read_rates(&self.connection)
     }
 
+    /// The latest price on or before the day, which is the one a result uses.
+    pub fn price_on(&self, asset: AssetId, day: Date) -> Result<Option<PricePoint>> {
+        Ok(latest_prices(&self.connection, asset, &[day])?
+            .pop()
+            .flatten())
+    }
+
     /// Computes the performance of the scope over the period, in the given currency. Prices or
     /// rates it needs and does not find are listed in [`Error::MissingData`].
     pub fn performance(
@@ -397,7 +409,7 @@ impl Store {
     }
 
     /// How the price of an asset evolves in its currency, and the purchases and sales of the period
-    /// on the same scale.
+    /// on the same scale: converted if they are in the other currency.
     pub fn price_series(
         &self,
         asset: AssetId,

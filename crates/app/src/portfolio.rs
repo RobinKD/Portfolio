@@ -12,7 +12,7 @@ use std::{
 };
 
 use age::secrecy::SecretString;
-use jiff::civil::Date;
+use jiff::{ZonedDateTime, civil::Date};
 use portfolio_core::{Backup, Store};
 use serde::Deserialize;
 use tauri_plugin_dialog::FilePath;
@@ -51,7 +51,7 @@ pub struct Portfolio {
     pending: Mutex<Pending>,
     /// Number of the last backup read.
     last_read: AtomicU32,
-    today: fn() -> Date,
+    now: fn() -> ZonedDateTime,
     demo: bool,
 }
 
@@ -62,27 +62,27 @@ impl fmt::Debug for Portfolio {
 }
 
 impl Portfolio {
-    /// `today` gives the last day of the periods that end now.
+    /// `now` is in the time zone of the user, and its day is the last one of the periods that end now.
     #[must_use]
-    pub fn new(store: Result<Store>, today: fn() -> Date) -> Self {
+    pub fn new(store: Result<Store>, now: fn() -> ZonedDateTime) -> Self {
         Self {
             store: Mutex::new(store),
             folder: None,
             other: None,
             pending: Mutex::new(Pending::Nothing),
             last_read: AtomicU32::new(0),
-            today,
+            now,
             demo: false,
         }
     }
 
     /// Opens the database of the folder, which can then be backed up and restored.
     #[must_use]
-    pub fn in_folder(folder: PathBuf, today: fn() -> Date) -> Self {
+    pub fn in_folder(folder: PathBuf, now: fn() -> ZonedDateTime) -> Self {
         Self {
             store: Mutex::new(store_file::open(&folder)),
             folder: Some(folder),
-            ..Self::new(Err(ApiError::StoreUnavailable), today)
+            ..Self::new(Err(ApiError::StoreUnavailable), now)
         }
     }
 
@@ -95,10 +95,10 @@ impl Portfolio {
 
     /// Fictitious data in memory, shown as such.
     #[must_use]
-    pub fn demo(today: fn() -> Date) -> Self {
+    pub fn demo(now: fn() -> ZonedDateTime) -> Self {
         Self {
             demo: true,
-            ..Self::new(crate::demo::store(today()), today)
+            ..Self::new(crate::demo::store(now().date()), now)
         }
     }
 
@@ -106,8 +106,12 @@ impl Portfolio {
         self.demo
     }
 
+    pub(crate) fn now(&self) -> ZonedDateTime {
+        (self.now)()
+    }
+
     pub(crate) fn today(&self) -> Date {
-        (self.today)()
+        self.now().date()
     }
 
     pub(crate) fn with<T>(&self, action: impl FnOnce(&mut Store) -> Result<T>) -> Result<T> {

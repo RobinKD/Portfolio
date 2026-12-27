@@ -51,7 +51,10 @@
         },
       ]}
       {trades}
-      notes={[...seriesNotes(prices), ...(adjusted ? [texts.adjusted] : [])]}
+      notes={[
+        ...seriesNotes(prices, false),
+        ...(adjusted ? [texts.adjusted] : []),
+      ]}
     />
   {/if}
 </section>

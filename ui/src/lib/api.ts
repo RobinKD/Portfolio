@@ -36,10 +36,33 @@ export interface Transaction {
   kind: TransactionKind;
   /** YYYY-MM-DD */
   date: string;
+  /** HH:MM, where the user was. */
+  time: string | null;
   quantity: string;
   unitPrice: string;
+  priceCurrency: Currency;
   fee: string;
+  feeCurrency: Currency;
   note: string | null;
+}
+
+/** Price of an asset at a moment, to check before it is saved. */
+export interface Proposal {
+  price: string;
+  currency: Currency;
+  /** Day and time of the price. Without a time, it is the close of the day. */
+  date: string;
+  time: string | null;
+  precision: "latest" | "minute" | "five_minutes" | "hour" | "day";
+  /** Whether the effect of a later split was undone. */
+  beforeSplit: boolean;
+  /** The price before its conversion, if it needed one. */
+  converted: {
+    price: string;
+    currency: Currency;
+    usdPerEur: string;
+    rateDate: string;
+  } | null;
 }
 
 /** `denominator` units become `numerator` units. */
@@ -159,14 +182,20 @@ export interface Series<T> {
   /** `null` if a price or an exchange rate is missing. */
   points: { date: string; value: T | null }[];
   uncertain: boolean;
+  /** Assets whose last value uses a price of more than a week before, from the oldest. */
+  old: { asset: string; date: string }[];
 }
 
 /** A purchase or sale counted in the units of today, like the prices. */
 export interface Trade {
   date: string;
+  time: string | null;
   kind: TransactionKind;
   quantity: string;
-  unitPrice: string;
+  /** In the currency of the asset. `null` without the exchange rate that converts it. */
+  unitPrice: string | null;
+  /** What the user entered, if it was in the other currency. */
+  entered: { price: string; currency: Currency } | null;
 }
 
 export interface PriceEvolution {
@@ -252,6 +281,13 @@ export const api = {
   unlinkAsset: (asset: string) => invoke<null>("unlink_asset", { asset }),
   answerSplit: ({ asset, date }: Split, apply: boolean) =>
     invoke<null>("answer_reported_split", { asset, date, apply }),
+  /** The last price known at this moment on the clock of the device. Nothing is stored. */
+  proposePrice: (
+    asset: string,
+    date: string,
+    at: string | null,
+    currency: Currency,
+  ) => invoke<Proposal>("propose_price", { asset, date, at, currency }),
   updateSteps: (currency: Currency) =>
     invoke<UpdateStep[]>("update_steps", { currency }),
   runUpdateStep: (step: UpdateStep, currency: Currency) =>

@@ -180,7 +180,7 @@ const POINTS = [
   point("2024-01-03", "1234.567890123456789012", "-5.5"),
   point("2024-01-04", "9007199254740993.129", "7"),
 ];
-const SERIES = { step: 1, points: POINTS, uncertain: false };
+const SERIES = { step: 1, points: POINTS, uncertain: false, old: [] };
 
 type Handler = (args: Record<string, unknown>) => unknown;
 
@@ -330,9 +330,27 @@ describe("evolution", () => {
     expect((await slider()).closest(".waiting")).toBeNull();
   });
 
+  it("names the assets whose price is old", async () => {
+    const old = ["A", "B", "C", "D", "E"].map((id, index) => {
+      const asset = { id, name: `Fund ${id}`, symbol: null };
+      entities.assets.push({ ...asset, kind: "etf", currency: "EUR" });
+      return { asset: id, date: `2023-11-1${String(index)}` };
+    });
+    answer("evolution", () => ({ ...SERIES, old }));
+    const { unmount } = show();
+    await screen.findByText(
+      "Old prices: Fund A (Nov 10, 2023), Fund B (Nov 11, 2023), Fund C (Nov 12, 2023) and 2 more",
+    );
+    unmount();
+    const holding = { account: "a1", asset: "B" };
+    answer("evolution", () => ({ ...SERIES, old: old.slice(1, 2) }));
+    render(Evolution, { holding, currency: "EUR", version: {} });
+    await screen.findByText("Old price: Nov 11, 2023");
+  });
+
   it("explains a chart without any value, and an error", async () => {
     const points = [{ date: "2024-01-01", value: null }];
-    answer("evolution", () => ({ step: 1, points, uncertain: true }));
+    answer("evolution", () => ({ step: 1, points, uncertain: true, old: [] }));
     const { unmount } = show();
     await screen.findByText(/^No value can be shown/);
     screen.getByText(/^Uncertain result/);
@@ -355,12 +373,15 @@ describe("price evolution", () => {
   };
 
   it("shows purchases and sales with the price", async () => {
-    const trade = (date: string, kind: string, unitPrice: string) => ({
+    const trade = (date: string, kind: string, unitPrice: string | null) => ({
       date,
+      time: null,
       kind,
       quantity: "4",
       unitPrice,
+      entered: null as object | null,
     });
+    const entered = { price: "2", currency: "EUR" };
     answer("price_evolution", () => ({
       prices: {
         step: 3,
@@ -369,25 +390,35 @@ describe("price evolution", () => {
           { date: "2024-01-04", value: "2.25" },
         ],
         uncertain: false,
+        old: [{ asset: "s1", date: "2023-11-12" }],
       },
       trades: [
         trade("2024-01-01", "buy", "1.4"),
         trade("2024-01-02", "sell", "2"),
         trade("2024-01-04", "buy", "2.2"),
+        { ...trade("2024-01-04", "buy", "2.3"), entered, time: "09:05" },
+        { ...trade("2024-01-04", "buy", null), entered },
       ],
       adjusted: true,
     }));
     const { container } = render(PriceEvolution, { asset: ASSET, version: {} });
     expect(await spoken()).toBe(
-      "Jan 4, 2024, Price $2.25, Sale, Jan 2, 2024: 4 × $2.00, and 1 more",
+      "Jan 4, 2024, Price $2.25, Sale, Jan 2, 2024: 4 × $2.00, and 3 more",
     );
-    expect(container.querySelectorAll(".plot .trade")).toHaveLength(3);
+    expect(container.querySelectorAll(".plot .trade")).toHaveLength(4);
     screen.getByText("One value every 3 days");
     screen.getByText(/in units of today/);
+    screen.getByText("Old price: Nov 12, 2023");
     await userEvent.click(
       screen.getByRole("button", { name: "Show as table" }),
     );
     const list = screen.getByRole("list", { name: "Purchases and sales" });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+    const items = within(list).getAllByRole("listitem");
+    expect(items.slice(0, 3).map((item) => item.textContent)).toEqual([
+      "Purchase, Jan 4, 2024: 4 units, price entered: €2.00. Not on the chart, because the exchange rate of that day is missing.",
+      "Purchase, Jan 4, 2024, 09:05: 4 × $2.30 (converted; entered: €2.00)",
+      "Purchase, Jan 4, 2024: 4 × $2.20",
+    ]);
+    expect(items).toHaveLength(5);
   });
 });

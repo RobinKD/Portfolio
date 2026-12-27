@@ -14,13 +14,14 @@ mod market_commands;
 mod overview;
 mod password;
 mod portfolio;
+mod proposal;
 mod store_file;
 mod update;
 
 use std::path::Path;
 
 use files::SystemChooser;
-use jiff::{ZonedDateTime, civil::Date};
+use jiff::ZonedDateTime;
 use portfolio_market::Client;
 use serde::Deserialize;
 use tauri::{App, Builder, Manager, RunEvent, Runtime, WebviewWindowBuilder};
@@ -100,6 +101,7 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         market_commands::link_asset,
         market_commands::unlink_asset,
         market_commands::answer_reported_split,
+        proposal::propose_price,
         update::update_steps,
         update::run_update_step,
         backup_commands::export_backup,
@@ -118,11 +120,13 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
 fn setup(app: &App, demo_folder: Option<&Path>) -> tauri::Result<()> {
     // Before the window: the web engine writes to the same folder, which must be private by then.
     app.manage(if demo_folder.is_some() {
-        Portfolio::demo(today)
+        Portfolio::demo(ZonedDateTime::now)
     } else {
         match app.path().app_data_dir() {
-            Ok(folder) => Portfolio::in_folder(folder, today).with_other(other_installation(app)),
-            Err(_) => Portfolio::new(Err(ApiError::StoreUnavailable), today),
+            Ok(folder) => {
+                Portfolio::in_folder(folder, ZonedDateTime::now).with_other(other_installation(app))
+            }
+            Err(_) => Portfolio::new(Err(ApiError::StoreUnavailable), ZonedDateTime::now),
         }
     });
     app.manage(Client::default());
@@ -143,8 +147,4 @@ fn setup(app: &App, demo_folder: Option<&Path>) -> tauri::Result<()> {
 fn other_installation(app: &App) -> Option<OtherInstallation> {
     let config = app.config().plugins.0.get(OTHER_INSTALLATION)?;
     OtherInstallation::deserialize(config.clone()).ok()
-}
-
-fn today() -> Date {
-    ZonedDateTime::now().date()
 }

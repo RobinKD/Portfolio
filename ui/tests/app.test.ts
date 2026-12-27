@@ -27,9 +27,12 @@ const TRANSACTION = {
   asset: "s1",
   kind: "buy",
   date: "2024-01-02",
+  time: null,
   quantity: "1.5",
   unitPrice: "1234.5",
+  priceCurrency: "EUR",
   fee: "0",
+  feeCurrency: "EUR",
   note: null,
 };
 
@@ -63,6 +66,7 @@ const SERIES = {
   step: 1,
   points: [{ date: "2024-06-30", value: PERFORMANCE }],
   uncertain: false,
+  old: [],
 };
 
 const SUMMARY = {
@@ -217,7 +221,7 @@ describe("transactions", () => {
     await click("Ajouter");
     await type("Date", "2024-03-05");
     await type("Quantité", "0,1000000000000000000001");
-    await type("Prix unitaire (EUR)", "12.5");
+    await type("Prix unitaire", "12.5");
     await click("Enregistrer");
     const transaction = {
       ...TRANSACTION,
@@ -234,11 +238,11 @@ describe("transactions", () => {
     await open();
     await click("Transactions");
     await click("Edit: Purchase, 1.5 × World, Jan 2, 2024");
-    await type("Unit price (EUR)", "1,234");
+    await type("Unit price", "1,234");
     await click("Save");
     expect(screen.getByRole("alert").textContent).toContain("several ways");
     expect(calls).toEqual([]);
-    await type("Unit price (EUR)", "1234");
+    await type("Unit price", "1234");
     await click("Save");
     expect(calls).toHaveLength(1);
   });
@@ -346,7 +350,7 @@ describe("overview", () => {
     );
     expect(screen.getByText("€1,234.50")).toBeTruthy();
     await click("Sell all");
-    await type("Unit price (EUR)", "10");
+    await type("Unit price", "10");
     await click("Save");
     expect(calls).toMatchObject([
       [

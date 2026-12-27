@@ -1,6 +1,6 @@
 //! Versions of the database schema.
 
-use rusqlite::{Connection, TransactionBehavior};
+use rusqlite::{Connection, ErrorCode, TransactionBehavior};
 
 use crate::{Error, Result};
 
@@ -57,11 +57,26 @@ impl Migrations {
         }
         before(version)?;
         for migration in pending {
-            transaction.execute_batch(migration)?;
+            transaction
+                .execute_batch(migration)
+                .map_err(migration_error)?;
         }
         transaction.pragma_update(None, "user_version", version_number(self.0.len()))?;
         transaction.commit()?;
         Ok(())
+    }
+}
+
+/// A constraint can only refuse rows the application never wrote: the file is damaged, which lets a
+/// backup replace it.
+fn migration_error(error: rusqlite::Error) -> Error {
+    if error.sqlite_error_code() == Some(ErrorCode::ConstraintViolation) {
+        Error::Corrupt {
+            table: "any",
+            column: "any",
+        }
+    } else {
+        error.into()
     }
 }
 

@@ -133,7 +133,6 @@ pub fn overview_of(
         }
     }
 
-    let week_ago = period.end().saturating_sub(1.week());
     let assets = store.assets()?;
     let mut accounts = Vec::new();
     let mut holdings = Vec::new();
@@ -158,7 +157,7 @@ pub fn overview_of(
                 quantity: decimal_text(quantity),
                 price: price.filter(|_| !quantity.is_zero()).map(|price| PriceDay {
                     date: price.date.to_string(),
-                    old: price.date < week_ago,
+                    old: is_old(price.date, period),
                 }),
                 outcome: outcome(Scope::Holding(account.id, asset.id))?,
             });
@@ -178,6 +177,11 @@ pub fn overview_of(
         holdings,
         splits: splits.collect(),
     })
+}
+
+/// Whether a price is too far from the end of the period to use it without a word.
+pub fn is_old(price: Date, period: Period) -> bool {
+    price < period.end().saturating_sub(1.week())
 }
 
 fn outcome(report: &Report, scope: Scope) -> Result<Outcome> {

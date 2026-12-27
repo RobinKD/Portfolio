@@ -11,7 +11,9 @@ fn transaction(app: &App, kind: &str, date: &str, quantity: &str) -> serde_json:
         "date": date,
         "quantity": quantity,
         "unitPrice": "10.50",
+        "priceCurrency": "EUR",
         "fee": "0",
+        "feeCurrency": "EUR",
         "note": "  ",
     })
 }
@@ -82,7 +84,10 @@ fn creates_edits_and_deletes_a_transaction() {
     assert_eq!(saved["quantity"], "0.1000000000000000000000000001");
     assert_eq!(saved["unitPrice"], "10.5");
     assert_eq!(saved["note"], json!(null));
+    assert_eq!(saved["time"], json!(null));
 
+    saved["time"] = json!("09:05");
+    saved["priceCurrency"] = json!("USD");
     saved["fee"] = json!("1.25");
     saved["note"] = json!("First");
     app.ok("save_transaction", json!({ "transaction": saved }));
@@ -110,6 +115,9 @@ fn refuses_invalid_fields() {
         ("date", "2024-02-30", "invalid", "date"),
         ("kind", "gift", "invalid", "kind"),
         ("account", "x", "invalid", "account"),
+        ("time", "24:00", "invalid", "time"),
+        ("priceCurrency", "", "invalid", "currency"),
+        ("feeCurrency", "GBP", "invalid", "currency"),
     ] {
         let mut data = transaction(&app, "buy", "2024-01-10", "1");
         data[field] = json!(value);
@@ -179,6 +187,8 @@ fn protects_accounts_and_assets_in_use() {
         json!({ "asset": asset, "currencyConfirmed": true }),
     );
     assert_eq!(app.ok("assets", json!({}))[0]["currency"], "USD");
+    let kept = app.ok("transactions", json!({}))[0].clone();
+    assert_eq!(kept["priceCurrency"], "EUR");
 }
 
 #[test]

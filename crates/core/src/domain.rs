@@ -5,11 +5,14 @@
 
 use std::{fmt, num::NonZeroU32, str::FromStr};
 
-use jiff::civil::Date;
+use jiff::civil::{Date, Time};
 use rust_decimal::Decimal;
 use uuid::Uuid;
 
-use crate::{Error, Result};
+use crate::{
+    Error, Result,
+    math::{div, mul},
+};
 
 macro_rules! id_type {
     ($(#[$doc:meta])* $name:ident) => {
@@ -177,6 +180,45 @@ decimal_type!(
     Error::NotPositive
 );
 
+impl Rate {
+    /// The same amount in the other currency.
+    pub fn exchange(self, amount: Decimal, from: Currency) -> Result<Decimal> {
+        match from {
+            Currency::Eur => mul(amount, self.0),
+            Currency::Usd => div(amount, self.0),
+        }
+    }
+}
+
+/// Time of a day, to the minute. Its text is always `HH:MM`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Minute(Time);
+
+impl Minute {
+    #[must_use]
+    pub const fn get(self) -> Time {
+        self.0
+    }
+}
+
+impl fmt::Display for Minute {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:02}:{:02}", self.0.hour(), self.0.minute())
+    }
+}
+
+impl FromStr for Minute {
+    type Err = Error;
+
+    fn from_str(text: &str) -> Result<Self> {
+        let time = Time::strptime("%H:%M", text).map(Self);
+        // Only one text for each time.
+        time.ok()
+            .filter(|time| time.to_string() == text)
+            .ok_or(Error::InvalidTime)
+    }
+}
+
 /// Place where assets are held, such as a brokerage account.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Account {
@@ -192,7 +234,7 @@ pub struct Asset {
     pub name: Name,
     pub symbol: Option<Name>,
     pub kind: AssetKind,
-    /// Currency of its prices, and of the prices and fees of its transactions.
+    /// Currency of its prices. Each transaction has its own.
     pub currency: Currency,
 }
 
@@ -204,13 +246,31 @@ pub struct Transaction {
     pub asset: AssetId,
     pub kind: TransactionKind,
     pub date: Date,
+    /// Where the user was. Only kept for them: it changes neither the order within a day nor any
+    /// result.
+    pub time: Option<Minute>,
     /// Units, as counted on that day.
     pub quantity: Quantity,
-    /// Price of one unit, in the asset's currency, without the fee.
+    /// Price of one unit, without the fee, as the user entered it.
     pub unit_price: Amount,
-    /// Total fee, in the asset's currency.
+    pub price_currency: Currency,
+    /// Total fee, as the user entered it.
     pub fee: Amount,
+    pub fee_currency: Currency,
     pub note: Option<String>,
+}
+
+impl Transaction {
+    /// Whether one of its amounts must be converted to get results in this currency.
+    pub(crate) fn needs_rate(&self, results: Currency) -> bool {
+        let amounts = [
+            (self.unit_price, self.price_currency),
+            (self.fee, self.fee_currency),
+        ];
+        amounts
+            .iter()
+            .any(|(amount, currency)| *currency != results && !amount.get().is_zero())
+    }
 }
 
 /// Split of an asset: `denominator` units become `numerator` units. Identified by asset and date.

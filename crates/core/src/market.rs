@@ -407,13 +407,11 @@ fn rate_request(db: &Connection, displayed: Currency, today: Date) -> Result<Opt
     let assets: Vec<Asset> = select(db, "TRUE", &[])?;
     let currencies: BTreeMap<_, _> = assets.iter().map(|a| (a.id, a.currency)).collect();
     let transactions = read_transactions(db, Scope::Portfolio)?;
-    let mut traded = transactions.iter().filter_map(|t| currencies.get(&t.asset));
-    // With both currencies, one of them is converted whatever is displayed. Without, everything or
-    // nothing is.
-    let (Some(first), true) = (
-        transactions.first(),
-        traded.any(|&currency| currency != displayed),
-    ) else {
+    // The value of what is held, and the amounts of the transactions.
+    let needs_rate = transactions.iter().any(|t| {
+        t.needs_rate(displayed) || currencies.get(&t.asset).is_some_and(|&c| c != displayed)
+    });
+    let (Some(first), true) = (transactions.first(), needs_rate) else {
         return Ok(None);
     };
     let needed = days_before(first.date.min(today), MARGIN).max(FIRST_RATE);

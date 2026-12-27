@@ -6,9 +6,11 @@ use rust_decimal::Decimal;
 
 use crate::{
     Performance, Period, Result, Scope,
-    domain::{Amount, AssetId, Currency, Split, Transaction, TransactionKind},
+    domain::{Amount, Asset, AssetId, Currency, Minute, Split, Transaction, TransactionKind},
     math::{div, mul},
     position::Position,
+    rates::Rates,
+    record::select_id,
     report::{Report, latest_prices},
     store::{read_dated, read_transactions},
 };
@@ -26,12 +28,17 @@ pub struct Series<T> {
 }
 
 /// A purchase or sale, counted in the units of today: adjusted for every later split, like prices.
+/// Its price is in the currency of the asset.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Trade {
     pub date: Date,
+    pub time: Option<Minute>,
     pub kind: TransactionKind,
     pub quantity: Decimal,
-    pub unit_price: Decimal,
+    /// `None` if it was entered in the other currency and the day has no exchange rate.
+    pub unit_price: Option<Decimal>,
+    /// What the user entered, if it was in the other currency: neither converted nor adjusted.
+    pub entered: Option<(Amount, Currency)>,
     /// Whether a later split changed the quantity and the price.
     pub adjusted: bool,
 }
@@ -86,14 +93,27 @@ pub(crate) fn prices(db: &Connection, asset: AssetId, period: Period) -> Result<
 
 /// The purchases and sales of the period in all accounts, by date.
 pub(crate) fn trades(db: &Connection, asset: AssetId, period: Period) -> Result<Vec<Trade>> {
+    let currency = select_id::<Asset>(db, &asset.to_string())?.currency;
+    let rates = Rates::read(db)?;
     let splits: Vec<Split> = read_dated(db, asset)?;
     let transactions = read_transactions(db, Scope::Asset(asset))?;
     let of_period = transactions
         .iter()
         .filter(|t| t.date >= period.start() && t.date <= period.end());
-    of_period.map(|t| adjust(t, &splits)).collect()
+    let trades = of_period.map(|t| {
+        let mut trade = adjust(t, &splits)?;
+        if t.price_currency != currency
+            && let Some(price) = trade.unit_price
+        {
+            trade.unit_price = rates.convert(price, t.price_currency, currency, t.date)?;
+            trade.entered = Some((t.unit_price, t.price_currency));
+        }
+        Ok(trade)
+    });
+    trades.collect()
 }
 
+/// The price stays in the currency of the transaction.
 fn adjust(transaction: &Transaction, splits: &[Split]) -> Result<Trade> {
     let (bought, price) = (transaction.quantity, transaction.unit_price.get());
     let mut position = Position::holding(bought);
@@ -106,13 +126,15 @@ fn adjust(transaction: &Transaction, splits: &[Split]) -> Result<Trade> {
     let quantity = position.quantity()?;
     Ok(Trade {
         date: transaction.date,
+        time: transaction.time,
         kind: transaction.kind,
         quantity,
-        unit_price: if adjusted && !quantity.is_zero() {
+        unit_price: Some(if adjusted && !quantity.is_zero() {
             div(mul(price, bought.get())?, quantity)?
         } else {
             price
-        },
+        }),
+        entered: None,
         adjusted,
     })
 }

@@ -47,6 +47,7 @@ export const en = {
     quantity: "Quantity",
     rate: "Dollars for one euro",
     symbol: "Symbol",
+    time: "Time",
     transaction: "Transaction",
     unit_price: "Unit price",
   },
@@ -91,6 +92,9 @@ export const en = {
       "Update, or link the asset to a source, to complete the results. You can also enter the data by hand:",
     priceOf: (date: string) => `Price of ${date}`,
     oldPrice: (date: string) => `Old price: ${date}`,
+    oldPrices: (assets: string) => `Old prices: ${assets}`,
+    andOthers: (names: string, count: number) =>
+      `${names} and ${String(count)} more`,
     uncertain: "Uncertain result: a split waits for your answer",
     missingPrice: (asset: string, date: string) =>
       `Price of ${asset} on ${date}, or the last one before`,
@@ -124,6 +128,15 @@ export const en = {
     trades: "Purchases and sales",
     trade: (kind: string, date: string, quantity: string, price: string) =>
       `${kind}, ${date}: ${quantity} × ${price}`,
+    converted: (price: string, entered: string) =>
+      `${price} (converted; entered: ${entered})`,
+    tradeWithoutRate: (
+      kind: string,
+      date: string,
+      quantity: string,
+      entered: string,
+    ) =>
+      `${kind}, ${date}: ${quantity} units, price entered: ${entered}. Not on the chart, because the exchange rate of that day is missing.`,
     others: (count: number) => `, and ${String(count)} more`,
   },
   market: {
@@ -158,13 +171,14 @@ export const en = {
     nothing: "Nothing to update. Link an asset to a source to get its prices.",
     last: (time: string) => `Last update: ${time}`,
     incomplete: (time: string) => `Last update: ${time}, incomplete`,
-    automatic: "Update when the application opens",
+    automatic:
+      "Update when the application opens, at most every 15 minutes, and propose the price of a new transaction",
     choices: {
-      on: "Yes, at most every 15 minutes",
+      on: "Yes",
       off: "No, only on request",
     },
     privacy: [
-      "Yahoo Finance and CoinGecko receive what you type in the asset search, the symbols of the linked assets, the dates asked for and, like any website, your IP address. They never receive your quantities, amounts, accounts or notes.",
+      "Yahoo Finance and CoinGecko receive what you type in the asset search, the symbols of the linked assets, the dates and times asked for, such as those of a new transaction, and, like any website, your IP address. They never receive your quantities, amounts, accounts or notes.",
       "Yahoo Finance gives the prices of shares, funds and coins, and the exchange rates. Its service is unofficial and may stop working.",
       "Data provided by CoinGecko (www.coingecko.com/en/api), only for the coins linked to it. It gives one year of history.",
     ],
@@ -212,7 +226,7 @@ export const en = {
       `“${name}” will be deleted with its splits and prices.`,
     currency: "Change the currency?",
     currencyText: (from: string, to: string) =>
-      `This asset has transactions or prices. Their amounts will not be converted: 100 ${from} will become 100 ${to}. Its automatic prices, which are in ${from}, will be deleted.`,
+      `Prices entered by hand will not be converted: 100 ${from} will become 100 ${to}. Automatic prices, which are in ${from}, will be deleted. Transactions keep their amounts and their currency: correct those entered in the wrong one.`,
     currencyConfirm: "Change the currency",
     kinds: {
       stock: "Share",
@@ -231,6 +245,25 @@ export const en = {
       `${kind}, ${quantity} × ${asset}, ${date}`,
     kinds: { buy: "Purchase", sell: "Sale" },
     hint: "Enter the price and the quantity as they were on that day, even if a split followed.",
+  },
+  proposal: {
+    ask: "Propose a price",
+    asking: "Looking for the price…",
+    unlinked:
+      "To have this price proposed, link the asset to a source: Assets, then Prices and splits.",
+    proposed: (source: string) => `Proposed price, an estimate: ${source}.`,
+    latest: (moment: string) => `latest price, of ${moment}`,
+    minute: (moment: string) => `last price at ${moment}, to the minute`,
+    five_minutes: (moment: string) =>
+      `last price at ${moment}, to five minutes`,
+    hour: (moment: string) => `last price at ${moment}, to the hour`,
+    day: (date: string) => `closing price of ${date}`,
+    converted: (price: string, rate: string, date: string) =>
+      `Converted from ${price} with the rate of ${date}: ${rate} dollars for one euro.`,
+    beforeSplit: "It is in units of that day, before a later split.",
+    prefer: "Prefer the price on your broker’s statement.",
+    failed: (reason: string) => `No proposed price. ${reason}`,
+    noPrice: "The source has no price for this moment.",
   },
   settings: {
     language: "Language",
@@ -308,6 +341,10 @@ export const en = {
         "The source answered in an unexpected way: its format may have changed. No price was recorded.",
       listing_not_found:
         "The source does not know this symbol any more. Change the source of the asset.",
+      price_too_old:
+        "The source only gives the prices of the last year for this asset.",
+      in_future: "This moment is still to come.",
+      no_rate: "The exchange rate of that day is missing.",
       no_prices: "The source has no recent price for this asset.",
       empty_name: "Enter a name.",
       invalid_period: "The period ends before it starts.",

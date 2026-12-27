@@ -173,6 +173,7 @@
   const markers = $derived.by(() => {
     const places: Record<string, { x: number; y: number; buy: boolean }> = {};
     for (const { date, kind, unitPrice } of trades) {
+      if (unitPrice === null) continue;
       const place = {
         x: x(dayNumber(date)),
         y: y(toNumber(unitPrice)),

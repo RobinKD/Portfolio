@@ -7,10 +7,11 @@ use rusqlite::Connection;
 
 use crate::{
     Error, Performance, Result, Scope,
-    domain::{AssetId, Currency, PricePoint, Rate, Transaction},
+    domain::{AssetId, Currency, PricePoint, Transaction},
     performance::{AssetData, Computed, Holding, compute, opening_day},
+    rates::Rates,
     record::{select_first_of_each, select_id},
-    store::{read_dated, read_rates, read_transactions},
+    store::{read_dated, read_transactions},
 };
 
 /// The portfolio as it was at one moment, to compute the performance of many scopes over the same
@@ -19,7 +20,7 @@ use crate::{
 pub struct Report {
     transactions: Vec<Transaction>,
     assets: BTreeMap<AssetId, AssetData>,
-    rates: BTreeMap<Date, Rate>,
+    rates: Rates,
     start: Date,
     /// Sorted.
     ends: Vec<Date>,
@@ -41,13 +42,12 @@ impl Report {
         for asset in asset_ids {
             assets.insert(asset, read_asset_data(db, asset, start, &ends)?);
         }
-        let rates = if assets.values().any(|data| data.asset.currency != currency) {
-            read_rates(db)?
-                .into_iter()
-                .map(|rate| (rate.date, rate.usd_per_eur))
-                .collect()
+        let rates = if transactions.iter().any(|t| t.needs_rate(currency))
+            || assets.values().any(|data| data.asset.currency != currency)
+        {
+            Rates::read(db)?
         } else {
-            BTreeMap::new()
+            Rates::default()
         };
         Ok(Self {
             transactions,

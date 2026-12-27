@@ -20,8 +20,9 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M1.4 | Sauvegarde, export et import complets entre version stable et pre-release | Terminé |
 | M2.1 | Cours et taux de change automatiques, recherche d'actifs | Terminé |
 | M2.2 | Graphiques d'évolution | Terminé |
-| M2.3 | Prix proposé selon la date et l'heure d'achat, saisie en euros ou en dollars | Prévu |
-| M2.4 à M2.6 | Dividendes, intérêts et espèces, actifs manuels et dettes, import et export | Prévu |
+| M2.3 | Prix proposé selon la date et l'heure d'achat, saisie en euros ou en dollars | Terminé |
+| M2.4 | Graphiques plus pratiques : période en boutons, zoom, correction d'un cours | Prévu |
+| M2.5 à M2.7 | Dividendes, intérêts et espèces, actifs manuels et dettes, import et export | Prévu |
 | M3 | Application Android complète, synchronisation chiffrée par wifi | Prévu |
 | M4 | Alertes et liste de suivi | Prévu |
 | M5 | Répartition, comparaison avec un indice, analyse des risques, simulateur FIRE | Prévu |
@@ -72,7 +73,7 @@ Tout se trouve dans *Réglages > Sauvegarde*.
 | Sauvegarder | *Exporter une sauvegarde*, puis choisir où écrire le fichier `.portfolio-backup`. Gardez-le sur un autre appareil. |
 | Restaurer | *Importer une sauvegarde*. L'application compare le fichier au portefeuille actuel et demande une confirmation. |
 | Passer de Portfolio à Portfolio Dev | Sous Linux, dans Portfolio Dev : *Copier les données de Portfolio*, qui ne modifie pas Portfolio. Sous Android : exporter depuis l'une, importer dans l'autre. |
-| Revenir à Portfolio | Exporter depuis Portfolio Dev, importer dans Portfolio. Une version plus ancienne refuse une sauvegarde dont le format est plus récent. |
+| Revenir à Portfolio | Exporter depuis Portfolio Dev, importer dans Portfolio. Une version plus ancienne refuse une sauvegarde dont le format est plus récent : le format a changé avec M2.1 et M2.3. |
 | Changer de téléphone | Exporter sur l'ancien, copier le fichier sur le nouveau, puis l'y importer. Android ne transfère pas les données de l'application. |
 
 - **Importer remplace tout** : les deux portefeuilles ne sont pas fusionnés.
@@ -86,6 +87,7 @@ Sous Linux, les données sont dans `~/.local/share/io.github.robinkd.portfolio`,
 
 - Saisie des comptes, des actifs, des transactions, des fractionnements, des cours et des taux de change
 - Recherche d'un actif par nom, symbole ou ISIN, puis cours et taux de change automatiques, à l'ouverture et à la demande ; une valeur saisie à la main n'est jamais remplacée
+- Prix unitaire proposé pour la date et l'heure d'un achat ou d'une vente ; prix et frais saisis chacun en euros ou en dollars, quelle que soit la devise de l'actif
 - Vue d'ensemble du portefeuille, des comptes et des positions, en euros ou en dollars, sur la période choisie
 - Signalement des cours et des taux manquants ou anciens, et des fractionnements à confirmer
 - Sauvegarde, restauration et échange du portefeuille complet
@@ -101,10 +103,24 @@ Sous Linux, les données sont dans `~/.local/share/io.github.robinkd.portfolio`,
 
 Seules les cotations en euros ou en dollars sont utilisables. Les cours sont les clôtures ajustées des fractionnements, pas des dividendes. Si la source signale un fractionnement que vous n'avez pas saisi, l'application montre son effet et vous demande de l'appliquer ou de l'ignorer.
 
+### Prix proposé pour une transaction
+
+Quand un actif est associé à une source, l'application propose le dernier cours connu au moment choisi, à l'heure de votre appareil. C'est une estimation à vérifier : le prix du relevé de votre courtier est le bon. Rien n'est enregistré avant votre validation, et un prix que vous avez saisi n'est remplacé que par le bouton *Proposer un prix*.
+
+| Moment | Yahoo Finance | CoinGecko |
+|---|---|---|
+| Moins de 30 jours | À la minute | À l'heure (5 minutes pour les dernières 24 heures) |
+| Moins de 60 jours | À 5 minutes | À l'heure |
+| Moins d'un an | À l'heure | À l'heure |
+| Moins de 2 ans | À l'heure | Aucun prix |
+| Plus ancien | Clôture du jour, ou de la veille si la séance n'était pas finie | Aucun prix |
+
+Sans heure, c'est la clôture du jour, ou le dernier cours si c'est aujourd'hui. Le prix est celui des unités de ce jour-là, même si un fractionnement a suivi. Dans l'autre devise, il est converti au taux du jour.
+
 ## Ce que fait déjà le moteur
 
 - Plusieurs comptes et plusieurs actifs : actions, ETF, cryptomonnaies et autres
-- Achats et ventes avec leur date, leur prix et leurs frais, en euros ou en dollars
+- Achats et ventes avec leur date, leur prix et leurs frais, chacun en euros ou en dollars ; un montant déjà dans la devise des résultats est repris tel quel, un autre est converti au taux de son jour
 - Fractionnements d'actions (splits)
 - Performance par position, actif, compte ou portefeuille, sur la période choisie
 - Graphiques d'évolution sur la même période : valeur et capital investi, gain net ou rendement, pour le portefeuille, un compte ou une position ; cours d'un actif avec ses achats et ses ventes. Chaque graphique existe aussi en tableau
@@ -123,7 +139,7 @@ Les gains réalisé et latent, moins les frais, ne donnent donc le gain net que 
 ## Données et vie privée
 
 - Les données sont dans un fichier SQLite local, **non chiffré**, que seul votre utilisateur peut lire : protégez l'accès à votre appareil.
-- L'application ne contacte que Yahoo Finance et CoinGecko. Ils reçoivent le texte de vos recherches, les symboles des actifs associés, les dates demandées et votre adresse IP, jamais les quantités, les montants, les comptes ni les notes. Les mises à jour à l'ouverture se désactivent dans *Réglages* : seuls la recherche et le bouton de mise à jour contactent alors ces services. Le mode démo n'en contacte aucun.
+- L'application ne contacte que Yahoo Finance et CoinGecko. Ils reçoivent le texte de vos recherches, les symboles des actifs associés, les dates et heures demandées et votre adresse IP, jamais les quantités, les montants, les comptes ni les notes. Les mises à jour à l'ouverture se désactivent dans *Réglages* : seuls la recherche, l'association d'un actif et les boutons de mise à jour et de proposition d'un prix contactent alors ces services. Sinon, une nouvelle transaction demande aussi le prix de l'actif au moment choisi. Le mode démo n'en contacte aucun.
 
 ## Développement
 
