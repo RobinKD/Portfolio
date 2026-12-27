@@ -547,7 +547,9 @@ dialog {
   width: min(30rem, calc(100vw - 1.5rem));
   max-height: calc(100vh - 1.5rem);
   padding: 1.25rem;
-  overflow: auto;
+
+  /* WebKit counts the hidden end of a long name in a list as content to scroll to. */
+  overflow: hidden auto;
   border: 1px solid var(--line);
   border-radius: 0.75rem;
   background: var(--surface);
