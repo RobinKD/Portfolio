@@ -41,15 +41,18 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 | Left out | Public sharing, multi-user, public API, AI features, and every other Ghostfolio feature not listed above |
 | FIRE simulator | Left out until the owner decides |
 | Currencies | Euro and US dollar |
+| Return calculation | Net gain divided by the average invested capital over the days with an open position; weighted average cost (default chosen by the agent and announced to the owner) |
 | Linux installation | A `flake.nix` is one of the supported ways to install |
 
 ## Status and next steps
 
-- **Current milestone / increment:** M1.1, calculation engine and storage
-- **Done:** project setup
+- **Current milestone / increment:** M1.1, calculation engine and storage, awaiting the owner's approval
+- **Done:** project setup, M1.1 implementation and review
 - **Next:** M1.2, Tauri application on Linux and `flake.nix`
 - **To verify on the owner's machine:** nothing yet
-- **Open follow-ups:** none
+- **Open follow-ups:**
+  - M1.2: "sell all" uses the exact reported quantity; data folder readable by the owner only; warn before changing the currency of an asset in use
+  - M2: batch write with one final check, for automatic prices and import
 
 ## Milestones
 
