@@ -183,6 +183,53 @@ fn period_starting_while_holding() {
     assert_eq!(rounded(p.return_percent), Some(dec("21.6667")));
 }
 
+/// A dollar share and a euro share held since 2023, for the period from 2024-01-01 to 2024-01-10.
+#[cfg(test)]
+fn old_holdings() -> Fixture {
+    let mut f = Fixture::new(USD);
+    f.rate("2023-12-31", "1.20");
+    f.rate("2024-01-05", "1.05");
+    f.rate("2024-01-10", "1.10");
+    f.buy("2023-06-01", "10", "100", "3");
+    f.store
+        .set_split(&split(&f.asset, "2024-01-03", 2, 1))
+        .unwrap();
+    f.sell("2024-01-05", "5", "84", "2.10");
+    f.price("2023-12-29", "75");
+    f.price("2024-01-10", "88");
+
+    let euros = asset("Euro share", EUR);
+    f.store.add_asset(&euros).unwrap();
+    f.add(buy(&f.account, &euros, "2023-06-01", "10", "30"), "1");
+    for (day, value) in [("2023-12-29", "40"), ("2024-01-10", "50")] {
+        f.store.set_price(&price(&euros, day, value)).unwrap();
+    }
+    f
+}
+
+#[test]
+fn return_of_a_short_period_starts_from_the_start_value() {
+    let mut f = old_holdings();
+    f.rate("2023-06-01", "1.25");
+    let january = period("2024-01-01", "2024-01-10");
+    let run = |scope| f.store.performance(scope, january, EUR).unwrap();
+
+    // Start 20 * 75 / 1.20 = 1250, sale 5 * 84 / 1.05 = 400, fee 2, end 15 * 88 / 1.10 = 1200.
+    let p = run(Scope::Holding(f.account.id, f.asset.id));
+    assert_eq!((p.start_value, p.net_gain), (dec("1250"), dec("348")));
+    // Capital: 5 days of 1250, 5 of 1250 * 15 / 20 = 937.50; average 1093.75.
+    assert_eq!(p.average_invested_capital, Some(dec("1093.75")));
+    assert_eq!(rounded(p.return_percent), Some(dec("31.8171")));
+
+    // The euro share adds a gain of 500 - 400 = 100 on a capital of 400.
+    for scope in [Scope::Account(f.account.id), Scope::Portfolio] {
+        let p = run(scope);
+        assert_eq!((p.start_value, p.net_gain), (dec("1650"), dec("448")));
+        assert_eq!(p.average_invested_capital, Some(dec("1493.75")));
+        assert_eq!(rounded(p.return_percent), Some(dec("29.9916")));
+    }
+}
+
 #[test]
 fn fees_reduce_the_gain_but_not_the_cost() {
     let mut f = Fixture::new(EUR);
