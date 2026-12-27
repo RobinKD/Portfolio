@@ -61,6 +61,8 @@ pub enum ApiError {
     /// Another entry already has the identifier of the new one.
     IdTaken,
     FileUnreadable,
+    /// The other installation was killed during a change. Only it may repair its file.
+    OtherInterrupted,
     FileNotWritten,
 }
 
@@ -83,12 +85,12 @@ impl ApiError {
             }
             Error::Io(_) => Self::FileUnreadable,
             Error::Sqlite(error) => match error.sqlite_error_code() {
-                // Read-only: the other application was killed and has to repair its file itself.
+                // SQLite may not finish or undo the change in a file it only reads.
+                Some(ErrorCode::ReadOnly) => Self::OtherInterrupted,
                 Some(
                     ErrorCode::DiskFull
                     | ErrorCode::SystemIoFailure
                     | ErrorCode::CannotOpen
-                    | ErrorCode::ReadOnly
                     | ErrorCode::DatabaseBusy,
                 ) => Self::FileUnreadable,
                 _ => Self::BackupDamaged,

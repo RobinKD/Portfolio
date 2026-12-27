@@ -234,6 +234,8 @@ export const en = {
       passwords_differ: "The two passwords are not the same.",
       file_unreadable:
         "The file can’t be read. Check that it still exists, and that there is free space on this device.",
+      other_interrupted:
+        "The other application was stopped in the middle of a change. Open it once so that it repairs its data, then try again.",
       file_not_written:
         "The backup could not be saved. Choose another folder, or check the free space.",
     },

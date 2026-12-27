@@ -242,6 +242,8 @@ export const fr: Messages = {
       passwords_differ: "Les deux mots de passe sont différents.",
       file_unreadable:
         "Le fichier ne peut pas être lu. Vérifiez qu’il existe encore et qu’il reste de la place sur l’appareil.",
+      other_interrupted:
+        "L’autre application a été arrêtée au milieu d’une modification. Ouvrez-la une fois pour qu’elle répare ses données, puis réessayez.",
       file_not_written:
         "La sauvegarde n’a pas pu être enregistrée. Choisissez un autre dossier, ou vérifiez l’espace libre.",
     },

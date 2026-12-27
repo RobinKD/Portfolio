@@ -378,3 +378,32 @@ fn a_release_with_a_newer_format_is_left_alone() {
     assert_eq!(error, json!({ "code": "backup_newer" }));
     assert_eq!(state(&release_folder), before);
 }
+
+#[test]
+fn a_release_killed_during_a_change_repairs_its_own_data() {
+    let parent = tempfile::tempdir().unwrap();
+    let running = parent.path().join("running");
+    add_account(&App::in_folder(&running, None), "Broker");
+    let mut connection = rusqlite::Connection::open(running.join("portfolio.db")).unwrap();
+    // Without a cache, the change is in the file before it is complete.
+    connection.pragma_update(None, "cache_size", 0).unwrap();
+    let change = connection.transaction().unwrap();
+    let long = "Unfinished".repeat(10_000);
+    change
+        .execute("UPDATE account SET name = ?1", [long])
+        .unwrap();
+    // What a kill at this moment leaves.
+    let killed = parent.path().join("release");
+    fs::create_dir(&killed).unwrap();
+    for name in ["portfolio.db", "portfolio.db-journal"] {
+        fs::copy(running.join(name), killed.join(name)).unwrap();
+    }
+    let before = state(&killed);
+
+    let app = App::next_to_release(&parent.path().join("dev"), None);
+    let error = app.err("open_other_installation", json!({}));
+    assert_eq!(error, json!({ "code": "other_interrupted" }));
+    assert_eq!(state(&killed), before);
+    assert_eq!(names(&App::in_folder(&killed, None)), ["Broker"]);
+    app.ok("open_other_installation", json!({}));
+}
