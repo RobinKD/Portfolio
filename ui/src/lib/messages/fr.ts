@@ -130,6 +130,8 @@ export const fr: Messages = {
       total === 0
         ? "Mise à jour des cours…"
         : `Mise à jour des cours : ${String(done)} sur ${String(total)}`,
+    nothing:
+      "Rien à mettre à jour. Associez un actif à une source pour obtenir ses cours.",
     last: (time: string) => `Dernière mise à jour : ${time}`,
     incomplete: (time: string) => `Dernière mise à jour : ${time}, incomplète`,
     automatic: "Mettre à jour à l’ouverture de l’application",

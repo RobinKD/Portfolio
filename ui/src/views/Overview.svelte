@@ -37,18 +37,24 @@
 
   $effect(() => {
     const shown = result;
-    const show = (found: MissingData[]) => {
-      if (shown === result) missing = found;
+    const show = (found: MissingData[], holdings: Holding[] = []) => {
+      if (shown !== result) return;
+      missing = found;
+      // The details of a holding stay open too, with its new results.
+      opened &&= holdings.find((holding) => isSame(holding, opened)) ?? null;
     };
     shown.then(
       (overview) => {
-        show(missingIn(overview));
+        show(missingIn(overview), overview.holdings);
       },
       () => {
         show([]);
       },
     );
   });
+
+  const isSame = (a: Holding, b: Holding | null) =>
+    a.account === b?.account && a.asset === b.asset;
 
   function load() {
     afterUpdates();

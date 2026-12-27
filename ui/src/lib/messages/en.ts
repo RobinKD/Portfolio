@@ -127,6 +127,7 @@ export const en = {
       total === 0
         ? "Updating prices…"
         : `Updating prices: ${String(done)} of ${String(total)}`,
+    nothing: "Nothing to update. Link an asset to a source to get its prices.",
     last: (time: string) => `Last update: ${time}`,
     incomplete: (time: string) => `Last update: ${time}, incomplete`,
     automatic: "Update when the application opens",

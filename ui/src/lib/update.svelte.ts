@@ -65,7 +65,7 @@ async function run(assets: (string | null)[] | null): Promise<void> {
       update.done += 1;
       if (offline === MAX_OFFLINE) break;
     }
-    if (!assets && offline === 0) {
+    if (!assets && offline === 0 && steps.length > 0) {
       settings.updated = now();
       settings.incomplete = failures.length > 0;
       saveSettings();

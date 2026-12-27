@@ -21,6 +21,8 @@
     <p class="hint" role="status">
       {#if update.running}
         {texts.running(update.done, update.total)}
+      {:else if update.revision > 0 && update.total === 0 && problems.length === 0}
+        {texts.nothing}
       {:else if settings.updated}
         {(settings.incomplete ? texts.incomplete : texts.last)(
           timeText(settings.updated),

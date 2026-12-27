@@ -474,10 +474,38 @@ describe("sources", () => {
     });
   });
 
+  it("shows the new results of an open holding after an update", async () => {
+    settings.automatic = "on";
+    let finish: (value: unknown[]) => void = () => undefined;
+    let quantity = "10";
+    await open({
+      update_steps: () => [{ kind: "prices", asset: "s1" }],
+      run_update_step: () => new Promise((resolve) => (finish = resolve)),
+      overview: () => ({ ...OVERVIEW, holdings: [{ ...HOLDING, quantity }] }),
+    });
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Details: World/ }),
+    );
+    const content = () => screen.getByRole("dialog").textContent;
+    expect(content()).not.toContain("77");
+    quantity = "77";
+    finish([]);
+    await vi.waitFor(() => {
+      expect(content()).toContain("77");
+    });
+  });
+
+  it("does not claim an update when there is nothing to ask for", async () => {
+    settings.automatic = "on";
+    await open({ update_steps: () => [] });
+    await screen.findByText(/^Nothing to update/);
+    expect(settings.updated).toBe("");
+  });
+
   it("updates when the user comes back, but not too often", async () => {
     settings.automatic = "on";
-    const steps = vi.fn(() => []);
-    await open({ update_steps: steps });
+    const steps = vi.fn(() => [{ kind: "rates" }]);
+    await open({ update_steps: steps, run_update_step: () => [] });
     await screen.findByText(/^Last update/);
     const comeBack = () =>
       document.dispatchEvent(new Event("visibilitychange"));
