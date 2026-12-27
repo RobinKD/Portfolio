@@ -48,6 +48,7 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 | Return calculation | Net gain divided by the average invested capital over the days with an open position; weighted average cost (default chosen by the agent and announced to the owner) |
 | Invested capital | Always the purchase cost of the units held, never the value at the start of the period; no second capital amount is shown |
 | Signing key | The owner created it and keeps it; the workflow reads it from four repository secrets |
+| Back from a form with unsaved input | Ask for confirmation, in M3 |
 | Linux installation | A `flake.nix` is one of the supported ways to install |
 
 ## Status and next steps
@@ -60,7 +61,6 @@ Read the file for a topic when the task touches it. Rules in this file always ap
   - M1.4: decide whether Nix should install Portfolio Dev from `agent/dev`; it installs the normal application and its data folder for now
   - M1.4: the interface chooses the id of new entries, so that saving again after a failed refresh can't create a duplicate
   - M2: batch write with one final check, for automatic prices and import; read the exchange rates once per overview
-  - M3: going back from a form with unsaved input closes it without asking
   - Before 2027-04-17: GitHub removes the `ubuntu-22.04` runner that builds the AppImage
   - Never rename `prerelease.yml`: its run number is Android's version code, which must only increase
 
@@ -76,7 +76,7 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 - Automatic prices and exchange rates, evolution charts, dividends and interest, cash balances, manual assets and debts, import and export
 
 ### M3: Android and sync
-- Android interface polish, encrypted wifi sync with device pairing, also usable between release and pre-release on one device
+- Android interface polish, confirmation before going back from a form with unsaved input, encrypted wifi sync with device pairing, also usable between release and pre-release on one device
 
 ### M4: Alerts
 - Price, percentage and portfolio value alerts, background checks, watchlist
