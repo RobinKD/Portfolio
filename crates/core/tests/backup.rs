@@ -10,10 +10,11 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use common::{account, add_holding, asset, buy, clock, price, rate, sell, split};
+use common::{account, add_holding, asset, buy, clock, date, price, rate, sell, split};
 use jiff::Timestamp;
 use portfolio_core::{
-    AutomaticBackups, Backup, Clock, Error, Reason, Result, Scope, Store, Summary, domain::Currency,
+    AutomaticBackups, Backup, Clock, Error, Period, Reason, Result, Scope, Store, Summary,
+    domain::Currency,
 };
 use rusqlite::Connection;
 use tempfile::TempDir;
@@ -116,6 +117,63 @@ fn dump(path: &Path) -> Vec<String> {
 
 fn mode(path: &Path) -> u32 {
     fs::metadata(path).unwrap().permissions().mode() & 0o777
+}
+
+/// Everyone who tried the first pre-release has such a file.
+#[test]
+fn a_file_of_the_first_pre_release_keeps_its_rows_and_results() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("portfolio.db");
+    let written = Connection::open(&path).unwrap();
+    for sql in [
+        include_str!("../src/schema.sql"),
+        include_str!("files/written-by-0.1.0-dev.1.sql"),
+        "PRAGMA user_version = 1",
+    ] {
+        written.execute_batch(sql).unwrap();
+    }
+    drop(written);
+    let content = fs::read(&path).unwrap();
+    let rows = dump(&path);
+
+    // Market value, net gain and return the pre-release showed.
+    let results = |store: &Store| {
+        for (start, end, currency, expected) in [
+            (
+                "2020-02-29",
+                "2026-12-27",
+                Currency::Eur,
+                "6136.9567367640939967823718275 3760.4993469767123247579496484 183.46383016090231487691660664",
+            ),
+            (
+                "2022-02-01",
+                "2024-06-30",
+                Currency::Usd,
+                "2714.79299956880175000074991 87.55113549156984053069509 2.8433007611046548582826507927",
+            ),
+        ] {
+            let period = Period::new(date(start), date(end)).unwrap();
+            let result = store.performance(Scope::Portfolio, period, currency);
+            let result = result.unwrap();
+            let percent = result.return_percent.unwrap().normalize();
+            let (value, gain) = (result.market_value.normalize(), result.net_gain.normalize());
+            assert_eq!(format!("{value} {gain} {percent}"), expected);
+        }
+    };
+    let store = Store::open(&path, clock()).unwrap();
+    results(&store);
+    let copy = folder.path().join("copy.portfolio-backup");
+    store.back_up(&copy).unwrap();
+    drop(store);
+    assert!(
+        fs::read(&path).unwrap() == content,
+        "opening changed the file"
+    );
+
+    let backup = Backup::read(File::open(&copy).unwrap(), folder.path()).unwrap();
+    let store = Store::restore(&path, &backup, clock()).unwrap();
+    results(&store);
+    assert_eq!(dump(&path), rows);
 }
 
 #[test]
