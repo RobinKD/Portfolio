@@ -345,6 +345,11 @@ impl Store {
         read_dated(&self.connection, asset)
     }
 
+    /// Days whose price the user deleted, so that none is fetched.
+    pub fn deleted_prices(&self, asset: AssetId) -> Result<Vec<Date>> {
+        read_deleted_by_hand(&self.connection, asset)
+    }
+
     /// Records an exchange rate the user entered, replacing one of the same date.
     pub fn set_exchange_rate(&mut self, rate: &ExchangeRate) -> Result<()> {
         let rate = ExchangeRate {
@@ -552,6 +557,20 @@ fn delete_dated<T: Record>(db: &Connection, asset: AssetId, date: Date, now: &st
 /// Splits or prices of an asset, by date.
 pub(crate) fn read_dated<T: Record>(db: &Connection, asset: AssetId) -> Result<Vec<T>> {
     select(db, "asset_id = ?1 ORDER BY date", &[&asset.to_string()])
+}
+
+fn read_deleted_by_hand(db: &Connection, asset: AssetId) -> Result<Vec<Date>> {
+    let sql = "SELECT date FROM price
+               WHERE asset_id = ?1 AND fetched = 0 AND deleted_at IS NOT NULL ORDER BY date";
+    let mut statement = db.prepare(sql)?;
+    let days = statement.query_map([asset.to_string()], |row| row.get::<_, String>(0))?;
+    let read = |day: rusqlite::Result<String>| {
+        day?.parse().map_err(|_| Error::Corrupt {
+            table: PricePoint::TABLE,
+            column: "date",
+        })
+    };
+    days.map(read).collect()
 }
 
 pub(crate) fn read_transactions(db: &Connection, scope: Scope) -> Result<Vec<Transaction>> {

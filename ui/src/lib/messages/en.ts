@@ -154,8 +154,36 @@ export const en = {
   },
   market: {
     open: "Prices and splits",
-    prices: "Prices",
+    byHand: "Prices entered by hand",
+    noneByHand: "None: every price is automatic.",
     noPrice: "No price yet.",
+    day: "Day",
+    previousDay: "Previous day",
+    nextDay: "Next day",
+    noOwnPrice: "No price on this day.",
+    deletedDay: "The price of this day was deleted by hand.",
+    usedInstead: (date: string) => `The one of ${date} is used.`,
+    noneBefore: "There is none before either.",
+    priceFrom: (date: string) => `price of ${date}`,
+    editThis: "Edit this price",
+    addThis: "Add a price for this day",
+    deleteThis: "Delete this price",
+    editOther: (date: string) => `Edit the price of ${date}`,
+    tooManyMarks: (count: number) =>
+      `${String(count)} prices entered by hand here: zoom in to see their marks.`,
+    deleted: "Deleted by hand",
+    staysDeleted:
+      "No automatic price will replace it, unless you go back to the automatic price.",
+    restore: "Back to the automatic price",
+    restoreText: (date: string, price: string | null, source: string) =>
+      `${price === null ? "" : `The price entered by hand, ${price}, is deleted. `}The price of ${date} is asked at once from ${source}. Until it arrives, or if the source has none for this day, the last price before is used, if there is one.`,
+    restoring: (date: string) => `Asking for the price of ${date}…`,
+    restored: (date: string, price: string) =>
+      `The automatic price of ${date} is back: ${price}.`,
+    notRestored: (date: string, reason: string) =>
+      `The price of ${date} has not arrived. ${reason} The next update asks for it again. Until then, the last price before is used, if there is one.`,
+    nothingToRestore: (date: string) =>
+      `The source has no price for ${date}: the last price before is used, if there is one. You can enter one by hand.`,
     addPrice: "New price",
     editPrice: "Edit price",
     priceHint:

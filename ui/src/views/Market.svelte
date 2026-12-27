@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tick } from "svelte";
+
   import DatedList from "../components/DatedList.svelte";
   import DeleteDialog from "../components/DeleteDialog.svelte";
   import LinkForm from "../components/LinkForm.svelte";
@@ -9,13 +11,13 @@
   import { formatPrice } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import {
+    dateText,
     entities,
     errorText,
     listingText,
-    originText,
     t,
   } from "../lib/state.svelte";
-  import { afterUpdates, update } from "../lib/update.svelte";
+  import { afterUpdates, startUpdate, update } from "../lib/update.svelte";
 
   interface Props {
     asset: Asset;
@@ -25,10 +27,23 @@
   let { asset, onback }: Props = $props();
 
   let prices = $state.raw<Price[]>([]);
+  let deleted = $state.raw<string[]>([]);
   let splits = $state.raw<Split[]>([]);
-  let editingPrice = $state.raw<{ price: Price | null } | null>(null);
+  /** The price to edit, or the day of a new one. */
+  let editingPrice = $state.raw<{ price?: Price; date?: string } | null>(null);
+  let deletingPrice = $state.raw<Price | null>(null);
+  let restoring = $state.raw<{ date: string; price: string | null } | null>(
+    null,
+  );
+  /** The last day given back to the source. */
+  let restored = $state<string | null>(null);
+  /** The update these prices are from. */
+  let revision = $state(0);
+  let evolution = $state<{ focus: () => void }>();
+  let list = $state<{ focus: () => void }>();
   let editingSplit = $state.raw<{ split: Split | null } | null>(null);
   let dialog = $state<"link" | "unlink" | null>(null);
+  let lastLoad = 0;
   let loading = $state(load());
   const listing = $derived(entities.links[asset.id]);
 
@@ -38,10 +53,78 @@
   });
 
   async function load() {
-    [prices, splits] = await Promise.all([
+    const { revision: latest } = update;
+    const load = (lastLoad += 1);
+    const loaded = await Promise.all([
       api.prices(asset.id),
+      api.deletedPrices(asset.id),
       api.splits(asset.id),
     ]);
+    // An update can end while a change is read.
+    if (load !== lastLoad) return;
+    [prices, deleted, splits] = loaded;
+    revision = latest;
+  }
+
+  async function removePrice(date: string) {
+    await api.deletePrice(asset.id, date);
+    await load();
+  }
+
+  /** The list stays short: all prices are in the chart and its table. */
+  const BY_HAND = 10;
+
+  const priceText = ({ price }: Price) =>
+    formatPrice(price, asset.currency, language());
+
+  /** Prices that no update changes. What was deleted only matters if a source could give it. */
+  const byHand = $derived.by((): (Price | Deleted)[] => {
+    const entered = prices.filter(({ fetched }) => !fetched);
+    if (!listing) return entered;
+    const gone = deleted.map((date) => ({ date, isDeleted: true as const }));
+    return [...entered, ...gone].sort((a, b) => (a.date < b.date ? -1 : 1));
+  });
+
+  interface Deleted {
+    date: string;
+    isDeleted: true;
+  }
+
+  const isDeleted = (item: Price | Deleted): item is Deleted =>
+    "isDeleted" in item;
+
+  function restore(date: string, price: Price | undefined) {
+    restoring = { date, price: price ? priceText(price) : null };
+  }
+
+  /** What became of the day given back to the source. */
+  const outcome = $derived.by(() => {
+    if (restored === null) return "";
+    const texts = t().market;
+    const day = dateText(restored);
+    const price = prices.find(({ date }) => date === restored);
+    if (price)
+      return price.fetched ? texts.restored(day, priceText(price)) : "";
+    if (update.running || revision !== update.revision)
+      return texts.restoring(day);
+    const { failures } = update;
+    const failure =
+      failures.find((failure) => failure.asset === asset.id) ?? failures[0];
+    return failure
+      ? texts.notRestored(day, errorText(failure.error))
+      : texts.nothingToRestore(day);
+  });
+
+  /**
+   * The button that opened a dialog can be gone: the keyboard then stays with the day, or in the
+   * list if the chart is shown as a table.
+   */
+  async function closePrice() {
+    deletingPrice = null;
+    restoring = null;
+    await tick();
+    for (const place of [evolution, list])
+      if (document.activeElement === document.body) place?.focus();
   }
 </script>
 
@@ -64,24 +147,44 @@
 
 {#await loading then}
   {#if prices.length > 0}
-    <PriceEvolution {asset} version={prices} />
+    <PriceEvolution
+      bind:this={evolution}
+      {asset}
+      {prices}
+      {deleted}
+      isLinked={listing !== undefined}
+      onadd={(date: string) => (editingPrice = { date })}
+      onedit={(price: Price) => (editingPrice = { price })}
+      ondelete={(price: Price) => (deletingPrice = price)}
+      onrestore={(date: string) => {
+        restore(
+          date,
+          prices.find((price) => price.date === date),
+        );
+      }}
+    />
   {/if}
+  <p class="hint outcome" role="status">{outcome}</p>
   <DatedList
-    title={t().market.prices}
+    bind:this={list}
+    title={t().market.byHand}
     addLabel={t().market.addPrice}
-    empty={t().market.noPrice}
-    items={prices}
-    text={(price: Price) =>
-      originText(
-        formatPrice(price.price, asset.currency, language()),
-        price.fetched,
-      )}
-    onadd={() => (editingPrice = { price: null })}
-    onedit={(price: Price) => (editingPrice = { price })}
-    remove={async ({ date }: Price) => {
-      await api.deletePrice(asset.id, date);
-      await load();
+    empty={prices.length > 0 ? t().market.noneByHand : t().market.noPrice}
+    items={byHand}
+    size={BY_HAND}
+    text={(item: Price | Deleted) =>
+      isDeleted(item) ? t().market.deleted : priceText(item)}
+    warning={listing ? t().market.staysDeleted : ""}
+    isGone={isDeleted}
+    onadd={() => (editingPrice = {})}
+    onedit={(item: Price | Deleted) => {
+      if (!isDeleted(item)) editingPrice = { price: item };
     }}
+    onrestore={listing &&
+      ((item: Price | Deleted) => {
+        restore(item.date, isDeleted(item) ? undefined : item);
+      })}
+    remove={({ date }: Price | Deleted) => removePrice(date)}
   />
   <DatedList
     title={t().market.splits}
@@ -114,17 +217,48 @@
   />
 {/if}
 {#if editingPrice}
-  {const price: Price | null = $derived(editingPrice.price)}
+  {const { price, date } = $derived(editingPrice)}
   <ValueForm
     title={price ? t().market.editPrice : t().market.addPrice}
     field="price"
     asset={asset.id}
-    {...price && { date: price.date, value: price.price }}
+    {...price ? { date: price.date, value: price.price } : date && { date }}
     save={async (date: string, value: string) => {
       await api.setPrice({ asset: asset.id, date, price: value });
       await load();
     }}
     onclose={() => (editingPrice = null)}
+  />
+{/if}
+{#if deletingPrice}
+  {const price = $derived(deletingPrice)}
+  <DeleteDialog
+    title={t().market.delete}
+    text={[
+      `${dateText(price.date)}, ${priceText(price)}`,
+      ...(listing ? [t().market.staysDeleted] : []),
+    ].join(". ")}
+    remove={() => removePrice(price.date)}
+    onclose={closePrice}
+  />
+{/if}
+{#if restoring && listing}
+  {const { date, price } = $derived(restoring)}
+  <DeleteDialog
+    title={t().market.restore}
+    label={t().market.restore}
+    text={t().market.restoreText(
+      dateText(date),
+      price,
+      t().search.sources[listing.source],
+    )}
+    remove={async () => {
+      await api.restorePrice(asset.id, date);
+      restored = date;
+      void startUpdate(asset.id);
+      await load();
+    }}
+    onclose={closePrice}
   />
 {/if}
 {#if editingSplit}

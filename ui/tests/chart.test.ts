@@ -401,7 +401,20 @@ describe("price evolution", () => {
       ],
       adjusted: true,
     }));
-    const { container } = render(PriceEvolution, { asset: ASSET, version: {} });
+    const prices = [
+      { asset: "s1", date: "2024-01-01", price: "1.5", fetched: true },
+      { asset: "s1", date: "2024-01-04", price: "2.25", fetched: true },
+    ];
+    const { container } = render(PriceEvolution, {
+      asset: ASSET,
+      prices,
+      deleted: [],
+      isLinked: false,
+      onadd: vi.fn(),
+      onedit: vi.fn(),
+      ondelete: vi.fn(),
+      onrestore: vi.fn(),
+    });
     expect(await spoken()).toBe(
       "Jan 4, 2024, Price $2.25, Sale, Jan 2, 2024: 4 × $2.00, and 3 more",
     );

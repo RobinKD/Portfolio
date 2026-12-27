@@ -25,6 +25,8 @@
     zoom: Zoom;
     lines: Line[];
     trades: Trade[];
+    /** Values to point out, all visible. */
+    marks: { date: string; value: string }[];
     unit: Unit;
     fromZero: boolean;
     /** Index of the day to read. */
@@ -48,6 +50,7 @@
     zoom,
     lines,
     trades,
+    marks,
     unit,
     fromZero,
     current,
@@ -99,6 +102,7 @@
     [
       ...lines.flatMap(({ values }) => values.slice(...scaled)),
       ...trades.map((trade) => trade.unitPrice),
+      ...marks.map(({ value }) => value),
     ]
       .filter((amount) => amount !== null)
       .map(toNumber),
@@ -455,6 +459,13 @@
           {/each}
           {#if read && isVisible(read)}{@render dot(read, stepped)}{/if}
         </g>
+      {/each}
+      {#each marks as { date, value } (date)}
+        <path
+          class="mark"
+          transform="translate({x(dayNumber(date))} {y(toNumber(value))})"
+          d="M0 -5L5 0L0 5L-5 0Z"
+        />
       {/each}
       {#each markers as { key, x, y, buy } (key)}
         <path

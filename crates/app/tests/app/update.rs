@@ -1,7 +1,10 @@
 //! Updates of prices and exchange rates from a server on this computer. Today is 2025-03-31.
 
 use std::{
-    sync::{Arc, OnceLock},
+    sync::{
+        Arc, OnceLock,
+        atomic::{AtomicBool, Ordering},
+    },
     time::Duration,
 };
 
@@ -167,6 +170,44 @@ fn the_portfolio_can_change_during_a_request() {
     assert_eq!(update(&app), [] as [Value; 0]);
     assert_eq!(app.ok("assets", json!({})).as_array().unwrap().len(), 1);
     assert_eq!(prices(&app, "KEPT"), [FETCHED[0], "2025-03-31 9"]);
+}
+
+#[test]
+fn an_automatic_price_comes_back_when_the_source_answers_again() {
+    let works = Arc::new(AtomicBool::new(true));
+    let answers = works.clone();
+    let fake = Fake::new(move |_| {
+        if answers.load(Ordering::SeqCst) {
+            chart("SHARE", "EUR")
+        } else {
+            status(503)
+        }
+    });
+    let app = linked(&[(Source::Yahoo, "SHARE", Currency::Eur)], &fake);
+    assert_eq!(update(&app), [] as [Value; 0]);
+    let day = json!({ "asset": asset(&app, "SHARE"), "date": "2025-03-28" });
+    let mut by_hand = day.clone();
+    by_hand["price"] = json!("9");
+    let deleted = || app.ok("deleted_prices", json!({ "asset": day["asset"] }));
+
+    app.ok("set_price", json!({ "price": by_hand }));
+    app.ok("restore_price", day.clone());
+    works.store(false, Ordering::SeqCst);
+    assert_eq!(update(&app).len(), 1);
+    assert_eq!(prices(&app, "SHARE"), [FETCHED[1]]);
+    works.store(true, Ordering::SeqCst);
+    assert_eq!(update(&app), [] as [Value; 0]);
+    assert_eq!(prices(&app, "SHARE"), FETCHED);
+
+    app.ok("delete_price", day.clone());
+    assert_eq!(deleted(), json!(["2025-03-28"]));
+    assert_eq!(update(&app), [] as [Value; 0]);
+    assert_eq!(prices(&app, "SHARE"), [FETCHED[1]]);
+    app.ok("restore_price", day.clone());
+    assert_eq!(deleted(), json!([]));
+    assert_eq!(update(&app), [] as [Value; 0]);
+    assert_eq!(prices(&app, "SHARE"), FETCHED);
+    assert_eq!(app.err("restore_price", day.clone())["code"], "not_found");
 }
 
 #[test]

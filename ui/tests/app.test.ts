@@ -105,6 +105,9 @@ async function open(handlers: Record<string, Handler> = {}) {
     }),
     automatic_backups: () => [],
     links: () => ({}),
+    prices: () => [],
+    deleted_prices: () => [],
+    splits: () => [],
     update_steps: () => [],
     ...handlers,
   };
@@ -698,7 +701,7 @@ describe("market data", () => {
     await click("Edit: Feb 1, 2024, 4 for 1");
     await type("Units after", "5");
     await click("Save");
-    await click("Delete: Mar 1, 2024, €10.00 · Entered by hand");
+    await click("Delete: Mar 1, 2024, €10.00");
     await click("Delete", screen.getByRole("dialog"));
     expect(calls).toEqual([
       [

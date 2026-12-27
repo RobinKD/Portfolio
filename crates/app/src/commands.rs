@@ -202,6 +202,21 @@ pub fn delete_price(portfolio: State<'_, Portfolio>, asset: &str, date: &str) ->
     portfolio.with(|store| Ok(store.delete_price(asset, date)?))
 }
 
+/// Gives a price entered or deleted by hand back to the source of the asset.
+#[command(async)]
+pub fn restore_price(portfolio: State<'_, Portfolio>, asset: &str, date: &str) -> Result<()> {
+    let (asset, date) = (parse(asset, "asset")?, parse_date(date)?);
+    portfolio.with(|store| Ok(store.restore_fetched_price(asset, date)?))
+}
+
+/// Days whose price was deleted by hand.
+#[command(async)]
+pub fn deleted_prices(portfolio: State<'_, Portfolio>, asset: &str) -> Result<Vec<String>> {
+    let asset = parse(asset, "asset")?;
+    let days = portfolio.with(|store| Ok(store.deleted_prices(asset)?))?;
+    Ok(days.iter().map(ToString::to_string).collect())
+}
+
 #[command(async)]
 pub fn exchange_rates(portfolio: State<'_, Portfolio>) -> Result<Vec<RateData>> {
     portfolio.with(|store| Ok(convert(store.exchange_rates()?)))

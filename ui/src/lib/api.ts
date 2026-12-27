@@ -273,6 +273,12 @@ export const api = {
   setPrice: (price: Price) => invoke<null>("set_price", { price }),
   deletePrice: (asset: string, date: string) =>
     invoke<null>("delete_price", { asset, date }),
+  /** The next update fetches the price of this day, entered or deleted by hand until now. */
+  restorePrice: (asset: string, date: string) =>
+    invoke<null>("restore_price", { asset, date }),
+  /** Days whose price was deleted by hand. */
+  deletedPrices: (asset: string) =>
+    invoke<string[]>("deleted_prices", { asset }),
   exchangeRates: () => invoke<ExchangeRate[]>("exchange_rates"),
   setExchangeRate: (rate: ExchangeRate) =>
     invoke<null>("set_exchange_rate", { rate }),

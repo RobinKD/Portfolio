@@ -361,6 +361,102 @@ fn older_prices_than_the_source_gives_are_kept() {
 }
 
 #[test]
+fn a_price_given_back_to_the_source_returns_with_the_next_update() {
+    let (mut store, _, asset) = linked(Currency::Eur);
+    let closes = ["2024-05-24", "2024-05-27", "2024-06-04", "2024-06-05"];
+    let closes = closes.map(|day| (day, "10"));
+    let recent = [("2024-06-20", "10"), ("2024-06-27", "10")];
+    let all: Vec<_> = closes.into_iter().chain(recent).collect();
+    save(&mut store, &asset, &all, &[]);
+    store.set_price(&price(&asset, "2024-05-24", "1")).unwrap();
+    store.set_price(&price(&asset, "2024-06-04", "2")).unwrap();
+    store.delete_price(asset.id, date("2024-06-05")).unwrap();
+    assert_eq!(
+        store.deleted_prices(asset.id).unwrap(),
+        [date("2024-06-05")]
+    );
+    // An answer that is on its way asked for the last days only.
+    let before = request(&store, asset.id);
+    assert_eq!(before.from(), date("2024-06-20"));
+    for day in ["2024-06-04", "2024-06-05"] {
+        store.restore_fetched_price(asset.id, date(day)).unwrap();
+    }
+    let answer = history(&recent, &[]);
+    let recorded = store.record_prices(&before, &answer).unwrap();
+    assert_eq!(recorded, Recorded::Outdated);
+
+    // Until the update, the day has no price of its own, and nothing counts as deleted by hand.
+    assert_eq!(store.deleted_prices(asset.id).unwrap(), []);
+    let used = store.price_on(asset.id, date("2024-06-05")).unwrap();
+    assert_eq!(used.unwrap().date, date("2024-05-27"));
+    let again = request(&store, asset.id);
+    assert_eq!(again.from(), date("2024-05-24"));
+    assert_eq!(again, request(&store, asset.id), "asked until it is saved");
+    save(&mut store, &asset, &all, &[]);
+    let mut expected = all.clone().into_iter();
+    let first = expected.next().map(|(day, _)| row(day, "1", false));
+    let others = expected.map(|(day, close)| row(day, close, true));
+    let expected: Vec<_> = first.into_iter().chain(others).collect();
+    assert_eq!(prices(&store, &asset), expected);
+    // Once is enough.
+    assert_eq!(request(&store, asset.id).from(), date("2024-06-20"));
+
+    // By hand again: the correction stays.
+    store.set_price(&price(&asset, "2024-06-04", "3")).unwrap();
+    save(&mut store, &asset, &all, &[]);
+    assert_eq!(prices(&store, &asset)[2], row("2024-06-04", "3", false));
+}
+
+#[test]
+fn a_day_that_the_source_does_not_have_stays_without_a_price() {
+    let (mut store, _, asset) = linked(Currency::Eur);
+    let closes = [("2024-06-05", "10"), ("2024-06-27", "11")];
+    save(&mut store, &asset, &closes, &[]);
+    // A Saturday.
+    let saturday = price(&asset, "2024-06-08", "2");
+    store.set_price(&saturday).unwrap();
+    store
+        .restore_fetched_price(asset.id, saturday.date)
+        .unwrap();
+    save(&mut store, &asset, &closes, &[]);
+    let expected = closes.map(|(day, close)| row(day, close, true));
+    assert_eq!(prices(&store, &asset), expected);
+    assert_eq!(request(&store, asset.id).from(), date("2024-06-20"));
+}
+
+#[test]
+fn a_day_before_the_purchases_is_fetched_again_too() {
+    let (mut store, _, asset) = linked(Currency::Eur);
+    let old = price(&asset, "2023-02-01", "2");
+    store.set_price(&old).unwrap();
+    assert_eq!(request(&store, asset.id).from(), date("2024-05-24"));
+    store.restore_fetched_price(asset.id, old.date).unwrap();
+    assert_eq!(request(&store, asset.id).from(), old.date);
+    let closes = [("2023-02-01", "3"), ("2024-06-27", "11")];
+    save(&mut store, &asset, &closes, &[]);
+    assert_eq!(prices(&store, &asset)[0], row("2023-02-01", "3", true));
+    assert_eq!(request(&store, asset.id).from(), date("2024-06-20"));
+}
+
+#[test]
+fn only_a_price_by_hand_of_a_linked_asset_can_be_given_back() {
+    let (mut store, _, asset) = linked(Currency::Eur);
+    save(&mut store, &asset, &[("2024-06-05", "10")], &[]);
+    let day = date("2024-06-05");
+    let refused = |store: &mut Store, day| {
+        let result = store.restore_fetched_price(asset.id, day);
+        assert!(matches!(result, Err(Error::NotFound(_))), "{result:?}");
+    };
+    refused(&mut store, day);
+    refused(&mut store, date("2024-06-06"));
+    // Nothing would bring back a price: the one by hand stays.
+    store.set_price(&price(&asset, "2024-06-05", "2")).unwrap();
+    store.unlink_asset(asset.id).unwrap();
+    refused(&mut store, day);
+    assert_eq!(prices(&store, &asset), [row("2024-06-05", "2", false)]);
+}
+
+#[test]
 fn rates_are_fetched_only_when_an_amount_is_converted() {
     let today = date(TODAY);
     let (mut store, account, _) = linked(Currency::Eur);

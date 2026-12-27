@@ -21,7 +21,7 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M2.1 | Cours et taux de change automatiques, recherche d'actifs | Terminé |
 | M2.2 | Graphiques d'évolution | Terminé |
 | M2.3 | Prix proposé selon la date et l'heure d'achat, saisie en euros ou en dollars | Terminé |
-| M2.4 | Graphiques plus pratiques : période en boutons, zoom, correction d'un cours | Prévu |
+| M2.4 | Graphiques plus pratiques : période en boutons, zoom, correction d'un cours | Terminé |
 | M2.5 à M2.7 | Dividendes, intérêts et espèces, actifs manuels et dettes, import et export | Prévu |
 | M3 | Application Android complète, synchronisation chiffrée par wifi | Prévu |
 | M4 | Alertes et liste de suivi | Prévu |
@@ -87,6 +87,7 @@ Sous Linux, les données sont dans `~/.local/share/io.github.robinkd.portfolio`,
 
 - Saisie des comptes, des actifs, des transactions, des fractionnements, des cours et des taux de change
 - Recherche d'un actif par nom, symbole ou ISIN, puis cours et taux de change automatiques, à l'ouverture et à la demande ; une valeur saisie à la main n'est jamais remplacée
+- Correction d'un cours depuis le graphique de l'actif, et retour au cours automatique
 - Prix unitaire proposé pour la date et l'heure d'un achat ou d'une vente ; prix et frais saisis chacun en euros ou en dollars, quelle que soit la devise de l'actif
 - Vue d'ensemble du portefeuille, des comptes et des positions, en euros ou en dollars, sur la période choisie avec les boutons du graphique : un mois, année en cours, un an, cinq ans, tout, ou des dates au choix
 - Signalement des cours et des taux manquants ou anciens, et des fractionnements à confirmer
@@ -105,6 +106,16 @@ Le zoom choisit les jours affichés, jusqu'à une semaine environ. **Il ne chang
 | Se déplacer | Deux doigts de côté | Maj + molette, ou molette horizontale | Flèches, au bord |
 
 Les boutons *+*, *−* et *Tout voir* font de même. Le zoom repart de la période entière si vous changez de période, de compte ou d'actif ; il reste après une mise à jour, une correction ou un changement de mesure ou de devise.
+
+### Corriger un cours
+
+Dans *Actifs*, ouvrez *Cours et fractionnements* de l'actif. Touchez un jour du graphique, ou choisissez-le avec la date et les flèches *‹* et *›*, puis :
+
+- **Modifier ce cours** : le cours saisi remplace celui du jour. Un losange le signale sur le graphique, et aucune mise à jour ne le remplace.
+- **Ajouter un cours ce jour-là** : un week-end par exemple, le jour n'a pas de cours et le dernier connu est utilisé. L'application dit de quel jour il vient et propose aussi de modifier celui-là.
+- **Revenir au cours automatique** : pour un actif associé à une source. Le cours saisi est supprimé et celui de la source est demandé aussitôt, comme après une suppression à la main. Sans réseau, la mise à jour suivante le redemande. En attendant, ou si la source n'a pas de cours pour ce jour, le dernier cours précédent est utilisé.
+
+Seuls les cours saisis ou supprimés à la main sont en liste ; tous les autres sont dans le tableau du graphique, où ils se modifient aussi.
 
 ### Cours automatiques
 
@@ -151,7 +162,7 @@ Les gains réalisé et latent, moins les frais, ne donnent donc le gain net que 
 ## Données et vie privée
 
 - Les données sont dans un fichier SQLite local, **non chiffré**, que seul votre utilisateur peut lire : protégez l'accès à votre appareil.
-- L'application ne contacte que Yahoo Finance et CoinGecko. Ils reçoivent le texte de vos recherches, les symboles des actifs associés, les dates et heures demandées et votre adresse IP, jamais les quantités, les montants, les comptes ni les notes. Les mises à jour à l'ouverture se désactivent dans *Réglages* : seuls la recherche, l'association d'un actif et les boutons de mise à jour et de proposition d'un prix contactent alors ces services. Sinon, une nouvelle transaction demande aussi le prix de l'actif au moment choisi. Le mode démo n'en contacte aucun.
+- L'application ne contacte que Yahoo Finance et CoinGecko. Ils reçoivent le texte de vos recherches, les symboles des actifs associés, les dates et heures demandées et votre adresse IP, jamais les quantités, les montants, les comptes ni les notes. Les mises à jour à l'ouverture se désactivent dans *Réglages* : seuls la recherche, l'association d'un actif et les boutons de mise à jour, de proposition d'un prix et de retour au cours automatique contactent alors ces services. Sinon, une nouvelle transaction demande aussi le prix de l'actif au moment choisi. Le mode démo n'en contacte aucun.
 
 ## Développement
 

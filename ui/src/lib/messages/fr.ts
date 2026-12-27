@@ -147,8 +147,36 @@ export const fr: Messages = {
   },
   market: {
     open: "Cours et fractionnements",
-    prices: "Cours",
+    byHand: "Cours saisis à la main",
+    noneByHand: "Aucun : tous les cours sont automatiques.",
     noPrice: "Aucun cours pour l’instant.",
+    day: "Jour",
+    previousDay: "Jour précédent",
+    nextDay: "Jour suivant",
+    noOwnPrice: "Pas de cours ce jour-là.",
+    deletedDay: "Le cours de ce jour a été supprimé à la main.",
+    usedInstead: (date) => `Celui du ${date} est utilisé.`,
+    noneBefore: "Il n’y en a pas non plus avant.",
+    priceFrom: (date) => `cours du ${date}`,
+    editThis: "Modifier ce cours",
+    addThis: "Ajouter un cours ce jour-là",
+    deleteThis: "Supprimer ce cours",
+    editOther: (date) => `Modifier le cours du ${date}`,
+    tooManyMarks: (count) =>
+      `${String(count)} cours saisis à la main ici : zoomez pour voir leurs marques.`,
+    deleted: "Supprimé à la main",
+    staysDeleted:
+      "Aucun cours automatique ne le remplacera, sauf si vous revenez au cours automatique.",
+    restore: "Revenir au cours automatique",
+    restoreText: (date, price, source) =>
+      `${price === null ? "" : `Le cours saisi à la main, ${price}, est supprimé. `}Le cours du ${date} est demandé tout de suite à ${source}. En attendant, ou si la source n’en a pas pour ce jour, le dernier cours précédent est utilisé, s’il existe.`,
+    restoring: (date) => `Demande du cours du ${date}…`,
+    restored: (date, price) =>
+      `Le cours automatique du ${date} est revenu : ${price}.`,
+    notRestored: (date, reason) =>
+      `Le cours du ${date} n’est pas arrivé. ${reason} La prochaine mise à jour le redemandera. D’ici là, le dernier cours précédent est utilisé, s’il existe.`,
+    nothingToRestore: (date) =>
+      `La source n’a pas de cours pour le ${date} : le dernier cours précédent est utilisé, s’il existe. Vous pouvez en saisir un à la main.`,
     addPrice: "Nouveau cours",
     editPrice: "Modifier le cours",
     priceHint:

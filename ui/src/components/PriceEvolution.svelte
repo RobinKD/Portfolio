@@ -1,25 +1,44 @@
 <script lang="ts">
-  import { api, type Asset } from "../lib/api";
+  import { api, type Asset, type Price } from "../lib/api";
+  import { toDate } from "../lib/chart";
   import { formatPrice } from "../lib/format";
   import { latest } from "../lib/latest.svelte";
   import { language, settings } from "../lib/settings.svelte";
-  import { errorText, t } from "../lib/state.svelte";
+  import { dateText, errorText, t } from "../lib/state.svelte";
   import Chart from "./Chart.svelte";
+  import DayPrice from "./DayPrice.svelte";
   import { seriesNotes } from "../lib/notes";
   import { zoomed } from "../lib/zoom.svelte";
   import Periods from "./Periods.svelte";
 
   interface Props {
     asset: Asset;
-    /** The evolution is computed again when this is another object. */
-    version: unknown;
+    /** All of them, by date. The evolution is computed again when this is another object. */
+    prices: Price[];
+    /** Days whose price was deleted by hand. */
+    deleted: string[];
+    /** Whether a source gives its prices. */
+    isLinked: boolean;
+    onadd: (date: string) => void;
+    onedit: (price: Price) => void;
+    ondelete: (price: Price) => void;
+    onrestore: (date: string) => void;
   }
 
-  let { asset, version }: Props = $props();
+  let {
+    asset,
+    prices,
+    deleted,
+    isLinked,
+    onadd,
+    onedit,
+    ondelete,
+    onrestore,
+  }: Props = $props();
 
   const texts = $derived(t().chart);
   const request = $derived({
-    version,
+    version: prices,
     period: { kind: settings.period, start: settings.start, end: settings.end },
   });
   const result = $derived(api.priceEvolution(asset.id, request.period));
@@ -33,6 +52,43 @@
       return part.prices;
     },
   });
+
+  /** The day being read. */
+  let day = $state<number | null>(null);
+  let actions = $state<{ focus: () => void }>();
+
+  /** For the keyboard, when the button it was on is gone. */
+  export function focus() {
+    actions?.focus();
+  }
+
+  /** The price used on a day: its own, or the last one before. */
+  const usedOn = (date: string) =>
+    prices.findLast((price) => price.date <= date);
+
+  /** With the day being read, even if the chart shows one day in several. */
+  const points = $derived.by(() => {
+    const { period } = zoom;
+    if (day === null || day < period.first || day > period.last)
+      return zoom.points;
+    const date = toDate(day).toISOString().slice(0, 10);
+    const index = zoom.points.findIndex((point) => point.date >= date);
+    if (zoom.points[index]?.date === date) return zoom.points;
+    const value = usedOn(date)?.price ?? null;
+    return zoom.points.toSpliced(index, 0, { date, value });
+  });
+  const marks = $derived(
+    prices
+      .filter(({ fetched }) => !fetched)
+      .map(({ date, price }) => ({ date, value: price })),
+  );
+
+  function about(date: string): string {
+    const used = usedOn(date);
+    if (!used) return "";
+    if (used.date !== date) return t().market.priceFrom(dateText(used.date));
+    return used.fetched ? "" : t().market.origins.manual;
+  }
 </script>
 
 <section>
@@ -49,7 +105,7 @@
         waiting={!loaded.isCurrent}
         label={`${texts.title}: ${texts.price}`}
         {zoom}
-        dates={zoom.points.map((point) => point.date)}
+        dates={points.map((point) => point.date)}
         unit={asset.currency}
         format={(value: string) =>
           formatPrice(value, asset.currency, language())}
@@ -57,17 +113,51 @@
         lines={[
           {
             name: texts.price,
-            values: zoom.points.map((point) => point.value),
+            values: points.map((point) => point.value),
             stepped: false,
           },
         ]}
         {trades}
+        {marks}
+        {about}
+        bind:day
         notes={[
           ...seriesNotes(zoom.visible, false),
           ...(zoom.failure ? [errorText(zoom.failure.error)] : []),
           ...(adjusted ? [texts.adjusted] : []),
         ]}
-      />
+      >
+        {#snippet dayActions(date: string, read: (day: number) => void)}
+          <DayPrice
+            bind:this={actions}
+            {date}
+            period={zoom.period}
+            used={usedOn(date)}
+            isDeleted={deleted.includes(date)}
+            {isLinked}
+            onread={read}
+            {onadd}
+            {onedit}
+            {ondelete}
+            {onrestore}
+          />
+        {/snippet}
+        {#snippet rowActions(date: string)}
+          {const price = $derived(usedOn(date))}
+          {const isOwn = $derived(price?.date === date)}
+          {const label = $derived(isOwn ? t().actions.edit : t().actions.add)}
+          <button
+            type="button"
+            aria-label={t().actions.of(label, dateText(date))}
+            onclick={() => {
+              if (price && isOwn) onedit(price);
+              else onadd(date);
+            }}
+          >
+            {label}
+          </button>
+        {/snippet}
+      </Chart>
     {/if}
   </div>
 </section>

@@ -90,6 +90,8 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::prices,
         commands::set_price,
         commands::delete_price,
+        commands::restore_price,
+        commands::deleted_prices,
         commands::exchange_rates,
         commands::set_exchange_rate,
         commands::delete_exchange_rate,

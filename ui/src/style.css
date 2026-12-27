@@ -324,6 +324,33 @@ nav button[aria-current] {
   min-width: 2.75rem;
 }
 
+.outcome:not(:empty) {
+  margin-top: 0.75rem;
+}
+
+.legend {
+  white-space: nowrap;
+}
+
+.day {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.step {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.step button {
+  min-width: 2.75rem;
+}
+
+.step input {
+  flex: 0 1 12rem;
+  min-width: 0;
+}
+
 /* The space of its longest content, so that the chart stays in place. */
 .readout {
   display: flex;
@@ -428,9 +455,21 @@ nav button[aria-current] {
   fill: var(--series-2);
 }
 
+/* Hollow, unlike the point being read. */
+.mark {
+  fill: var(--surface);
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+
 /* Shows neither old nor new results, but keeps their place. */
 .waiting {
   visibility: hidden;
+}
+
+/* What acts on the chart stays, or it would lose the focus. */
+.chart.waiting :is(.zoom, .day, button) {
+  visibility: visible;
 }
 
 /* What is hidden loses the focus, and an update that ends must not take it from the keyboard. */
@@ -710,6 +749,8 @@ dialog h3 {
   }
 
   tbody td.row-actions {
+    flex-wrap: wrap;
+    gap: 0.5rem;
     justify-content: flex-end;
     padding-bottom: 0.75rem;
   }

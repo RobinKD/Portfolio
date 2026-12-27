@@ -4,10 +4,11 @@ use std::num::NonZeroU32;
 
 use jiff::{Timestamp, ToSpan, civil::Date};
 use portfolio_core::{
-    Store,
+    PriceHistory, Store,
     domain::{
-        Account, AccountId, Amount, Asset, AssetId, AssetKind, Currency, ExchangeRate, Name,
-        Origin, PricePoint, Quantity, Rate, Split, Transaction, TransactionId, TransactionKind,
+        Account, AccountId, Amount, Asset, AssetId, AssetKind, Currency, ExchangeRate, Listing,
+        Name, Origin, PricePoint, Quantity, Rate, Source, Split, Transaction, TransactionId,
+        TransactionKind,
     },
 };
 use rust_decimal::Decimal;
@@ -53,6 +54,12 @@ pub fn store(today: Date) -> Result<Store> {
             (0, 10480),
         ],
     )?;
+    demo.store.set_price(&PricePoint {
+        asset: fund,
+        date: demo.ago(2)?,
+        price: cents_amount(9150)?,
+        origin: Origin::Manual,
+    })?;
     demo.trade(TransactionKind::Buy, broker, fund, 36, (40, 0), 8000)?;
     demo.trade(TransactionKind::Buy, broker, fund, 12, (155, 1), 9620)?;
 
@@ -120,16 +127,21 @@ impl Demo {
         Ok(id)
     }
 
+    /// Records them as if a source had given them. The demo then has none, so it asks for nothing.
     fn prices(&mut self, asset: AssetId, prices: &[(i32, i64)]) -> Result<()> {
+        let mut history = PriceHistory::default();
         for (date, cents) in self.history(prices, 4)? {
-            self.store.set_price(&PricePoint {
-                asset,
-                date,
-                price: cents_amount(cents)?,
-                origin: Origin::Manual,
-            })?;
+            history.closes.insert(date, cents_amount(cents)?);
         }
-        Ok(())
+        let listing = Listing {
+            source: Source::Yahoo,
+            symbol: Name::new("DEMO")?,
+        };
+        self.store.link_asset(asset, &listing)?;
+        if let Some(request) = self.store.price_request(asset, self.today)? {
+            let _ = self.store.record_prices(&request, &history)?;
+        }
+        Ok(self.store.unlink_asset(asset)?)
     }
 
     /// A value every few days between those known some months ago, moving up and down by at most

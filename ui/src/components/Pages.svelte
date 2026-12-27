@@ -6,19 +6,19 @@
   /** Shows a long list in parts: thousands of rows at once freeze the window. */
   interface Props {
     items: T[];
+    /** Most items to show at once. */
+    size?: number;
     children: Snippet<[T[]]>;
   }
 
-  let { items, children }: Props = $props();
-
-  const SIZE = 100;
+  let { items, size = 100, children }: Props = $props();
 
   let chosen = $state(0);
-  const last = $derived(Math.max(0, Math.ceil(items.length / SIZE) - 1));
+  const last = $derived(Math.max(0, Math.ceil(items.length / size) - 1));
   // A deletion can empty the last page.
   const page = $derived(Math.min(chosen, last));
-  const from = $derived(page * SIZE);
-  const to = $derived(Math.min(from + SIZE, items.length));
+  const from = $derived(page * size);
+  const to = $derived(Math.min(from + size, items.length));
 </script>
 
 {@render children(items.slice(from, to))}
