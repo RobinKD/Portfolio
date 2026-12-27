@@ -14,16 +14,30 @@
   } from "../lib/chart";
   import { formatAxisDate, formatTick, type Unit } from "../lib/format";
   import { language } from "../lib/settings.svelte";
+  import { move, span, type View, zoom as zoomTo } from "../lib/zoom";
+  import type { Zoom } from "../lib/zoom.svelte";
 
   interface Props {
-    dates: string[];
+    /** Also those out of view, to draw the lines up to its edges. */
+    days: number[];
+    /** Visible indexes, from the first to the one after the last. */
+    shown: [number, number];
+    zoom: Zoom;
     lines: Line[];
     trades: Trade[];
+    /** Values to point out, all visible. */
+    marks: { date: string; value: string }[];
     unit: Unit;
     fromZero: boolean;
-    /** Index of the day to read. `null` is the last one, without a crosshair. */
-    active: number | null;
-    onread: (index: number | null) => void;
+    /** Index of the day to read. */
+    current: number;
+    /** Whether the user reads it: it has a crosshair. */
+    isRead: boolean;
+    /** `keep` is false while a mouse or a finger only passes. */
+    onread: (index: number, keep: boolean) => void;
+    /** The mouse left, or the finger does something else. */
+    onleave: () => void;
+    onview: (view: View | null) => void;
     label: string;
     /** What a screen reader says for the day to read. */
     text: string;
@@ -31,13 +45,19 @@
   }
 
   let {
-    dates,
+    days,
+    shown,
+    zoom,
     lines,
     trades,
+    marks,
     unit,
     fromZero,
-    active,
+    current,
+    isRead,
     onread,
+    onleave,
+    onview,
     label,
     text,
     description,
@@ -57,16 +77,32 @@
   const PAGE = 10;
   /** Markers closer than this look like one. */
   const SAME_PLACE = 3;
+  /** How many times more days a key shows or hides, and a pixel of a wheel with Ctrl. */
+  const KEY_ZOOM = 2;
+  const WHEEL_ZOOM = 1.002;
+  /** Pixels of a line, for wheels that count in lines, and the most that one event may count. */
+  const WHEEL_LINE = 16;
+  const WHEEL_MAX = 300;
+  /** Fingers closer than this do not tell a direction or a distance. */
+  const CLOSE = 24;
 
   let width = $state(0);
+  let plot: HTMLElement | undefined;
 
-  const days = $derived(dates.map(dayNumber));
-  const first = $derived(days[0] ?? 0);
-  const last = $derived(days.at(-1) ?? 0);
+  const first = $derived(zoom.view.first);
+  const last = $derived(zoom.view.last);
+  /** Those in view, and the next one on each side: the lines go on out of view. */
+  const from = $derived(Math.max(shown[0] - 1, 0));
+  const to = $derived(Math.min(shown[1] + 1, days.length));
+  /** Without a day in view yet, the line between its neighbours is all there is. */
+  const scaled = $derived<[number, number]>(
+    shown[1] - shown[0] > 1 ? shown : [from, to],
+  );
   const amounts = $derived(
     [
-      ...lines.flatMap(({ values }) => values),
+      ...lines.flatMap(({ values }) => values.slice(...scaled)),
       ...trades.map((trade) => trade.unitPrice),
+      ...marks.map(({ value }) => value),
     ]
       .filter((amount) => amount !== null)
       .map(toNumber),
@@ -97,10 +133,10 @@
       BOTTOM -
       ((value - scale.low) / (scale.high - scale.low)) * (BOTTOM - TOP),
   );
-  /** Heights of the lines on the last day. */
+  /** Heights of the lines on the last visible day. */
   const ends = $derived(
     lines.map(({ values }) => {
-      const value = values.at(-1);
+      const value = values[shown[1] - 1];
       return typeof value === "string" ? y(toNumber(value)) : null;
     }),
   );
@@ -131,7 +167,8 @@
       month: 10 * LETTER + gap,
       year: 4 * LETTER + gap,
     };
-    const ticks = dateTicks(first, last, right - left, widths);
+    const ends = [Math.ceil(first), Math.floor(last)] as const;
+    const ticks = dateTicks(...ends, right - left, widths);
     const place = (day: number, style: typeof ticks.style) => {
       const label = text(day, style);
       return { x: x(day), label, half: longest([label]) / 2 };
@@ -142,18 +179,24 @@
     if (round.length > 1 || first === last) return round;
     // A single mark does not tell how long the period is, but its two ends do.
     const style = ticks.style === "year" ? "month" : "day";
-    return [first, last].map((day) => {
+    return ends.map((day) => {
       const end = place(day, style);
       const { x, half } = end;
       return { ...end, x: Math.min(Math.max(x, half), width - half) };
     });
   });
 
+  const isVisible = ([x]: Point) => x >= left - 1 && x <= right + 1;
+
   const drawn = $derived(
     lines.map(({ values, stepped }) => {
-      const points = values.map((value, index): Point | null =>
-        value === null ? null : [x(days[index] ?? 0), y(toNumber(value))],
-      );
+      const points = values
+        .slice(from, to)
+        .map((value, index): Point | null =>
+          value === null
+            ? null
+            : [x(days[from + index] ?? 0), y(toNumber(value))],
+        );
       const parts = runs(points);
       return {
         points,
@@ -164,7 +207,8 @@
         // A day between two gaps has no line.
         alone: parts
           .filter((part) => part.length === 1)
-          .map(([point]) => point),
+          .map(([point]) => point)
+          .filter((point) => point && isVisible(point)),
       };
     }),
   );
@@ -185,16 +229,144 @@
     return Object.entries(places).map(([key, place]) => ({ key, ...place }));
   });
 
-  const current = $derived(active ?? dates.length - 1);
+  type At = { clientX: number };
 
-  function point(event: PointerEvent & { currentTarget: Element }) {
-    const { left: edge } = event.currentTarget.getBoundingClientRect();
-    const part = (event.clientX - edge - left) / (right - left);
-    onread(nearest(days, first + part * (last - first)));
+  /** Where this is on the date axis: 0 on the first visible day, 1 on the last. */
+  function partAt({ clientX }: At): number {
+    const { left: edge } = plot?.getBoundingClientRect() ?? { left: 0 };
+    return (clientX - edge - left) / (right - left);
+  }
+
+  /** The day at this place, with a fraction. */
+  const dayAt = (event: At) => first + partAt(event) * (last - first);
+
+  function point(event: At, keep: boolean) {
+    if (shown[0] >= shown[1]) return;
+    const index = nearest(days.slice(...shown), dayAt(event));
+    onread(shown[0] + index, keep);
+  }
+
+  /** Fingers on the chart. One reads the days; two move and zoom, until both are lifted. */
+  const fingers: Record<number, { clientX: number; clientY: number }> = {};
+  /** The view, the day between two fingers and their distance when the second one arrived. */
+  let pinch: { view: View; day: number; distance: number } | null = null;
+  let moved = false;
+
+  function between() {
+    const [a, b] = Object.values(fingers);
+    if (!a || !b) return null;
+    const apart = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    return {
+      clientX: (a.clientX + b.clientX) / 2,
+      distance: Math.max(apart, CLOSE),
+    };
+  }
+
+  function onpointerdown(event: PointerEvent) {
+    if (event.pointerType !== "touch") {
+      point(event, true);
+      return;
+    }
+    fingers[event.pointerId] = event;
+    const middle = between();
+    if (!middle) {
+      point(event, false);
+    } else if (!pinch) {
+      // The first finger did not come to read.
+      if (!moved) onleave();
+      moved = true;
+      const { distance } = middle;
+      pinch = { view: zoom.view, day: dayAt(middle), distance };
+    }
+  }
+
+  function onpointermove(event: PointerEvent) {
+    if (event.pointerType !== "touch") {
+      point(event, false);
+      return;
+    }
+    if (!(event.pointerId in fingers)) return;
+    fingers[event.pointerId] = event;
+    const middle = between();
+    if (!middle || !pinch) {
+      if (!moved) point(event, false);
+      return;
+    }
+    // The day that was between the fingers stays there, whatever the distance becomes.
+    const { view, day, distance } = pinch;
+    const closer = distance / middle.distance;
+    const length = Math.min(span(view) * closer, span(zoom.period));
+    const start = day - partAt(middle) * length;
+    onview(zoomTo({ first: start, last: start + length }, zoom.period, 1, day));
+  }
+
+  function lift(event: PointerEvent, isRead: boolean) {
+    if (!(event.pointerId in fingers)) return;
+    // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- the key is a number
+    delete fingers[event.pointerId];
+    pinch = null;
+    if (!moved) {
+      if (isRead) point(event, true);
+      else onleave();
+    }
+    if (Object.keys(fingers).length === 0) moved = false;
+  }
+
+  /** What the web engine would do by itself unless these listeners, which are not passive, stop it. */
+  function takeOver(element: HTMLElement) {
+    plot = element;
+    // Two fingers would also scroll the page. One still does, up and down.
+    const onfingers = (event: TouchEvent) => {
+      if (event.targetTouches.length > 1 && event.cancelable)
+        event.preventDefault();
+    };
+    const options = { passive: false };
+    element.addEventListener("touchstart", onfingers, options);
+    element.addEventListener("touchmove", onfingers, options);
+    element.addEventListener("wheel", onwheel, options);
+    return () => {
+      element.removeEventListener("touchstart", onfingers);
+      element.removeEventListener("touchmove", onfingers);
+      element.removeEventListener("wheel", onwheel);
+    };
+  }
+
+  /** With Ctrl it zooms, like a pinch on a trackpad; sideways it moves; else it scrolls the page. */
+  function onwheel(event: WheelEvent) {
+    const { view, period } = zoom;
+    const pixels = (delta: number) => {
+      const size =
+        event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 1 : WHEEL_LINE;
+      return Math.min(Math.max(delta * size, -WHEEL_MAX), WHEEL_MAX);
+    };
+    const { deltaX, deltaY } = event;
+    if (event.ctrlKey) {
+      event.preventDefault();
+      const day = Math.min(Math.max(dayAt(event), view.first), view.last);
+      onview(zoomTo(view, period, WHEEL_ZOOM ** pixels(deltaY), day));
+      return;
+    }
+    const isSideways = Math.abs(deltaX) > Math.abs(deltaY);
+    const sideways = isSideways ? deltaX : event.shiftKey ? deltaY : 0;
+    if (sideways === 0 || zoom.isWhole) return;
+    event.preventDefault();
+    onview(
+      move(view, period, (pixels(sideways) / (right - left)) * span(view)),
+    );
   }
 
   function onkeydown(event: KeyboardEvent) {
-    const end = dates.length - 1;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const { view, period } = zoom;
+    const factor = { "+": 1 / KEY_ZOOM, "=": 1 / KEY_ZOOM, "-": KEY_ZOOM }[
+      event.key
+    ];
+    if (factor !== undefined) {
+      event.preventDefault();
+      onview(zoomTo(view, period, factor, days[current] ?? view.last));
+      return;
+    }
+    const end = days.length - 1;
     const target = {
       ArrowLeft: current - 1,
       ArrowDown: current - 1,
@@ -207,7 +379,7 @@
     }[event.key];
     if (target === undefined) return;
     event.preventDefault();
-    onread(Math.min(Math.max(target, 0), end));
+    onread(Math.min(Math.max(target, 0), end), true);
   }
 </script>
 
@@ -227,19 +399,34 @@
   aria-label={label}
   aria-describedby={id}
   aria-valuemin={0}
-  aria-valuemax={dates.length - 1}
+  aria-valuemax={days.length - 1}
   aria-valuenow={current}
   aria-valuetext={text}
   bind:clientWidth={width}
-  onpointerdown={point}
-  onpointermove={point}
+  {onpointerdown}
+  {onpointermove}
+  onpointerup={(event) => {
+    lift(event, true);
+  }}
+  onpointercancel={(event) => {
+    lift(event, false);
+  }}
   onpointerleave={(event) => {
-    if (event.pointerType === "mouse") onread(null);
+    if (event.pointerType === "mouse") onleave();
   }}
   {onkeydown}
+  {@attach takeOver}
 >
   {#if width > 0}
     <svg {width} height={HEIGHT} aria-hidden="true">
+      <clipPath id="{id}-view">
+        <rect
+          x={left - 1}
+          y="0"
+          width={Math.max(right - left + 2, 0)}
+          height={HEIGHT}
+        />
+      </clipPath>
       {#each rows as { value, label } (value)}
         <line
           class={fromZero && value === 0 ? "zero" : "grid"}
@@ -256,20 +443,29 @@
         </text>
       {/each}
 
-      {#if active !== null}
-        {const at = $derived(x(days[active] ?? 0))}
+      {#if isRead}
+        {const at = $derived(x(days[current] ?? 0))}
         <line class="crosshair" x1={at} x2={at} y1={TOP} y2={BOTTOM} />
       {/if}
       <!-- The first line is the main one, so it is drawn last. -->
       {#each drawn.toReversed() as { paths, alone, points, stepped }, index (index)}
-        {const shown = $derived(points[current])}
+        {const read = $derived(points[current - from])}
         <g class="series-{drawn.length - index}">
-          {#each paths as d (d)}<path class="line" {d} />{/each}
+          <g clip-path="url(#{id}-view)">
+            {#each paths as d, index (index)}<path class="line" {d} />{/each}
+          </g>
           {#each alone as single, index (index)}
             {#if single}{@render dot(single, stepped)}{/if}
           {/each}
-          {#if shown}{@render dot(shown, stepped)}{/if}
+          {#if read && isVisible(read)}{@render dot(read, stepped)}{/if}
         </g>
+      {/each}
+      {#each marks as { date, value } (date)}
+        <path
+          class="mark"
+          transform="translate({x(dayNumber(date))} {y(toNumber(value))})"
+          d="M0 -5L5 0L0 5L-5 0Z"
+        />
       {/each}
       {#each markers as { key, x, y, buy } (key)}
         <path

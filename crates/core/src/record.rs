@@ -96,6 +96,17 @@ pub(crate) fn delete_by_hand<T: Record>(
     require_change::<T>(tombstone::<T>(db, condition, values)?)
 }
 
+/// Gives a value entered or deleted by hand back to its source: deleted, but not by hand, so that it
+/// can be fetched again. The parameters are those of [`tombstone`].
+pub(crate) fn release<T: Record>(db: &Connection, condition: &str, values: &[&str]) -> Result<()> {
+    let sql = format!(
+        "UPDATE \"{}\" SET fetched = 1, deleted_at = ?1, updated_at = ?1
+         WHERE fetched = 0 AND {condition}",
+        T::TABLE
+    );
+    require_change::<T>(db.execute(&sql, params_from_iter(values))?)
+}
+
 /// Copies every row of a table, deleted ones included, with its timestamps. A value the application
 /// could not have written gives [`Error::Corrupt`].
 pub(crate) fn copy_rows<T: Record>(from: &Connection, to: &Connection) -> Result<()> {

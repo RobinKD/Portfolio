@@ -17,7 +17,7 @@ use crate::{
     },
     math::{add, div, mul},
     position::{Position, timeline},
-    record::{Record, select, tombstone, upsert, upsert_fetched},
+    record::{Record, release, require_change, select, tombstone, upsert, upsert_fetched},
     store::{check_holdings, read_dated, read_transactions, require_scope},
 };
 
@@ -165,6 +165,23 @@ impl Store {
         })
     }
 
+    /// Gives up the price the user entered on a day, or the deletion of the one of that day: the
+    /// next update brings back the one of the source, if it has one. Until then the day has no price
+    /// of its own. Refused with [`Error::NotFound`] if the asset is not linked, because nothing
+    /// would come back, or if nothing was done by hand on that day.
+    ///
+    /// The whole history is fetched again: an update usually only asks for the last days. The link
+    /// remembers it, so that it also happens after a failure or a restart.
+    pub fn restore_fetched_price(&mut self, asset: AssetId, date: Date) -> Result<()> {
+        self.write(|db, now| {
+            let (id, date) = (asset.to_string(), date.to_string());
+            release::<PricePoint>(db, "asset_id = ?2 AND date = ?3", &[now, &id, &date])?;
+            let incomplete = "UPDATE market_link SET fetched_since = NULL, updated_at = ?1
+                              WHERE asset_id = ?2 AND deleted_at IS NULL";
+            require_change::<Link>(db.execute(incomplete, [now, &id])?)
+        })
+    }
+
     /// Listing of each linked asset.
     pub fn links(&self) -> Result<BTreeMap<AssetId, Listing>> {
         let links: Vec<Link> = select(&self.connection, "TRUE", &[])?;
@@ -302,7 +319,19 @@ fn price_request(db: &Connection, id: AssetId, today: Date) -> Result<Option<Pri
     let first = read_transactions(db, Scope::Asset(id))?
         .first()
         .map_or(today, |transaction| transaction.date.min(today));
-    let needed = days_before(first, MARGIN);
+    let mut needed = days_before(first, MARGIN);
+    if link.since.is_none() {
+        // At least what was fetched before, for a price given back to the source.
+        let oldest = "SELECT min(date) FROM price WHERE asset_id = ?1 AND fetched = 1";
+        let oldest: Option<String> = db.query_row(oldest, [&key], |row| row.get(0))?;
+        if let Some(oldest) = oldest {
+            let corrupt = Error::Corrupt {
+                table: PricePoint::TABLE,
+                column: "date",
+            };
+            needed = needed.min(oldest.parse().map_err(|_| corrupt)?);
+        }
+    }
     let newest = "asset_id = ?1 AND fetched = 1 ORDER BY date DESC LIMIT 1";
     let newest: Vec<PricePoint> = select(db, newest, &[&key])?;
     Ok(Some(PriceRequest {

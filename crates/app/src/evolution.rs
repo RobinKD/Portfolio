@@ -7,16 +7,31 @@ use portfolio_core::{
     Performance, Period, Scope, Series, Store, Trade,
     domain::{Amount, AssetId},
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{State, command};
 
 use crate::{
     ApiError, Portfolio,
-    data::{currency as parse_currency, decimal_text, parse, rounded},
+    data::{currency as parse_currency, date as parse_date, decimal_text, parse, rounded},
     overview::{PeriodChoice, is_old, period_of},
 };
 
 type Result<T> = std::result::Result<T, ApiError>;
+
+/// The part of the period a chart shows.
+#[derive(Debug, Deserialize)]
+pub struct Visible {
+    start: String,
+    end: String,
+}
+
+/// The whole period, unless the chart only shows a part of it.
+fn window(visible: Option<&Visible>, period: Period) -> Result<Period> {
+    let Some(Visible { start, end }) = visible else {
+        return Ok(period);
+    };
+    Ok(Period::new(parse_date(start)?, parse_date(end)?)?)
+}
 
 /// Days of a chart: the first one, then one every `step` days, and the last one.
 #[derive(Debug, Serialize)]
@@ -129,13 +144,15 @@ impl<T> SeriesData<T> {
     }
 }
 
-/// Evolution of the portfolio, or of an account, or of one of its holdings.
+/// Evolution of the portfolio, or of an account, or of one of its holdings, on the visible days.
+/// Everything else is about the whole period, which these do not change.
 #[command(async)]
 pub fn evolution(
     portfolio: State<'_, Portfolio>,
     account: Option<&str>,
     asset: Option<&str>,
     period: PeriodChoice,
+    visible: Option<Visible>,
     currency: &str,
 ) -> Result<SeriesData<ResultData>> {
     let account = account.map(|id| parse(id, "account")).transpose()?;
@@ -152,7 +169,8 @@ pub fn evolution(
         // The same period as the overview, even for an account that opened later.
         let first = store.transactions(Scope::Portfolio)?;
         let period = period_of(&period, today, first.first().map(|t| t.date))?;
-        let input = store.series_input(scope, period, currency)?;
+        let window = window(visible.as_ref(), period)?;
+        let input = store.series_input(scope, period, window, currency)?;
         let old = old_prices(store, held(store, scope, period.end())?, period)?;
         Ok((input, is_uncertain(store, scope, period)?, old))
     })?;
@@ -167,6 +185,7 @@ pub fn price_evolution(
     portfolio: State<'_, Portfolio>,
     asset: &str,
     period: PeriodChoice,
+    visible: Option<Visible>,
 ) -> Result<PriceEvolution> {
     let asset: AssetId = parse(asset, "asset")?;
     let today = portfolio.today();
@@ -178,7 +197,8 @@ pub fn price_evolution(
             None => store.prices(asset)?.first().map(|price| price.date),
         };
         let period = period_of(&period, today, first)?;
-        let (prices, trades) = store.price_series(asset, period)?;
+        let (prices, trades) =
+            store.price_series(asset, period, window(visible.as_ref(), period)?)?;
         let mut pending = store.pending_splits()?.into_iter();
         let uncertain = pending.any(|pending| pending.split.asset == asset);
         let old = old_prices(store, [asset].into(), period)?;

@@ -1,19 +1,26 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
+
   import type { Trade } from "../lib/api";
-  import { extremes, type Line } from "../lib/chart";
+  import { dayNumber, extremes, type Line, nearest } from "../lib/chart";
   import type { Unit } from "../lib/format";
   import { formatHeld, formatPrice } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import { dateText, momentText, t } from "../lib/state.svelte";
+  import { inside, reveal, type View, visible } from "../lib/zoom";
+  import type { Zoom } from "../lib/zoom.svelte";
   import LineKey from "./LineKey.svelte";
   import Pages from "./Pages.svelte";
   import Plot from "./Plot.svelte";
+  import ZoomBar from "./ZoomBar.svelte";
 
   /** One or two lines with the same unit, the values of a day, and the same as a table. */
   interface Props {
     label: string;
     /** These values are about to be replaced, so they are hidden. */
     waiting: boolean;
+    zoom: Zoom;
+    /** Also those out of view. */
     dates: string[];
     lines: Line[];
     unit: Unit;
@@ -21,6 +28,15 @@
     /** For amounts that compare with zero. */
     fromZero?: boolean;
     trades?: Trade[];
+    /** Values entered by hand, by date. */
+    marks?: { date: string; value: string }[];
+    /** The day to read, kept if the values change. `null` is the last one in view. */
+    day?: number | null;
+    /** What to know about the value of one day. */
+    about?: (date: string) => string;
+    /** What to do with the day being read, and with a row of the table. */
+    dayActions?: Snippet<[string, (day: number) => void]>;
+    rowActions?: Snippet<[string]>;
     /** What to know about the values. */
     notes: string[];
     /** Said instead of the chart if it has no value at all. */
@@ -30,28 +46,63 @@
   let {
     label,
     waiting,
+    zoom,
     dates,
     lines,
     unit,
     format,
     fromZero = false,
     trades,
+    marks = [],
+    day = $bindable(null),
+    about,
+    dayActions,
+    rowActions,
     notes,
     empty,
   }: Props = $props();
 
   const texts = $derived(t().chart);
-  /** The day to read, kept if the values change. `null` is the last one. */
-  let day = $state<string | null>(null);
-  const index = $derived(day === null ? -1 : dates.indexOf(day));
-  const active = $derived(index < 0 ? null : index);
+  const days = $derived(dates.map(dayNumber));
+  /** Visible indexes, from the first to the one after the last. */
+  const shown = $derived(visible(days, zoom.view));
+  /** The day to go back to when a mouse leaves the chart, or a finger scrolls the page. */
+  let kept: number | null = null;
+  const isRead = $derived(
+    day !== null && day >= zoom.period.first && day <= zoom.period.last,
+  );
+  /** Until the finer points arrive, the closest day that is known. */
+  const current = $derived.by(() => {
+    const target = isRead && day !== null ? day : zoom.view.last;
+    const [from, to] = shown;
+    return from < to
+      ? from + nearest(days.slice(from, to), target)
+      : nearest(days, target);
+  });
+
+  /** More marks than this would touch each other. */
+  const MAX_MARKS = 30;
+
+  function read(target: number, keep: boolean) {
+    day = target;
+    if (keep) kept = target;
+    const { view, period } = zoom;
+    if (target < view.first || target > view.last)
+      zoom.show(reveal(view, period, target));
+  }
+
+  /** The day that is read moves with the edge of the view rather than out of it. */
+  function look(view: View | null) {
+    zoom.show(view);
+    if (day !== null) day = inside(day, zoom.view);
+    if (kept !== null) kept = inside(kept, zoom.view);
+  }
   let asTable = $state(false);
 
   const isEmpty = $derived(
     !trades?.length &&
       lines.every(({ values }) => values.every((value) => value === null)),
   );
-  const current = $derived(active ?? dates.length - 1);
   const show = (value: string | null | undefined) =>
     typeof value === "string" ? format(value) : "–";
 
@@ -61,6 +112,12 @@
     const previous = dates[current - 1] ?? "";
     return (trades ?? []).filter(({ date }) => date > previous && date <= day);
   });
+  const isShown = $derived(({ date }: { date: string }) => {
+    const day = dayNumber(date);
+    return day >= zoom.view.first && day <= zoom.view.last;
+  });
+  const shownTrades = $derived((trades ?? []).filter(isShown));
+  const shownMarks = $derived(marks.filter(isShown));
   function tradeText(trade: Trade): string {
     const { date, time, unitPrice, entered } = trade;
     const kind = t().transactions.kinds[trade.kind];
@@ -89,6 +146,7 @@
     [
       dateText(dates[current] ?? ""),
       ...lines.map(({ name, values }) => `${name} ${show(values[current])}`),
+      about?.(dates[current] ?? "") ?? "",
       tradesText,
     ]
       .filter((text) => text !== "")
@@ -97,13 +155,17 @@
   const description = $derived(
     [
       ...lines.map(({ name, values }) => {
-        const range = extremes(values.filter((value) => value !== null));
+        const range = extremes(
+          values.slice(...shown).filter((value) => value !== null),
+        );
         return range ? texts.range(name, show(range[0]), show(range[1])) : "";
       }),
       texts.keys,
     ].join(" "),
   );
-  const rows = $derived(dates.map((date, index) => ({ date, index })));
+  const rows = $derived(
+    dates.map((date, index) => ({ date, index })).slice(...shown),
+  );
 </script>
 
 <div class={["chart", { waiting }]}>
@@ -127,6 +189,7 @@
                 {#each lines as { name } (name)}
                   <th scope="col" class="number">{name}</th>
                 {/each}
+                {#if rowActions}<td></td>{/if}
               </tr>
             </thead>
             <tbody>
@@ -135,18 +198,28 @@
                   <th scope="row">{dateText(date)}</th>
                   {#each lines as { name, values } (name)}
                     <td class="number" data-label={name}>
-                      {show(values[index])}
+                      {#if about}
+                        <span>
+                          {show(values[index])}
+                          <small>{about(date)}</small>
+                        </span>
+                      {:else}
+                        {show(values[index])}
+                      {/if}
                     </td>
                   {/each}
+                  {#if rowActions}
+                    <td class="row-actions">{@render rowActions(date)}</td>
+                  {/if}
                 </tr>
               {/each}
             </tbody>
           </table>
         {/snippet}
       </Pages>
-      {#if trades?.length}
+      {#if shownTrades.length > 0}
         <h3>{texts.trades}</h3>
-        <Pages items={trades.toReversed()}>
+        <Pages items={shownTrades.toReversed()}>
           {#snippet children(shown: Trade[])}
             <ul aria-label={texts.trades}>
               {#each shown as trade, index (index)}
@@ -166,40 +239,70 @@
             {name}
           </span>
         {/each}
+        {#if about}<span>{about(dates[current] ?? "")}</span>{/if}
         {#if trades}
           <span class="trades">{tradesText}</span>
         {/if}
       </div>
       <Plot
-        {dates}
+        {days}
+        {shown}
+        {zoom}
         {lines}
-        trades={trades ?? []}
+        trades={shownTrades}
+        marks={shownMarks.length > MAX_MARKS ? [] : shownMarks}
         {unit}
         {fromZero}
-        {active}
-        onread={(index: number | null) =>
-          (day = index === null ? null : (dates[index] ?? null))}
+        {current}
+        {isRead}
+        onread={(index: number, keep: boolean) => {
+          const target = days[index];
+          if (target !== undefined) read(target, keep);
+        }}
+        onleave={() => (day = kept)}
+        onview={look}
         {label}
         text={spoken}
         {description}
       />
-      {#if trades?.length}
+      {#if shownMarks.length > MAX_MARKS}
+        <p class="hint">{t().market.tooManyMarks(shownMarks.length)}</p>
+      {/if}
+      {#if trades?.length || shownMarks.length > 0}
         <p class="hint">
-          {#each ["buy", "sell"] as const as kind (kind)}
+          {#if shownMarks.length > 0 && shownMarks.length <= MAX_MARKS}
             <span class="legend">
               <svg class="key" width="14" height="14" aria-hidden="true">
                 <path
-                  class="trade"
+                  class="mark"
                   transform="translate(7 7)"
-                  d={kind === "buy" ? "M0 -6L6 5H-6Z" : "M0 6L6 -5H-6Z"}
+                  d="M0 -5L5 0L0 5L-5 0Z"
                 />
               </svg>
-              {t().transactions.kinds[kind]}
+              {t().market.origins.manual}
             </span>
-          {/each}
+          {/if}
+          {#if trades?.length}
+            {#each ["buy", "sell"] as const as kind (kind)}
+              <span class="legend">
+                <svg class="key" width="14" height="14" aria-hidden="true">
+                  <path
+                    class="trade"
+                    transform="translate(7 7)"
+                    d={kind === "buy" ? "M0 -6L6 5H-6Z" : "M0 6L6 -5H-6Z"}
+                  />
+                </svg>
+                {t().transactions.kinds[kind]}
+              </span>
+            {/each}
+          {/if}
         </p>
       {/if}
+      {@render dayActions?.(dates[current] ?? "", (day) => {
+        read(day, true);
+      })}
     {/if}
+    <ZoomBar {zoom} day={days[current] ?? 0} onview={look} />
   {/if}
   {#each notes as note (note)}<p class="hint note">{note}</p>{/each}
 </div>

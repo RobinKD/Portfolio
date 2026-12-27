@@ -5,7 +5,6 @@
   import HoldingDialog from "../components/HoldingDialog.svelte";
   import Missing from "../components/Missing.svelte";
   import PendingSplits from "../components/PendingSplits.svelte";
-  import PeriodFilter from "../components/PeriodFilter.svelte";
   import Results from "../components/Results.svelte";
   import TransactionForm from "../components/TransactionForm.svelte";
   import UpdateBar from "../components/UpdateBar.svelte";
@@ -36,15 +35,12 @@
 
   $effect(() => {
     const shown = result;
-    const show = (found: MissingData[], holdings: Holding[] = []) => {
-      if (shown !== result) return;
-      missing = found;
-      // The details of a holding stay open too, with its new results.
-      opened &&= holdings.find((holding) => isSame(holding, opened)) ?? null;
+    const show = (found: MissingData[]) => {
+      if (shown === result) missing = found;
     };
     shown.then(
       (overview) => {
-        show(missingIn(overview), overview.holdings);
+        show(missingIn(overview));
       },
       () => {
         show([]);
@@ -52,8 +48,20 @@
     );
   });
 
-  const isSame = (a: Holding, b: Holding | null) =>
-    a.account === b?.account && a.asset === b.asset;
+  /** Why there is no evolution to show, if so. A failure is explained above it. */
+  const instead = $derived.by(() => {
+    if (loaded.failure) return "";
+    if (!loaded.value) return t().loading;
+    return loaded.value.holdings.length > 0 ? null : t().chart.none;
+  });
+
+  /** The results of what is open for the chosen period. The details stay open without. */
+  const current = $derived(
+    loaded.value?.holdings.find(
+      ({ account, asset }) =>
+        account === opened?.account && asset === opened.asset,
+    ) ?? null,
+  );
 
   function load() {
     afterUpdates();
@@ -101,7 +109,6 @@
 </header>
 <UpdateBar />
 <div class="filters">
-  <PeriodFilter />
   <Choice
     label={t().fields.currency}
     bind:value={settings.currency}
@@ -119,7 +126,7 @@
   <p class="empty">{t().loading}</p>
 {:else}
   {const overview = $derived(loaded.value)}
-  {const { start, end, portfolio, accounts, holdings } = $derived(overview)}
+  {const { start, end, portfolio, holdings } = $derived(overview)}
   <div class={{ waiting: !loaded.isCurrent }}>
     <p class="hint">{texts.range(dateText(start), dateText(end))}</p>
     <section>
@@ -142,16 +149,24 @@
         <p class="error">{errorText(portfolio.error)}</p>
       {/if}
     </section>
-    {#if holdings.length > 0}
-      <section>
-        <header><h2>{t().chart.title}</h2></header>
-        <Evolution
-          accounts={accounts.map(({ account }) => account)}
-          currency={settings.currency}
-          version={result}
-        />
-      </section>
-    {/if}
+  </div>
+{/if}
+
+<!-- Outside the results: the period can be chosen even if there is none. -->
+<section>
+  <header><h2>{t().chart.title}</h2></header>
+  <Evolution
+    accounts={loaded.value?.accounts.map(({ account }) => account) ?? []}
+    currency={settings.currency}
+    version={result}
+    {instead}
+  />
+</section>
+
+{#if loaded.value}
+  {const overview = $derived(loaded.value)}
+  {const { accounts, holdings } = $derived(overview)}
+  <div class={{ waiting: !loaded.isCurrent }}>
     <section>
       <header><h2>{texts.holdings}</h2></header>
       {#if holdings.length === 0}
@@ -190,19 +205,23 @@
       </section>
     {/if}
   </div>
+{/if}
 
-  {#if opened}
-    {const holding = $derived(opened)}
-    <HoldingDialog
-      {holding}
-      currency={settings.currency}
-      onsell={() => {
-        sale = { ...holding, date: end };
-        opened = null;
-      }}
-      onclose={() => (opened = null)}
-    />
-  {/if}
+{#if opened}
+  {const holding = $derived(opened)}
+  <HoldingDialog
+    {holding}
+    {current}
+    {loaded}
+    version={result}
+    currency={settings.currency}
+    onsell={() => {
+      if (current && loaded.value)
+        sale = { ...current, date: loaded.value.end };
+      opened = null;
+    }}
+    onclose={() => (opened = null)}
+  />
 {/if}
 
 {#if sale}

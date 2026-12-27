@@ -18,7 +18,7 @@ use crate::{
 /// More points than a chart can show side by side only take time.
 const MAX_POINTS: i32 = 400;
 
-/// The first day of a period, then one every `step` days, and the last day.
+/// The first day of a window of a period, then one every `step` days, and the last day.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Series<T> {
     /// Days between two points. The last two can be closer.
@@ -65,9 +65,10 @@ impl SeriesInput {
         db: &Connection,
         scope: Scope,
         period: Period,
+        window: Period,
         currency: Currency,
     ) -> Result<Self> {
-        let (step, days) = sample(period);
+        let (step, days) = sample(period, window);
         Ok(Self {
             report: Report::read(db, scope, period.start(), days.clone(), currency)?,
             scope,
@@ -84,8 +85,13 @@ impl SeriesInput {
 }
 
 /// The latest price on or before each day.
-pub(crate) fn prices(db: &Connection, asset: AssetId, period: Period) -> Result<Series<Amount>> {
-    let (step, days) = sample(period);
+pub(crate) fn prices(
+    db: &Connection,
+    asset: AssetId,
+    period: Period,
+    window: Period,
+) -> Result<Series<Amount>> {
+    let (step, days) = sample(period, window);
     let prices = latest_prices(db, asset, &days)?.into_iter();
     let prices = prices.map(|price| price.map(|point| point.price)).collect();
     Ok(Series::new(step, days, prices))
@@ -139,8 +145,11 @@ fn adjust(transaction: &Transaction, splits: &[Split]) -> Result<Trade> {
     })
 }
 
-fn sample(period: Period) -> (i32, Vec<Date>) {
-    let (start, end) = (period.start(), period.end());
+/// The days of the part of the window that is in the period. The period can have changed since the
+/// window was chosen, so one outside becomes its closest day.
+fn sample(period: Period, window: Period) -> (i32, Vec<Date>) {
+    let within = |day: Date| day.clamp(period.start(), period.end());
+    let (start, end) = (within(window.start()), within(window.end()));
     // The whole calendar has fewer days than an `i32` can count.
     let length = i32::try_from(start.duration_until(end).as_hours() / 24).unwrap_or(i32::MAX);
     let intervals = MAX_POINTS - 1;

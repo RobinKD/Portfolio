@@ -345,6 +345,11 @@ impl Store {
         read_dated(&self.connection, asset)
     }
 
+    /// Days whose price the user deleted, so that none is fetched.
+    pub fn deleted_prices(&self, asset: AssetId) -> Result<Vec<Date>> {
+        read_deleted_by_hand(&self.connection, asset)
+    }
+
     /// Records an exchange rate the user entered, replacing one of the same date.
     pub fn set_exchange_rate(&mut self, rate: &ExchangeRate) -> Result<()> {
         let rate = ExchangeRate {
@@ -393,31 +398,36 @@ impl Store {
         period: Period,
         currency: Currency,
     ) -> Result<Series<Performance>> {
-        self.series_input(scope, period, currency)?.compute()
+        self.series_input(scope, period, period, currency)?
+            .compute()
     }
 
-    /// Reads what [`series`](Self::series) needs, to compute it while others use the store.
+    /// Reads what a [`series`](Self::series) needs, to compute it while others use the store. Its
+    /// days are those of the window, but its performances still start with the period.
     pub fn series_input(
         &self,
         scope: Scope,
         period: Period,
+        window: Period,
         currency: Currency,
     ) -> Result<SeriesInput> {
         let db = self.connection.unchecked_transaction()?;
         require_scope(&db, scope)?;
-        SeriesInput::read(&db, scope, period, currency)
+        SeriesInput::read(&db, scope, period, window, currency)
     }
 
-    /// How the price of an asset evolves in its currency, and the purchases and sales of the period
+    /// How the price of an asset evolves in its currency on the days of the window, and all the
+    /// purchases and sales of the period
     /// on the same scale: converted if they are in the other currency.
     pub fn price_series(
         &self,
         asset: AssetId,
         period: Period,
+        window: Period,
     ) -> Result<(Series<Amount>, Vec<Trade>)> {
         let db = self.connection.unchecked_transaction()?;
         require_scope(&db, Scope::Asset(asset))?;
-        let prices = series::prices(&db, asset, period)?;
+        let prices = series::prices(&db, asset, period, window)?;
         Ok((prices, series::trades(&db, asset, period)?))
     }
 
@@ -547,6 +557,20 @@ fn delete_dated<T: Record>(db: &Connection, asset: AssetId, date: Date, now: &st
 /// Splits or prices of an asset, by date.
 pub(crate) fn read_dated<T: Record>(db: &Connection, asset: AssetId) -> Result<Vec<T>> {
     select(db, "asset_id = ?1 ORDER BY date", &[&asset.to_string()])
+}
+
+fn read_deleted_by_hand(db: &Connection, asset: AssetId) -> Result<Vec<Date>> {
+    let sql = "SELECT date FROM price
+               WHERE asset_id = ?1 AND fetched = 0 AND deleted_at IS NOT NULL ORDER BY date";
+    let mut statement = db.prepare(sql)?;
+    let days = statement.query_map([asset.to_string()], |row| row.get::<_, String>(0))?;
+    let read = |day: rusqlite::Result<String>| {
+        day?.parse().map_err(|_| Error::Corrupt {
+            table: PricePoint::TABLE,
+            column: "date",
+        })
+    };
+    days.map(read).collect()
 }
 
 pub(crate) fn read_transactions(db: &Connection, scope: Scope) -> Result<Vec<Transaction>> {

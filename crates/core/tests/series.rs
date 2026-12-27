@@ -164,6 +164,13 @@ impl Sample {
         let (a, b) = (self.numbers.day(days), self.numbers.day(days));
         Period::new(a.min(b), a.max(b)).unwrap()
     }
+
+    /// A part of the period.
+    fn window(&mut self, period: Period, days: u64) -> Period {
+        let mut day = || self.numbers.day(days).clamp(period.start(), period.end());
+        let (a, b) = (day(), day());
+        Period::new(a.min(b), a.max(b)).unwrap()
+    }
 }
 
 /// The digits of the results from before the calculation was shared with the series.
@@ -250,9 +257,16 @@ fn every_point_is_the_performance_of_the_period_until_then() {
         };
         for currency in [Currency::Eur, Currency::Usd] {
             let period = sample.period(days);
-            for &scope in &sample.scopes {
-                let series = sample.store.series(scope, period, currency).unwrap();
-                for (day, point) in series.points {
+            // A chart can show a part of the period: its figures still start with the period.
+            let window = sample.window(period, days);
+            for (scope, window) in sample
+                .scopes
+                .iter()
+                .flat_map(|&s| [(s, period), (s, window)])
+            {
+                let input = sample.store.series_input(scope, period, window, currency);
+                for (day, point) in input.unwrap().compute().unwrap().points {
+                    assert!((window.start()..=window.end()).contains(&day));
                     let until = Period::new(period.start(), day).unwrap();
                     match sample.store.performance(scope, until, currency) {
                         Ok(expected) => assert_eq!(point, Some(expected), "{seed} {scope:?} {day}"),
@@ -347,7 +361,7 @@ fn a_split_changes_the_units_but_not_the_value() {
     ];
     assert_eq!(figures(series.unwrap()), expected);
 
-    let (prices, trades) = store.price_series(asset.id, period).unwrap();
+    let (prices, trades) = store.price_series(asset.id, period, period).unwrap();
     let prices: Vec<_> = prices
         .points
         .iter()
@@ -386,7 +400,7 @@ fn trades_in_the_other_currency_are_converted() {
         store.add_transaction(&purchase).unwrap();
     }
     let days = period("2024-01-01", "2024-01-03");
-    let trades = store.price_series(asset.id, days).unwrap().1;
+    let trades = store.price_series(asset.id, days, days).unwrap().1;
     // The first day has no rate: the price cannot be placed among those in dollars.
     let trade = |day, unit_price: Option<&str>| Trade {
         date: date(day),
@@ -451,7 +465,8 @@ fn a_long_period_has_regular_steps_and_both_ends() {
         ("2015-01-01", "2025-01-01", 10, 367),
         ("0001-01-01", "9999-12-31", 9154, 400),
     ] {
-        let (series, _) = store.price_series(asset.id, period(start, end)).unwrap();
+        let whole = period(start, end);
+        let (series, _) = store.price_series(asset.id, whole, whole).unwrap();
         assert_eq!((series.step, series.points.len()), (step, count), "{end}");
         let days: Vec<_> = series.points.iter().map(|(day, _)| *day).collect();
         assert_eq!((days[0], days[count - 1]), (date(start), date(end)));
@@ -460,6 +475,50 @@ fn a_long_period_has_regular_steps_and_both_ends() {
         let (last, others) = steps.split_last().unwrap_or((&1, &[]));
         assert!(others.iter().all(|&days| days == i64::from(step)));
         assert!((1..=i64::from(step)).contains(last));
+    }
+}
+
+#[test]
+fn a_window_shows_more_days_of_its_part_of_the_period() {
+    let mut store = Store::open_in_memory(clock()).unwrap();
+    let (account, asset) = add_holding(&mut store, Currency::Eur);
+    let purchase = buy(&account, &asset, "2016-05-04", "1", "10");
+    store.add_transaction(&purchase).unwrap();
+    store.set_price(&price(&asset, "2020-03-01", "7")).unwrap();
+    let whole = period("2015-01-01", "2025-01-01");
+    for (start, end, step, first, last, count) in [
+        (
+            "2015-01-01",
+            "2025-01-01",
+            10,
+            "2015-01-01",
+            "2025-01-01",
+            367,
+        ),
+        ("2020-02-29", "2020-03-07", 1, "2020-02-29", "2020-03-07", 8),
+        (
+            "2020-01-01",
+            "2022-01-01",
+            2,
+            "2020-01-01",
+            "2022-01-01",
+            367,
+        ),
+        ("2020-01-01", "2020-01-01", 1, "2020-01-01", "2020-01-01", 1),
+        // Out of a period that changed since.
+        ("2014-01-01", "2015-01-03", 1, "2015-01-01", "2015-01-03", 3),
+        ("2025-02-01", "2025-03-01", 1, "2025-01-01", "2025-01-01", 1),
+    ] {
+        let window = period(start, end);
+        let (series, trades) = store.price_series(asset.id, whole, window).unwrap();
+        assert_eq!((series.step, series.points.len()), (step, count), "{start}");
+        assert_eq!(series.points[0].0, date(first));
+        assert_eq!(series.points[count - 1].0, date(last));
+        assert_eq!(trades.len(), 1);
+        for (day, value) in series.points {
+            let expected = (day >= date("2020-03-01")).then(|| dec("7"));
+            assert_eq!(value.map(Amount::get), expected, "{day}");
+        }
     }
 }
 
@@ -474,7 +533,7 @@ fn a_series_already_read_is_computed_while_the_store_changes() {
         .unwrap();
     let period = period("2024-01-01", "2024-01-02");
     let before = store.series(Scope::Portfolio, period, Currency::Eur);
-    let input = store.series_input(Scope::Portfolio, period, Currency::Eur);
+    let input = store.series_input(Scope::Portfolio, period, period, Currency::Eur);
     store.set_price(&price(&asset, "2024-01-01", "90")).unwrap();
     assert_eq!(input.unwrap().compute().unwrap(), before.unwrap());
 }

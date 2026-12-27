@@ -84,7 +84,8 @@ button {
   cursor: pointer;
 }
 
-button:disabled {
+button:disabled,
+button[aria-disabled="true"] {
   cursor: default;
   opacity: 0.55;
 }
@@ -120,14 +121,6 @@ nav {
 nav button {
   padding: 0.5rem 0.75rem;
   border-color: transparent;
-}
-
-nav button[aria-current] {
-  color: var(--accent);
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.4rem;
 }
 
 main {
@@ -202,6 +195,10 @@ section > header {
   max-width: 48rem;
 }
 
+.filters > label:only-child {
+  max-width: 12rem;
+}
+
 .figures {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
@@ -211,7 +208,7 @@ section > header {
   margin: 0;
 }
 
-section > .chart,
+section > .chart-box,
 section > .figures {
   padding: 1rem;
   border: 1px solid var(--line);
@@ -239,14 +236,54 @@ dd {
 }
 
 /* As high as most charts, so that the page does not move when one is loaded. */
+.chart-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  align-content: start;
+  min-height: 29rem;
+}
+
+.chart-box.short {
+  min-height: 0;
+}
+
+.filters + .chart-box {
+  margin-top: 0.75rem;
+}
+
+/* One line, even on a narrow phone. */
+.periods {
+  display: flex;
+  max-width: 30rem;
+  border: 1px solid var(--control);
+  border-radius: 0.5rem;
+}
+
+.periods button {
+  flex: 1 1 auto;
+  min-width: 2.25rem;
+  padding: 0.5rem 0.25rem;
+  border-color: transparent;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.periods button[aria-pressed="true"],
+nav button[aria-current] {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.4rem;
+}
+
 .chart {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   align-content: start;
   justify-items: start;
-  min-height: 26rem;
-  margin-top: 0.75rem;
 }
 
 .chart > * {
@@ -264,6 +301,54 @@ dd {
 
 .chart > .note {
   order: 2;
+}
+
+.zoom,
+.zoom > div {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.zoom {
+  flex-wrap: wrap;
+}
+
+.zoom > span {
+  flex: 1 1 13rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.zoom button {
+  min-width: 2.75rem;
+}
+
+.outcome:not(:empty) {
+  margin-top: 0.75rem;
+}
+
+.legend {
+  white-space: nowrap;
+}
+
+.day {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.step {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.step button {
+  min-width: 2.75rem;
+}
+
+.step input {
+  flex: 0 1 12rem;
+  min-width: 0;
 }
 
 /* The space of its longest content, so that the chart stays in place. */
@@ -322,6 +407,8 @@ dd {
 /* Outside the flow, so that its width never keeps the page from getting narrower. */
 .plot svg {
   position: absolute;
+  /* A finger stays on the chart even if the line under it is drawn again. */
+  pointer-events: none;
 }
 
 .plot text {
@@ -368,9 +455,21 @@ dd {
   fill: var(--series-2);
 }
 
+/* Hollow, unlike the point being read. */
+.mark {
+  fill: var(--surface);
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+
 /* Shows neither old nor new results, but keeps their place. */
 .waiting {
   visibility: hidden;
+}
+
+/* What acts on the chart stays, or it would lose the focus. */
+.chart.waiting :is(.zoom, .day, button) {
+  visibility: visible;
 }
 
 /* What is hidden loses the focus, and an update that ends must not take it from the keyboard. */
@@ -650,6 +749,8 @@ dialog h3 {
   }
 
   tbody td.row-actions {
+    flex-wrap: wrap;
+    gap: 0.5rem;
     justify-content: flex-end;
     padding-bottom: 0.75rem;
   }

@@ -1,4 +1,6 @@
 <script lang="ts" generics="T extends { date: string }">
+  import { tick } from "svelte";
+
   import { dateText, t } from "../lib/state.svelte";
   import DeleteDialog from "./DeleteDialog.svelte";
   import Pages from "./Pages.svelte";
@@ -15,10 +17,44 @@
     onadd: () => void;
     onedit: (item: T) => void;
     remove: (item: T) => Promise<unknown>;
+    /** What to know before deleting one. */
+    warning?: string;
+    /** Most items to show at once. */
+    size?: number;
+    /** Items that are already deleted cannot be edited or deleted. */
+    isGone?: (item: T) => boolean;
+    /** Gives an item back to its source. */
+    onrestore?: ((item: T) => void) | undefined;
   }
 
-  let { title, addLabel, empty, items, text, onadd, onedit, remove }: Props =
-    $props();
+  let {
+    title,
+    addLabel,
+    empty,
+    items,
+    text,
+    onadd,
+    onedit,
+    remove,
+    warning = "",
+    size,
+    isGone = () => false,
+    onrestore,
+  }: Props = $props();
+
+  let add: HTMLButtonElement;
+
+  /** For the keyboard, when the button it was on is gone. */
+  export function focus() {
+    add.focus();
+  }
+
+  /** The button that opened the dialog is gone with its row: the keyboard stays in the list. */
+  async function closeDialog() {
+    deleting = null;
+    await tick();
+    if (document.activeElement === document.body) add.focus();
+  }
 
   let deleting = $state.raw<T | null>(null);
 
@@ -28,12 +64,12 @@
 <section>
   <header>
     <h2>{title}</h2>
-    <button class="primary" onclick={onadd}>{addLabel}</button>
+    <button class="primary" bind:this={add} onclick={onadd}>{addLabel}</button>
   </header>
   {#if items.length === 0}
     <p class="empty">{empty}</p>
   {:else}
-    <Pages items={items.toReversed()}>
+    <Pages items={items.toReversed()} {...size && { size }}>
       {#snippet children(shown: T[])}
         <table aria-label={title}>
           <tbody>
@@ -42,13 +78,28 @@
                 <th scope="row">{dateText(item.date)}</th>
                 <td>{text(item)}</td>
                 <td class="row-actions">
-                  <RowActions
-                    name={describe(item)}
-                    onedit={() => {
-                      onedit(item);
-                    }}
-                    ondelete={() => (deleting = item)}
-                  />
+                  {#if onrestore}
+                    <button
+                      aria-label={t().actions.of(
+                        t().market.restore,
+                        describe(item),
+                      )}
+                      onclick={() => {
+                        onrestore(item);
+                      }}
+                    >
+                      {t().market.restore}
+                    </button>
+                  {/if}
+                  {#if !isGone(item)}
+                    <RowActions
+                      name={describe(item)}
+                      onedit={() => {
+                        onedit(item);
+                      }}
+                      ondelete={() => (deleting = item)}
+                    />
+                  {/if}
                 </td>
               </tr>
             {/each}
@@ -63,8 +114,8 @@
   {const item = $derived(deleting)}
   <DeleteDialog
     title={t().market.delete}
-    text={describe(item)}
+    text={warning ? `${describe(item)}. ${warning}` : describe(item)}
     remove={() => remove(item)}
-    onclose={() => (deleting = null)}
+    onclose={closeDialog}
   />
 {/if}

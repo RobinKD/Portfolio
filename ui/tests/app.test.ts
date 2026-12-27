@@ -105,6 +105,9 @@ async function open(handlers: Record<string, Handler> = {}) {
     }),
     automatic_backups: () => [],
     links: () => ({}),
+    prices: () => [],
+    deleted_prices: () => [],
+    splits: () => [],
     update_steps: () => [],
     ...handlers,
   };
@@ -298,7 +301,23 @@ describe("overview", () => {
       "+€300.00",
       "€2.50",
     ]);
-    await userEvent.selectOptions(screen.getByLabelText("Period"), "Custom");
+    const periods = screen.getByRole("group", { name: "Period" });
+    const buttons = within(periods).getAllByRole("button");
+    expect(buttons.map((button) => button.textContent.trim())).toEqual([
+      "1 M",
+      "YTD",
+      "1 Y",
+      "5 Y",
+      "All",
+      "Dates…",
+    ]);
+    expect(screen.queryByLabelText("First day")).toBeNull();
+    await click("Dates of your choice");
+    expect(buttons.map((button) => button.ariaPressed)).toEqual([
+      ...Array<string>(5).fill("false"),
+      "true",
+    ]);
+    screen.getByLabelText("First day");
     await userEvent.selectOptions(screen.getByLabelText("Currency"), "USD");
     expect(asked.at(0)).toMatchObject({
       period: { kind: "all" },
@@ -309,6 +328,55 @@ describe("overview", () => {
       currency: "USD",
     });
     expect(localStorage.getItem("settings")).toContain('"period":"custom"');
+  });
+
+  it("lets the user choose another period when one has nothing or fails", async () => {
+    settings.period = "custom";
+    let asked = 0;
+    await open({
+      overview: ({ period }) => {
+        const { kind } = period as { kind: string };
+        if (kind === "custom")
+          throw { code: "invalid_period" } as unknown as Error;
+        return kind === "month"
+          ? { ...OVERVIEW, holdings: [], accounts: [] }
+          : OVERVIEW;
+      },
+      evolution: () => {
+        asked += 1;
+        return SERIES;
+      },
+    });
+    await screen.findByText("The period ends before it starts.");
+    await click("One month");
+    await screen.findByText("Nothing to draw for this period.");
+    expect(asked).toBe(0);
+    const button = screen.getByRole("button", { name: /^All/ });
+    await userEvent.click(button);
+    await screen.findByRole("slider");
+    // The same button, so that the keyboard stays there.
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("keeps the details of a holding open whatever the period", async () => {
+    await open({
+      overview: ({ period }) => {
+        const { kind } = period as { kind: string };
+        return { ...OVERVIEW, holdings: kind === "month" ? [] : [HOLDING] };
+      },
+    });
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Details: World/ }),
+    );
+    const dialog = screen.getByRole("dialog");
+    await click("One month", dialog);
+    await within(dialog).findByText("Nothing was held during this period.");
+    expect(within(dialog).queryByRole("button", { name: "Sell all" })).toBe(
+      null,
+    );
+    await click("One year", dialog);
+    await within(dialog).findByRole("slider");
+    within(dialog).getByRole("button", { name: "Sell all" });
   });
 
   it("hides the results until those of the new choice arrive", async () => {
@@ -495,7 +563,7 @@ describe("sources", () => {
     expect(screen.getByText(/10 units become 100/)).toBeTruthy();
     // The holding, its account and the total.
     expect(screen.getAllByText(/^Uncertain result/)).toHaveLength(3);
-    expect(screen.getByRole("status").textContent).toContain("incomplete");
+    screen.getByText(/^Last update: .*, incomplete$/);
     await click("Ignore: World: split 10 for 1 on Jun 10, 2024.");
     const answer = { asset: "s1", date: "2024-06-10", apply: false };
     expect(calls).toEqual([["answer", answer]]);
@@ -633,7 +701,7 @@ describe("market data", () => {
     await click("Edit: Feb 1, 2024, 4 for 1");
     await type("Units after", "5");
     await click("Save");
-    await click("Delete: Mar 1, 2024, €10.00 · Entered by hand");
+    await click("Delete: Mar 1, 2024, €10.00");
     await click("Delete", screen.getByRole("dialog"));
     expect(calls).toEqual([
       [

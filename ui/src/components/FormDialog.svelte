@@ -31,6 +31,7 @@
   let busy = $state(false);
 
   function open(dialog: HTMLDialogElement) {
+    const opener = document.activeElement;
     dialog.showModal();
     const closed = onBack(() => {
       onclose();
@@ -38,6 +39,8 @@
     return () => {
       closed();
       dialog.close();
+      // The browser does not do it for a dialog that is removed at the same time.
+      if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
     };
   }
 
