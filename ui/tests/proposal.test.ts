@@ -206,6 +206,17 @@ describe("a new transaction", () => {
     });
   });
 
+  it("has its fee in the currency of its price until the user chooses", async () => {
+    open();
+    expect(field("Currency: Fee").value).toBe("USD");
+    await choose("Currency: Unit price", "EUR");
+    expect(field("Currency: Fee").value).toBe("EUR");
+    await choose("Currency: Fee", "USD");
+    await choose("Currency: Unit price", "USD");
+    await choose("Currency: Unit price", "EUR");
+    expect(field("Currency: Fee").value).toBe("USD");
+  });
+
   it("asks only on demand if the user wants no automatic request", async () => {
     settings.automatic = "off";
     open();

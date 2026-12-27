@@ -54,14 +54,14 @@
     entities.assets.find((asset) => asset.id === draft.asset)?.currency ??
       "EUR",
   );
-  /** Those saved or chosen. Without them, it is the currency of the asset, whichever it is. */
+  /** Those saved or chosen. Otherwise, the fee follows the price and the price follows the asset. */
   // svelte-ignore state_referenced_locally
   const chosen = $state<{ price: Currency | null; fee: Currency | null }>({
     price: transaction?.priceCurrency ?? null,
     fee: transaction?.feeCurrency ?? null,
   });
   const priceCurrency = $derived(chosen.price ?? assetCurrency);
-  const feeCurrency = $derived(chosen.fee ?? assetCurrency);
+  const feeCurrency = $derived(chosen.fee ?? priceCurrency);
   const time = $derived(draft.time || null);
   let timeInput = $state<HTMLInputElement>();
 
