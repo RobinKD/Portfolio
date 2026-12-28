@@ -84,7 +84,7 @@ Tout se trouve dans *Réglages > Sauvegarde*.
 
 - **Importer remplace tout** : ce que contenait le portefeuille ne se trouve plus que dans les sauvegardes automatiques. **Fusionner garde les deux.**
 - **Mot de passe** : il est facultatif. Sans lui, toute personne qui a le fichier peut le lire. **Un mot de passe perdu ne peut pas être récupéré.** Le fichier est alors au format [age](https://age-encryption.org) : `age --decrypt -o copie.portfolio-backup fichier.age` l'ouvre aussi.
-- **Sauvegardes automatiques** : l'application en crée une avant de restaurer une sauvegarde, avant une fusion, avant un import de données et avant une mise à jour qui change le format des données. Elle garde les 10 dernières, non chiffrées, dans le dossier `backups` de ses données. Elles ne protègent pas d'une panne ni d'une désinstallation sous Android.
+- **Sauvegardes automatiques** : l'application en crée une avant de restaurer une sauvegarde, avant une fusion, avant un import de données et avant une mise à jour qui change le format des données. Elle en garde 10, non chiffrées : les plus récentes, avec toujours les 2 dernières de chaque raison. Elles sont dans le dossier `backups` de ses données. Elles ne protègent pas d'une panne ni d'une désinstallation sous Android.
 - **Données illisibles** : l'écran d'erreur permet aussi d'importer ou de restaurer. Le fichier illisible est d'abord copié dans `backups`, et cette copie n'est jamais supprimée.
 
 Sous Linux, les données sont dans `~/.local/share/io.github.robinkd.portfolio`, avec `.dev` à la fin pour Portfolio Dev.

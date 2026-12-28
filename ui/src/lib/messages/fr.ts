@@ -667,7 +667,7 @@ export const fr: Messages = {
     notChosen: "Aucun fichier n’a été choisi. Rien n’a été modifié.",
     automatic: "Sauvegardes automatiques",
     automaticHint:
-      "Créées sur cet appareil avant chaque import, fusion ou restauration, et avant qu’une mise à jour change le format des données. Les 10 dernières sont gardées. Elles disparaissent avec les données de l’application : exportez aussi une sauvegarde et gardez-la ailleurs.",
+      "Créées sur cet appareil avant chaque import, fusion ou restauration, et avant qu’une mise à jour change le format des données. 10 sont gardées : les plus récentes, avec toujours les 2 dernières de chaque raison. Elles disparaissent avec les données de l’application : exportez aussi une sauvegarde et gardez-la ailleurs.",
     reason: "Raison",
     restore: "Restaurer",
     confirm: "Remplacer le portefeuille ?",

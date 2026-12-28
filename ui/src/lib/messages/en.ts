@@ -666,7 +666,7 @@ export const en = {
     notChosen: "No file was chosen. Nothing was changed.",
     automatic: "Automatic backups",
     automaticHint:
-      "Made on this device before each import, merge or restoration, and before an update changes the format of the data. The last 10 are kept. They disappear with the data of the application: also export a backup and keep it elsewhere.",
+      "Made on this device before each import, merge or restoration, and before an update changes the format of the data. 10 are kept: the latest ones, always with the last 2 of each reason. They disappear with the data of the application: also export a backup and keep it elsewhere.",
     reason: "Reason",
     restore: "Restore",
     confirm: "Replace the portfolio?",
