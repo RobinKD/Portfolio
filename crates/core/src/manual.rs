@@ -58,8 +58,9 @@ impl Store {
     /// Deletes an item with all its values.
     pub fn delete_manual_item(&mut self, item: ManualItemId) -> Result<()> {
         self.write(|db, now| {
-            let values = [now, &item.to_string()];
-            tombstone_with_parent::<ManualValue>(db, "item_id = ?2", &values)?;
+            let id = item.to_string();
+            let values = [now, &id];
+            tombstone_with_parent::<ManualValue>(db, "item_id = ?1", &id)?;
             require_change::<ManualItem>(tombstone::<ManualItem>(db, "id = ?2", &values)?)
         })
     }

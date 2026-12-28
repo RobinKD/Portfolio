@@ -395,6 +395,36 @@ fn what_was_edited_after_its_deletion_elsewhere_keeps_what_describes_it() {
 }
 
 #[test]
+fn what_comes_back_has_the_last_values_of_the_user() {
+    let (mut a, _, account, asset) = pair();
+    let split_day = date("2024-06-10");
+    a.store
+        .set_split(&split(&asset, "2024-06-10", 2, 1))
+        .unwrap();
+    for day in ["2024-06-11", "2024-06-12"] {
+        a.store.set_price(&price(&asset, day, "50")).unwrap();
+    }
+    let mut b = a.copy();
+    // Corrected on one device, then deleted with its asset on the other, which did not know.
+    a.at(START + 10)
+        .set_split(&split(&asset, "2024-06-10", 3, 1))
+        .unwrap();
+    a.store.delete_price(asset.id, date("2024-06-11")).unwrap();
+    for purchase in b.store.transactions(Scope::Portfolio).unwrap() {
+        b.at(START + 20).delete_transaction(purchase.id).unwrap();
+    }
+    b.store.delete_asset(asset.id).unwrap();
+    a.at(START + 30)
+        .add_transaction(&buy(&account, &asset, "2024-06-04", "1", "1"))
+        .unwrap();
+    exchange(&mut a, &mut b);
+    let splits = b.store.splits(asset.id).unwrap();
+    assert_eq!((splits[0].date, splits[0].numerator.get()), (split_day, 3));
+    assert_eq!(price_of(&b.store, asset.id, "2024-06-11"), None);
+    assert!(price_of(&b.store, asset.id, "2024-06-12").is_some());
+}
+
+#[test]
 fn a_deleted_asset_does_not_come_back_for_its_fetched_prices() {
     let (mut a, mut b, _, asset) = pair();
     let purchase = a.store.transactions(Scope::Portfolio).unwrap().remove(0);
@@ -477,6 +507,24 @@ fn a_price_the_user_entered_is_only_replaced_if_they_gave_it_back() {
         exchange(&mut a, &mut b);
         assert_eq!(price_of(&b.store, asset.id, day), by_hand);
     }
+
+    // Given back stays given back, whatever the source does with this day later.
+    let (mut a, _, _, asset) = pair();
+    a.store.set_price(&price(&asset, day, "1")).unwrap();
+    let mut b = a.copy();
+    a.at(START + 10)
+        .restore_fetched_price(asset.id, date(day))
+        .unwrap();
+    fetch(&mut a.store, asset.id, &source);
+    let mut c = a.copy();
+    a.at(START + 20)
+        .link_asset(asset.id, &listing("OTHER"))
+        .unwrap();
+    exchange(&mut a, &mut b);
+    assert_eq!(price_of(&b.store, asset.id, day), None);
+    // The price of the listing before does not come back either.
+    exchange(&mut a, &mut c);
+    assert_eq!(price_of(&a.store, asset.id, day), None);
 
     // Changing the source is not giving back what the other device entered.
     let (mut a, mut b, _, asset) = pair();

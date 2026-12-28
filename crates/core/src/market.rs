@@ -21,7 +21,10 @@ use crate::{
     manual::{first_foreign_value, read_manual},
     math::{add, div, mul},
     position::{Position, timeline},
-    record::{Record, release, require_change, select, tombstone, upsert, upsert_fetched},
+    record::{
+        Record, release, require_change, select, tombstone, tombstone_fetched, upsert,
+        upsert_fetched,
+    },
     stamp::later,
     store::{keep_covered, read_cash, read_dated, read_incomes, read_transactions, require_scope},
 };
@@ -160,7 +163,7 @@ impl Store {
                 return Ok(());
             }
             let values = [now, &id];
-            tombstone::<PricePoint>(db, "asset_id = ?2 AND fetched = 1", &values)?;
+            tombstone_fetched::<PricePoint>(db, "asset_id = ?2", &values)?;
             tombstone::<ReportedSplit>(db, "asset_id = ?2 AND ignored = 0", &values)?;
             tombstone::<ReportedDividend>(db, "asset_id = ?2", &values)?;
             let link = Link {
@@ -405,7 +408,7 @@ fn record_prices(
             let kept = history.closes.contains_key(&old.date) || (keeps_older && old.date < first);
             if !kept {
                 let values = [now, &id, &old.date.to_string()];
-                tombstone::<PricePoint>(db, "asset_id = ?2 AND date = ?3", &values)?;
+                tombstone_fetched::<PricePoint>(db, "asset_id = ?2 AND date = ?3", &values)?;
             }
         }
         let since = "UPDATE market_link SET fetched_since = ?1, with_dividends = 1

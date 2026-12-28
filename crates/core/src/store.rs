@@ -30,7 +30,7 @@ use crate::{
     rates::Rates,
     record::{
         Record, delete_by_hand, insert, require_change, select, select_id, stamp, tombstone,
-        tombstone_with_parent, update, upsert,
+        tombstone_fetched, tombstone_with_parent, update, upsert,
     },
     report::latest_prices,
     series::{self, SeriesInput},
@@ -196,8 +196,9 @@ impl Store {
             if is_used(db, Scope::Account(account))? {
                 return Err(Error::InUse("account"));
             }
-            let values = [now, &account.to_string()];
-            tombstone_with_parent::<DividendAnswer>(db, "account_id = ?2", &values)?;
+            let id = account.to_string();
+            let values = [now, &id];
+            tombstone_with_parent::<DividendAnswer>(db, "account_id = ?1", &id)?;
             let deleted = tombstone::<Account>(db, "id = ?2", &values)?;
             require_change::<Account>(deleted)
         })
@@ -228,7 +229,7 @@ impl Store {
                     return Err(Error::CurrencyLinked);
                 }
                 let values = [now, &id];
-                tombstone::<PricePoint>(db, "asset_id = ?2 AND fetched = 1", &values)?;
+                tombstone_fetched::<PricePoint>(db, "asset_id = ?2", &values)?;
                 tombstone::<ReportedDividend>(db, "asset_id = ?2", &values)?;
             }
             update(db, asset, now)
@@ -242,13 +243,14 @@ impl Store {
             if is_used(db, Scope::Asset(asset))? {
                 return Err(Error::InUse("asset"));
             }
-            let values = [now, &asset.to_string()];
-            tombstone_with_parent::<Split>(db, "asset_id = ?2", &values)?;
-            tombstone_with_parent::<PricePoint>(db, "asset_id = ?2", &values)?;
-            tombstone_with_parent::<Link>(db, "asset_id = ?2", &values)?;
-            tombstone_with_parent::<ReportedSplit>(db, "asset_id = ?2", &values)?;
-            tombstone_with_parent::<ReportedDividend>(db, "asset_id = ?2", &values)?;
-            tombstone_with_parent::<DividendAnswer>(db, "asset_id = ?2", &values)?;
+            let id = asset.to_string();
+            let values = [now, &id];
+            tombstone_with_parent::<Split>(db, "asset_id = ?1", &id)?;
+            tombstone_with_parent::<PricePoint>(db, "asset_id = ?1", &id)?;
+            tombstone_with_parent::<Link>(db, "asset_id = ?1", &id)?;
+            tombstone_with_parent::<ReportedSplit>(db, "asset_id = ?1", &id)?;
+            tombstone_with_parent::<ReportedDividend>(db, "asset_id = ?1", &id)?;
+            tombstone_with_parent::<DividendAnswer>(db, "asset_id = ?1", &id)?;
             require_change::<Asset>(tombstone::<Asset>(db, "id = ?2", &values)?)
         })
     }

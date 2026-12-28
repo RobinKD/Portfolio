@@ -1,9 +1,6 @@
 //! All rows of a portfolio, and the merge of two of them.
 
-use std::{
-    cmp::Reverse,
-    collections::{BTreeMap, BTreeSet},
-};
+use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::Timestamp;
 use rusqlite::{Connection, params_from_iter, types::Value};
@@ -100,14 +97,9 @@ impl<T: Mergeable> Row<T> {
 
     /// The row that wins. Both are undone.
     fn later(self, other: Self) -> Self {
-        let order = |row: &Self| {
-            (
-                T::outranks(row),
-                row.stamp.time,
-                Reverse(row.stamp),
-                row.live,
-            )
-        };
+        // At the same time, a row deleted with what it belongs to is the same change as the live
+        // one: whoever deleted it knew it, so it is no reason to bring back what it belongs to.
+        let order = |row: &Self| (T::outranks(row), row.stamp.time, row.stamp, row.live);
         // The text of the values has no meaning, but it is the same on both sides.
         let content = |row: &Self| format!("{:?}", row.record.values());
         let is_other = order(&other)

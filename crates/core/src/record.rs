@@ -15,7 +15,7 @@ use crate::{
         PricePoint, Quantity, Rate, Source, Split, Transaction, TransactionKind,
     },
     market::{Link, ReportedSplit},
-    stamp::{GIVEN_BACK, Stamp, WITH_PARENT, later, of_fetched, with_digits},
+    stamp::{GIVEN_BACK, Stamp, later, of_fetched, with_digits, with_parent},
 };
 
 /// A type stored as one row of a table.
@@ -193,15 +193,25 @@ pub(crate) fn tombstone<T: Record>(
     delete_as::<T>(db, &later("?1", "updated_at"), condition, values)
 }
 
-/// Like [`tombstone`], for what goes with the account, asset or item it belongs to: a merge that
-/// keeps this one also keeps it.
-pub(crate) fn tombstone_with_parent<T: Record>(
+/// Like [`tombstone`], for what a source does not give any more.
+pub(crate) fn tombstone_fetched<T: Record>(
     db: &Connection,
     condition: &str,
     values: &[&str],
 ) -> Result<()> {
-    let stamp = with_digits(&format!("({})", later("?1", "updated_at")), WITH_PARENT);
-    delete_as::<T>(db, &stamp, condition, values)?;
+    let condition = format!("fetched = 1 AND {condition}");
+    delete_as::<T>(db, &of_fetched("?1", "updated_at"), &condition, values)?;
+    Ok(())
+}
+
+/// Deletes what goes with the account, asset or item it belongs to: a merge that keeps this one also
+/// keeps it. The parameters of the condition start at `?1`.
+pub(crate) fn tombstone_with_parent<T: Record>(
+    db: &Connection,
+    condition: &str,
+    parent: &str,
+) -> Result<()> {
+    delete_as::<T>(db, &with_parent("updated_at"), condition, &[parent])?;
     Ok(())
 }
 

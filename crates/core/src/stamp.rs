@@ -5,8 +5,8 @@
 //!
 //! | Digit | Meaning |
 //! |---|---|
-//! | 1st | `1`: the user gave this price back to its source at this time |
-//! | 2nd | `1`: it was deleted because what it belongs to was |
+//! | 1st | `1`: the user gave this price back to its source at this time; each answer of the source since then adds a microsecond |
+//! | 2nd | `1`: it was deleted because what it belongs to was, and the time is the one of its own last change |
 //! | 3rd | `1`: a merge brought it back because something still needs it; `2`: a merge hides it because what it belongs to is deleted |
 //!
 //! Without the third digit, which is only a consequence of the other rows, the text is what the
@@ -19,7 +19,6 @@ use jiff::Timestamp;
 /// Characters of the text before the additional digits.
 const TIME_WIDTH: usize = 26;
 pub(crate) const GIVEN_BACK: &str = "100";
-pub(crate) const WITH_PARENT: &str = "010";
 
 /// What a merge made of a row because of other rows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -94,12 +93,27 @@ pub(crate) fn with_digits(stamp: &str, digits: &str) -> String {
     format!("substr({stamp}, 1, {TIME_WIDTH}) || '{digits}Z'")
 }
 
-/// SQL for the stamp of a fetched value that replaces one: a value the user gave back keeps the time
-/// they did, which still tells that it counts more than what they entered before.
+/// SQL for the stamp of a row deleted with what it belongs to. It keeps its time and its first digit:
+/// its own last change is still the one that counts if a merge brings it back.
+pub(crate) fn with_parent(old: &str) -> String {
+    format!(
+        "substr({old}, 1, {TIME_WIDTH}) || iif({}, '110Z', '010Z')",
+        is_given_back(old)
+    )
+}
+
+/// SQL for the stamp of a fetched value that a source replaces or removes. One the user gave back
+/// keeps that time, which still tells that it counts more than what they entered before, and only
+/// moves by a microsecond, so that the last answer of the source wins.
 pub(crate) fn of_fetched(now: &str, old: &str) -> String {
-    let given_back = with_digits(old, GIVEN_BACK);
-    let later = later(now, old);
-    format!("iif(substr({old}, 27, 1) = '1', {given_back}, {later})")
+    let next = format!(
+        "substr({old}, 1, 20) || printf('%06d', min(substr({old}, 21, 6) + 1, 999999)) || '{GIVEN_BACK}Z'"
+    );
+    format!("iif({}, {next}, {})", is_given_back(old), later(now, old))
+}
+
+fn is_given_back(stamp: &str) -> String {
+    format!("substr({stamp}, 27, 1) = '1'")
 }
 
 /// SQL condition for a row that a merge brought back.

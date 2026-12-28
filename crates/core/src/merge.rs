@@ -6,8 +6,9 @@
 //!
 //! 1. Undo what an earlier merge derived from other rows, which the [stamps](Stamp) tell.
 //! 2. For each key, keep the row that comes last in one total order: those that
-//!    [outrank](state::Mergeable::outranks) others, then the latest change. At the same time, a live
-//!    row wins over a deleted one, and the content decides the rest, which no user sees.
+//!    [outrank](state::Mergeable::outranks) others, then the latest change. At the same time, a row
+//!    deleted with what it belongs to wins, then a live one, and the content decides the rest, which
+//!    no user sees.
 //! 3. Derive again what depends on other rows: a deleted account, asset or item that something the
 //!    user entered still needs comes back, with all that was deleted with it, and what belongs to
 //!    one that stays deleted is hidden.
@@ -16,7 +17,7 @@
 //! |---|---|---|
 //! | `account`, `asset`, `manual_item` | latest | Brought back while a live transaction, income, cash entry, split, manual price or value needs it |
 //! | `transaction`, `income`, `cash_entry` | latest | A dividend confirmed on two devices has one identifier, so it is one income |
-//! | `split`, `manual_value` | latest for the day | Go and come back with their asset or item |
+//! | `split`, `manual_value` | latest for the day | Go and come back with their asset or item, with the last value entered for the day |
 //! | `price`, `exchange_rate` | what the user entered, deleted or gave back, then what was fetched | Whatever the times. A value given back lets the later fetched one win over what was entered before |
 //! | `market_link` | latest listing, whenever its prices were fetched | `fetched_since` is empty, which asks for the whole history, if it is on one side, or if the sides have another listing or know other splits. Otherwise the later day: only what both have is complete. `with_dividends` needs both |
 //! | `reported_split` | the one the user ignored, then the latest | An applied one is a `split` |
