@@ -16,6 +16,7 @@ export const alerts: Alerts = $state({
 });
 
 let isHeld = false;
+let isLeft = false;
 let last = 0;
 
 /** During an update, only some of the prices are new: an alert could fire for a value that never was. */
@@ -24,10 +25,13 @@ export function holdAlerts(held: boolean): void {
 }
 
 /**
- * Behind another application on Android, the page would tell an alert that nobody sees: the check in
- * the background tells it with a notification, and the page checks again once it is shown.
+ * Behind another application on Android, the page would tell an alert that nobody sees. If the checks
+ * in the background are on, they tell it with a notification instead. Otherwise the page goes on, so
+ * that the user finds it when they come back.
  */
-const isUnseen = () => window.alertChecks !== undefined && document.hidden;
+export function leaveHiddenAlerts(left: boolean): void {
+  isLeft = left;
+}
 
 /** After any change of the data. A failure is shown with the alerts: the change itself succeeded. */
 export async function checkAlerts(): Promise<void> {
@@ -35,7 +39,7 @@ export async function checkAlerts(): Promise<void> {
   let failure: unknown = null;
   let list = alerts.list;
   try {
-    list = await api.alerts(!isHeld && !isUnseen());
+    list = await api.alerts(!isHeld && !(isLeft && document.hidden));
   } catch (error) {
     failure = error;
   }

@@ -220,6 +220,9 @@ it("does not start if the choice cannot be saved", async () => {
 });
 
 it("leaves an alert to the notification while the page is hidden", async () => {
+  allowed = true;
+  list = [ALERT];
+  settings.background = "on";
   await open();
   await settle();
   asked = [];
@@ -230,6 +233,28 @@ it("leaves an alert to the notification while the page is hidden", async () => {
   asked = [];
   await comeBack();
   expect(asked).not.toContain("only read");
+});
+
+it("records what fires while the page is hidden if no notification can tell it", async () => {
+  list = [ALERT];
+  settings.background = "on";
+  await open();
+  await settle();
+  hidden = true;
+  // Android forbids the notifications.
+  asked = [];
+  await checkAlerts();
+  expect(asked).toEqual([]);
+  // Then the user turns the checks off, after they were on.
+  hidden = false;
+  allowed = true;
+  await comeBack();
+  settings.background = "off";
+  await settle();
+  hidden = true;
+  asked = [];
+  await checkAlerts();
+  expect(asked).toEqual([]);
 });
 
 it("shows what fired after a tap on a notification, unless a form is open", async () => {

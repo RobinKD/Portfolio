@@ -2,7 +2,7 @@
  * Checks of the alerts while the application is closed, which only Android has: `MainActivity` adds
  * `alertChecks` to the page. The checks themselves are in `crates/app/src/background.rs`.
  */
-import { alerts } from "./alerts.svelte";
+import { alerts, leaveHiddenAlerts } from "./alerts.svelte";
 import { api } from "./api";
 import { type Language } from "./format";
 import { language, saveSettings, settings } from "./settings.svelte";
@@ -98,10 +98,12 @@ export function applyBackground(): void {
 }
 
 async function apply(on: boolean, spoken: Language, name: string) {
+  leaveHiddenAlerts(false);
   if (!on) window.alertChecks?.stop();
   try {
     await api.setBackgroundChecks(on, spoken);
     if (on) window.alertChecks?.start(name);
+    leaveHiddenAlerts(on);
     background.failure = null;
   } catch (error) {
     background.failure = error;
