@@ -15,7 +15,7 @@ export type AppError =
   | { code: "missing_data"; missing: MissingData[] }
   | {
       code: "not_found" | "in_use";
-      entity: "account" | "asset" | "backup" | "other";
+      entity: "account" | "asset" | "backup" | "income" | "other";
     }
   | { code: "date_taken"; date: string }
   | { code: "listing_currency"; currency: string }

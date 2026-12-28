@@ -1,0 +1,165 @@
+<script lang="ts">
+  import {
+    api,
+    type Currency,
+    type Income,
+    INCOME_KINDS,
+    newId,
+    type ProposedDividend,
+  } from "../lib/api";
+  import { editDecimal, today } from "../lib/format";
+  import { language } from "../lib/settings.svelte";
+  import {
+    accountName,
+    assetName,
+    dateText,
+    entities,
+    readDecimal,
+    reload,
+    t,
+  } from "../lib/state.svelte";
+  import AmountField from "./AmountField.svelte";
+  import Choice from "./Choice.svelte";
+  import FormDialog from "./FormDialog.svelte";
+
+  interface Props {
+    /** Entry to edit. */
+    income?: Income | null;
+    /** Reported dividend to confirm, whose account and asset are known. */
+    proposed?: ProposedDividend | null;
+    onclose: (saved: boolean) => void;
+  }
+
+  let { income = null, proposed = null, onclose }: Props = $props();
+
+  // The dialog is created anew for each entry.
+  // svelte-ignore state_referenced_locally
+  const known = income ?? proposed;
+  // svelte-ignore state_referenced_locally
+  const draft = $state({
+    id: income?.id ?? newId(),
+    kind:
+      income?.kind ??
+      (known || entities.assets.length > 0 ? "dividend" : "interest"),
+    account: known?.account ?? entities.accounts[0]?.id ?? "",
+    // Empty for interest that is not of an asset.
+    asset: known ? (known.asset ?? "") : (entities.assets[0]?.id ?? ""),
+    date: income?.date ?? proposed?.exDate ?? today(),
+    gross: editDecimal(known?.gross ?? "", language()),
+    tax: editDecimal(income?.tax ?? proposed?.usualTax ?? "0", language()),
+    note: income?.note ?? "",
+  });
+  // svelte-ignore state_referenced_locally
+  let isNew = income === null;
+  let chosen = $state<Currency | null>(known?.currency ?? null);
+  /** Until the user chooses, that of the asset, or of the account without one. */
+  const currency = $derived(
+    chosen ??
+      entities.assets.find(({ id }) => id === draft.asset)?.currency ??
+      entities.accounts.find(({ id }) => id === draft.account)?.currency ??
+      "EUR",
+  );
+  const texts = $derived(t().income);
+  const reported = $derived(t().reportedDividend);
+
+  const named = (items: { id: string; name: string }[]) =>
+    items.map(({ id, name }) => ({ value: id, label: name }));
+
+  async function submit() {
+    const entered = {
+      ...draft,
+      gross: readDecimal(draft.gross, "gross"),
+      tax: readDecimal(draft.tax, "tax"),
+      currency,
+    };
+    if (proposed) {
+      const { account, asset, exDate } = proposed;
+      const { date, gross, tax, note } = entered;
+      await api.confirmDividends([
+        { account, asset, exDate, date, gross, tax, currency, note },
+      ]);
+    } else {
+      await api.saveIncome({ ...entered, asset: draft.asset || null }, isNew);
+    }
+    // If only the refresh fails, saving again must change this entry.
+    isNew = false;
+    await reload();
+    onclose(true);
+  }
+</script>
+
+<FormDialog
+  title={proposed
+    ? reported.confirmTitle
+    : income
+      ? texts.edit
+      : texts.addTitle}
+  submitLabel={proposed ? reported.save : t().actions.save}
+  {submit}
+  onclose={() => {
+    // It can be saved even if the refresh failed.
+    onclose(!isNew);
+  }}
+>
+  {#if proposed}
+    <p>
+      {reported.found(
+        assetName(proposed.asset),
+        accountName(proposed.account),
+        dateText(proposed.exDate),
+      )}
+    </p>
+  {:else}
+    <Choice
+      label={t().fields.kind}
+      bind:value={draft.kind}
+      options={INCOME_KINDS.map((kind) => ({
+        value: kind,
+        label: texts.kinds[kind],
+      }))}
+      onchange={() => {
+        // A dividend always has an asset; interest rarely does.
+        draft.asset =
+          draft.kind === "dividend" ? (entities.assets[0]?.id ?? "") : "";
+      }}
+    />
+    <Choice
+      label={draft.kind === "dividend"
+        ? t().fields.asset
+        : t().optional(t().fields.asset)}
+      bind:value={draft.asset}
+      options={[
+        ...(draft.kind === "interest"
+          ? [{ value: "", label: texts.noAsset }]
+          : []),
+        ...named(entities.assets),
+      ]}
+    />
+    <Choice
+      label={t().fields.account}
+      bind:value={draft.account}
+      options={named(entities.accounts)}
+    />
+  {/if}
+  <label>
+    {t().fields.date}
+    <input type="date" bind:value={draft.date} required />
+  </label>
+  <AmountField
+    label={t().fields.gross}
+    bind:value={draft.gross}
+    bind:currency={() => currency, (code) => (chosen = code)}
+  />
+  <label>
+    {t().withUnit(t().fields.tax, currency)}
+    <input bind:value={draft.tax} inputmode="decimal" autocomplete="off" />
+  </label>
+  <label>
+    {t().optional(t().fields.note)}
+    <input bind:value={draft.note} autocomplete="off" />
+  </label>
+  <p class="hint">
+    {proposed ? reported.dateHint : texts.hint}
+    {#if proposed?.usualTax}{reported.usualTax}{/if}
+  </p>
+</FormDialog>

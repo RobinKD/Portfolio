@@ -4,13 +4,14 @@
   import Figures from "../components/Figures.svelte";
   import HoldingDialog from "../components/HoldingDialog.svelte";
   import Missing from "../components/Missing.svelte";
+  import PendingDividends from "../components/PendingDividends.svelte";
   import PendingSplits from "../components/PendingSplits.svelte";
   import Results from "../components/Results.svelte";
   import TransactionForm from "../components/TransactionForm.svelte";
   import UpdateBar from "../components/UpdateBar.svelte";
   import { api, CURRENCIES, type Holding, type Overview } from "../lib/api";
   import type { MissingData } from "../lib/errors";
-  import { formatHeld } from "../lib/format";
+  import { formatHeld, isSome } from "../lib/format";
   import { latest } from "../lib/latest.svelte";
   import { language, saveSettings, settings } from "../lib/settings.svelte";
   import {
@@ -52,7 +53,12 @@
   const instead = $derived.by(() => {
     if (loaded.failure) return "";
     if (!loaded.value) return t().loading;
-    return loaded.value.holdings.length > 0 ? null : t().chart.none;
+    const { holdings, portfolio } = loaded.value;
+    // Interest of an account gives results without any holding.
+    const any =
+      holdings.length > 0 ||
+      ("performance" in portfolio && isSome(portfolio.performance.income));
+    return any ? null : t().chart.none;
   });
 
   /** The results of what is open for the chosen period. The details stay open without. */
@@ -134,6 +140,12 @@
       {#if overview.splits.length > 0}
         <PendingSplits
           splits={overview.splits}
+          onsaved={() => (result = load())}
+        />
+      {/if}
+      {#if overview.dividends.length > 0}
+        <PendingDividends
+          dividends={overview.dividends}
           onsaved={() => (result = load())}
         />
       {/if}

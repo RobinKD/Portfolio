@@ -6,6 +6,7 @@
     formatMoney,
     formatPercent,
     formatUnitCost,
+    isSome,
   } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import { t } from "../lib/state.svelte";
@@ -54,4 +55,8 @@
   {@render figure(texts.realisedGain, gain(performance.realisedGain))}
   {@render figure(texts.unrealisedGain, gain(performance.unrealisedGain))}
   {@render figure(texts.fees, money(performance.fees))}
+  {#if isSome(performance.income) || isSome(performance.incomeTax)}
+    {@render figure(texts.income, money(performance.income))}
+    {@render figure(texts.incomeTax, money(performance.incomeTax))}
+  {/if}
 </dl>

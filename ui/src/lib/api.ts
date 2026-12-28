@@ -46,6 +46,25 @@ export interface Transaction {
   note: string | null;
 }
 
+export const INCOME_KINDS = ["dividend", "interest"] as const;
+export type IncomeKind = (typeof INCOME_KINDS)[number];
+
+/** A dividend or interest received. */
+export interface Income {
+  id: string;
+  account: string;
+  /** Always for a dividend, and possible for interest. */
+  asset: string | null;
+  kind: IncomeKind;
+  date: string;
+  gross: string;
+  /** Part of the gross amount. */
+  tax: string;
+  /** Of both amounts. */
+  currency: Currency;
+  note: string | null;
+}
+
 /** Price of an asset at a moment, to check before it is saved. */
 export interface Proposal {
   price: string;
@@ -110,6 +129,38 @@ export interface PendingSplit extends Split {
   heldAfter: string;
 }
 
+/** A dividend of one account that the source of an asset reports. */
+export interface DividendKey {
+  account: string;
+  asset: string;
+  /** First day on which a purchase no longer gives it. The payment comes later. */
+  exDate: string;
+}
+
+export interface ProposedDividend extends DividendKey {
+  /** Units held the day before, counted in the units of today. */
+  quantity: string;
+  /** Whether a later split changed this number. */
+  adjusted: boolean;
+  /** For one of these units. */
+  amount: string;
+  gross: string;
+  currency: Currency;
+  /** At the rate of the last dividend of the holding. */
+  usualTax: string | null;
+  /** Date of a dividend entered by hand that may be the same. */
+  entered: string | null;
+}
+
+/** A proposed dividend as the user confirms it. */
+export interface ReceivedDividend extends DividendKey {
+  date: string;
+  gross: string;
+  tax: string;
+  currency: Currency;
+  note: string | null;
+}
+
 export type UpdateStep =
   { kind: "prices"; asset: string } | { kind: "coins" | "rates" };
 
@@ -145,6 +196,9 @@ export interface Performance {
   realisedGain: string;
   unrealisedGain: string;
   fees: string;
+  /** Dividends and interest net of tax, part of the net gain. */
+  income: string;
+  incomeTax: string;
   averageUnitCost: string | null;
 }
 
@@ -166,6 +220,8 @@ export interface Overview {
   accounts: { account: string; outcome: Outcome }[];
   holdings: Holding[];
   splits: PendingSplit[];
+  /** Of any date. No result counts them. */
+  dividends: ProposedDividend[];
 }
 
 /** The figures of the overview for the period from its first day to one day. */
@@ -227,6 +283,7 @@ export interface Summary {
   accounts: number;
   assets: number;
   transactions: number;
+  incomes: number;
   /** UTC time. */
   lastChange: string | null;
 }
@@ -262,6 +319,21 @@ export const api = {
   saveTransaction: (transaction: Transaction, isNew: boolean) =>
     invoke<null>("save_transaction", { transaction, isNew }),
   deleteTransaction: (id: string) => invoke<null>("delete_transaction", { id }),
+  incomes: () => invoke<Income[]>("incomes"),
+  saveIncome: (income: Income, isNew: boolean) =>
+    invoke<null>("save_income", { income, isNew }),
+  deleteIncome: (id: string) => invoke<null>("delete_income", { id }),
+  /** All of them or none. */
+  confirmDividends: (dividends: ReceivedDividend[]) =>
+    invoke<null>("confirm_dividends", { dividends }),
+  ignoreDividends: (dividends: DividendKey[]) =>
+    invoke<null>("ignore_dividends", {
+      dividends: dividends.map(({ account, asset, exDate }) => ({
+        account,
+        asset,
+        exDate,
+      })),
+    }),
   heldQuantity: (account: string, asset: string, date: string) =>
     invoke<string>("held_quantity", { account, asset, date }),
   splits: (asset: string) => invoke<Split[]>("splits", { asset }),

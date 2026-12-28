@@ -523,8 +523,21 @@ dialog :is(h2, p) {
   margin-top: 1rem;
 }
 
-.missing p {
+.missing :is(h3, p) {
   margin: 0;
+}
+
+.missing small {
+  display: block;
+  color: var(--muted);
+}
+
+.missing .pages {
+  gap: 0.375rem;
+}
+
+.missing > .actions {
+  margin-top: 0.75rem;
 }
 
 .missing ul,
@@ -573,6 +586,18 @@ td small,
 .number {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+/* Several buttons go under a title rather than on two lines each. */
+header.wrap {
+  flex-wrap: wrap;
+}
+
+@media (width >= 64rem) {
+  /* The sign is not left alone at the end of a line. */
+  .number > .gain {
+    white-space: nowrap;
+  }
 }
 
 /* Wide enough not to cut an amount; on a narrow screen, a long one must break. */

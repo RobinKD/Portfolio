@@ -37,6 +37,7 @@ export const en = {
     date: "Date",
     denominator: "Units before",
     fee: "Fee",
+    gross: "Gross amount",
     kind: "Type",
     name: "Name",
     note: "Note",
@@ -47,6 +48,7 @@ export const en = {
     quantity: "Quantity",
     rate: "Dollars for one euro",
     symbol: "Symbol",
+    tax: "Tax withheld",
     time: "Time",
     transaction: "Transaction",
     unit_price: "Unit price",
@@ -67,7 +69,7 @@ export const en = {
       year_to_date: "Year to date, since January 1",
       year: "One year",
       five_years: "Five years",
-      all: "All, since the first transaction",
+      all: "All, since the first transaction or income",
       custom: "Dates of your choice",
     },
     /** On the buttons, whose full names are above. */
@@ -93,6 +95,8 @@ export const en = {
     realisedGain: "Realised gain",
     unrealisedGain: "Unrealised gain (since purchase)",
     fees: "Fees",
+    income: "Dividends and interest, net",
+    incomeTax: "Tax withheld on income",
     averageUnitCost: "Average unit cost",
     sellAll: "Sell all",
     incomplete: "Data missing",
@@ -220,7 +224,7 @@ export const en = {
     },
     privacy: [
       "Yahoo Finance and CoinGecko receive what you type in the asset search, the symbols of the linked assets, the dates and times asked for, such as those of a new transaction, and, like any website, your IP address. They never receive your quantities, amounts, accounts or notes.",
-      "Yahoo Finance gives the prices of shares, funds and coins, and the exchange rates. Its service is unofficial and may stop working.",
+      "Yahoo Finance gives the prices of shares, funds and coins, the dividends and the exchange rates. Its service is unofficial and may stop working.",
       "Data provided by CoinGecko (www.coingecko.com/en/api), only for the coins linked to it. It gives one year of history.",
     ],
   },
@@ -258,6 +262,35 @@ export const en = {
     ignore: "Ignore",
     hint: "Ignore it if the quantities you entered already count this split. Until you answer, the results of this asset are uncertain, and so are the totals that include it.",
   },
+  reportedDividend: {
+    title: "Dividends to confirm",
+    found: (asset: string, account: string, date: string) =>
+      `${asset}, ${account}, ex-dividend date ${date}`,
+    amounts: (gross: string, quantity: string, amount: string) =>
+      `${gross} gross: ${quantity} × ${amount}`,
+    adjusted: "in units of today, after a split",
+    entered: (date: string) =>
+      `Probably already entered: a dividend on ${date}.`,
+    confirm: "Confirm…",
+    confirmTitle: "Confirm the dividend",
+    save: "Confirm",
+    ignore: "Ignore",
+    hint: "Reported by the source of the price, before tax. They count in the results only once confirmed.",
+    dateHint:
+      "The payment date is not known: this is the first day without the dividend. Correct it, and the amounts, from the statement of your broker.",
+    usualTax:
+      "The tax is proposed at the rate of the last dividend of this asset in this account.",
+    all: (count: number) => `Confirm all (${String(count)})`,
+    allTitle: "Confirm all these dividends?",
+    allText: (count: number) =>
+      `${count === 1 ? "One dividend is" : `${String(count)} dividends are`} added at the gross amount, on the ex-dividend date, with no tax withheld (0). You can correct each one later in Transactions.`,
+    left: (count: number) =>
+      `Left out, because probably already entered: ${String(count)}. Confirm or ignore them one by one.`,
+    ignoreAll: (count: number) => `Ignore all (${String(count)})`,
+    ignoreAllTitle: "Ignore all these dividends?",
+    ignoreText:
+      "They will not be proposed again. You can still enter a dividend by hand in Transactions.",
+  },
   assets: {
     empty: "No asset yet. Add the shares, funds or coins you hold.",
     add: "New asset",
@@ -286,6 +319,28 @@ export const en = {
       `${kind}, ${quantity} × ${asset}, ${date}`,
     kinds: { buy: "Purchase", sell: "Sale" },
     hint: "Enter the price and the quantity as they were on that day, even if a split followed.",
+  },
+  income: {
+    show: "Show",
+    filters: {
+      all: "Everything",
+      trades: "Purchases and sales",
+      incomes: "Dividends and interest",
+    },
+    title: "Dividends and interest",
+    add: "Add income",
+    addTitle: "New dividend or interest",
+    edit: "Edit the dividend or interest",
+    delete: "Delete this entry?",
+    deleteText: (name: string, asset: string, date: string) =>
+      asset ? `${name}, ${asset}, ${date}` : `${name}, ${date}`,
+    staysDeleted:
+      "If this dividend was proposed by the source, it will not be proposed again.",
+    kinds: { dividend: "Dividend", interest: "Interest" },
+    noAsset: "None",
+    amounts: (gross: string, tax: string | null) =>
+      `${gross} gross, ${tax === null ? "no tax" : `${tax} of tax`} withheld`,
+    hint: "The date of the payment. The tax is the part of the gross amount that you did not receive: 0 if none.",
   },
   proposal: {
     ask: "Propose a price",
@@ -367,8 +422,10 @@ export const en = {
       `On ${date}, more ${asset} would be sold than “${account}” holds.`,
     missingData: "Prices or exchange rates are missing.",
     notFound: "This item no longer exists.",
-    accountInUse: "This account has transactions. Delete them first.",
-    assetInUse: "This asset has transactions. Delete them first.",
+    accountInUse:
+      "This account has transactions, dividends or interest. Delete them first.",
+    assetInUse:
+      "This asset has transactions, dividends or interest. Delete them first.",
     dateTaken: (date: string) => `There is already a split on ${date}.`,
     listingCurrency: (currency: string) =>
       `The prices of this source are in ${currency}, not in the currency of the asset. Choose another listing.`,
@@ -389,6 +446,7 @@ export const en = {
       no_prices: "The source has no recent price for this asset.",
       empty_name: "Enter a name.",
       invalid_period: "The period ends before it starts.",
+      tax_above_gross: "The tax withheld is more than the gross amount.",
       overflow: "These numbers are too large to calculate with.",
       currency_in_use: "This asset has recorded amounts.",
       currency_linked:

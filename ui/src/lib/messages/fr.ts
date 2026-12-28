@@ -38,6 +38,7 @@ export const fr: Messages = {
     date: "Date",
     denominator: "Unités avant",
     fee: "Frais",
+    gross: "Montant brut",
     kind: "Type",
     name: "Nom",
     note: "Note",
@@ -48,6 +49,7 @@ export const fr: Messages = {
     quantity: "Quantité",
     rate: "Dollars pour un euro",
     symbol: "Symbole",
+    tax: "Impôt retenu",
     time: "Heure",
     transaction: "Transaction",
     unit_price: "Prix unitaire",
@@ -69,7 +71,7 @@ export const fr: Messages = {
       year_to_date: "Année en cours, depuis le 1er janvier",
       year: "Un an",
       five_years: "Cinq ans",
-      all: "Tout, depuis la première transaction",
+      all: "Tout, depuis la première transaction ou le premier revenu",
       custom: "Dates au choix",
     },
     shortPeriods: {
@@ -94,6 +96,8 @@ export const fr: Messages = {
     realisedGain: "Gain réalisé",
     unrealisedGain: "Gain latent (depuis l’achat)",
     fees: "Frais",
+    income: "Dividendes et intérêts nets",
+    incomeTax: "Impôt retenu sur ces revenus",
     averageUnitCost: "Prix de revient unitaire",
     sellAll: "Tout vendre",
     incomplete: "Données manquantes",
@@ -215,7 +219,7 @@ export const fr: Messages = {
     },
     privacy: [
       "Yahoo Finance et CoinGecko reçoivent ce que vous tapez dans la recherche d’actifs, les symboles des actifs associés, les dates et heures demandées, dont celles d’une nouvelle transaction, et, comme tout site web, votre adresse IP. Ils ne reçoivent jamais vos quantités, montants, comptes ou notes.",
-      "Yahoo Finance donne les cours des actions, des fonds et des cryptomonnaies, et les taux de change. Son service n’est pas officiel et peut cesser de fonctionner.",
+      "Yahoo Finance donne les cours des actions, des fonds et des cryptomonnaies, les dividendes et les taux de change. Son service n’est pas officiel et peut cesser de fonctionner.",
       "Données fournies par CoinGecko (www.coingecko.com/en/api), seulement pour les cryptomonnaies qui y sont associées. L’historique est limité à un an.",
     ],
   },
@@ -253,6 +257,33 @@ export const fr: Messages = {
     ignore: "Ignorer",
     hint: "Ignorez-le si les quantités saisies en tiennent déjà compte. Sans réponse de votre part, les résultats de cet actif sont incertains, comme les totaux qui le comptent.",
   },
+  reportedDividend: {
+    title: "Dividendes à confirmer",
+    found: (asset, account, date) => `${asset}, ${account}, détaché le ${date}`,
+    amounts: (gross, quantity, amount) =>
+      `${gross} brut : ${quantity} × ${amount}`,
+    adjusted: "en unités d’aujourd’hui, après un fractionnement",
+    entered: (date) => `Sans doute déjà saisi : un dividende le ${date}.`,
+    confirm: "Confirmer…",
+    confirmTitle: "Confirmer le dividende",
+    save: "Confirmer",
+    ignore: "Ignorer",
+    hint: "Signalés par la source du cours, avant impôt. Ils ne comptent dans les résultats qu’une fois confirmés.",
+    dateHint:
+      "La date de paiement n’est pas connue : celle-ci est le jour du détachement. Corrigez-la, ainsi que les montants, d’après le relevé de votre courtier.",
+    usualTax:
+      "L’impôt est proposé au taux du dernier dividende de cet actif dans ce compte.",
+    all: (count) => `Tout confirmer (${String(count)})`,
+    allTitle: "Confirmer tous ces dividendes ?",
+    allText: (count) =>
+      `${count === 1 ? "Un dividende est ajouté" : `${String(count)} dividendes sont ajoutés`} au montant brut, au jour du détachement, sans impôt retenu (0). Vous pourrez corriger chacun ensuite dans Transactions.`,
+    left: (count) =>
+      `Laissés de côté, car sans doute déjà saisis : ${String(count)}. Confirmez-les ou ignorez-les un par un.`,
+    ignoreAll: (count) => `Tout ignorer (${String(count)})`,
+    ignoreAllTitle: "Ignorer tous ces dividendes ?",
+    ignoreText:
+      "Ils ne seront plus proposés. Vous pourrez toujours saisir un dividende à la main dans Transactions.",
+  },
   assets: {
     empty:
       "Aucun actif pour l’instant. Ajoutez les actions, fonds ou cryptomonnaies que vous détenez.",
@@ -282,6 +313,28 @@ export const fr: Messages = {
       `${kind}, ${quantity} × ${asset}, ${date}`,
     kinds: { buy: "Achat", sell: "Vente" },
     hint: "Saisissez le prix et la quantité tels qu’ils étaient ce jour-là, même si un fractionnement a suivi.",
+  },
+  income: {
+    show: "Afficher",
+    filters: {
+      all: "Tout",
+      trades: "Achats et ventes",
+      incomes: "Dividendes et intérêts",
+    },
+    title: "Dividendes et intérêts",
+    add: "Ajouter un revenu",
+    addTitle: "Nouveau dividende ou intérêt",
+    edit: "Modifier le dividende ou l’intérêt",
+    delete: "Supprimer cette entrée ?",
+    deleteText: (name, asset, date) =>
+      asset ? `${name}, ${asset}, ${date}` : `${name}, ${date}`,
+    staysDeleted:
+      "Si la source avait proposé ce dividende, il ne sera plus proposé.",
+    kinds: { dividend: "Dividende", interest: "Intérêts" },
+    noAsset: "Aucun",
+    amounts: (gross, tax) =>
+      `${gross} brut, ${tax === null ? "aucun impôt" : `${tax} d’impôt`} retenu`,
+    hint: "La date du paiement. L’impôt est la part du montant brut que vous n’avez pas reçue : 0 s’il n’y en a pas.",
   },
   proposal: {
     ask: "Proposer un prix",
@@ -365,8 +418,10 @@ export const fr: Messages = {
       `Le ${date}, la vente de ${asset} dépasserait la quantité détenue dans « ${account} ».`,
     missingData: "Il manque des cours ou des taux de change.",
     notFound: "Cet élément n’existe plus.",
-    accountInUse: "Ce compte a des transactions. Supprimez-les d’abord.",
-    assetInUse: "Cet actif a des transactions. Supprimez-les d’abord.",
+    accountInUse:
+      "Ce compte a des transactions, des dividendes ou des intérêts. Supprimez-les d’abord.",
+    assetInUse:
+      "Cet actif a des transactions, des dividendes ou des intérêts. Supprimez-les d’abord.",
     dateTaken: (date) => `Il y a déjà un fractionnement le ${date}.`,
     listingCurrency: (currency: string) =>
       `Les cours de cette source sont en ${currency}, pas dans la devise de l’actif. Choisissez une autre cotation.`,
@@ -388,6 +443,7 @@ export const fr: Messages = {
       no_prices: "La source n’a pas de cours récent pour cet actif.",
       empty_name: "Saisissez un nom.",
       invalid_period: "La période se termine avant de commencer.",
+      tax_above_gross: "L’impôt retenu dépasse le montant brut.",
       overflow: "Ces nombres sont trop grands pour le calcul.",
       currency_in_use: "Cet actif a des montants enregistrés.",
       currency_linked:

@@ -327,7 +327,7 @@ describe("the zoom of a chart", () => {
     });
     // The zoom of the earlier period is forgotten too.
     await select("Shown", "a1");
-    await click("All, since the first transaction");
+    await click("All, since the first transaction or income");
     await select("Shown", "a2");
     await waitFor(() => {
       expect(range()).toBe(WHOLE);
