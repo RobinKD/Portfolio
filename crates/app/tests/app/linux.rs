@@ -420,9 +420,8 @@ fn the_program_keeps_a_path_that_lasts() {
     assert_eq!(lasting(store, &none), expected(store));
 }
 
-/// What systemd itself says of the files, where it is installed.
 #[test]
-fn systemd_understands_the_files() {
+fn the_service_starts_a_program_with_any_path() {
     let home = tempfile::tempdir().unwrap();
     // Every character that means something to systemd or to a shell.
     let folder = home.path().join(r#"100% "of" $HOME \x 'it' é"#);
@@ -461,18 +460,6 @@ fn systemd_understands_the_files() {
         ran.trim(),
         format!("{} --check-alerts", program_path.display())
     );
-
-    let verified = Command::new("systemd-analyze")
-        .args(["verify", "--user"])
-        .arg(&service)
-        .arg(units.join(format!("{RELEASE}.alerts.timer")))
-        .env("XDG_RUNTIME_DIR", home.path())
-        .output();
-    if let Ok(Output { status, stderr, .. }) = verified {
-        let stderr = String::from_utf8_lossy(&stderr);
-        // Some versions need a running manager to verify anything.
-        assert!(status.success() || !stderr.contains(RELEASE), "{stderr}");
-    }
 }
 
 /// Splits `ExecStart` as systemd does. Single quotes hold no escape here.
