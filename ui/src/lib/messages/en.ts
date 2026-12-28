@@ -21,6 +21,12 @@ export const en = {
     close: "Close",
     of: (action: string, name: string) => `${action}: ${name}`,
   },
+  unsaved: {
+    title: "Discard what you entered?",
+    text: "It has not been saved.",
+    stay: "Keep editing",
+    leave: "Discard",
+  },
   pages: {
     previous: "Previous",
     next: "Next",

@@ -22,6 +22,12 @@ export const fr: Messages = {
     close: "Fermer",
     of: (action, name) => `${action} : ${name}`,
   },
+  unsaved: {
+    title: "Abandonner votre saisie ?",
+    text: "Elle n’a pas été enregistrée.",
+    stay: "Continuer la saisie",
+    leave: "Abandonner",
+  },
   pages: {
     previous: "Précédent",
     next: "Suivant",

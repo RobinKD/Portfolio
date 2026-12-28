@@ -36,39 +36,42 @@
   }
 </script>
 
-<div class="missing">
-  <p>
-    {update.available ? t().overview.missingFetch : t().overview.missing}
-  </p>
-  <ul>
-    {#each missing as item (JSON.stringify(item))}
-      <li>
-        {describe(item)}
-        {#if update.available}
-          {const asset = $derived(unlinked(item))}
-          {const label = $derived(asset ? t().link.add : t().update.start)}
+<!-- An update can bring what a form is open for: the form stays, with what was entered. -->
+{#if missing.length > 0}
+  <div class="missing">
+    <p>
+      {update.available ? t().overview.missingFetch : t().overview.missing}
+    </p>
+    <ul>
+      {#each missing as item (JSON.stringify(item))}
+        <li>
+          {describe(item)}
+          {#if update.available}
+            {const asset = $derived(unlinked(item))}
+            {const label = $derived(asset ? t().link.add : t().update.start)}
+            <button
+              class="primary"
+              aria-label={t().actions.of(label, describe(item))}
+              disabled={!asset && update.running}
+              onclick={() => {
+                if (asset) linking = asset;
+                else void startUpdate();
+              }}
+            >
+              {label}
+            </button>
+          {/if}
           <button
-            class="primary"
-            aria-label={t().actions.of(label, describe(item))}
-            disabled={!asset && update.running}
-            onclick={() => {
-              if (asset) linking = asset;
-              else void startUpdate();
-            }}
+            aria-label={t().actions.of(t().overview.enter, describe(item))}
+            onclick={() => (entering = item)}
           >
-            {label}
+            {t().overview.enter}
           </button>
-        {/if}
-        <button
-          aria-label={t().actions.of(t().overview.enter, describe(item))}
-          onclick={() => (entering = item)}
-        >
-          {t().overview.enter}
-        </button>
-      </li>
-    {/each}
-  </ul>
-</div>
+        </li>
+      {/each}
+    </ul>
+  </div>
+{/if}
 
 {#if linking}
   <LinkForm asset={linking} onclose={() => (linking = null)} />

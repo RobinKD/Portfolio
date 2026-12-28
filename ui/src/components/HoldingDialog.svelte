@@ -39,6 +39,7 @@
     ? null
     : t().overview.sellAll}
   submit={onsell}
+  informative
   {onclose}
 >
   {#if current}

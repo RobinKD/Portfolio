@@ -1,8 +1,10 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { type Snippet, tick } from "svelte";
 
   import { onBack } from "../lib/back";
+  import { followInput } from "../lib/input";
   import { errorText, t } from "../lib/state.svelte";
+  import FormDialog from "./FormDialog.svelte";
 
   interface Props {
     title: string;
@@ -10,6 +12,8 @@
     submitLabel?: string | null;
     cancelLabel?: string;
     danger?: boolean;
+    /** What its fields choose applies at once: closing it loses nothing. */
+    informative?: boolean;
     /** Saves the form. A failure is shown and keeps the dialog open. */
     submit: () => Promise<void> | void;
     onclose: () => void;
@@ -21,6 +25,7 @@
     submitLabel,
     cancelLabel,
     danger,
+    informative = false,
     submit,
     onclose,
     children,
@@ -30,14 +35,38 @@
   let error = $state.raw<unknown>(null);
   let busy = $state(false);
 
+  let input: ReturnType<typeof followInput> | undefined;
+  /** Whether the user is asked what to do with their input. */
+  let asking = $state(false);
+
+  /** Closes the dialog, unless that loses input. Then it asks first and returns `false`. */
+  function leave(): boolean {
+    asking = !informative && input?.isChanged() === true;
+    if (!asking) onclose();
+    return !asking;
+  }
+
+  async function discard() {
+    asking = false;
+    // One after the other, so that the focus ends on what opened this dialog.
+    await tick();
+    onclose();
+  }
+
   function open(dialog: HTMLDialogElement) {
     const opener = document.activeElement;
+    input = followInput(dialog);
     dialog.showModal();
-    const closed = onBack(() => {
-      onclose();
-    });
+    void tick().then(input.start);
+    const closed = onBack(leave);
+    /** A browser closes it by itself if Escape is pressed again and nothing else was used. */
+    function onclosed() {
+      if (!leave()) dialog.showModal();
+    }
+    dialog.addEventListener("close", onclosed);
     return () => {
       closed();
+      dialog.removeEventListener("close", onclosed);
       dialog.close();
       // The browser does not do it for a dialog that is removed at the same time.
       if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
@@ -69,7 +98,7 @@
   {@attach open}
   oncancel={(event) => {
     event.preventDefault();
-    onclose();
+    leave();
   }}
 >
   <form {onsubmit} novalidate>
@@ -79,7 +108,7 @@
       <p class="error" role="alert" {@attach reveal}>{errorText(error)}</p>
     {/if}
     <div class="actions">
-      <button type="button" onclick={onclose}>
+      <button type="button" onclick={leave}>
         {cancelLabel ?? t().actions.cancel}
       </button>
       {#if submitLabel !== null}
@@ -90,3 +119,16 @@
     </div>
   </form>
 </dialog>
+
+{#if asking}
+  <FormDialog
+    title={t().unsaved.title}
+    cancelLabel={t().unsaved.stay}
+    submitLabel={t().unsaved.leave}
+    danger
+    submit={discard}
+    onclose={() => (asking = false)}
+  >
+    <p>{t().unsaved.text}</p>
+  </FormDialog>
+{/if}

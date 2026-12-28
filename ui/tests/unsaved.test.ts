@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import App from "../src/App.svelte";
 import { settings } from "../src/lib/settings.svelte";
-import { update } from "../src/lib/update.svelte";
+import { startUpdate, update } from "../src/lib/update.svelte";
 
 const ACCOUNT = { id: "a1", name: "Broker", currency: "EUR" };
 const ASSET = {
@@ -89,7 +89,9 @@ async function show(section: string, answers: Record<string, unknown> = {}) {
     search_listings: [],
     ...answers,
   };
-  mockIPC((command) => all[command] ?? null);
+  mockIPC((command) =>
+    command in answers ? answers[command] : (all[command] ?? null),
+  );
   render(App);
   await screen.findByRole("heading", { level: 1 });
   await click(section);
@@ -154,6 +156,202 @@ describe.each(Object.entries(WAYS))("leaving with %s", (_, leave) => {
       );
     });
   });
+});
+
+const question = () =>
+  screen.queryByRole("dialog", { name: "Discard what you entered?" });
+const field = (label: string) =>
+  screen.getByLabelText<HTMLInputElement | HTMLSelectElement>(label);
+
+/** Changes a field of each form. */
+const FORMS: [string, string, string, () => Promise<void>][] = [
+  ["Accounts", "Add", "Name", () => user.type(field("Name"), "Bank")],
+  [
+    "Accounts",
+    "Edit: Broker",
+    "Currency",
+    () => user.selectOptions(field("Currency"), "USD"),
+  ],
+  [
+    "Transactions",
+    "Add",
+    "Quantity",
+    () => user.type(field("Quantity"), "2.5"),
+  ],
+  [
+    "Transactions",
+    "Edit: Sale, 1.5 × World, Jan 2, 2024",
+    "Type",
+    () => user.selectOptions(field("Type"), "Purchase"),
+  ],
+  ["Assets", "Edit: World", "Name", () => user.type(field("Name"), "!")],
+  [
+    "Exchange rates",
+    "Add",
+    "Dollars for one euro",
+    () => user.type(field("Dollars for one euro"), "1"),
+  ],
+  [
+    "Settings",
+    "Export a backup",
+    "Password (optional)",
+    () => user.type(field("Password (optional)"), "secret"),
+  ],
+];
+
+describe.each(Object.entries(WAYS))("leaving input with %s", (_, leave) => {
+  it.each(FORMS)("asks first: %s, %s", async (section, opener, label, edit) => {
+    await show(section);
+    await click(opener);
+    await edit();
+    const { value } = field(label);
+    await leave();
+    await waitFor(() => {
+      expect(question()).toBeTruthy();
+    });
+
+    await click("Keep editing");
+    await waitFor(() => {
+      expect(question()).toBeNull();
+    });
+    expect(field(label).value).toBe(value);
+    expect(dialogs()).toHaveLength(1);
+
+    await leave();
+    await click("Discard");
+    await closed();
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: opener }),
+      );
+    });
+  });
+
+  it("asks again, and keeps the input when the question is left", async () => {
+    await show("Accounts");
+    await click("Add");
+    await user.type(field("Name"), "Bank");
+    for (let time = 0; time < 3; time += 1) {
+      await WAYS["the back button"]?.();
+      await waitFor(() => {
+        expect(question()).toBeTruthy();
+      });
+      await (leave === WAYS["the button"] ? click("Keep editing") : leave());
+      await waitFor(() => {
+        expect(question()).toBeNull();
+      });
+      expect(field("Name").value).toBe("Bank");
+      await waitFor(() => {
+        expect(document.activeElement).toBe(field("Name"));
+        // The history, which changes later, is ready for the next way back.
+        expect(history.state).toBe(2);
+      });
+    }
+  });
+});
+
+it("asks nothing once a change is undone", async () => {
+  await show("Transactions");
+  await click("Edit: Sale, 1.5 × World, Jan 2, 2024");
+  await user.type(field("Quantity"), "0");
+  await user.type(field("Quantity"), "{Backspace}");
+  await user.selectOptions(field("Type"), "Purchase");
+  await user.selectOptions(field("Type"), "Sale");
+  await click("Cancel");
+  expect(dialogs()).toHaveLength(0);
+});
+
+it("does not count a proposed price as input", async () => {
+  await show("Transactions");
+  await click("Edit: Sale, 1.5 × World, Jan 2, 2024");
+  await click("Propose a price");
+  await waitFor(() => {
+    expect(field("Unit price").value).toBe("95.5");
+  });
+  // Reading it does not make it input, but changing it does.
+  await user.click(field("Unit price"));
+  await user.click(field("Quantity"));
+  await click("Cancel");
+  expect(dialogs()).toHaveLength(0);
+
+  await click("Edit: Sale, 1.5 × World, Jan 2, 2024");
+  await click("Propose a price");
+  await waitFor(() => {
+    expect(field("Unit price").value).toBe("95.5");
+  });
+  await user.type(field("Unit price"), "9");
+  await click("Cancel");
+  expect(question()).toBeTruthy();
+});
+
+it("counts typed text that a proposal replaced as gone", async () => {
+  await show("Transactions");
+  await click("Edit: Sale, 1.5 × World, Jan 2, 2024");
+  await user.type(field("Unit price"), "9");
+  await click("Propose a price");
+  await waitFor(() => {
+    expect(field("Unit price").value).toBe("95.5");
+  });
+  await click("Cancel");
+  expect(dialogs()).toHaveLength(0);
+});
+
+it("does not ask about a search or after saving", async () => {
+  await show("Assets");
+  await click("Add");
+  await user.type(screen.getByRole("searchbox"), "wor");
+  await click("Cancel");
+  expect(dialogs()).toHaveLength(0);
+
+  await click("Accounts");
+  await click("Add");
+  await user.type(field("Name"), "Bank");
+  await click("Save");
+  await closed();
+});
+
+it("keeps the input if the browser closes the dialog by itself", async () => {
+  await show("Accounts");
+  await click("Add");
+  await user.type(field("Name"), "Bank");
+  const dialog = dialogs()[0] as HTMLDialogElement;
+  dialog.close();
+  dialog.dispatchEvent(new Event("close"));
+  await waitFor(() => {
+    expect(question()).toBeTruthy();
+  });
+  expect(dialog.open).toBe(true);
+  await click("Keep editing");
+  expect(field("Name").value).toBe("Bank");
+});
+
+it("keeps a form open when an update brings what it asks for", async () => {
+  const missing = [{ kind: "rate", date: "2024-01-02" }];
+  let complete = false;
+  const answers = {
+    get overview() {
+      return complete
+        ? OVERVIEW
+        : {
+            ...OVERVIEW,
+            portfolio: { error: { code: "missing_data", missing } },
+          };
+    },
+    update_steps: [],
+  };
+  await show("Overview", answers);
+  await click(
+    "Enter: EUR/USD exchange rate on Jan 2, 2024, or the last one before",
+  );
+  await user.type(field("Dollars for one euro"), "1.2");
+  complete = true;
+  await startUpdate();
+  await waitFor(() => {
+    expect(
+      screen.queryByText("to complete the results", { exact: false }),
+    ).toBeNull();
+  });
+  expect(field("Dollars for one euro").value).toBe("1.2");
 });
 
 it("never asks about the period chosen in the details of a holding", async () => {
