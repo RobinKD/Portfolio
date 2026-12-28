@@ -15,9 +15,10 @@ export type AppError =
   | { code: "missing_data"; missing: MissingData[] }
   | {
       code: "not_found" | "in_use";
-      entity: "account" | "asset" | "backup" | "income" | "other";
+      entity:
+        "account" | "asset" | "backup" | "income" | "cash_entry" | "other";
     }
-  | { code: "date_taken"; date: string }
+  | { code: "date_taken" | "balance_taken"; date: string }
   | { code: "listing_currency"; currency: string }
   | { code: SimpleCode };
 
@@ -86,6 +87,8 @@ export function describeError(
         : errors.assetInUse;
     case "date_taken":
       return errors.dateTaken(formatDate(error.date, language));
+    case "balance_taken":
+      return errors.balanceTaken(formatDate(error.date, language));
     case "listing_currency":
       return errors.listingCurrency(error.currency);
     default:

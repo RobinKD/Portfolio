@@ -1,5 +1,13 @@
 <script lang="ts">
-  import { api, type Currency, type Scope } from "../lib/api";
+  import {
+    api,
+    type Currency,
+    type Result,
+    type Scope,
+    type Series,
+    type Visible,
+    type Worth,
+  } from "../lib/api";
   import { formatGain, formatMoney, formatPercent } from "../lib/format";
   import { latest } from "../lib/latest.svelte";
   import { language, settings } from "../lib/settings.svelte";
@@ -14,6 +22,10 @@
     /** A holding. Without it, the user chooses the portfolio or one of the accounts. */
     holding?: Scope;
     accounts?: string[];
+    /** Those with a net worth to show, and an empty text for the whole portfolio. */
+    worths?: string[];
+    /** Whether the net worth is all there is to see. */
+    worthFirst?: boolean;
     currency: Currency;
     /** The evolution is computed again when this is another object. */
     version: unknown;
@@ -24,6 +36,8 @@
   let {
     holding,
     accounts = [],
+    worths = [],
+    worthFirst = false,
     currency,
     version,
     instead = null,
@@ -32,42 +46,55 @@
   const NEVER = new Promise<never>(() => undefined);
 
   const MEASURES = ["value", "gain", "return"] as const;
+  type Measure = (typeof MEASURES)[number] | "worth";
+  /** What a day has depends on the measure. */
+  type Point = Partial<Result & Worth>;
 
   const texts = $derived(t().chart);
-  let measure = $state<(typeof MEASURES)[number]>("value");
+  let wanted = $state<Measure | null>(null);
   let chosen = $state("");
   // The account can be gone.
   const account = $derived(accounts.includes(chosen) ? chosen : "");
+  const hasWorth = $derived(!holding && worths.includes(account));
+  const measure = $derived.by((): Measure => {
+    const chosen = wanted ?? (worthFirst ? "worth" : "value");
+    return chosen === "worth" && !hasWorth ? "value" : chosen;
+  });
+  const isWorth = $derived(measure === "worth");
   const request = $derived({
     version,
     scope: holding ?? (account ? { account } : {}),
     period: { kind: settings.period, start: settings.start, end: settings.end },
   });
-  const result = $derived(
-    instead === null
-      ? api.evolution(request.scope, request.period, currency)
-      : NEVER,
-  );
+  const result = $derived(instead === null ? ask() : NEVER);
   const loaded = latest(() => result);
   // Another measure, an update or another currency keeps the zoom: the days stay the same.
   const zoom = zoomed({
     key: () => JSON.stringify([request.scope, request.period]),
     whole: () => loaded.value,
     isCurrent: () => loaded.isCurrent,
-    ask: (visible) =>
-      api.evolution(request.scope, request.period, currency, visible),
+    ask,
   });
+
+  function ask(visible?: Visible): Promise<Series<Point>> {
+    const { scope, period } = request;
+    return isWorth
+      ? api.netWorthEvolution(scope, period, currency, visible)
+      : api.evolution(scope, period, currency, visible);
+  }
 </script>
 
 {#if instead === null}
   <div class="filters">
     <Choice
       label={texts.measure}
-      bind:value={measure}
-      options={MEASURES.map((value) => ({
-        value,
-        label: texts.measures[value],
-      }))}
+      bind:value={() => measure, (value) => (wanted = value)}
+      options={[...MEASURES, ...(hasWorth ? ["worth" as const] : [])].map(
+        (value) => ({
+          value,
+          label: texts.measures[value],
+        }),
+      )}
     />
     {#if accounts.length > 1}
       <Choice
@@ -91,6 +118,12 @@
     <p class="empty">{t().loading}</p>
   {:else}
     {const { points } = $derived(zoom)}
+    {const worthNotes = $derived([
+      texts.worthHint,
+      ...(zoom.visible.points.some(({ value }) => value?.estimated)
+        ? [t().cash.estimated]
+        : []),
+    ])}
     {const common = $derived({
       zoom,
       label: `${texts.title}: ${texts.measures[measure]}`,
@@ -98,6 +131,7 @@
       dates: points.map((point) => point.date),
       notes: [
         ...seriesNotes(zoom.visible, holding === undefined),
+        ...(isWorth ? worthNotes : []),
         ...(zoom.failure ? [errorText(zoom.failure.error)] : []),
       ],
     })}
@@ -118,6 +152,20 @@
             name: texts.investedCapital,
             values: values.map((value) => value?.investedCapital ?? null),
             stepped: true,
+          },
+        ]}
+      />
+    {:else if measure === "worth"}
+      <Chart
+        {...common}
+        unit={currency}
+        format={(value: string) => formatMoney(value, currency, language())}
+        empty={texts.nothing}
+        lines={[
+          {
+            name: texts.netWorth,
+            values: values.map((value) => value?.netWorth ?? null),
+            stepped: false,
           },
         ]}
       />

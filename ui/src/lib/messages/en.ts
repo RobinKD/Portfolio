@@ -47,6 +47,7 @@ export const en = {
     price: "Price",
     quantity: "Quantity",
     rate: "Dollars for one euro",
+    received: "Amount received",
     symbol: "Symbol",
     tax: "Tax withheld",
     time: "Time",
@@ -69,7 +70,7 @@ export const en = {
       year_to_date: "Year to date, since January 1",
       year: "One year",
       five_years: "Five years",
-      all: "All, since the first transaction or income",
+      all: "All, since the first transaction, income or known balance",
       custom: "Dates of your choice",
     },
     /** On the buttons, whose full names are above. */
@@ -119,7 +120,12 @@ export const en = {
     title: "Evolution",
     measure: "Chart",
     none: "Nothing to draw for this period.",
-    measures: { value: "Value", gain: "Net gain", return: "Return" },
+    measures: {
+      value: "Value",
+      gain: "Net gain",
+      return: "Return",
+      worth: "Net worth",
+    },
     shown: "Shown",
     whole: "Whole portfolio",
     price: "Price",
@@ -127,6 +133,9 @@ export const en = {
     investedCapital: "Invested capital",
     netGain: "Net gain since the start of the period",
     returnPercent: "Return since the start of the period",
+    netWorth: "Net worth",
+    worthHint:
+      "The cash of an account counts only from its first known balance on.",
     range: (name: string, low: string, high: string) =>
       `${name}: from ${low} to ${high}.`,
     keys: "Use the arrow keys to read each day, + and − to zoom.",
@@ -342,6 +351,53 @@ export const en = {
       `${gross} gross, ${tax === null ? "no tax" : `${tax} of tax`} withheld`,
     hint: "The date of the payment. The tax is the part of the gross amount that you did not receive: 0 if none.",
   },
+  cash: {
+    title: "Cash",
+    explained:
+      "Optional. An account is followed from a known balance on: what it holds at the end of a day. Its sales, income, purchases and fees then change this balance by themselves.",
+    today: "Cash today",
+    allAccounts: "All",
+    add: "Add cash",
+    addTitle: "New cash entry",
+    edit: "Edit cash entry",
+    delete: "Delete this entry?",
+    kinds: {
+      balance: "Known balance",
+      deposit: "Deposit",
+      withdrawal: "Withdrawal",
+    },
+    transfer: "Transfer or exchange",
+    balance: "Balance",
+    from: "From the account",
+    to: "To the account",
+    entry: (kind: string, amount: string, account: string, date: string) =>
+      `${kind}, ${amount}, ${account}, ${date}`,
+    balanceHint:
+      "The balance at the end of this day, with everything of this day. It can be negative.",
+    moveHint:
+      "Counts only after a known balance of the account, which already includes everything until the end of its day.",
+    notFollowed:
+      "For now, a chosen account has no known balance: its cash is not followed.",
+    gap: (computed: string, difference: string, estimated: boolean) =>
+      `Computed balance on this day: ${computed}${estimated ? ", an estimate" : ""}. Difference: ${difference}. The balance you enter replaces the computed one.`,
+    of: (amounts: string) => `Cash: ${amounts}`,
+    since: (date: string) => `Known balance of ${date}`,
+    negative:
+      "The computed balance is negative: a deposit may be missing. A new known balance corrects it.",
+    estimated:
+      "Cash is an estimate: amounts in the other currency are converted with the rate of their day. A new known balance corrects them.",
+    missingRate: (currency: string) =>
+      `${currency}: an exchange rate is missing, see the overview`,
+  },
+  worth: {
+    title: "Net worth",
+    total: "Total",
+    holdings: "Holdings",
+    cash: "Cash",
+    hint: (day: string) =>
+      `On ${day}. The net gain and the return are only about the holdings.`,
+    of: (total: string) => `Net worth: ${total}`,
+  },
   proposal: {
     ask: "Propose a price",
     asking: "Looking for the price…",
@@ -423,10 +479,12 @@ export const en = {
     missingData: "Prices or exchange rates are missing.",
     notFound: "This item no longer exists.",
     accountInUse:
-      "This account has transactions, dividends or interest. Delete them first.",
+      "This account has transactions, dividends, interest or cash. Delete them first.",
     assetInUse:
       "This asset has transactions, dividends or interest. Delete them first.",
     dateTaken: (date: string) => `There is already a split on ${date}.`,
+    balanceTaken: (date: string) =>
+      `This account already has a known balance in this currency on ${date}. Edit it instead.`,
     listingCurrency: (currency: string) =>
       `The prices of this source are in ${currency}, not in the currency of the asset. Choose another listing.`,
     simple: {
@@ -471,6 +529,8 @@ export const en = {
       wrong_password: "This password is not the right one.",
       id_taken:
         "Another entry has the same identifier. Close this window and enter it again.",
+      same_cash:
+        "Choose another account or another currency for the money received.",
       passwords_differ: "The two passwords are not the same.",
       file_unreadable:
         "The file can’t be read. Check that it still exists, and that there is free space on this device.",

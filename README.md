@@ -66,7 +66,7 @@ Installée ainsi, l'application est la même que celle des pre-releases : **Port
 
 Tout se trouve dans *Réglages > Sauvegarde*.
 
-**Une sauvegarde contient tout le portefeuille** : comptes, actifs, transactions, dividendes et intérêts, fractionnements, cours et taux de change, ainsi que les éléments supprimés et les dates de modification, utiles à la future synchronisation. Elle ne contient pas la langue ni le thème.
+**Une sauvegarde contient tout le portefeuille** : comptes, actifs, transactions, dividendes et intérêts, espèces, fractionnements, cours et taux de change, ainsi que les éléments supprimés et les dates de modification, utiles à la future synchronisation. Elle ne contient pas la langue ni le thème.
 
 | Pour | Faire |
 |---|---|
@@ -90,6 +90,7 @@ Sous Linux, les données sont dans `~/.local/share/io.github.robinkd.portfolio`,
 - Correction d'un cours depuis le graphique de l'actif, et retour au cours automatique
 - Prix unitaire proposé pour la date et l'heure d'un achat ou d'une vente ; prix et frais saisis chacun en euros ou en dollars, quelle que soit la devise de l'actif
 - Dividendes et intérêts, avec l'impôt retenu ; ceux que la source du cours signale sont proposés, à confirmer
+- Espèces des comptes, facultatives, à partir d'un solde connu, et patrimoine net : positions et espèces, à part du gain net et du rendement
 - Vue d'ensemble du portefeuille, des comptes et des positions, en euros ou en dollars, sur la période choisie avec les boutons du graphique : un mois, année en cours, un an, cinq ans, tout, ou des dates au choix
 - Signalement des cours et des taux manquants ou anciens, et des fractionnements à confirmer
 - Sauvegarde, restauration et échange du portefeuille complet
@@ -141,6 +142,20 @@ Pour un actif associé à Yahoo Finance, l'application propose dans la vue d'ens
 
 Un dividende confirmé ne change plus tout seul et n'est plus proposé, même si vous le supprimez : saisissez-le alors à la main. Si un fractionnement de l'actif attend votre réponse, ses dividendes sont proposés après celle-ci.
 
+### Espèces et patrimoine net
+
+Dans *Comptes*, *Ajouter des espèces* est **facultatif** : sans solde connu, rien ne change.
+
+| Entrée | Effet |
+|---|---|
+| Solde connu | Ce que le compte contient à la fin d'un jour, dans une devise. Le suivi commence là, et un nouveau solde connu remplace le solde calculé ; le formulaire montre la différence. |
+| Dépôt, retrait | S'ajoute au solde ou s'en retire. **Un dépôt seul ne démarre pas le suivi.** |
+| Virement ou change | Crée un retrait et un dépôt d'un coup. Ils se modifient ensuite séparément. |
+
+Après un solde connu, les ventes, revenus nets, achats et frais du compte modifient ce solde tout seuls, dès le lendemain. Un montant va au solde de sa devise. Si seule l'autre devise est suivie, il est converti au taux de son jour : l'application indique alors que c'est une estimation.
+
+Le **patrimoine net** est la valeur des positions plus les espèces, au dernier jour de la période. Il n'apparaît qu'avec un solde connu et ne change ni le gain net, ni le rendement, ni le capital investi. Son graphique est la mesure *Patrimoine net* : il monte d'un coup le jour du premier solde connu, car les espèces ne comptent pas avant. S'il manque un cours ou un taux, l'application dit lequel au lieu d'afficher un total incomplet.
+
 ### Prix proposé pour une transaction
 
 Quand un actif est associé à une source, l'application propose le dernier cours connu au moment choisi, à l'heure de votre appareil. C'est une estimation à vérifier : le prix du relevé de votre courtier est le bon. Rien n'est enregistré avant votre validation, et un prix que vous avez saisi n'est remplacé que par le bouton *Proposer un prix*.
@@ -160,6 +175,7 @@ Sans heure, c'est la clôture du jour, ou le dernier cours si c'est aujourd'hui.
 - Plusieurs comptes et plusieurs actifs : actions, ETF, cryptomonnaies et autres
 - Achats et ventes avec leur date, leur prix et leurs frais, chacun en euros ou en dollars ; un montant déjà dans la devise des résultats est repris tel quel, un autre est converti au taux de son jour
 - Dividendes et intérêts, nets d'impôt, convertis au taux de leur jour
+- Espèces par compte et par devise, et patrimoine net de chaque jour
 - Fractionnements d'actions (splits)
 - Performance par position, actif, compte ou portefeuille, sur la période choisie
 - Graphiques d'évolution sur la même période : valeur et capital investi, gain net ou rendement, pour le portefeuille, un compte ou une position ; cours d'un actif avec ses achats et ses ventes. Chaque graphique existe aussi en tableau

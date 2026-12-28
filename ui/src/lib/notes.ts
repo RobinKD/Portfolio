@@ -1,4 +1,6 @@
-import type { Series } from "./api";
+import type { CashBalance, NetWorth, Series } from "./api";
+import { formatMoney } from "./format";
+import { language, settings } from "./settings.svelte";
 import { assetName, dateText, t } from "./state.svelte";
 
 /** More names than this are only counted. */
@@ -17,6 +19,39 @@ export function seriesNotes(
     missing > 0 && missing < points.length && chart.gaps,
     step > 1 && chart.step(step),
   ].filter((note) => typeof note === "string");
+}
+
+export function balanceText({ amount, currency }: CashBalance): string {
+  return amount === null
+    ? t().cash.missingRate(currency)
+    : formatMoney(amount, currency, language());
+}
+
+/** What to know about the computed balances of an account. */
+export function balanceNotes(balances: CashBalance[]): string[] {
+  const { cash } = t();
+  return [
+    balances.some(({ negative }) => negative) && cash.negative,
+    balances.some(({ estimated }) => estimated) && cash.estimated,
+  ].filter((note) => typeof note === "string");
+}
+
+/** The cash and the net worth of an account, under its name. */
+export function worthNotes(
+  balances: CashBalance[],
+  worth: NetWorth | null,
+): string[] {
+  if (balances.length === 0) return [];
+  const { cash, worth: texts } = t();
+  const total =
+    worth && "worth" in worth
+      ? formatMoney(worth.worth.total, settings.currency, language())
+      : t().overview.incomplete;
+  return [
+    cash.of(balances.map(balanceText).join(", ")),
+    texts.of(total),
+    ...balanceNotes(balances),
+  ];
 }
 
 function oldText(

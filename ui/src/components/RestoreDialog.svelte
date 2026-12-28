@@ -21,6 +21,7 @@
     { label: t().nav.assets, value: summary.assets },
     { label: t().nav.transactions, value: summary.transactions },
     { label: t().income.title, value: summary.incomes },
+    { label: t().cash.title, value: summary.cashEntries },
     {
       label: t().backup.lastChange,
       value: summary.lastChange === null ? "–" : timeText(summary.lastChange),

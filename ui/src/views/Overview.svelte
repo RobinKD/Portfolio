@@ -4,6 +4,7 @@
   import Figures from "../components/Figures.svelte";
   import HoldingDialog from "../components/HoldingDialog.svelte";
   import Missing from "../components/Missing.svelte";
+  import NetWorth from "../components/NetWorth.svelte";
   import PendingDividends from "../components/PendingDividends.svelte";
   import PendingSplits from "../components/PendingSplits.svelte";
   import Results from "../components/Results.svelte";
@@ -13,6 +14,7 @@
   import type { MissingData } from "../lib/errors";
   import { formatHeld, isSome } from "../lib/format";
   import { latest } from "../lib/latest.svelte";
+  import { worthNotes } from "../lib/notes";
   import { language, saveSettings, settings } from "../lib/settings.svelte";
   import {
     accountName,
@@ -49,16 +51,33 @@
     );
   });
 
+  // Interest of an account gives results without any holding.
+  const hasResults = $derived.by(() => {
+    if (!loaded.value) return false;
+    const { holdings, portfolio } = loaded.value;
+    return (
+      holdings.length > 0 ||
+      ("performance" in portfolio && isSome(portfolio.performance.income))
+    );
+  });
+
+  /** The accounts with a net worth, and an empty text for the whole portfolio. */
+  const worths = $derived(
+    loaded.value
+      ? [
+          { account: "", netWorth: loaded.value.netWorth },
+          ...loaded.value.accounts,
+        ]
+          .filter(({ netWorth }) => netWorth !== null)
+          .map(({ account }) => account)
+      : [],
+  );
+
   /** Why there is no evolution to show, if so. A failure is explained above it. */
   const instead = $derived.by(() => {
     if (loaded.failure) return "";
     if (!loaded.value) return t().loading;
-    const { holdings, portfolio } = loaded.value;
-    // Interest of an account gives results without any holding.
-    const any =
-      holdings.length > 0 ||
-      ("performance" in portfolio && isSome(portfolio.performance.income));
-    return any ? null : t().chart.none;
+    return hasResults || worths.length > 0 ? null : t().chart.none;
   });
 
   /** The results of what is open for the chosen period. The details stay open without. */
@@ -76,8 +95,16 @@
   }
 
   /** Data to enter. If the portfolio fails for another reason, a holding still names its own. */
-  function missingIn({ portfolio, accounts, holdings }: Overview) {
-    const results = [{ outcome: portfolio }, ...accounts, ...holdings];
+  function missingIn(overview: Overview) {
+    const { portfolio, netWorth, accounts, holdings } = overview;
+    const results = [
+      { outcome: portfolio },
+      ...accounts,
+      ...holdings,
+      ...[{ netWorth }, ...accounts].flatMap(({ netWorth }) =>
+        netWorth ? [{ outcome: netWorth }] : [],
+      ),
+    ];
     const missing: Record<string, MissingData> = {};
     for (const { outcome } of results) {
       if ("error" in outcome && outcome.error.code === "missing_data") {
@@ -161,6 +188,14 @@
         <p class="error">{errorText(portfolio.error)}</p>
       {/if}
     </section>
+    {#if overview.netWorth}
+      <NetWorth
+        worth={overview.netWorth}
+        currency={settings.currency}
+        day={dateText(end)}
+        notes={totalNotes(overview, holdings)}
+      />
+    {/if}
   </div>
 {/if}
 
@@ -171,6 +206,8 @@
     accounts={loaded.value?.accounts.map(({ account }) => account) ?? []}
     currency={settings.currency}
     version={result}
+    {worths}
+    worthFirst={!hasResults}
     {instead}
   />
 </section>
@@ -204,13 +241,16 @@
         <Results
           label={texts.byAccount}
           currency={settings.currency}
-          rows={accounts.map(({ account, outcome }) => ({
+          rows={accounts.map(({ account, outcome, cash, netWorth }) => ({
             key: account,
             name: accountName(account),
-            notes: totalNotes(
-              overview,
-              holdings.filter((holding) => holding.account === account),
-            ),
+            notes: [
+              ...totalNotes(
+                overview,
+                holdings.filter((holding) => holding.account === account),
+              ),
+              ...worthNotes(cash, netWorth),
+            ],
             outcome,
           }))}
         />

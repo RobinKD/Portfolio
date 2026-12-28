@@ -48,6 +48,7 @@ export const fr: Messages = {
     price: "Cours",
     quantity: "Quantité",
     rate: "Dollars pour un euro",
+    received: "Montant reçu",
     symbol: "Symbole",
     tax: "Impôt retenu",
     time: "Heure",
@@ -71,7 +72,7 @@ export const fr: Messages = {
       year_to_date: "Année en cours, depuis le 1er janvier",
       year: "Un an",
       five_years: "Cinq ans",
-      all: "Tout, depuis la première transaction ou le premier revenu",
+      all: "Tout, depuis la première transaction, le premier revenu ou le premier solde connu",
       custom: "Dates au choix",
     },
     shortPeriods: {
@@ -119,7 +120,12 @@ export const fr: Messages = {
     title: "Évolution",
     measure: "Graphique",
     none: "Rien à tracer pour cette période.",
-    measures: { value: "Valeur", gain: "Gain net", return: "Rendement" },
+    measures: {
+      value: "Valeur",
+      gain: "Gain net",
+      return: "Rendement",
+      worth: "Patrimoine net",
+    },
     shown: "Affichage",
     whole: "Tout le portefeuille",
     price: "Cours",
@@ -127,6 +133,9 @@ export const fr: Messages = {
     investedCapital: "Capital investi",
     netGain: "Gain net depuis le début de la période",
     returnPercent: "Rendement depuis le début de la période",
+    netWorth: "Patrimoine net",
+    worthHint:
+      "Les espèces d’un compte ne comptent qu’à partir de son premier solde connu.",
     range: (name, low, high) => `${name} : de ${low} à ${high}.`,
     keys: "Les flèches du clavier parcourent les jours, + et − changent le zoom.",
     zoomIn: "Zoomer",
@@ -336,6 +345,53 @@ export const fr: Messages = {
       `${gross} brut, ${tax === null ? "aucun impôt" : `${tax} d’impôt`} retenu`,
     hint: "La date du paiement. L’impôt est la part du montant brut que vous n’avez pas reçue : 0 s’il n’y en a pas.",
   },
+  cash: {
+    title: "Espèces",
+    explained:
+      "Facultatif. Un compte est suivi à partir d’un solde connu : ce qu’il contient à la fin d’un jour. Ensuite, ses ventes, revenus, achats et frais modifient ce solde tout seuls.",
+    today: "Espèces aujourd’hui",
+    allAccounts: "Tous",
+    add: "Ajouter des espèces",
+    addTitle: "Nouvelle entrée d’espèces",
+    edit: "Modifier l’entrée d’espèces",
+    delete: "Supprimer cette entrée ?",
+    kinds: {
+      balance: "Solde connu",
+      deposit: "Dépôt",
+      withdrawal: "Retrait",
+    },
+    transfer: "Virement ou change",
+    balance: "Solde",
+    from: "Du compte",
+    to: "Vers le compte",
+    entry: (kind, amount, account, date) =>
+      `${kind}, ${amount}, ${account}, ${date}`,
+    balanceHint:
+      "Le solde à la fin de ce jour, avec tous les mouvements de ce jour. Il peut être négatif.",
+    moveHint:
+      "Compte seulement après un solde connu du compte : celui-ci inclut déjà tous les mouvements jusqu’à la fin de son jour.",
+    notFollowed:
+      "Pour l’instant, un compte choisi n’a aucun solde connu : ses espèces ne sont pas suivies.",
+    gap: (computed, difference, estimated) =>
+      `Solde calculé ce jour-là : ${computed}${estimated ? ", estimation" : ""}. Différence : ${difference}. Le solde saisi remplace le solde calculé.`,
+    of: (amounts) => `Espèces : ${amounts}`,
+    since: (date) => `Solde connu du ${date}`,
+    negative:
+      "Solde calculé négatif : il manque peut-être un dépôt. Un nouveau solde connu le corrige.",
+    estimated:
+      "Espèces estimées : des montants dans l’autre devise sont convertis au taux de leur jour. Un nouveau solde connu les corrige.",
+    missingRate: (currency) =>
+      `${currency} : un taux de change manque, voir la vue d’ensemble`,
+  },
+  worth: {
+    title: "Patrimoine net",
+    total: "Total",
+    holdings: "Positions",
+    cash: "Espèces",
+    hint: (day) =>
+      `Au ${day}. Le gain net et le rendement ne concernent que les positions.`,
+    of: (total) => `Patrimoine net : ${total}`,
+  },
   proposal: {
     ask: "Proposer un prix",
     asking: "Recherche du prix…",
@@ -419,10 +475,12 @@ export const fr: Messages = {
     missingData: "Il manque des cours ou des taux de change.",
     notFound: "Cet élément n’existe plus.",
     accountInUse:
-      "Ce compte a des transactions, des dividendes ou des intérêts. Supprimez-les d’abord.",
+      "Ce compte a des transactions, des dividendes, des intérêts ou des espèces. Supprimez-les d’abord.",
     assetInUse:
       "Cet actif a des transactions, des dividendes ou des intérêts. Supprimez-les d’abord.",
     dateTaken: (date) => `Il y a déjà un fractionnement le ${date}.`,
+    balanceTaken: (date) =>
+      `Ce compte a déjà un solde connu dans cette devise le ${date}. Modifiez-le plutôt.`,
     listingCurrency: (currency: string) =>
       `Les cours de cette source sont en ${currency}, pas dans la devise de l’actif. Choisissez une autre cotation.`,
     simple: {
@@ -470,6 +528,8 @@ export const fr: Messages = {
       wrong_password: "Ce n’est pas le bon mot de passe.",
       id_taken:
         "Un autre élément a le même identifiant. Fermez cette fenêtre et recommencez la saisie.",
+      same_cash:
+        "Choisissez un autre compte ou une autre devise pour l’argent reçu.",
       passwords_differ: "Les deux mots de passe sont différents.",
       file_unreadable:
         "Le fichier ne peut pas être lu. Vérifiez qu’il existe encore et qu’il reste de la place sur l’appareil.",

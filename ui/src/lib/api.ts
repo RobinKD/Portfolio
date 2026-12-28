@@ -65,6 +65,42 @@ export interface Income {
   note: string | null;
 }
 
+export const CASH_KINDS = ["balance", "deposit", "withdrawal"] as const;
+export type CashKind = (typeof CASH_KINDS)[number];
+
+/** What the user knows of the cash of an account. */
+export interface CashEntry {
+  id: string;
+  account: string;
+  kind: CashKind;
+  date: string;
+  /** Above zero, except for a balance. */
+  amount: string;
+  currency: Currency;
+  note: string | null;
+}
+
+/** Cash of an account in one currency, at the close of a day. */
+export interface CashBalance {
+  account: string;
+  currency: Currency;
+  /** `null` if an exchange rate is missing. */
+  amount: string | null;
+  negative: boolean;
+  /** Whether amounts in the other currency were converted since the known balance. */
+  estimated: boolean;
+  /** Day of the known balance it starts from. */
+  known: string;
+}
+
+/** A known balance compared with the computed one. */
+export interface CashGap {
+  computed: string;
+  /** Known balance - computed balance. */
+  difference: string;
+  estimated: boolean;
+}
+
 /** Price of an asset at a moment, to check before it is saved. */
 export interface Proposal {
   price: string;
@@ -204,6 +240,19 @@ export interface Performance {
 
 export type Outcome = { performance: Performance } | { error: AppError };
 
+/** Holdings and cash at the end of the period. */
+export type NetWorth =
+  | {
+      worth: {
+        total: string;
+        holdings: string;
+        cash: string;
+        /** Whether some of the cash is an estimate. */
+        estimated: boolean;
+      };
+    }
+  | { error: AppError };
+
 export interface Holding {
   account: string;
   asset: string;
@@ -213,11 +262,21 @@ export interface Holding {
   outcome: Outcome;
 }
 
+export interface AccountResult {
+  account: string;
+  outcome: Outcome;
+  /** At the end of the period, in the currencies with a known balance by then. */
+  cash: CashBalance[];
+  netWorth: NetWorth | null;
+}
+
 export interface Overview {
   start: string;
   end: string;
   portfolio: Outcome;
-  accounts: { account: string; outcome: Outcome }[];
+  /** `null` if there is nothing else than holdings. */
+  netWorth: NetWorth | null;
+  accounts: AccountResult[];
   holdings: Holding[];
   splits: PendingSplit[];
   /** Of any date. No result counts them. */
@@ -230,6 +289,12 @@ export interface Result {
   investedCapital: string;
   netGain: string;
   returnPercent: string | null;
+}
+
+/** Holdings and cash on one day. */
+export interface Worth {
+  netWorth: string;
+  estimated: boolean;
 }
 
 /** Days of a chart: the first one, then one every `step` days, and the last one. */
@@ -284,6 +349,7 @@ export interface Summary {
   assets: number;
   transactions: number;
   incomes: number;
+  cashEntries: number;
   /** UTC time. */
   lastChange: string | null;
 }
@@ -323,6 +389,15 @@ export const api = {
   saveIncome: (income: Income, isNew: boolean) =>
     invoke<null>("save_income", { income, isNew }),
   deleteIncome: (id: string) => invoke<null>("delete_income", { id }),
+  cashEntries: () => invoke<CashEntry[]>("cash_entries"),
+  /** All of them or none. */
+  saveCash: (entries: CashEntry[], isNew: boolean) =>
+    invoke<null>("save_cash", { entries, isNew }),
+  deleteCash: (id: string) => invoke<null>("delete_cash", { id }),
+  /** Today. */
+  cashBalances: () => invoke<CashBalance[]>("cash_balances"),
+  /** `null` for the first known balance, or without an exchange rate. */
+  cashGap: (entry: CashEntry) => invoke<CashGap | null>("cash_gap", { entry }),
   /** All of them or none. */
   confirmDividends: (dividends: ReceivedDividend[]) =>
     invoke<null>("confirm_dividends", { dividends }),
@@ -387,6 +462,19 @@ export const api = {
   ) =>
     invoke<Series<Result>>("evolution", {
       ...scope,
+      period,
+      currency,
+      visible,
+    }),
+  /** Like `evolution`, for the portfolio or an account. */
+  netWorthEvolution: (
+    { account }: Scope,
+    period: PeriodChoice,
+    currency: Currency,
+    visible?: Visible,
+  ) =>
+    invoke<Series<Worth>>("net_worth_evolution", {
+      account,
       period,
       currency,
       visible,

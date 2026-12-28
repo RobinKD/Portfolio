@@ -70,7 +70,10 @@ const OVERVIEW = {
   start: "2024-01-02",
   end: "2024-06-30",
   portfolio: HOLDING.outcome,
-  accounts: [{ account: "a1", outcome: HOLDING.outcome }],
+  netWorth: null,
+  accounts: [
+    { account: "a1", outcome: HOLDING.outcome, cash: [], netWorth: null },
+  ],
   holdings: [HOLDING],
   splits: [],
   dividends: [],
@@ -88,6 +91,7 @@ const SUMMARY = {
   assets: 7,
   transactions: 31,
   incomes: 12,
+  cashEntries: 5,
   lastChange: "2024-06-30T12:00:00Z",
 };
 const COMPARISON = {
@@ -112,6 +116,9 @@ async function open(handlers: Record<string, Handler> = {}) {
     assets: () => [ASSET],
     transactions: () => [TRANSACTION],
     incomes: () => [],
+    cash_entries: () => [],
+    cash_balances: () => [],
+    net_worth_evolution: () => SERIES,
     overview: () => OVERVIEW,
     evolution: () => SERIES,
     price_evolution: () => ({
@@ -294,6 +301,272 @@ describe("transactions", () => {
     expect(screen.getByText(/Add an account and an asset/)).toBeTruthy();
     const add = screen.getByRole("button", { name: "Add" });
     expect(add).toHaveProperty("disabled", true);
+  });
+});
+
+describe("cash", () => {
+  const SAVINGS = { id: "a2", name: "Savings", currency: "USD" };
+  const KNOWN = {
+    id: "c1",
+    account: "a1",
+    kind: "balance",
+    date: "2024-01-05",
+    amount: "398",
+    currency: "EUR",
+    note: "Statement",
+  };
+  const DEPOSIT = {
+    ...KNOWN,
+    id: "c2",
+    kind: "deposit",
+    date: "2024-02-01",
+    amount: "20.5",
+    note: null,
+  };
+  const BALANCE = {
+    account: "a1",
+    currency: "EUR",
+    amount: "418.504",
+    negative: false,
+    estimated: false,
+    known: "2024-01-05",
+  };
+  const NET_WORTH = {
+    worth: {
+      total: "1918.504",
+      holdings: "1500",
+      cash: "418.504",
+      estimated: false,
+    },
+  };
+  const WITH_CASH = {
+    ...OVERVIEW,
+    netWorth: NET_WORTH,
+    accounts: [
+      {
+        ...OVERVIEW.accounts[0],
+        cash: [
+          BALANCE,
+          { ...BALANCE, currency: "USD", amount: "-7", negative: true },
+        ],
+        netWorth: NET_WORTH,
+      },
+    ],
+  };
+  const texts = (role: string) =>
+    screen.getAllByRole(role).map((element) => element.textContent);
+  const sent = () =>
+    calls.map(([, args]) => args as { entries: object[]; isNew: boolean });
+
+  it("starts with a known balance, which can be negative", async () => {
+    await open();
+    await click("Accounts");
+    expect(screen.queryByText("Cash today")).toBeNull();
+    await click("Add cash");
+    await type("Date", "2024-03-05");
+    // The number keyboard of a phone may have no minus.
+    expect(screen.getByLabelText("Balance")).toHaveProperty(
+      "inputMode",
+      "text",
+    );
+    await type("Balance", "-12.50");
+    await click("Save");
+    const entry = {
+      ...KNOWN,
+      id: ID,
+      date: "2024-03-05",
+      amount: "-12.50",
+      note: "",
+    };
+    expect(calls).toEqual([["save_cash", { entries: [entry], isNew: true }]]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("compares a balance with the computed one", async () => {
+    const asked: unknown[] = [];
+    await open({
+      cash_entries: () => [KNOWN],
+      cash_balances: () => [BALANCE],
+      cash_gap: (args) => (
+        asked.push(args),
+        { computed: "410", difference: "-12", estimated: true }
+      ),
+    });
+    await click("Accounts");
+    await click("Edit: Known balance, €398.00, Broker, Jan 5, 2024");
+    await screen.findByText(
+      /Computed balance on this day: €410.00, an estimate. Difference: -€12.00/,
+    );
+    expect(asked).toEqual([{ entry: KNOWN }]);
+    await type("Balance", "x");
+    expect(screen.queryByText(/Computed balance/)).toBeNull();
+    // An entry is edited alone: it cannot become a transfer.
+    const kinds = within(screen.getByLabelText("Type"));
+    expect(kinds.queryByRole("option", { name: /Transfer/ })).toBeNull();
+  });
+
+  it("says that a deposit alone is not followed", async () => {
+    await open();
+    await click("Accounts");
+    await click("Add cash");
+    expect(screen.queryByText(/its cash is not followed/)).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText("Type"), "deposit");
+    expect(screen.getByText(/its cash is not followed/)).toBeTruthy();
+  });
+
+  it("saves both halves of an exchange together", async () => {
+    let refreshed = true;
+    await open({
+      accounts: () => [ACCOUNT, SAVINGS],
+      cash_entries: () => [KNOWN],
+      links: () => {
+        if (calls.length === 1 && refreshed) {
+          refreshed = false;
+          fail({ code: "database" })();
+        }
+        return {};
+      },
+    });
+    await click("Accounts");
+    await click("Add cash");
+    await userEvent.selectOptions(screen.getByLabelText("Type"), "transfer");
+    await type("Date", "2024-03-05");
+    await type("Amount", "100");
+    // The other account is in dollars: only the user knows what arrived.
+    expect(screen.getByLabelText("Amount received")).toHaveProperty(
+      "value",
+      "",
+    );
+    const to = screen.getByLabelText("To the account");
+    await userEvent.selectOptions(to, "Broker");
+    expect(screen.getByLabelText("Amount received")).toHaveProperty(
+      "value",
+      "100",
+    );
+    await click("Save");
+    expect(screen.getByRole("alert").textContent).toContain("Choose another");
+    await userEvent.selectOptions(to, "Savings");
+    await type("Amount received", "103.25");
+    await click("Save");
+    await click("Save");
+    const half = { date: "2024-03-05", note: "" };
+    const [first, second] = sent();
+    expect(first).toMatchObject({
+      isNew: true,
+      entries: [
+        { ...half, account: "a1", kind: "withdrawal", currency: "EUR" },
+        {
+          ...half,
+          account: "a2",
+          kind: "deposit",
+          amount: "103.25",
+          currency: "USD",
+        },
+      ],
+    });
+    // Only the refresh failed: saving again changes the same entries.
+    expect(second).toEqual({ entries: first?.entries, isNew: false });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("shows the balances of the accounts and their entries", async () => {
+    await open({
+      accounts: () => [ACCOUNT, SAVINGS],
+      cash_entries: () => [KNOWN, DEPOSIT],
+      cash_balances: () => [
+        { ...BALANCE, amount: "-3", negative: true, estimated: true },
+        { ...BALANCE, currency: "USD", amount: null },
+      ],
+      delete_cash: () => null,
+    });
+    await click("Accounts");
+    const row = await screen.findByText(/-€3.00/);
+    expect(row.textContent).toContain("Known balance of Jan 5, 2024");
+    expect(screen.getByText(/a deposit may be missing/)).toBeTruthy();
+    expect(screen.getByText(/Cash is an estimate/)).toBeTruthy();
+    expect(screen.getByText(/USD: an exchange rate is missing/)).toBeTruthy();
+
+    const list = screen.getByRole("table", { name: "Cash" });
+    const names = within(list).getAllByRole("rowheader");
+    expect(names.map((name) => name.textContent.trim())).toEqual([
+      "Deposit",
+      "Known balance Statement",
+    ]);
+    await click("Delete: Deposit, €20.50, Broker, Feb 1, 2024");
+    await click("Delete", screen.getByRole("dialog"));
+    expect(calls).toEqual([["delete_cash", { id: "c2" }]]);
+  });
+
+  it("explains a second balance of the same day", async () => {
+    await open({
+      save_cash: fail({ code: "balance_taken", date: "2024-01-05" }),
+    });
+    await click("Accounts");
+    await click("Add cash");
+    await type("Balance", "1");
+    await click("Save");
+    expect(screen.getByRole("alert").textContent).toContain(
+      "already has a known balance in this currency on Jan 5, 2024",
+    );
+  });
+
+  it("shows the net worth apart from the results", async () => {
+    const asked: unknown[] = [];
+    await open({
+      overview: () => WITH_CASH,
+      net_worth_evolution: (args) => (
+        asked.push(args),
+        {
+          ...SERIES,
+          points: [
+            {
+              date: "2024-06-30",
+              value: { netWorth: "1918.504", estimated: true },
+            },
+          ],
+        }
+      ),
+    });
+    await screen.findByRole("heading", { name: "Net worth" });
+    expect(texts("definition").slice(-3)).toEqual([
+      "€1,918.50",
+      "€1,500.00",
+      "€418.50",
+    ]);
+    expect(screen.getByText("Cash: €418.50, -$7.00")).toBeTruthy();
+    expect(screen.getByText("Net worth: €1,918.50")).toBeTruthy();
+    expect(screen.getByText(/a deposit may be missing/)).toBeTruthy();
+
+    const measure = await screen.findByLabelText("Chart");
+    expect(measure).toHaveProperty("value", "value");
+    await userEvent.selectOptions(measure, "worth");
+    await screen.findByText(/only from its first known balance on/);
+    expect(screen.getByText(/Cash is an estimate/)).toBeTruthy();
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatchObject({ currency: "EUR" });
+  });
+
+  it("starts the chart with the net worth without any holding", async () => {
+    await open({
+      overview: () => ({ ...WITH_CASH, holdings: [] }),
+    });
+    const measure = await screen.findByLabelText("Chart");
+    expect(measure).toHaveProperty("value", "worth");
+  });
+
+  it("names what the net worth lacks", async () => {
+    const missing = [{ kind: "exchange_rate", date: "2024-03-20" }];
+    const netWorth = { error: { code: "missing_data", missing } };
+    await open({ overview: () => ({ ...WITH_CASH, netWorth }) });
+    await screen.findByText("Data missing");
+    expect(screen.getByText(/EUR\/USD.*Mar 20, 2024/)).toBeTruthy();
+  });
+
+  it("shows nothing of it without a known balance", async () => {
+    await open();
+    await screen.findByLabelText("Chart");
+    expect(screen.queryByText(/net worth/i)).toBeNull();
+    expect(screen.queryByText(/cash/i)).toBeNull();
   });
 });
 
