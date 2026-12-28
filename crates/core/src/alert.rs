@@ -39,9 +39,9 @@ pub struct Reading {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Unchecked {
-    /// No unit of the asset is held, or nothing at all.
+    /// No unit of the asset is held or sold short, or nothing at all.
     NothingHeld,
-    /// The units held cost nothing, so that a gain has no percentage.
+    /// The units held cost nothing, or those sold short brought nothing, so that a gain has no percentage.
     NoCost,
     NoPrice(AssetId),
     /// There is no price in the week before the latest one to compare it with.
@@ -56,7 +56,8 @@ pub enum Unchecked {
     Split(AssetId, Date),
     /// The threshold is in the currency the asset had before.
     OtherCurrency,
-    /// More units are sold than were held.
+    /// More units are sold than were held, or the transactions are
+    /// [impossible](crate::Error::is_impossible_holding) for another reason.
     Oversold(AssetId),
     TooLarge,
 }

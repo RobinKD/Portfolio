@@ -15,7 +15,7 @@ use crate::{
     Clock, Error, FiredAlert, PriceHistory, PriceRequest, RateRequest, Recorded, Report, Result,
     Scope, Store,
     alert::{check, read_alerts},
-    domain::{AlertRule, Asset, AssetId, Currency, Rate},
+    domain::{AlertRule, Asset, AssetId, Currency, Rate, Transaction, TransactionKind},
     market::{is_current, judge_prices, record_prices, record_rates},
     record::{select_id, stamp},
     store::{MIGRATIONS, read_transactions},
@@ -77,7 +77,17 @@ impl Store {
                 }
                 AlertRule::Value { currency, .. } => {
                     let held = held_assets(&db, today, currency)?;
-                    if held.iter().any(|asset| asset.currency != currency) {
+                    // The gain of what is sold short needs the amount it was sold for.
+                    let is_sold = |t: &Transaction| {
+                        t.kind == TransactionKind::ShortSell
+                            && t.needs_rate(currency)
+                            && held.iter().any(|asset| asset.id == t.asset)
+                    };
+                    if held.iter().any(|asset| asset.currency != currency)
+                        || read_transactions(&db, Scope::Portfolio)?
+                            .iter()
+                            .any(is_sold)
+                    {
                         needs.currencies.insert(currency);
                     }
                     needs.assets.extend(held.iter().map(|asset| asset.id));
@@ -137,7 +147,8 @@ fn is_current_schema(db: &Connection) -> Result<bool> {
 fn held_assets(db: &Connection, today: Date, currency: Currency) -> Result<Vec<Asset>> {
     let report = Report::read(db, Scope::Portfolio, today, vec![today], currency)?;
     let held = match report.held_assets() {
-        Err(Error::Oversell { .. } | Error::Overflow) => return Ok(Vec::new()),
+        Err(Error::Overflow) => return Ok(Vec::new()),
+        Err(error) if error.is_impossible_holding() => return Ok(Vec::new()),
         held => held?,
     };
     let held = held.iter().map(|asset| select_id(db, &asset.to_string()));

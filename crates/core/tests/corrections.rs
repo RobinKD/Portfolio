@@ -2,6 +2,9 @@
 
 #[cfg(test)]
 mod common;
+#[cfg(test)]
+#[path = "common/short.rs"]
+mod short;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -9,12 +12,10 @@ use common::{account, add_holding, asset, buy, clock, date, dec, price, rate, se
 use jiff::{ToSpan, civil::Date};
 use portfolio_core::{
     BlockedSale, Edit, Error, NewQuantity, Period, Scope, Store,
-    domain::{
-        Account, Amount, Asset, Currency, Quantity, Split, Transaction, TransactionId,
-        TransactionKind,
-    },
+    domain::{Account, Amount, Asset, Currency, Quantity, Split, Transaction, TransactionId},
 };
 use rust_decimal::{Decimal, prelude::ToPrimitive};
+use short::{buy_back, short_sell};
 
 const FIRST_DAY: Date = Date::constant(2024, 1, 1);
 
@@ -431,9 +432,7 @@ fn expected(
                 .filter(|t| (t.account, t.asset) == holding && t.date == day)
                 .collect();
             today.sort_by_key(|t| (own == Some(t.id), t.id));
-            let (bought, sold): (Vec<_>, Vec<_>) = today
-                .into_iter()
-                .partition(|t| t.kind == TransactionKind::Buy);
+            let (bought, sold): (Vec<_>, Vec<_>) = today.into_iter().partition(|t| t.kind.opens());
             let units = |t: &Transaction| t.quantity.get().to_f64().unwrap();
             held += bought.into_iter().map(units).sum::<f64>();
             for sale in sold {
@@ -477,8 +476,16 @@ impl Numbers {
     fn trade(&mut self, accounts: &[Account], assets: &[Asset]) -> Transaction {
         let day = self.day().to_string();
         let units = Decimal::new(i64::from(1 + self.below(1500)), 2).to_string();
-        let make = if self.below(2) == 0 { buy } else { sell };
-        let trade = make(self.pick(accounts), self.pick(assets), &day, &units, "10");
+        let opens = self.below(2) == 0;
+        let (account, asset) = (self.pick(accounts), self.pick(assets));
+        // The first asset is bought and sold, the others are sold short and bought back.
+        let make = match (assets.first() == Some(asset), opens) {
+            (true, true) => buy,
+            (true, false) => sell,
+            (false, true) => short_sell,
+            (false, false) => buy_back,
+        };
+        let trade = make(account, asset, &day, &units, "10");
         // Identifiers decide the order within a day: the same ones in every run.
         let id = format!("{:08x}-0000-4000-8000-000000000000", self.below(u32::MAX));
         Transaction {
@@ -615,4 +622,27 @@ fn accepting_the_proposal_always_works() {
         corrected > 40 && own_blocked > 40,
         "{corrected} {own_blocked}"
     );
+}
+
+#[test]
+fn a_smaller_short_sale_makes_its_buy_back_smaller() {
+    let (account, asset) = (account("Broker"), asset("Share", Currency::Eur));
+    let sale = short_sell(&account, &asset, "2024-01-10", "200", "10");
+    let first = buy_back(&account, &asset, "2024-02-01", "50", "9");
+    let last = buy_back(&account, &asset, "2024-03-01", "150", "8");
+    let mut store = store_of(&[&sale, &first, &last], &account, &asset);
+    let smaller = sized(&sale, "60");
+    let edit = Edit::Update(&smaller);
+    let expected = [(last.date, "10".to_owned())];
+    assert_eq!(proposed(&store, edit), expected);
+    let refused = store.update_transaction(&smaller);
+    assert!(matches!(refused, Err(Error::OverBuyBack { .. })));
+    accept(&mut store, edit);
+    let after = store.transactions(Scope::Portfolio).unwrap();
+    assert_eq!(after, [smaller, first, sized(&last, "10")]);
+
+    // One of its own that is too large says what is owed.
+    let larger = sized(&after[2], "11");
+    let blockers = store.blockers(Edit::Update(&larger), &[]).unwrap();
+    assert_eq!(blockers.own, Some(dec("10")));
 }

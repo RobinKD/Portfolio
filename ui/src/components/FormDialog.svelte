@@ -18,6 +18,8 @@
     informative?: boolean;
     /** Too late to leave once it is sent: closing it would suggest that nothing was done. */
     committed?: boolean;
+    /** A menu rather than a form: a tap outside closes it, and reaches nothing below. */
+    menu?: boolean;
     /** Saves the form. A failure is shown and keeps the dialog open. */
     submit: () => Promise<void> | void;
     onclose: () => void;
@@ -32,6 +34,7 @@
     wide = false,
     informative = false,
     committed = false,
+    menu = false,
     submit,
     onclose,
     children,
@@ -74,10 +77,18 @@
     function onclosed() {
       if (!leave()) dialog.showModal();
     }
+    /** What surrounds a dialog counts as the dialog itself. */
+    function onclick({ target, clientX: x, clientY: y }: MouseEvent) {
+      const { left, right, top, bottom } = dialog.getBoundingClientRect();
+      const isInside = x >= left && x <= right && y >= top && y <= bottom;
+      if (menu && target === dialog && !isInside) leave();
+    }
     dialog.addEventListener("close", onclosed);
+    dialog.addEventListener("click", onclick);
     return () => {
       closed();
       dialog.removeEventListener("close", onclosed);
+      dialog.removeEventListener("click", onclick);
       dialog.close();
       // The browser does not do it for a dialog that is removed at the same time.
       if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });

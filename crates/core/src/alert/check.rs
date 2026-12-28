@@ -40,7 +40,10 @@ impl From<Error> for Stop {
     fn from(error: Error) -> Self {
         let reason = match &error {
             Error::Overflow => Unchecked::TooLarge,
-            Error::Oversell { asset, .. } => Unchecked::Oversold(*asset),
+            Error::Oversell { asset, .. }
+            | Error::OverBuyBack { asset, .. }
+            | Error::BuyWhileShort { asset, .. }
+            | Error::ShortWhileHeld { asset, .. } => Unchecked::Oversold(*asset),
             Error::MissingData(missing) => {
                 let price = missing.iter().find_map(|missing| match missing {
                     Missing::Price { asset, .. } => Some(*asset),
@@ -164,10 +167,12 @@ impl<'a> Market<'a> {
         }
         let point = self.price_of_units(id)?;
         let held = report.performance(scope)?;
-        if held.invested_capital.is_zero() {
+        // A short sale gains when the price falls: the gain is compared, not the value.
+        let capital = held.committed_capital().ok_or(Error::Overflow)?;
+        if capital.is_zero() {
             return Err(Unchecked::NoCost.into());
         }
-        let (value, reached) = change(held.market_value, held.invested_capital, side, percent)?;
+        let (value, reached) = ratio(held.unrealised_gain, capital, side, percent)?;
         let limit = signed(side, percent);
         let is_there = is_same_but_rounded(value, limit, Decimal::ONE)?;
         let (value, reached) = if is_there {
@@ -280,7 +285,17 @@ fn is_reached(side: Side, value: Decimal, threshold: Decimal) -> bool {
 
 /// How far a value is from another one above zero, in percent, and whether it is as far as asked.
 fn change(value: Decimal, from: Decimal, side: Side, percent: Decimal) -> Result<(Decimal, bool)> {
-    let difference = mul(sub(value, from)?, Decimal::ONE_HUNDRED)?;
+    ratio(sub(value, from)?, from, side, percent)
+}
+
+/// What a difference is of an amount above zero, in percent, and whether it is as much as asked.
+fn ratio(
+    difference: Decimal,
+    from: Decimal,
+    side: Side,
+    percent: Decimal,
+) -> Result<(Decimal, bool)> {
+    let difference = mul(difference, Decimal::ONE_HUNDRED)?;
     let reached = is_reached(side, difference, mul(from, signed(side, percent))?);
     Ok((div(difference, from)?, reached))
 }

@@ -10,7 +10,12 @@ export type Currency = (typeof CURRENCIES)[number];
 export const ASSET_KINDS = ["stock", "etf", "crypto", "other"] as const;
 export type AssetKind = (typeof ASSET_KINDS)[number];
 
-export const TRANSACTION_KINDS = ["buy", "sell"] as const;
+export const TRANSACTION_KINDS = [
+  "buy",
+  "sell",
+  "short_sell",
+  "buy_back",
+] as const;
 export type TransactionKind = (typeof TRANSACTION_KINDS)[number];
 
 export const EXPORT_FORMATS = ["csv", "csv_fr", "json"] as const;
@@ -50,14 +55,19 @@ export interface Transaction {
   note: string | null;
 }
 
-export const INCOME_KINDS = ["dividend", "interest"] as const;
+export const INCOME_KINDS = [
+  "dividend",
+  "interest",
+  "borrow_fee",
+  "owed_dividend",
+] as const;
 export type IncomeKind = (typeof INCOME_KINDS)[number];
 
-/** A dividend or interest received. */
+/** A dividend or interest received, or a cost of units sold short, which is paid. */
 export interface Income {
   id: string;
   account: string;
-  /** Always for a dividend, and possible for interest. */
+  /** Always, except for interest, for which it is possible. */
   asset: string | null;
   kind: IncomeKind;
   date: string;
@@ -215,6 +225,9 @@ export interface Found {
 export interface PendingSplit extends Split {
   heldBefore: string;
   heldAfter: string;
+  /** Sold short, and still to buy back. */
+  owedBefore: string;
+  owedAfter: string;
 }
 
 /** A dividend of one account that the source of an asset reports. */
@@ -226,8 +239,10 @@ export interface DividendKey {
 }
 
 export interface ProposedDividend extends DividendKey {
-  /** Units held the day before, counted in the units of today. */
+  /** Units held or owed the day before, counted in the units of today. */
   quantity: string;
+  /** The units were sold short: the user owes it to their lender. */
+  owed: boolean;
   /** Whether a later split changed this number. */
   adjusted: boolean;
   /** For one of these units. */
@@ -242,6 +257,7 @@ export interface ProposedDividend extends DividendKey {
 
 /** A proposed dividend as the user confirms it. */
 export interface ReceivedDividend extends DividendKey {
+  owed: boolean;
   date: string;
   gross: string;
   tax: string;
@@ -297,7 +313,18 @@ export interface Performance {
   income: string;
   incomeTax: string;
   averageUnitCost: string | null;
+  short: Short;
   oldRates: OldRate[];
+}
+
+/** Units sold short, all zero without any. */
+export interface Short {
+  /** What the units still owed were sold for. */
+  sold: string;
+  averagePrice: string | null;
+  buyBackCost: string;
+  /** Borrowing fees and dividends owed, part of the net gain. */
+  costs: string;
 }
 
 export type Outcome = { performance: Performance } | { error: AppError };
@@ -314,6 +341,8 @@ export type NetWorth =
         manualAssets: string;
         /** Zero or below: the parts add up to the total. */
         debts: string;
+        /** What the exchange rate changed to the money held back for short sales. */
+        shortExchange: string;
         oldRates: OldRate[];
       };
     }
@@ -322,8 +351,10 @@ export type NetWorth =
 export interface Holding {
   account: string;
   asset: string;
-  /** `null` if more is sold than was held. */
+  /** Units held or owed. `null` if its transactions cannot have happened. */
   quantity: string | null;
+  /** The units are owed: they were sold short. */
+  short: boolean;
   /** Last price of the period. `old` is more than a week before its end. */
   price: { date: string; old: boolean } | null;
   /** Day of the price that values it when the period starts, if this price is old. */
@@ -366,6 +397,8 @@ export interface Result {
   /** `null` for one asset without a recent price, like the gain. */
   marketValue: string | null;
   investedCapital: string;
+  /** What the units owed were sold for. */
+  soldShort: string;
   netGain: string | null;
   returnPercent: string | null;
 }
@@ -545,7 +578,12 @@ export type MergeEffect = "added" | "replaced" | "deleted" | "brought_back";
 
 /** What the user must correct after a merge. */
 export type MergeProblem =
-  | { kind: "oversell"; account: string; asset: string; date: string }
+  | {
+      kind: "oversell" | "over_buy_back" | "held_and_short";
+      account: string;
+      asset: string;
+      date: string;
+    }
   | { kind: "two_balances"; account: string; date: string; currency: Currency }
   | { kind: "two_splits"; asset: string; dates: [string, string] }
   | { kind: "two_currencies"; asset: string }
@@ -679,8 +717,12 @@ export const MEANINGS = [
   "buy",
   "sell",
   "trade",
+  "short_sell",
+  "buy_back",
   "dividend",
   "interest",
+  "borrow_fee",
+  "owed_dividend",
   "deposit",
   "withdrawal",
   "transfer",
@@ -787,6 +829,8 @@ export interface Refusal {
     | "repeated_id"
     | "day_taken"
     | "oversell"
+    | "over_buy_back"
+    | "held_and_short"
     | "mismatch"
     | "unused"
     | "future"
@@ -807,7 +851,7 @@ export interface ImportRow {
   texts: Partial<Record<ImportField, string>>;
 }
 
-/** What the user saves or deletes, for the sales that block it. */
+/** What the user saves or deletes, for the sales or buy backs that block it. */
 export type Change =
   | { kind: "save"; transaction: Transaction; isNew: boolean }
   | { kind: "delete"; id: string }
@@ -816,7 +860,7 @@ export type Change =
   /** Only the sales of a holding that sells more than it has. */
   | { kind: "correct"; account: string; asset: string };
 
-/** A sale of more than what is held at that moment. */
+/** A sale of more than what is held at that moment, or a buy back of more than what is owed. */
 export interface BlockedSale {
   sale: Transaction;
   /** The most it can sell; zero if nothing is left for it. */
@@ -915,8 +959,12 @@ export const api = {
         exDate,
       })),
     }),
-  heldQuantity: (account: string, asset: string, date: string) =>
-    invoke<string>("held_quantity", { account, asset, date }),
+  heldUnits: (account: string, asset: string, date: string) =>
+    invoke<{ quantity: string; short: boolean }>("held_units", {
+      account,
+      asset,
+      date,
+    }),
   splits: (asset: string) => invoke<Split[]>("splits", { asset }),
   saveSplit: (split: Split, oldDate: string | null) =>
     invoke<null>("save_split", { split, oldDate }),

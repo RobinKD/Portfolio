@@ -85,8 +85,15 @@
 
   function problemText(problem: MergeProblem): string {
     switch (problem.kind) {
+      case "held_and_short":
+        return texts.heldAndShort(
+          problem.asset,
+          problem.account,
+          dateText(problem.date),
+        );
       case "oversell":
-        return t().errors.oversell(
+      case "over_buy_back":
+        return t().errors[problem.kind](
           problem.asset,
           problem.account,
           dateText(problem.date),

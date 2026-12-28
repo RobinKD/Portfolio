@@ -6,7 +6,15 @@
   import { type Account, api } from "../lib/api";
   import { latest } from "../lib/latest.svelte";
   import { balanceNotes, balanceText } from "../lib/notes";
-  import { dateText, entities, errorText, t } from "../lib/state.svelte";
+  import {
+    canChooseAccount,
+    chooseAccount,
+    chosenAccount,
+    dateText,
+    entities,
+    errorText,
+    t,
+  } from "../lib/state.svelte";
   import { afterUpdates } from "../lib/update.svelte";
 
   const NONE = Promise.resolve([]);
@@ -27,6 +35,20 @@
     followed.filter(({ account }) => account === id);
 </script>
 
+{#snippet choice(id: string, name: string)}
+  <label class="check">
+    <input
+      type="radio"
+      name="shown-account"
+      checked={chosenAccount() === id}
+      onchange={() => {
+        chooseAccount(id);
+      }}
+    />
+    <span>{name}</span>
+  </label>
+{/snippet}
+
 <header>
   <h1>{t().nav.accounts}</h1>
   <button class="primary" onclick={() => (editing = { account: null })}>
@@ -37,6 +59,9 @@
 {#if entities.accounts.length === 0}
   <p class="empty">{t().accounts.empty}</p>
 {:else}
+  {#if canChooseAccount()}<p class="hint spaced">
+      {t().accounts.choiceHint}
+    </p>{/if}
   <table>
     <thead>
       <tr>
@@ -49,10 +74,22 @@
       </tr>
     </thead>
     <tbody>
+      {#if canChooseAccount()}
+        <tr>
+          <th scope="row" colspan={followed.length > 0 ? 4 : 3}>
+            {@render choice("", t().accounts.all)}
+            <small>{t().accounts.allHint}</small>
+          </th>
+        </tr>
+      {/if}
       {#each entities.accounts as account (account.id)}
         <tr>
           <th scope="row">
-            {account.name}
+            {#if canChooseAccount()}
+              {@render choice(account.id, account.name)}
+            {:else}
+              {account.name}
+            {/if}
             {#each balanceNotes(balancesOf(account.id)) as note (note)}
               <small>{note}</small>
             {/each}

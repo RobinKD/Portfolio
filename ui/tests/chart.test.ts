@@ -170,6 +170,7 @@ const point = (date: string, value: string, netGain = "0") => ({
   value: {
     marketValue: value,
     investedCapital: "1000",
+    soldShort: "0",
     netGain,
     returnPercent: netGain === "0" ? null : "12.345",
   },
@@ -211,7 +212,7 @@ beforeEach(() => {
 
 describe("evolution", () => {
   const show = () =>
-    render(Evolution, { accounts: ["a1", "a2"], currency: "EUR", version: {} });
+    render(Evolution, { scope: {}, currency: "EUR", version: {} });
 
   it("reads each day with the keyboard, from exact amounts", async () => {
     answer("evolution", () => SERIES);
@@ -314,8 +315,8 @@ describe("evolution", () => {
       const key = `${typeof account === "string" ? account : "whole"} ${kind}`;
       return new Promise((resolve) => (answers[key] = resolve));
     });
-    show();
-    await choose("Shown", "a2");
+    const { rerender } = show();
+    await rerender({ scope: { account: "a2" } });
     const of = (value: string) => ({
       ...SERIES,
       points: [point("2024-01-04", value)],
@@ -349,9 +350,9 @@ describe("evolution", () => {
       "Old prices: Fund A (Nov 10, 2023), Fund B (Nov 11, 2023), Fund C (Nov 12, 2023) and 2 more",
     );
     unmount();
-    const holding = { account: "a1", asset: "B" };
+    const scope = { account: "a1", asset: "B" };
     answer("evolution", () => ({ ...SERIES, old: old.slice(1, 2) }));
-    render(Evolution, { holding, currency: "EUR", version: {} });
+    render(Evolution, { scope, currency: "EUR", version: {} });
     await screen.findByText("Old price: Nov 11, 2023");
   });
 

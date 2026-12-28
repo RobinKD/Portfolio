@@ -8,16 +8,15 @@
     type Visible,
     type Worth,
   } from "../lib/api";
-  import { formatGain, formatMoney, formatPercent } from "../lib/format";
+  import {
+    formatGain,
+    formatMoney,
+    formatPercent,
+    isSome,
+  } from "../lib/format";
   import { latest } from "../lib/latest.svelte";
   import { language, settings } from "../lib/settings.svelte";
-  import {
-    accountName,
-    dateText,
-    entities,
-    errorText,
-    t,
-  } from "../lib/state.svelte";
+  import { dateText, entities, errorText, t } from "../lib/state.svelte";
   import Chart from "./Chart.svelte";
   import Choice from "./Choice.svelte";
   import {
@@ -31,11 +30,10 @@
   import Periods from "./Periods.svelte";
 
   interface Props {
-    /** A holding. Without it, the user chooses the portfolio or one of the accounts. */
-    holding?: Scope;
-    accounts?: string[];
-    /** Those with a net worth to show, and an empty text for the whole portfolio. */
-    worths?: string[];
+    /** The whole portfolio without anything in it, an account, or a holding. */
+    scope: Scope;
+    /** Whether there is a net worth to show. */
+    hasWorth?: boolean;
     /** What to know about the manual items, which only the net worth of the portfolio counts. */
     itemNotes?: string[];
     /** Whether the net worth is all there is to see. */
@@ -48,9 +46,8 @@
   }
 
   let {
-    holding,
-    accounts = [],
-    worths = [],
+    scope,
+    hasWorth = false,
     itemNotes = [],
     worthFirst = false,
     currency,
@@ -67,10 +64,6 @@
 
   const texts = $derived(t().chart);
   let wanted = $state<Measure | null>(null);
-  let chosen = $state("");
-  // The account can be gone.
-  const account = $derived(accounts.includes(chosen) ? chosen : "");
-  const hasWorth = $derived(!holding && worths.includes(account));
   const measure = $derived.by((): Measure => {
     const chosen = wanted ?? (worthFirst ? "worth" : "value");
     return chosen === "worth" && !hasWorth ? "value" : chosen;
@@ -83,7 +76,7 @@
   });
   const request = $derived({
     version,
-    scope: holding ?? (account ? { account } : {}),
+    scope,
     period: { kind: settings.period, start: settings.start, end: settings.end },
   });
   const result = $derived(instead === null ? ask() : NEVER);
@@ -116,16 +109,6 @@
         }),
       )}
     />
-    {#if accounts.length > 1}
-      <Choice
-        label={texts.shown}
-        bind:value={() => account, (id) => (chosen = id)}
-        options={[
-          { value: "", label: texts.whole },
-          ...accounts.map((id) => ({ value: id, label: accountName(id) })),
-        ]}
-      />
-    {/if}
   </div>
 {/if}
 <div class={["chart-box", { short: instead !== null }]}>
@@ -138,7 +121,7 @@
     <p class="empty">{t().loading}</p>
   {:else}
     {const { points } = $derived(zoom)}
-    {const several = $derived(holding === undefined)}
+    {const several = $derived(scope.asset === undefined)}
     {const dashed = $derived(points.map(({ old }) => several && !!old))}
     {const nothing = $derived(
       points.some(({ old }) => old) ? texts.onlyOld : texts.nothing,
@@ -149,7 +132,7 @@
       entities.cash.some(({ kind }) => kind === "balance")
         ? [texts.worthHint]
         : []),
-      ...(account === "" && entities.items.length > 0
+      ...(scope.account === undefined && entities.items.length > 0
         ? [texts.itemHint, ...itemNotes]
         : []),
       ...(zoom.visible.points.some(({ value }) => value?.estimated)
@@ -176,6 +159,13 @@
     })}
     {const values = $derived(points.map((point) => point.value))}
     {#if measure === "value"}
+      {const hasShort = $derived(
+        values.some((value) => isSome(value?.soldShort ?? "0")),
+      )}
+      {const isOnlyShort = $derived(
+        hasShort &&
+          !values.some((value) => isSome(value?.investedCapital ?? "0")),
+      )}
       <Chart
         {...common}
         unit={currency}
@@ -188,11 +178,24 @@
             dashed,
             stepped: false,
           },
-          {
-            name: texts.investedCapital,
-            values: values.map((value) => value?.investedCapital ?? null),
-            stepped: true,
-          },
+          ...(isOnlyShort
+            ? []
+            : [
+                {
+                  name: texts.investedCapital,
+                  values: values.map((value) => value?.investedCapital ?? null),
+                  stepped: true,
+                },
+              ]),
+          ...(hasShort
+            ? [
+                {
+                  name: texts.soldShort,
+                  values: values.map((value) => value?.soldShort ?? null),
+                  stepped: true,
+                },
+              ]
+            : []),
         ]}
       />
     {:else if measure === "worth"}

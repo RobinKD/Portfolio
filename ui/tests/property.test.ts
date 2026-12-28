@@ -5,6 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import App from "../src/App.svelte";
 import { settings } from "../src/lib/settings.svelte";
+import { NO_SHORT } from "./short";
 
 const HOME = {
   id: "h1",
@@ -47,6 +48,7 @@ const PERFORMANCE = {
   income: "0",
   incomeTax: "0",
   averageUnitCost: null,
+  short: NO_SHORT,
   unrealisedPercent: "25",
   oldRates: [],
 };
@@ -62,6 +64,7 @@ const OVERVIEW = {
       estimated: false,
       manualAssets: "200000",
       debts: "-140",
+      shortExchange: "0",
       oldRates: [],
     },
   },

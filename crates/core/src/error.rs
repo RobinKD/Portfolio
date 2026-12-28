@@ -34,6 +34,29 @@ pub enum Error {
         /// Date of the first sale that is not covered.
         date: Date,
     },
+    #[error(
+        "on {date}, account {account} would buy back more units of asset {asset} than it sold short"
+    )]
+    OverBuyBack {
+        account: AccountId,
+        asset: AssetId,
+        /// Date of the first purchase of more than what is owed.
+        date: Date,
+    },
+    /// Units sold short must be bought back before any can be held.
+    #[error("on {date}, account {account} would buy asset {asset} while it is sold short")]
+    BuyWhileShort {
+        account: AccountId,
+        asset: AssetId,
+        date: Date,
+    },
+    /// Units held must be sold before any can be sold short.
+    #[error("on {date}, account {account} would sell asset {asset} short while it holds some")]
+    ShortWhileHeld {
+        account: AccountId,
+        asset: AssetId,
+        date: Date,
+    },
     /// Prices or exchange rates needed by the calculation are not recorded.
     #[error("missing market data: {}", describe(.0))]
     MissingData(Vec<Missing>),
@@ -79,6 +102,25 @@ pub enum Error {
     Io(#[from] std::io::Error),
     #[error("database error: {0}")]
     Sqlite(#[from] rusqlite::Error),
+}
+
+impl Error {
+    /// Whether the transactions of a holding cannot have happened, which only a
+    /// [merge](crate::Store::merge) leaves. It concerns this holding and what includes it.
+    #[must_use]
+    pub const fn is_impossible_holding(&self) -> bool {
+        self.exceeds_units()
+            || matches!(
+                self,
+                Self::BuyWhileShort { .. } | Self::ShortWhileHeld { .. }
+            )
+    }
+
+    /// Whether a sale or a purchase takes away more units than there are, so that a smaller quantity
+    /// corrects it.
+    pub(crate) const fn exceeds_units(&self) -> bool {
+        matches!(self, Self::Oversell { .. } | Self::OverBuyBack { .. })
+    }
 }
 
 /// Market data a calculation needed and did not find.

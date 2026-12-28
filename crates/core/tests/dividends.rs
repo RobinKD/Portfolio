@@ -2,10 +2,15 @@
 #![cfg(test)]
 
 mod common;
+#[path = "common/costs.rs"]
+mod costs;
 #[path = "common/received.rs"]
 mod received;
+#[path = "common/short.rs"]
+mod short;
 
 use common::{account, add_holding, buy, clock, date, dec, price, rate, sell, split};
+use costs::paid;
 use portfolio_core::{
     DividendKey, Error, Period, PriceHistory, ProposedDividend, ReceivedDividend, Recorded, Scope,
     Store,
@@ -15,6 +20,7 @@ use portfolio_core::{
 use received::{dividend, interest};
 use rusqlite::Connection;
 use rust_decimal::Decimal;
+use short::{buy_back, short_sell};
 
 const TODAY: &str = "2024-06-28";
 
@@ -84,6 +90,7 @@ fn accept(proposal: &ProposedDividend) -> ReceivedDividend {
     let none = Amount::new(dec("0")).unwrap();
     ReceivedDividend {
         key: proposal.key,
+        owed: proposal.owed,
         date: proposal.key.ex_date,
         payment: portfolio_core::domain::Payment::new(gross, none).unwrap(),
         currency: proposal.currency,
@@ -229,6 +236,7 @@ fn a_confirmed_dividend_counts_and_is_not_proposed_again() {
         panic!("two dividends expected");
     };
     let received = ReceivedDividend {
+        owed: false,
         date: date("2024-03-20"),
         payment: dividend(&broker, &asset, TODAY, "5", "0.75").payment,
         note: Some("checked".to_owned()),
@@ -261,6 +269,7 @@ fn a_confirmed_dividend_counts_and_is_not_proposed_again() {
 
     // Another answer about it comes too late, and nothing of a refused one is saved.
     let other = ReceivedDividend {
+        owed: false,
         note: None,
         ..received
     };
@@ -516,6 +525,7 @@ fn a_dividend_never_proposed_cannot_be_confirmed() {
         ex_date: date("2024-03-05"),
     };
     let received = ReceivedDividend {
+        owed: false,
         key,
         date: key.ex_date,
         payment: dividend(&broker, &asset, TODAY, "5", "0").payment,
@@ -530,4 +540,49 @@ fn a_dividend_never_proposed_cannot_be_confirmed() {
         store.ignore_dividends(&[key]),
         Err(Error::NotFound("reported_dividend"))
     ));
+}
+
+#[test]
+fn a_dividend_of_units_sold_short_is_owed() {
+    let mut store = Store::open_in_memory(clock()).unwrap();
+    let (account, asset) = add_holding(&mut store, Currency::Usd);
+    let sale = short_sell(&account, &asset, "2024-01-02", "10", "100");
+    store.add_transaction(&sale).unwrap();
+    store.link_asset(asset.id, &listing("SHR")).unwrap();
+    let back = buy_back(&account, &asset, "2024-04-10", "10", "100");
+    store.add_transaction(&back).unwrap();
+    // The first day of the sale is too late to be owed it, and nothing is owed any more in May.
+    let dividends = [
+        ("2024-01-02", "1"),
+        ("2024-02-05", "0.5"),
+        ("2024-03-05", "0.6"),
+        ("2024-05-06", "0.5"),
+    ];
+    update(&mut store, &asset, &dividends, &[]);
+    let expected = [row("2024-02-05", "10", "5"), row("2024-03-05", "10", "6")];
+    assert_eq!(proposed(&store), expected);
+    let proposals = store.proposed_dividends().unwrap();
+    assert!(proposals.iter().all(|proposal| proposal.owed));
+
+    // It is recorded as what it is: a cost, not an income.
+    let mut wrong = accept(&proposals[0]);
+    wrong.owed = false;
+    let refused = store.confirm_dividends(&[wrong]);
+    assert!(matches!(refused, Err(Error::NotFound(_))));
+    store.confirm_dividends(&[accept(&proposals[0])]).unwrap();
+    let incomes = store.incomes(Scope::Portfolio).unwrap();
+    assert_eq!(incomes[0].kind, IncomeKind::OwedDividend(asset.id));
+    assert_eq!(proposed(&store), expected[1..]);
+
+    // One entered by hand is recognised, but not a dividend received or a borrowing fee.
+    for (kind, found) in [
+        (IncomeKind::BorrowFee(asset.id), false),
+        (IncomeKind::Dividend(asset.id), false),
+        (IncomeKind::OwedDividend(asset.id), true),
+    ] {
+        let entered = paid(&account, kind, "2024-03-07", "6");
+        store.add_income(&entered).unwrap();
+        let proposal = store.proposed_dividends().unwrap().remove(0);
+        assert_eq!(proposal.entered.is_some(), found, "{kind:?}");
+    }
 }

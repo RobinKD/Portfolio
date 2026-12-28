@@ -38,8 +38,14 @@
   const SHAPES: Record<Operation, string> = {
     buy: "M5 .5l4.5 8.5h-9z",
     sell: "M5 9.5L.5 1h9z",
+    // Those of units sold short are hollow.
+    short_sell: "M5 9.5L.5 1h9zM5 6l1.4-2.9H3.6z",
+    buy_back: "M5 .5l4.5 8.5h-9zM5 4L3.6 6.9h2.8z",
     dividend: "M5 1a4 4 0 1 0 0 8 4 4 0 1 0 0-8",
     interest: "M5 0l5 5-5 5-5-5z",
+    borrow_fee: "M5 0l5 5-5 5-5-5zM5 2.8L2.8 5 5 7.2 7.2 5z",
+    owed_dividend:
+      "M5 1a4 4 0 1 0 0 8 4 4 0 1 0 0-8M5 3.2a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 1 1 0-3.6",
   };
 
   const texts = $derived(t().calendar);
@@ -90,7 +96,7 @@
 
 {#snippet mark(operation: Operation)}
   <svg class={["mark", operation]} viewBox="0 0 10 10" aria-hidden="true">
-    <path d={SHAPES[operation]} />
+    <path d={SHAPES[operation]} fill-rule="evenodd" />
   </svg>
 {/snippet}
 

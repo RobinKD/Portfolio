@@ -113,6 +113,7 @@ impl Fixture {
         store.ignore_dividends(&[first.key]).unwrap();
         let payment = dividend(&broker, &share, "2024-02-05", "21", "3").payment;
         let received = ReceivedDividend {
+            owed: false,
             key: second.key,
             date: date("2024-02-20"),
             payment,
@@ -368,7 +369,7 @@ fn a_file_of_the_first_pre_release_keeps_its_rows_and_results() {
         db.pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap()
     };
-    assert_eq!((version(&kept), version(&path)), (1, 6));
+    assert_eq!((version(&kept), version(&path)), (1, 7));
 
     // A backup made by the pre-release can be read too.
     let old = Backup::read(&content[..], folder.path()).unwrap();
@@ -572,6 +573,29 @@ fn a_file_of_the_fourth_schema_keeps_its_rows_and_results() {
 /// Tables that version 5 added.
 const VERSION_5: [(&str, &str); 2] = [("manual_item", "*"), ("manual_value", "*")];
 
+/// The results of a file with the rows of the versions 4 and 5.
+#[cfg(test)]
+fn require_results_of_version_5(store: &Store) {
+    for (currency, expected) in [
+        (
+            Currency::Eur,
+            "6467.107058551239247082871987 749.06783260457448189902236706 13.221854500758574182003715471 215000 -127757.43122391619112511711098 94494.73448810983863693113061",
+        ),
+        (
+            Currency::Usd,
+            "7593.03039744501 1496.69585174381 24.587053214388410149158617097 252431.5 -150000 110946.26776248976154362084045",
+        ),
+    ] {
+        let end = "2025-12-31";
+        let worth = store.net_worth(Scope::Portfolio, date(end), currency);
+        let worth = worth.unwrap().unwrap();
+        let parts = [worth.manual_assets, worth.debts, worth.total];
+        let [assets, debts, total] = parts.map(|part| part.normalize());
+        let figures = figures(store, "2025-02-03", end, currency);
+        assert_eq!(format!("{figures} {assets} {debts} {total}"), expected);
+    }
+}
+
 /// A file with things without a market price, a debt, and marks that a merge left.
 #[test]
 fn a_file_of_the_fifth_schema_keeps_its_rows_and_results() {
@@ -602,32 +626,60 @@ fn a_file_of_the_fifth_schema_keeps_its_rows_and_results() {
     ]
     .concat();
     let rows = dump_columns(&path, &columns);
-    let results = |store: &Store| {
-        for (currency, expected) in [
-            (
-                Currency::Eur,
-                "6467.107058551239247082871987 749.06783260457448189902236706 13.221854500758574182003715471 215000 -127757.43122391619112511711098 94494.73448810983863693113061",
-            ),
-            (
-                Currency::Usd,
-                "7593.03039744501 1496.69585174381 24.587053214388410149158617097 252431.5 -150000 110946.26776248976154362084045",
-            ),
-        ] {
-            let end = "2025-12-31";
-            let worth = store.net_worth(Scope::Portfolio, date(end), currency);
-            let worth = worth.unwrap().unwrap();
-            let parts = [worth.manual_assets, worth.debts, worth.total];
-            let [assets, debts, total] = parts.map(|part| part.normalize());
-            let figures = figures(store, "2025-02-03", end, currency);
-            assert_eq!(format!("{figures} {assets} {debts} {total}"), expected);
-        }
-    };
-    results(&Store::open(&path, clock()).unwrap());
+    require_results_of_version_5(&Store::open(&path, clock()).unwrap());
     assert_eq!(dump_columns(&path, &columns), rows);
 
     let old = Backup::read(&content[..], folder.path()).unwrap();
     let restored = folder.path().join("restored.db");
-    results(&Store::restore(&restored, &old, clock()).unwrap());
+    require_results_of_version_5(&Store::restore(&restored, &old, clock()).unwrap());
+    assert_eq!(dump_columns(&restored, &columns), rows);
+}
+
+/// Tables that version 6 added, except what only one device knows.
+const VERSION_6: [(&str, &str); 2] = [("alert", "*"), ("watched_asset", "*")];
+
+/// The last version without units sold short: nothing changes for such a file but its number.
+#[test]
+fn a_file_of_the_sixth_schema_keeps_its_rows_and_results() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("portfolio.db");
+    let written = Connection::open(&path).unwrap();
+    for sql in [
+        "PRAGMA foreign_keys = OFF",
+        include_str!("../src/schema.sql"),
+        include_str!("../src/schema_2.sql"),
+        include_str!("../src/schema_3.sql"),
+        include_str!("../src/schema_4.sql"),
+        include_str!("../src/schema_5.sql"),
+        include_str!("../src/schema_6.sql"),
+        include_str!("files/written-by-schema-4.sql"),
+        include_str!("files/written-by-schema-5.sql"),
+        include_str!("files/written-by-schema-6.sql"),
+        "PRAGMA user_version = 6",
+    ] {
+        written.execute_batch(sql).unwrap();
+    }
+    drop(written);
+    let content = fs::read(&path).unwrap();
+    let columns = [
+        &VERSION_1[..],
+        &VERSION_2[..],
+        &VERSION_3[..],
+        &VERSION_4[..],
+        &VERSION_5[..],
+        &VERSION_6[..],
+    ]
+    .concat();
+    let rows = dump_columns(&path, &columns);
+    let store = Store::open(&path, clock()).unwrap();
+    require_results_of_version_5(&store);
+    assert_eq!(store.alerts().unwrap().len(), 3);
+    drop(store);
+    assert_eq!(dump_columns(&path, &columns), rows);
+
+    let old = Backup::read(&content[..], folder.path()).unwrap();
+    let restored = folder.path().join("restored.db");
+    require_results_of_version_5(&Store::restore(&restored, &old, clock()).unwrap());
     assert_eq!(dump_columns(&restored, &columns), rows);
 }
 

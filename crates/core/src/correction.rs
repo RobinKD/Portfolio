@@ -1,5 +1,6 @@
 //! A change together with the sales that block it: a purchase of 200 units that becomes one of 20
-//! needs the later sale of 200 units to become one of 20 too.
+//! needs the later sale of 200 units to become one of 20 too. It is the same for a short sale and the
+//! purchases that buy its units back: all that is said here of sales holds for them.
 
 use std::collections::BTreeMap;
 
@@ -9,9 +10,7 @@ use rust_decimal::Decimal;
 
 use crate::{
     Error, Result, Scope, Store,
-    domain::{
-        AccountId, AssetId, Quantity, Split, Transaction, TransactionId, TransactionKind::Sell,
-    },
+    domain::{AccountId, AssetId, Quantity, Split, Transaction, TransactionId},
     position::{Event, Position, timeline},
     record::{insert, require_change, select_id, stamp, tombstone, update, upsert},
     store::{holding_errors, read_dated, read_transactions, require_scope},
@@ -43,7 +42,8 @@ pub struct Blockers {
     pub sales: Vec<BlockedSale>,
 }
 
-/// A sale of more than what is held at that moment.
+/// A sale of more than what is held at that moment, or a purchase that buys back more than what is
+/// owed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BlockedSale {
     pub sale: Transaction,
@@ -56,7 +56,8 @@ pub struct BlockedSale {
 pub type NewQuantity = (TransactionId, Option<Quantity>);
 
 impl Store {
-    /// The sales that block the change once others have these new quantities. Changes nothing.
+    /// The sales that block the change once others have these new quantities. Changes nothing. If
+    /// something else than a quantity makes the change impossible, that is the error.
     pub fn blockers(&self, edit: Edit<'_>, quantities: &[NewQuantity]) -> Result<Blockers> {
         // Made and never committed: exactly what the change would do, in one place.
         let db = DbTransaction::new_unchecked(&self.connection, TransactionBehavior::Immediate)?;
@@ -179,7 +180,7 @@ fn delete_split(db: &Connection, asset: AssetId, date: Date, now: &str) -> Resul
 fn write_quantities(db: &Connection, quantities: &[NewQuantity], now: &str) -> Result<()> {
     for &(id, quantity) in quantities {
         let sale = match select_id::<Transaction>(db, &id.to_string()) {
-            Ok(sale) if sale.kind == Sell => sale,
+            Ok(sale) if !sale.kind.opens() => sale,
             Ok(_) | Err(Error::NotFound(_)) => return Err(Error::Outdated),
             Err(error) => return Err(error),
         };
@@ -234,7 +235,7 @@ impl Coverage {
     fn blockers(&self, db: &Connection, own: Option<TransactionId>) -> Result<Blockers> {
         let mut blockers = Blockers::default();
         for ((asset, account), error) in self.broken(db)? {
-            if !matches!(error, Error::Oversell { .. }) {
+            if !error.exceeds_units() {
                 return Err(error);
             }
             let transactions = read_transactions(db, Scope::Holding(account, asset))?;
@@ -292,8 +293,8 @@ fn reduce_sales(
     let mut reduced = BTreeMap::new();
     for event in timeline(transactions.iter(), splits) {
         match (event, position.apply(event, Decimal::ZERO)) {
-            (Event::Sell(sale), Err(Error::Oversell { .. })) => {
-                let held = position.quantity()?;
+            (Event::Trade(sale), Err(error)) if error.exceeds_units() => {
+                let held = position.closable(sale)?;
                 // Selling the number it reports sells everything.
                 if !held.is_zero() {
                     position = Position::EMPTY;

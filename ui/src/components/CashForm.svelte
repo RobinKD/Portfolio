@@ -12,12 +12,19 @@
     editDecimal,
     formatGain,
     formatMoney,
+    isSome,
     parseDecimal,
     today,
   } from "../lib/format";
   import { latest } from "../lib/latest.svelte";
   import { language } from "../lib/settings.svelte";
-  import { entities, readDecimal, reload, t } from "../lib/state.svelte";
+  import {
+    accountOfNew,
+    entities,
+    readDecimal,
+    reload,
+    t,
+  } from "../lib/state.svelte";
   import AmountField from "./AmountField.svelte";
   import Choice from "./Choice.svelte";
   import FormDialog from "./FormDialog.svelte";
@@ -35,7 +42,7 @@
   // svelte-ignore state_referenced_locally
   const draft = $state({
     id: entry?.id ?? newId(),
-    account: entry?.account ?? entities.accounts[0]?.id ?? "",
+    account: entry?.account ?? accountOfNew(),
     date: entry?.date ?? today(),
     amount: editDecimal(entry?.amount ?? "", language()),
     note: entry?.note ?? "",
@@ -43,7 +50,9 @@
   /** The other half of a transfer. */
   const received = $state({
     id: newId(),
-    account: entities.accounts[1]?.id ?? entities.accounts[0]?.id ?? "",
+    account:
+      entities.accounts.find(({ id }) => id !== draft.account)?.id ??
+      draft.account,
   });
   // svelte-ignore state_referenced_locally
   let isNew = $state(entry === null);
@@ -113,6 +122,24 @@
     );
   });
 
+  /** Whether units sold short are still owed at the end of the day of the balance. */
+  const owes = $derived.by(async () => {
+    const { account, date } = draft;
+    if (!isBalance || date === "") return false;
+    const sales = entities.transactions.filter(
+      (trade) =>
+        trade.kind === "short_sell" &&
+        trade.account === account &&
+        trade.date <= date,
+    );
+    const assets = [...new Set(sales.map(({ asset }) => asset))];
+    const units = await Promise.all(
+      assets.map((asset) => api.heldUnits(account, asset, date)),
+    );
+    return units.some(({ quantity, short }) => short && isSome(quantity));
+  });
+  const owing = latest(() => owes);
+
   function entries(): CashEntry[] {
     const amount = readDecimal(draft.amount, "amount");
     const first = { ...draft, amount, currency };
@@ -177,5 +204,8 @@
     {isBalance ? texts.balanceHint : texts.moveHint}
     {#if !isBalance && !isFollowed}{texts.notFollowed}{/if}
   </p>
+  {#if owing.value && owing.isCurrent}
+    <p class="hint" role="status">{texts.shortBalanceHint}</p>
+  {/if}
   <p class="hint" role="status">{gapText}</p>
 </FormDialog>

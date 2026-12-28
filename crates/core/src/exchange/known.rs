@@ -179,7 +179,8 @@ impl Known {
             let Some(days) = candidates.get_mut(&likeness) else {
                 continue;
             };
-            let after = if look.1 == EventKind::Dividend.code() {
+            let dividends = [EventKind::Dividend, EventKind::OwedDividend];
+            let after = if dividends.iter().any(|kind| look.1 == kind.code()) {
                 PAID_WITHIN
             } else {
                 SAME_DAYS

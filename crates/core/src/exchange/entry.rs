@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::{Serialize, Serializer};
 
-use crate::domain::code_enum;
+use crate::domain::{TransactionKind, code_enum};
 
 code_enum!(
     /// What a text of an event means. The codes are the names in the files: they never change.
@@ -88,8 +88,16 @@ code_enum!(
     EventKind {
         Buy = "buy",
         Sell = "sell",
+        /// Sale of borrowed units.
+        ShortSell = "short_sell",
+        /// Purchase that returns borrowed units.
+        BuyBack = "buy_back",
         Dividend = "dividend",
         Interest = "interest",
+        /// Paid to borrow units.
+        BorrowFee = "borrow_fee",
+        /// Paid to the lender of units sold short.
+        OwedDividend = "owed_dividend",
         Deposit = "deposit",
         Withdrawal = "withdrawal",
         /// Known cash of an account.
@@ -101,6 +109,25 @@ code_enum!(
 );
 
 impl EventKind {
+    /// Kind of the transaction it records, if it records one.
+    pub(super) const fn trade(self) -> Option<TransactionKind> {
+        match self {
+            Self::Buy => Some(TransactionKind::Buy),
+            Self::Sell => Some(TransactionKind::Sell),
+            Self::ShortSell => Some(TransactionKind::ShortSell),
+            Self::BuyBack => Some(TransactionKind::BuyBack),
+            _ => None,
+        }
+    }
+
+    /// Whether only a version of the application that knows units sold short understands it.
+    pub(super) const fn is_short(self) -> bool {
+        matches!(
+            self,
+            Self::ShortSell | Self::BuyBack | Self::BorrowFee | Self::OwedDividend
+        )
+    }
+
     pub(super) const fn has_account(self) -> bool {
         !matches!(self, Self::Value | Self::Split)
     }

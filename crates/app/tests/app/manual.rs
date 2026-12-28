@@ -131,7 +131,7 @@ fn counts_in_the_net_worth_only() {
     let mut after = app.ok("overview", all.clone());
     let worth = json!({ "worth": {
         "total": "949.5", "holdings": "250", "cash": "0", "estimated": false,
-        "manualAssets": "1000", "debts": "-300.5", "oldRates": [],
+        "manualAssets": "1000", "debts": "-300.5", "shortExchange": "0", "oldRates": [],
     } });
     assert_eq!(after["netWorth"], worth);
     assert_eq!(

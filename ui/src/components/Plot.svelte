@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Trade } from "../lib/api";
+  import type { Trade, TransactionKind } from "../lib/api";
   import {
     amountScale,
     dateTicks,
@@ -17,6 +17,7 @@
   import { language } from "../lib/settings.svelte";
   import { move, span, type View, zoom as zoomTo } from "../lib/zoom";
   import type { Zoom } from "../lib/zoom.svelte";
+  import TradeMark from "./TradeMark.svelte";
 
   interface Props {
     /** Also those out of view, to draw the lines up to its edges. */
@@ -217,13 +218,16 @@
 
   /** One marker for all those that would hide each other. */
   const markers = $derived.by(() => {
-    const places: Record<string, { x: number; y: number; buy: boolean }> = {};
+    const places: Record<
+      string,
+      { x: number; y: number; kind: TransactionKind }
+    > = {};
     for (const { date, kind, unitPrice } of trades) {
       if (unitPrice === null) continue;
       const place = {
         x: x(dayNumber(date)),
         y: y(toNumber(unitPrice)),
-        buy: kind === "buy",
+        kind,
       };
       const near = [place.x, place.y].map((at) => Math.round(at / SAME_PLACE));
       places[`${kind} ${near.join(" ")}`] ??= place;
@@ -471,12 +475,8 @@
           d="M0 -5L5 0L0 5L-5 0Z"
         />
       {/each}
-      {#each markers as { key, x, y, buy } (key)}
-        <path
-          class="trade"
-          transform="translate({x} {y})"
-          d={buy ? "M0 -6L6 5H-6Z" : "M0 6L6 -5H-6Z"}
-        />
+      {#each markers as { key, x, y, kind } (key)}
+        <TradeMark {kind} {x} {y} />
       {/each}
       {#if named}
         {#each lines as { name }, index (name)}

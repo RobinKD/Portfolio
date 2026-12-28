@@ -4,12 +4,16 @@
 #[path = "common/alerts.rs"]
 mod alerts;
 mod common;
+#[path = "common/costs.rs"]
+mod costs;
 #[path = "common/cash.rs"]
 mod entries;
 #[path = "common/items.rs"]
 mod items;
 #[path = "common/received.rs"]
 mod received;
+#[path = "common/short.rs"]
+mod short;
 
 use std::{
     collections::BTreeMap,
@@ -23,6 +27,7 @@ use std::{
 
 use alerts::{alert, day_rule, gain_rule, price_rule, value_rule};
 use common::{account, add_holding, asset, buy, clock, date, dec, price, rate, sell, split};
+use costs::paid;
 use entries::cash;
 use items::{add_item, item, value};
 use jiff::Timestamp;
@@ -30,12 +35,13 @@ use portfolio_core::{
     AutomaticBackups, Backup, BlockedSale, Edit, Effect, Entity, Error, Kind, Merge, NoBalance,
     Period, PriceHistory, Problem, Reason, ReceivedDividend, Recorded, Result, Scope, Store,
     domain::{
-        Account, Amount, Asset, AssetId, Currency, ItemKind, Listing, Name, Origin, Payment,
-        Quantity, Side, Source,
+        Account, Amount, Asset, AssetId, Currency, IncomeKind, ItemKind, Listing, Name, Origin,
+        Payment, Quantity, Side, Source, Transaction, TransactionKind,
     },
 };
 use received::{dividend, interest};
 use rusqlite::{Connection, types::Value};
+use short::{buy_back, short_sell};
 use tempfile::TempDir;
 
 const TODAY: &str = "2024-06-28";
@@ -970,6 +976,7 @@ fn answers_about_splits_and_dividends_survive() {
     // The same dividend confirmed on two devices is one income, with the last figures.
     exchange(&mut a, &mut b);
     let received = |gross: &str, key| ReceivedDividend {
+        owed: false,
         key,
         date: date("2024-06-12"),
         payment: Payment::new(amount(gross), amount("0")).unwrap(),
@@ -1347,7 +1354,10 @@ fn change(store: &mut Store, random: &mut Random, is_quiet: bool) -> Result<()> 
     if let (Some(account), Some(asset)) = (random.pick(&accounts), random.pick(&assets)) {
         match choice {
             0..=2 => return store.add_transaction(&buy(account, asset, &day, "5", &number)),
-            3 => return store.add_transaction(&sell(account, asset, &day, &number, "9")),
+            3 => {
+                let make = [sell, short_sell, buy_back, buy][random.below(4)];
+                return store.add_transaction(&make(account, asset, &day, &number, "9"));
+            }
             4 => return store.add_income(&dividend(account, asset, &day, &number, "0")),
             5 => return store.add_income(&interest(account, &day, &number, "0")),
             6 | 7 => {
@@ -1402,6 +1412,7 @@ fn change(store: &mut Store, random: &mut Random, is_quiet: bool) -> Result<()> 
         24 => match random.pick(&store.proposed_dividends()?) {
             Some(proposed) if random.below(2) == 0 => store.ignore_dividends(&[proposed.key]),
             Some(proposed) => store.confirm_dividends(&[ReceivedDividend {
+                owed: proposed.owed,
                 key: proposed.key,
                 date: date(&day),
                 payment: Payment::new(amount(&number), amount("0"))?,
@@ -1455,14 +1466,16 @@ fn random_devices(random: &mut Random) -> [Device; 3] {
             devices[chosen].merge(&other);
         } else {
             let changed = change(&mut devices[chosen].store, random, is_quiet);
-            let refused = matches!(
-                changed,
-                Err(Error::Oversell { .. }
-                    | Error::InUse(_)
+            let refused = match &changed {
+                Err(
+                    Error::InUse(_)
                     | Error::NotFound(_)
                     | Error::DateTaken(_)
-                    | Error::BalanceTaken(_))
-            );
+                    | Error::BalanceTaken(_),
+                ) => true,
+                Err(error) => error.is_impossible_holding(),
+                Ok(()) => false,
+            };
             assert!(changed.is_ok() || refused, "{changed:?}");
         }
     }
@@ -1570,4 +1583,125 @@ fn a_large_merge_is_fast() {
         a.store.transactions(Scope::Portfolio).unwrap().len(),
         20_000
     );
+}
+
+#[test]
+fn an_impossible_short_history_is_told_and_can_be_corrected() {
+    let mut a = Device::new();
+    let (account, asset) = add_holding(&mut a.store, Currency::Eur);
+    let other = common::account("Other");
+    a.store.add_account(&other).unwrap();
+    let sale = short_sell(&account, &asset, "2024-06-03", "10", "100");
+    a.store.add_transaction(&sale).unwrap();
+    a.store
+        .add_income(&paid(
+            &account,
+            IncomeKind::BorrowFee(asset.id),
+            "2024-06-04",
+            "1",
+        ))
+        .unwrap();
+    a.store
+        .set_price(&price(&asset, "2024-06-03", "100"))
+        .unwrap();
+    let mut b = a.copy();
+    // Each is possible alone: 8 + 8 of 10 owed, and one side sells short what the other buys.
+    let backs = ["2024-06-05", "2024-06-06"].map(|day| buy_back(&account, &asset, day, "8", "90"));
+    a.at(START + 10).add_transaction(&backs[0]).unwrap();
+    b.at(START + 20).add_transaction(&backs[1]).unwrap();
+    a.store
+        .add_transaction(&buy(&other, &asset, "2024-06-04", "1", "90"))
+        .unwrap();
+    b.store
+        .add_transaction(&short_sell(&other, &asset, "2024-06-05", "1", "90"))
+        .unwrap();
+    let (into_a, into_b) = exchange(&mut a, &mut b);
+    let (asset_name, day) = (asset.name.clone(), date);
+    let mut problems = vec![
+        Problem::OverBuyBack {
+            account: account.name.clone(),
+            asset: asset_name.clone(),
+            date: day("2024-06-06"),
+        },
+        Problem::HeldAndShort {
+            account: other.name.clone(),
+            asset: asset_name,
+            date: day("2024-06-05"),
+        },
+    ];
+    let mut found = into_a.problems.clone();
+    found.sort_by_key(|problem| format!("{problem:?}"));
+    problems.sort_by_key(|problem| format!("{problem:?}"));
+    assert_eq!(found, problems);
+    assert_eq!(into_a.problems, into_b.problems);
+    let result = a
+        .store
+        .performance(Scope::Account(account.id), period(), Currency::Eur);
+    assert!(matches!(result, Err(Error::OverBuyBack { .. })));
+    // The cash still follows: 1000 held back, 800 released, then the 200 that remain. Two buy backs
+    // cost 1440 and the lender gets 1. A sale of units held holds nothing back.
+    for (account, known, expected) in [(&account, "5000 EUR", "4559"), (&other, "500 EUR", "410")] {
+        let known = cash(account, "balance", "2024-06-01", known);
+        a.store.add_cash(&[known]).unwrap();
+        let mut balances = a.store.cash_balances(date("2024-06-30")).unwrap();
+        balances.retain(|balance| balance.account == account.id);
+        assert_eq!(balances[0].amount, Ok(dec(expected)));
+    }
+
+    let correction = Edit::Correct(account.id, asset.id);
+    let proposal = a.store.blockers(correction, &[]).unwrap();
+    let two = Quantity::new(dec("2")).unwrap();
+    assert_eq!(proposal.sales[0].held, two.get());
+    a.at(START + 30)
+        .edit_with_sales(correction, &proposal.sales, &[(backs[1].id, Some(two))])
+        .unwrap();
+    // The purchase and the short sale cannot both stay.
+    let units = a.store.transactions(Scope::Holding(other.id, asset.id));
+    a.store.delete_transaction(units.unwrap()[1].id).unwrap();
+    a.store
+        .performance(Scope::Portfolio, period(), Currency::Eur)
+        .unwrap();
+}
+
+#[test]
+fn units_held_and_sold_short_are_corrected_by_any_change() {
+    let mut a = Device::new();
+    let (account, asset) = add_holding(&mut a.store, Currency::Eur);
+    let other = common::account("Other");
+    a.store.add_account(&other).unwrap();
+    let mut b = a.copy();
+    let sale = short_sell(&account, &asset, "2024-06-03", "10", "100");
+    a.at(START + 10).add_transaction(&sale).unwrap();
+    let purchase = buy(&account, &asset, "2024-06-05", "10", "90");
+    b.at(START + 20).add_transaction(&purchase).unwrap();
+    exchange(&mut a, &mut b);
+    let holding = Scope::Holding(account.id, asset.id);
+    let error = |store: &Store| store.units(account.id, asset.id, date("2024-06-30")).err();
+    assert!(matches!(error(&a.store), Some(Error::BuyWhileShort { .. })));
+
+    // Each is one change of the form, and one that corrects nothing is accepted too.
+    let changed = |change: fn(&mut Transaction)| {
+        let mut changed = purchase.clone();
+        change(&mut changed);
+        changed
+    };
+    let mut elsewhere = purchase.clone();
+    elsewhere.account = other.id;
+    for (corrected, is_enough) in [
+        (changed(|t| t.kind = TransactionKind::BuyBack), true),
+        (elsewhere, true),
+        (
+            changed(|t| t.quantity = Quantity::new(dec("5")).unwrap()),
+            false,
+        ),
+    ] {
+        let mut device = a.copy();
+        device.store.update_transaction(&corrected).unwrap();
+        assert_eq!(error(&device.store).is_none(), is_enough, "{corrected:?}");
+    }
+    for transaction in a.store.transactions(holding).unwrap() {
+        let mut device = a.copy();
+        device.store.delete_transaction(transaction.id).unwrap();
+        assert!(error(&device.store).is_none());
+    }
 }

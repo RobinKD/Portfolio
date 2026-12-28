@@ -7,6 +7,7 @@
     type GainParts,
     type Holding,
   } from "../lib/api";
+  import { correctionOf, isHeldAndShort } from "../lib/blocked";
   import type { AppError } from "../lib/errors";
   import type { Latest } from "../lib/latest.svelte";
   import { formatGain, formatHeld } from "../lib/format";
@@ -84,12 +85,13 @@
     );
   });
 
-  /** After a merge, the holding can sell more than it has. */
+  /** After a merge, the holding can sell more than it has, or buy back more than it owes. */
   const correction = $derived<Change>({
     kind: "correct",
     account: holding.account,
     asset: holding.asset,
   });
+  const correctable = $derived(current && correctionOf(current));
   let excess = $state.raw<BlockedSale[] | null>(null);
   let failure = $state.raw<unknown>(null);
 
@@ -123,21 +125,31 @@
   cancelLabel={t().actions.close}
   submitLabel={!current?.quantity || current.quantity === "0"
     ? null
-    : t().overview.sellAll}
+    : current.short
+      ? t().overview.buyBackAll
+      : t().overview.sellAll}
   submit={onsell}
   informative
   {onclose}
 >
   {#if current}
     <div class={{ waiting: !loaded.isCurrent }}>
+      {#if current.short}
+        <p><span class="badge">{texts.short}</span></p>
+      {/if}
       {#if "performance" in current.outcome}
         <Figures
           performance={current.outcome.performance}
           quantity={current.quantity ?? undefined}
+          short={current.short}
           {currency}
         />
         {#if current.parts && "parts" in current.parts}
-          <p class="hint">{texts.parts(ownCurrency)}</p>
+          <p class="hint">
+            {current.short
+              ? texts.shortParts(ownCurrency)
+              : texts.parts(ownCurrency)}
+          </p>
           <dl class="figures">
             {#each figures(current.parts.parts) as { label, value } (label)}
               <div>
@@ -152,29 +164,32 @@
           <p class="hint">{whyWhole(current.parts.error)}</p>
         {/if}
         {#each oldRates as note (note)}<p class="hint">{note}</p>{/each}
+        {#if current.short}<p class="hint">{texts.shortHint}</p>{/if}
       {:else}
         {#if current.quantity !== null}
           <p>
             {t().withUnit(
-              t().fields.quantity,
+              current.short ? texts.toBuyBack : t().fields.quantity,
               formatHeld(current.quantity, language()),
             )}
           </p>
         {/if}
         <p>{errorText(current.outcome.error)}</p>
-        {#if current.outcome.error.code === "oversell"}
+        {#if correctable}
           <button type="button" onclick={correct}>
-            {t().blocked.correct}
+            {correctable.correct}
           </button>
           {#if failure !== null}
             <p class="error" role="alert">{errorText(failure)}</p>
           {/if}
+        {:else if isHeldAndShort(current.outcome.error)}
+          <p>{texts.heldAndShort}</p>
         {/if}
       {/if}
     </div>
   {/if}
   <Evolution
-    holding={{ account: holding.account, asset: holding.asset }}
+    scope={{ account: holding.account, asset: holding.asset }}
     {currency}
     {version}
     {instead}

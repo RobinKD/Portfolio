@@ -6,7 +6,7 @@ use std::num::NonZeroU32;
 use jiff::civil::Date;
 use portfolio_core::{
     AutomaticBackup, CashBalance, CashGap, DividendKey, Error, NoBalance, ProposedDividend,
-    ReceivedDividend, Summary,
+    ReceivedDividend, Summary, Units,
     domain::{
         Account, Amount, Asset, AssetKind, CashEntry, CashKind, Currency, ExchangeRate, Income,
         IncomeKind, Minute, Name, Origin, Payment, PricePoint, Quantity, Rate, Split, Transaction,
@@ -87,7 +87,7 @@ impl TryFrom<AssetData> for Asset {
     }
 }
 
-/// A purchase or sale. The interface chooses the `id` of a new one.
+/// A purchase or sale, short or not. The interface chooses the `id` of a new one.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TransactionData {
@@ -147,7 +147,24 @@ impl TryFrom<TransactionData> for Transaction {
     }
 }
 
-/// A dividend or interest received. The interface chooses the `id` of a new one.
+/// Units of one account at the end of a day.
+#[derive(Debug, Serialize)]
+pub struct UnitsData {
+    quantity: String,
+    /// They are owed: they were sold short.
+    short: bool,
+}
+
+impl From<Units> for UnitsData {
+    fn from(units: Units) -> Self {
+        Self {
+            quantity: decimal_text(units.quantity),
+            short: units.short,
+        }
+    }
+}
+
+/// A dividend or interest received, or a cost of units sold short. The interface chooses the `id` of a new one.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct IncomeData {
     id: String,
@@ -184,7 +201,9 @@ impl TryFrom<IncomeData> for Income {
     fn try_from(data: IncomeData) -> Result<Self> {
         let asset = filled(data.asset).map(|asset| parse(&asset, "asset"));
         let kind = match (data.kind.as_str(), asset.transpose()?) {
-            ("dividend", None) => return Err(ApiError::Invalid { field: "asset" }),
+            ("dividend" | "borrow_fee" | "owed_dividend", None) => {
+                return Err(ApiError::Invalid { field: "asset" });
+            }
             (kind, asset) => IncomeKind::from_code(kind, asset),
         };
         Ok(Self {
@@ -192,7 +211,10 @@ impl TryFrom<IncomeData> for Income {
             account: parse(&data.account, "account")?,
             kind: kind.ok_or(ApiError::Invalid { field: "kind" })?,
             date: date(&data.date)?,
-            payment: payment(&data.gross, &data.tax)?,
+            payment: match kind {
+                Some(kind) if kind.is_cost() => cost(&data.gross, &data.tax)?,
+                _ => payment(&data.gross, &data.tax)?,
+            },
             currency: currency(&data.currency)?,
             note: filled(data.note),
         })
@@ -338,8 +360,10 @@ impl TryFrom<DividendKeyData> for DividendKey {
 pub struct ProposedDividendData {
     #[serde(flatten)]
     key: DividendKeyData,
-    /// Units held then, in the units of today.
+    /// Units held or owed then, in the units of today.
     quantity: String,
+    /// The user owes it to the lender of these units.
+    owed: bool,
     /// Whether a later split changed this number.
     adjusted: bool,
     /// For one of these units.
@@ -357,6 +381,7 @@ impl From<ProposedDividend> for ProposedDividendData {
         Self {
             key: proposed.key.into(),
             quantity: decimal_text(proposed.quantity),
+            owed: proposed.owed,
             adjusted: proposed.adjusted,
             amount: decimal_text(proposed.amount.get()),
             gross: decimal_text(proposed.gross),
@@ -372,6 +397,7 @@ impl From<ProposedDividend> for ProposedDividendData {
 pub struct ReceivedDividendData {
     #[serde(flatten)]
     key: DividendKeyData,
+    owed: bool,
     date: String,
     gross: String,
     tax: String,
@@ -385,8 +411,13 @@ impl TryFrom<ReceivedDividendData> for ReceivedDividend {
     fn try_from(data: ReceivedDividendData) -> Result<Self> {
         Ok(Self {
             key: data.key.try_into()?,
+            owed: data.owed,
             date: date(&data.date)?,
-            payment: payment(&data.gross, &data.tax)?,
+            payment: if data.owed {
+                cost(&data.gross, &data.tax)?
+            } else {
+                payment(&data.gross, &data.tax)?
+            },
             currency: currency(&data.currency)?,
             note: filled(data.note),
         })
@@ -586,6 +617,16 @@ pub fn payment(gross: &str, tax: &str) -> Result<Payment> {
         return Err(ApiError::NotPositive { field: "gross" });
     }
     Ok(Payment::new(gross, number(tax, "tax", Amount::new)?)?)
+}
+
+/// What the user pays for units sold short. Nothing is withheld from it.
+fn cost(gross: &str, tax: &str) -> Result<Payment> {
+    let cost = payment(gross, tax)?;
+    if cost.tax().get().is_zero() {
+        Ok(cost)
+    } else {
+        Err(ApiError::Invalid { field: "tax" })
+    }
 }
 
 /// Parses a decimal and checks it with the constructor of its type.

@@ -4,11 +4,10 @@ use std::collections::BTreeSet;
 
 use jiff::{ToSpan, civil::Date};
 use portfolio_core::{
-    NetWorth, OldRates, Performance, Period, Report, Scope, Store,
+    NetWorth, OldRates, Performance, Period, Report, Scope, Store, Units,
     domain::{AccountId, AssetId, CashKind, Currency},
     is_old_price,
 };
-use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -62,6 +61,8 @@ struct PendingSplitData {
     split: SplitData,
     held_before: String,
     held_after: String,
+    owed_before: String,
+    owed_after: String,
 }
 
 /// An exchange rate from more than a week before the day it converts on.
@@ -103,9 +104,11 @@ struct AccountResult {
 struct HoldingResult {
     account: String,
     asset: String,
-    /// Units held at the end of the period. Known even if a price is missing. `None` if the holding
-    /// sells more than it has, which a merge can leave.
+    /// Units held or owed at the end of the period. Known even if a price is missing. `None` if the
+    /// transactions of the holding cannot have happened, which a merge can leave.
     quantity: Option<String>,
+    /// The units are owed: they were sold short.
+    short: bool,
     /// `None` without a price, or once everything is sold.
     price: Option<PriceDay>,
     /// Day of the price that values it when the period starts, if it is held then and this price is
@@ -160,20 +163,22 @@ struct NetWorthData {
     manual_assets: String,
     /// Zero or below, so that the parts add up to the total.
     debts: String,
+    /// What the exchange rate changed to the money held back for short sales, of either sign.
+    short_exchange: String,
     old_rates: Vec<OldRateData>,
 }
 
 impl NetWorthData {
-    fn new(worth: &NetWorth, end: Date) -> Self {
-        let old_rates = worth.old_rate.map(|rate| (end, rate));
+    fn new(worth: &NetWorth) -> Self {
         Self {
-            old_rates: old_rates_data(&old_rates.into_iter().collect()),
+            old_rates: old_rates_data(&worth.old_rates),
             total: decimal_text(worth.total),
             holdings: decimal_text(worth.holdings),
             cash: decimal_text(worth.cash),
             estimated: worth.estimated,
             manual_assets: decimal_text(worth.manual_assets),
             debts: decimal_text(worth.debts),
+            short_exchange: decimal_text(worth.short_exchange),
         }
     }
 }
@@ -194,7 +199,20 @@ struct PerformanceData {
     income: String,
     income_tax: String,
     average_unit_cost: Option<String>,
+    short: ShortData,
     old_rates: Vec<OldRateData>,
+}
+
+/// Units sold short, all zero without any.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ShortData {
+    /// What the units owed at the end were sold for.
+    sold: String,
+    average_price: Option<String>,
+    buy_back_cost: String,
+    /// Borrowing fees and dividends owed of the period. Part of the net gain.
+    costs: String,
 }
 
 impl PerformanceData {
@@ -212,6 +230,12 @@ impl PerformanceData {
             income: decimal_text(performance.income),
             income_tax: decimal_text(performance.income_tax),
             average_unit_cost: performance.average_unit_cost.map(decimal_text),
+            short: ShortData {
+                sold: decimal_text(performance.short.sold),
+                average_price: performance.short.average_price.map(decimal_text),
+                buy_back_cost: decimal_text(performance.short.buy_back_cost),
+                costs: decimal_text(performance.short.costs),
+            },
         }
     }
 }
@@ -253,7 +277,7 @@ pub fn overview_of(
     let period = period_of(choice, today, first_day(store)?)?;
     let report = store.report(period, currency)?;
     let total = |scope| Ok::<_, ApiError>(outcome(&report, scope)?.0);
-    let worth = |scope| worth(&report, scope, period.end());
+    let worth = |scope| worth(&report, scope);
 
     // With a transaction before the end of the period, and with something in the period.
     let mut traded = BTreeSet::new();
@@ -293,8 +317,8 @@ pub fn overview_of(
             if !traded.contains(&holding) && !active.contains(&holding) {
                 continue;
             }
-            let quantity = known_quantity(store, holding, period.end())?;
-            let is_closed = quantity.is_some_and(|quantity| quantity.is_zero());
+            let units = known_units(store, holding, period.end())?;
+            let is_closed = units.is_some_and(|units| units.quantity.is_zero());
             if is_closed && !active.contains(&holding) {
                 continue;
             }
@@ -304,7 +328,8 @@ pub fn overview_of(
             holdings.push(HoldingResult {
                 account: account.id.to_string(),
                 asset: asset.id.to_string(),
-                quantity: quantity.map(decimal_text),
+                quantity: units.map(|units| decimal_text(units.quantity)),
+                short: units.is_some_and(|units| units.short),
                 price: price.filter(|_| !is_closed).map(|price| PriceDay {
                     date: price.date.to_string(),
                     old: is_old(price.date, period),
@@ -320,6 +345,8 @@ pub fn overview_of(
         split: pending.split.into(),
         held_before: decimal_text(pending.held_before),
         held_after: decimal_text(pending.held_after),
+        owed_before: decimal_text(pending.owed_before),
+        owed_after: decimal_text(pending.owed_after),
     });
     let dividends = store.proposed_dividends()?.into_iter();
     Ok(Overview {
@@ -335,15 +362,15 @@ pub fn overview_of(
     })
 }
 
-/// Units held at the end of the day. `None` if the holding sells more than it has.
-pub fn known_quantity(
+/// Units held or owed at the end of the day. `None` if its transactions cannot have happened.
+pub fn known_units(
     store: &Store,
     (account, asset): (AccountId, AssetId),
     day: Date,
-) -> Result<Option<Decimal>> {
-    match store.held_quantity(account, asset, day) {
-        Err(portfolio_core::Error::Oversell { .. }) => Ok(None),
-        quantity => Ok(Some(quantity?)),
+) -> Result<Option<Units>> {
+    match store.units(account, asset, day) {
+        Err(error) if error.is_impossible_holding() => Ok(None),
+        units => Ok(Some(units?)),
     }
 }
 
@@ -377,9 +404,9 @@ fn outcome(report: &Report, scope: Scope) -> Result<(Outcome, Option<Parts>)> {
     Ok((Outcome::Performance(Box::new(data)), parts))
 }
 
-fn worth(report: &Report, scope: Scope, end: Date) -> Result<Option<Worth>> {
+fn worth(report: &Report, scope: Scope) -> Result<Option<Worth>> {
     Ok(match of_scope(report.net_worth(scope))? {
-        Ok(worth) => worth.map(|worth| Worth::Worth(NetWorthData::new(&worth, end))),
+        Ok(worth) => worth.map(|worth| Worth::Worth(NetWorthData::new(&worth))),
         Err(error) => Some(Worth::Error(error)),
     })
 }
@@ -391,6 +418,9 @@ fn of_scope<T>(result: portfolio_core::Result<T>) -> Result<Result<T>> {
             error @ (ApiError::MissingData { .. }
             | ApiError::Overflow
             | ApiError::Oversell { .. }
+            | ApiError::OverBuyBack { .. }
+            | ApiError::BuyWhileShort { .. }
+            | ApiError::ShortWhileHeld { .. }
             | ApiError::TwoBalances { .. }),
         ) => Ok(Err(error)),
         Err(error) => Err(error),

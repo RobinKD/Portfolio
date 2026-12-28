@@ -22,7 +22,8 @@ const CENTS: u32 = 2;
 pub struct GainParts {
     /// What the asset gained in its own currency, converted with the rate of the valuation day.
     pub asset: Decimal,
-    /// The rest: what the change of the exchange rate since the purchases did to the capital.
+    /// The rest: what the change of the exchange rate since the purchases, or the short sales, did to
+    /// their amounts.
     pub exchange_rate: Decimal,
     /// Those that this needs, even if the gain itself does not.
     pub old_rates: OldRates,
@@ -54,9 +55,9 @@ pub(crate) fn gain_parts(
         }
         let mut events = timeline(holding.transactions.iter().copied(), &data.splits);
         events.retain(|event| event.date() <= end);
-        let (position, cost) = held_at_cost(&events, |buy| {
-            let amount = mul(buy.quantity.get(), buy.unit_price.get())?;
-            convert(amount, buy.price_currency, currency, buy.date)
+        let (position, cost) = held_at_cost(&events, |trade| {
+            let amount = mul(trade.quantity.get(), trade.unit_price.get())?;
+            convert(amount, trade.price_currency, currency, trade.date)
         })?;
         if position.is_empty() {
             continue;
@@ -65,7 +66,12 @@ pub(crate) fn gain_parts(
         let asset = data.asset.id;
         let price =
             price.ok_or_else(|| Error::MissingData(vec![Missing::Price { asset, date: end }]))?;
-        let gain = sub(data.value(position, price, end)?, cost)?;
+        let value = data.value(position, price, end)?;
+        let gain = if position.is_short() {
+            sub(cost, value)?
+        } else {
+            sub(value, cost)?
+        };
         let gain = convert(gain, currency, performance.currency, end)?;
         change = Some(add(change.unwrap_or_default(), gain)?);
     }

@@ -102,6 +102,27 @@ pub fn store(today: Date) -> Result<Store> {
     let interest = IncomeKind::Interest(None);
     demo.receive(broker, interest, 3, (420, 126), Currency::Eur)?;
 
+    // Sold short at 45 euros and partly bought back at 41, with a fee and a dividend to pay.
+    let borrowed = demo.asset("Made-Up Airlines", "MUPA", AssetKind::Stock, Currency::Eur)?;
+    demo.prices(
+        borrowed,
+        &[(12, 4700), (5, 4500), (2, 4100), (0, 3860)],
+        &[],
+    )?;
+    demo.trade(
+        TransactionKind::ShortSell,
+        broker,
+        borrowed,
+        5,
+        (20, 0),
+        4500,
+    )?;
+    demo.trade(TransactionKind::BuyBack, broker, borrowed, 2, (5, 0), 4100)?;
+    let owed = IncomeKind::OwedDividend(borrowed);
+    demo.receive(broker, owed, 3, (800, 0), Currency::Eur)?;
+    let fee = IncomeKind::BorrowFee(borrowed);
+    demo.receive(broker, fee, 1, (365, 0), Currency::Eur)?;
+
     // The broker keeps euros only: the sale and the dividends in dollars are converted, which the
     // second balance corrects by about two euros.
     for (kind, months, cents) in [

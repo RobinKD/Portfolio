@@ -21,20 +21,30 @@
     type Overview,
   } from "../lib/api";
   import type { MissingData } from "../lib/errors";
-  import { formatHeld, isSome } from "../lib/format";
+  import { formatHeld, formatMoney, isSome } from "../lib/format";
   import { latest } from "../lib/latest.svelte";
-  import { oldItemNotes, oldRateNotes, worthNotes } from "../lib/notes";
+  import {
+    cashNotes,
+    oldItemNotes,
+    oldRateNotes,
+    worthNotes,
+  } from "../lib/notes";
+  import { ofAccount } from "../lib/account";
   import { language, saveSettings, settings } from "../lib/settings.svelte";
   import {
     accountName,
     assetName,
+    chosenAccount,
     dateText,
+    entities,
     errorText,
     t,
+    titleOf,
   } from "../lib/state.svelte";
   import { afterUpdates, updateRates } from "../lib/update.svelte";
 
   let opened = $state.raw<Holding | null>(null);
+  /** What is left to sell, or to buy back. */
   let sale = $state.raw<(Holding & { quantity: string; date: string }) | null>(
     null,
   );
@@ -43,18 +53,23 @@
   let result = $derived(load());
 
   const loaded = latest(() => result);
+  const account = $derived(chosenAccount());
+  /** The answer has every account: choosing another one asks for nothing. */
+  const shown = $derived(loaded.value && ofAccount(loaded.value, account));
 
   /** Outside the results, so that a form stays open when an update ends. */
   let missing = $state.raw<MissingData[]>([]);
 
   $effect(() => {
-    const shown = result;
+    const asked = result;
+    const chosen = account;
     const show = (found: MissingData[]) => {
-      if (shown === result) missing = found;
+      if (asked === result && chosen === account) missing = found;
     };
-    shown.then(
+    asked.then(
       (overview) => {
-        show(missingIn(overview));
+        const own = ofAccount(overview, chosen);
+        show(own ? missingIn(own) : []);
       },
       () => {
         show([]);
@@ -64,31 +79,23 @@
 
   // Interest of an account gives results without any holding.
   const hasResults = $derived.by(() => {
-    if (!loaded.value) return false;
-    const { holdings, portfolio } = loaded.value;
+    if (!shown) return false;
+    const { holdings, portfolio } = shown;
     return (
       holdings.length > 0 ||
-      ("performance" in portfolio && isSome(portfolio.performance.income))
+      ("performance" in portfolio &&
+        (isSome(portfolio.performance.income) ||
+          isSome(portfolio.performance.short.costs)))
     );
   });
 
-  /** The accounts with a net worth, and an empty text for the whole portfolio. */
-  const worths = $derived(
-    loaded.value
-      ? [
-          { account: "", netWorth: loaded.value.netWorth },
-          ...loaded.value.accounts,
-        ]
-          .filter(({ netWorth }) => netWorth !== null)
-          .map(({ account }) => account)
-      : [],
-  );
+  const hasWorth = $derived(!!shown?.netWorth);
 
   /** Why there is no evolution to show, if so. A failure is explained above it. */
   const instead = $derived.by(() => {
     if (loaded.failure) return "";
-    if (!loaded.value) return t().loading;
-    return hasResults || worths.length > 0 ? null : t().chart.none;
+    if (!shown) return t().loading;
+    return hasResults || hasWorth ? null : t().chart.none;
   });
 
   /** The results of what is open for the chosen period. The details stay open without. */
@@ -142,6 +149,7 @@
   ): string[] {
     const day = price && dateText(price.date);
     return [
+      ...shortNotes(outcome),
       day && (price.old ? texts.oldPrice(day) : texts.priceOf(day)),
       oldOpening && texts.oldOpening(dateText(oldOpening)),
       ...ratesOf(outcome),
@@ -157,10 +165,22 @@
       : [];
   }
 
-  function detail({ account, quantity }: Holding): string {
+  function detail({ account, quantity, short }: Holding): string {
     const name = accountName(account);
     if (quantity === null) return name;
-    return `${name}, ${formatHeld(quantity, language())}`;
+    const units = formatHeld(quantity, language());
+    return `${name}, ${short ? texts.owedUnits(units) : units}`;
+  }
+
+  /** What was sold short is no invested capital: it is told under the name. */
+  function shortNotes(outcome: Outcome): string[] {
+    if ("error" in outcome) return [];
+    const { sold, buyBackCost } = outcome.performance.short;
+    const money = (value: string) =>
+      formatMoney(value, settings.currency, language());
+    return isSome(sold)
+      ? [texts.shortNote(money(sold), money(buyBackCost))]
+      : [];
   }
 </script>
 
@@ -185,17 +205,23 @@
 <Missing {missing} onsaved={refresh} />
 {#if loaded.failure}
   <p class="error" role="alert">{errorText(loaded.failure.error)}</p>
-{:else if !loaded.value}
+{:else if !shown}
   <p class="empty">{t().loading}</p>
 {:else}
-  {const overview = $derived(loaded.value)}
+  {const overview = $derived(shown)}
   {const { start, end, portfolio, holdings } = $derived(overview)}
   <div class={{ waiting: !loaded.isCurrent }}>
     <p class="hint">{texts.range(dateText(start), dateText(end))}</p>
     <section>
-      <header><h2>{texts.total}</h2></header>
+      <header>
+        <h2>{account ? titleOf(t().fields.account, account) : texts.total}</h2>
+      </header>
       {#if overview.splits.length > 0}
-        <PendingSplits splits={overview.splits} onsaved={refresh} />
+        <PendingSplits
+          splits={overview.splits}
+          ofAccount={account !== ""}
+          onsaved={refresh}
+        />
       {/if}
       {#if overview.dividends.length > 0}
         <PendingDividends
@@ -217,6 +243,9 @@
     </section>
     {#if overview.netWorth}
       <NetWorth
+        title={titleOf(t().worth.title, account)}
+        cash={account ? cashNotes(overview.accounts[0]?.cash ?? []) : []}
+        withoutItems={account !== "" && entities.items.length > 0}
         worth={overview.netWorth}
         currency={settings.currency}
         day={dateText(end)}
@@ -234,20 +263,20 @@
 
 <!-- Outside the results: the period can be chosen even if there is none. -->
 <section>
-  <header><h2>{t().chart.title}</h2></header>
+  <header><h2>{titleOf(t().chart.title, account)}</h2></header>
   <Evolution
-    accounts={loaded.value?.accounts.map(({ account }) => account) ?? []}
+    scope={account ? { account } : {}}
     currency={settings.currency}
     version={result}
-    {worths}
-    itemNotes={oldItemNotes(loaded.value?.oldItems ?? [])}
+    {hasWorth}
+    itemNotes={oldItemNotes(shown?.oldItems ?? [])}
     worthFirst={!hasResults}
     {instead}
   />
 </section>
 
-{#if loaded.value}
-  {const overview = $derived(loaded.value)}
+{#if shown}
+  {const overview = $derived(shown)}
   {const { accounts, holdings } = $derived(overview)}
   <div class={{ waiting: !loaded.isCurrent }}>
     <section>
@@ -261,6 +290,7 @@
           rows={holdings.map((holding) => ({
             key: `${holding.account} ${holding.asset}`,
             name: assetName(holding.asset),
+            badge: holding.short ? texts.short : undefined,
             detail: detail(holding),
             notes: notes(holding, overview),
             outcome: holding.outcome,
@@ -269,7 +299,7 @@
         />
       {/if}
     </section>
-    {#if accounts.length > 0}
+    {#if account === "" && accounts.length > 0}
       <section>
         <header><h2>{texts.byAccount}</h2></header>
         <Results
@@ -279,6 +309,7 @@
             key: account,
             name: accountName(account),
             notes: [
+              ...shortNotes(outcome),
               ...totalNotes(
                 overview,
                 holdings.filter((holding) => holding.account === account),

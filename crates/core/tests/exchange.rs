@@ -8,6 +8,8 @@ mod entries;
 mod items;
 #[path = "common/received.rs"]
 mod received;
+#[path = "common/short.rs"]
+mod short;
 
 use common::{account, add_holding, asset, buy, clock, dec, price, rate, sell, split};
 use entries::cash;
@@ -18,6 +20,7 @@ use portfolio_core::{
     exchange::{Format, ImportFile, Layout, Sheet},
 };
 use received::{dividend, interest};
+use short::{buy_back, short_sell};
 
 /// One event of each kind, with texts that a spreadsheet would run or cut.
 fn portfolio() -> Store {
@@ -130,9 +133,31 @@ fn leaves_out_prices_and_rates() {
 }
 
 #[test]
+fn only_a_file_with_short_sales_needs_a_newer_version() {
+    let mut store = portfolio();
+    let version = |store: &Store| {
+        let text = store.export(Format::Json).unwrap();
+        let file: serde_json::Value = serde_json::from_str(&text).unwrap();
+        file["version"].clone()
+    };
+    assert_eq!(version(&store), 1);
+    let (account, asset) = add_holding(&mut store, Currency::Eur);
+    let sale = short_sell(&account, &asset, "2024-01-02", "1", "10");
+    store.add_transaction(&sale).unwrap();
+    let back = buy_back(&account, &asset, "2024-01-03", "1", "9");
+    store.add_transaction(&back).unwrap();
+    assert_eq!(version(&store), 2);
+    let table = store.export(Format::Csv).unwrap();
+    assert!(
+        table.contains(",short_sell,") && table.contains(",buy_back,"),
+        "{table}"
+    );
+}
+
+#[test]
 fn a_file_of_a_newer_version_or_of_another_kind_is_refused() {
     let read = |text: &str| ImportFile::read(text.as_bytes(), Layout::default()).unwrap_err();
-    let newer = r#"{"format": "portfolio-exchange", "version": 2, "events": {}}"#;
+    let newer = r#"{"format": "portfolio-exchange", "version": 3, "events": {}}"#;
     assert!(matches!(read(newer), Error::NewerExport));
     for other in [
         r#"{"format": "other", "version": 1}"#,

@@ -6,14 +6,18 @@
     INCOME_KINDS,
     newId,
     type ProposedDividend,
+    type Transaction,
   } from "../lib/api";
   import { editDecimal, today } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import {
     accountName,
+    accountOfNew,
     assetName,
     dateText,
     entities,
+    hasShortSales,
+    isCost,
     readDecimal,
     reload,
     t,
@@ -30,7 +34,7 @@
     /** Day of a new entry, instead of today. */
     date?: string | undefined;
     /** Called as soon as it is saved, even if the refresh then fails. */
-    onsaved?: (date: string) => void;
+    onsaved?: (date: string, account: string) => void;
     onclose: (saved: boolean) => void;
   }
 
@@ -50,8 +54,12 @@
     id: income?.id ?? newId(),
     kind:
       income?.kind ??
-      (known || entities.assets.length > 0 ? "dividend" : "interest"),
-    account: known?.account ?? entities.accounts[0]?.id ?? "",
+      (proposed?.owed
+        ? "owed_dividend"
+        : known || entities.assets.length > 0
+          ? "dividend"
+          : "interest"),
+    account: known?.account ?? accountOfNew(),
     // Empty for interest that is not of an asset.
     asset: known ? (known.asset ?? "") : (entities.assets[0]?.id ?? ""),
     date: income?.date ?? proposed?.exDate ?? date ?? today(),
@@ -71,6 +79,42 @@
   );
   const texts = $derived(t().income);
   const reported = $derived(t().reportedDividend);
+  const isPaid = $derived(isCost(draft.kind));
+  // Without a short sale, there is nothing to pay for one.
+  const kinds = $derived(
+    INCOME_KINDS.filter(
+      (kind) => !isCost(kind) || hasShortSales() || kind === income?.kind,
+    ),
+  );
+
+  const shortSales = $derived(
+    entities.transactions.filter(({ kind }) => kind === "short_sell"),
+  );
+  /** A cost is one of an asset sold short. */
+  const assets = $derived(
+    isPaid
+      ? entities.assets.filter(
+          ({ id }) =>
+            id === income?.asset ||
+            shortSales.some(({ asset }) => asset === id),
+        )
+      : entities.assets,
+  );
+
+  /**
+   * The asset of the last short sale of the account, unless the chosen one has one. Without any in
+   * the account, a new entry goes to the account of the last one; an earlier entry stays in its own.
+   */
+  function chooseShort() {
+    const own = shortSales.filter(({ account }) => account === draft.account);
+    if (own.some(({ asset }) => asset === draft.asset)) return;
+    const choices = own.length > 0 || income ? own : shortSales;
+    const last = choices.reduce<Transaction | null>(
+      (latest, sale) => (latest && latest.date >= sale.date ? latest : sale),
+      null,
+    );
+    if (last) ({ account: draft.account, asset: draft.asset } = last);
+  }
 
   const named = (items: { id: string; name: string }[]) =>
     items.map(({ id, name }) => ({ value: id, label: name }));
@@ -79,21 +123,22 @@
     const entered = {
       ...draft,
       gross: readDecimal(draft.gross, "gross"),
-      tax: readDecimal(draft.tax, "tax"),
+      // Nothing is withheld from what is paid.
+      tax: isPaid ? "0" : readDecimal(draft.tax, "tax"),
       currency,
     };
     if (proposed) {
-      const { account, asset, exDate } = proposed;
+      const { account, asset, exDate, owed } = proposed;
       const { date, gross, tax, note } = entered;
       await api.confirmDividends([
-        { account, asset, exDate, date, gross, tax, currency, note },
+        { account, asset, exDate, owed, date, gross, tax, currency, note },
       ]);
     } else {
       await api.saveIncome({ ...entered, asset: draft.asset || null }, isNew);
     }
     // If only the refresh fails, saving again must change this entry.
     isNew = false;
-    onsaved?.(entered.date);
+    onsaved?.(entered.date, entered.account);
     await reload();
     onclose(true);
   }
@@ -103,8 +148,12 @@
   title={proposed
     ? reported.confirmTitle
     : income
-      ? texts.edit
-      : texts.addTitle}
+      ? isCost(income.kind)
+        ? texts.editCost
+        : texts.edit
+      : hasShortSales()
+        ? texts.addAnyTitle
+        : texts.addTitle}
   submitLabel={proposed ? reported.save : t().actions.save}
   {submit}
   onclose={() => {
@@ -120,30 +169,32 @@
         dateText(proposed.exDate),
       )}
     </p>
+    {#if proposed.owed}<p>{reported.owed}</p>{/if}
   {:else}
     <Choice
       label={t().fields.kind}
       bind:value={draft.kind}
-      options={INCOME_KINDS.map((kind) => ({
+      options={kinds.map((kind) => ({
         value: kind,
         label: texts.kinds[kind],
       }))}
       onchange={() => {
-        // A dividend always has an asset; interest rarely does.
-        draft.asset =
-          draft.kind === "dividend" ? (entities.assets[0]?.id ?? "") : "";
+        // Interest rarely has an asset; everything else always does.
+        if (draft.kind === "interest") draft.asset = "";
+        else if (isCost(draft.kind)) chooseShort();
+        else draft.asset ||= entities.assets[0]?.id ?? "";
       }}
     />
     <Choice
-      label={draft.kind === "dividend"
-        ? t().fields.asset
-        : t().optional(t().fields.asset)}
+      label={draft.kind === "interest"
+        ? t().optional(t().fields.asset)
+        : t().fields.asset}
       bind:value={draft.asset}
       options={[
         ...(draft.kind === "interest"
           ? [{ value: "", label: texts.noAsset }]
           : []),
-        ...named(entities.assets),
+        ...named(assets),
       ]}
     />
     <Choice
@@ -157,20 +208,28 @@
     <input type="date" bind:value={draft.date} required />
   </label>
   <AmountField
-    label={t().fields.gross}
+    label={isPaid ? t().fields.amount : t().fields.gross}
     bind:value={draft.gross}
     bind:currency={() => currency, (code) => (chosen = code)}
   />
-  <label>
-    {t().withUnit(t().fields.tax, currency)}
-    <input bind:value={draft.tax} inputmode="decimal" autocomplete="off" />
-  </label>
+  {#if !isPaid}
+    <label>
+      {t().withUnit(t().fields.tax, currency)}
+      <input bind:value={draft.tax} inputmode="decimal" autocomplete="off" />
+    </label>
+  {/if}
   <label>
     {t().optional(t().fields.note)}
     <input bind:value={draft.note} autocomplete="off" />
   </label>
   <p class="hint">
-    {proposed ? reported.dateHint : texts.hint}
+    {proposed
+      ? reported.dateHint
+      : isPaid
+        ? texts.costHints[
+            draft.kind === "borrow_fee" ? "borrow_fee" : "owed_dividend"
+          ]
+        : texts.hint}
     {#if proposed?.usualTax}{reported.usualTax}{/if}
   </p>
 </FormDialog>

@@ -1,0 +1,7 @@
+-- Fictitious rows exactly as version 6 of the schema stores them, after those of
+-- written-by-schema-4.sql and written-by-schema-5.sql. Never edit them: such files exist.
+INSERT INTO "alert" VALUES('c0a80101-0000-4000-8000-000000000006','price','above','773a6acd-24dd-48ae-8332-101435c63867','95.5','EUR','2025-12-31',0,'à revoir','2024-01-01T00:03:01.000000Z',NULL);
+INSERT INTO "alert" VALUES('c0a80101-0000-4000-8000-000000000007','gain','below','3456ea35-d270-4427-ba22-2c48706fe985','10',NULL,NULL,1,NULL,'2024-01-01T00:03:02.000000Z',NULL);
+INSERT INTO "alert" VALUES('c0a80101-0000-4000-8000-000000000008','value','above',NULL,'5000','USD',NULL,0,NULL,'2024-01-01T00:03:03.000000Z',NULL);
+INSERT INTO "alert" VALUES('c0a80101-0000-4000-8000-000000000009','day_change','below','773a6acd-24dd-48ae-8332-101435c63867','5',NULL,NULL,0,NULL,'2024-01-01T00:03:04.000000Z','2024-01-01T00:03:04.000000Z');
+INSERT INTO "watched_asset" VALUES('773a6acd-24dd-48ae-8332-101435c63867','2024-01-01T00:03:05.000000Z',NULL);

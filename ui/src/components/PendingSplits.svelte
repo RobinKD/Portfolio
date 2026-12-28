@@ -1,15 +1,17 @@
 <script lang="ts">
   import { api, type PendingSplit } from "../lib/api";
-  import { formatHeld } from "../lib/format";
+  import { formatHeld, isSome } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import { assetName, dateText, errorText, t } from "../lib/state.svelte";
 
   interface Props {
     splits: PendingSplit[];
+    /** Whether a single account is shown, while a split is about all of them. */
+    ofAccount: boolean;
     onsaved: () => void;
   }
 
-  let { splits, onsaved }: Props = $props();
+  let { splits, ofAccount, onsaved }: Props = $props();
 
   const texts = $derived(t().reportedSplit);
   let error = $state.raw<unknown>(null);
@@ -45,10 +47,18 @@
       <li>
         <span>
           {describe(split)}
-          {texts.effect(
-            formatHeld(split.heldBefore, language()),
-            formatHeld(split.heldAfter, language()),
-          )}
+          {#if isSome(split.heldBefore) || !isSome(split.owedBefore)}
+            {texts.effect(
+              formatHeld(split.heldBefore, language()),
+              formatHeld(split.heldAfter, language()),
+            )}
+          {/if}
+          {#if isSome(split.owedBefore)}
+            {texts.owedEffect(
+              formatHeld(split.owedBefore, language()),
+              formatHeld(split.owedAfter, language()),
+            )}
+          {/if}
         </span>
         <span>
           {#each [true, false] as apply (apply)}
@@ -65,5 +75,6 @@
       </li>
     {/each}
   </ul>
+  {#if ofAccount}<p class="hint">{texts.everywhere}</p>{/if}
   <p class="hint">{texts.hint}</p>
 </div>

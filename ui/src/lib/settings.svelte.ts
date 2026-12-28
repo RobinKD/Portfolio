@@ -27,6 +27,8 @@ const DEFAULTS = {
   onlyCurrent: {} as Record<string, { symbol: string; name: string }>,
   /** Symbols of those the user chose to keep: the updates no longer tell them. */
   keptListings: [] as string[],
+  /** The account the overview and the transactions show, or an empty text for all of them. */
+  account: "",
   period: "all" as PeriodKind,
   /** Custom period. */
   start: `${today().slice(0, 4)}-01-01`,
@@ -69,6 +71,7 @@ function load(): typeof DEFAULTS {
     keptListings: [stored["keptListings"]]
       .flat()
       .filter((symbol) => typeof symbol === "string"),
+    account: typeof stored["account"] === "string" ? stored["account"] : "",
     period: pick(PERIODS, "period", DEFAULTS.period),
     start: day("start", DEFAULTS.start),
     end: day("end", DEFAULTS.end),

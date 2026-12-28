@@ -58,8 +58,11 @@ pub struct DividendKey {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ProposedDividend {
     pub key: DividendKey,
-    /// Units held at the close before the ex-dividend date, counted in the units of today.
+    /// Units held at the close before the ex-dividend date, or sold short and still owed then,
+    /// counted in the units of today.
     pub quantity: Decimal,
+    /// Whether the user owes it to the lender of these units, instead of receiving it.
+    pub owed: bool,
     /// Whether a later split changed this number.
     pub adjusted: bool,
     /// For one of these units.
@@ -73,10 +76,13 @@ pub struct ProposedDividend {
     pub entered: Option<Date>,
 }
 
-/// A reported dividend as it was received, checked or corrected by the user.
+/// A reported dividend as it was received, or paid to the lender of units sold short, checked or
+/// corrected by the user.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReceivedDividend {
     pub key: DividendKey,
+    /// As it was [proposed](ProposedDividend::owed).
+    pub owed: bool,
     pub date: Date,
     pub payment: Payment,
     pub currency: Currency,
@@ -93,7 +99,11 @@ impl ReceivedDividend {
         Income {
             id: IncomeId::of_dividend(account, asset, ex_date),
             account,
-            kind: IncomeKind::Dividend(asset),
+            kind: if self.owed {
+                IncomeKind::OwedDividend(asset)
+            } else {
+                IncomeKind::Dividend(asset)
+            },
             date: self.date,
             payment: self.payment,
             currency: self.currency,
@@ -103,13 +113,13 @@ impl ReceivedDividend {
 }
 
 impl Store {
-    /// Reported dividends of what was held, by date, which the user has neither confirmed nor
+    /// Reported dividends of what was held or sold short, by date, which the user has neither confirmed nor
     /// ignored. They follow every change of the transactions, of the splits and of what the source
     /// reports.
     ///
     /// None is proposed for an asset with a [pending split](Self::pending_splits): the number of
-    /// units is uncertain until the user has decided about it. It is the same for a holding that
-    /// sells more units than it has, which a [merge](Self::merge) can leave.
+    /// units is uncertain until the user has decided about it. It is the same for a holding whose
+    /// transactions [cannot have happened](Error::is_impossible_holding).
     pub fn proposed_dividends(&self) -> Result<Vec<ProposedDividend>> {
         // One read transaction, so that all queries see the same state.
         let db = self.connection.unchecked_transaction()?;
@@ -127,7 +137,10 @@ impl Store {
             let proposed = proposed_dividends(db)?;
             for dividend in dividends {
                 let income = dividend.income();
-                if proposed.iter().any(|proposed| proposed.key == dividend.key) {
+                let is_proposed = |proposed: &ProposedDividend| {
+                    (proposed.key, proposed.owed) == (dividend.key, dividend.owed)
+                };
+                if proposed.iter().any(is_proposed) {
                     // It can be there as deleted, if it was imported.
                     upsert(db, &income, now)?;
                     let answer = DividendAnswer {
@@ -240,10 +253,13 @@ fn propose(
     for (account, transactions) in holdings {
         let answers = answers.iter().filter(|a| a.dividend.account == account);
         let answers: Vec<_> = answers.collect();
-        let dividends = incomes.iter().filter(|income| {
-            income.account == account && matches!(income.kind, IncomeKind::Dividend(_))
-        });
-        let dividends: Vec<_> = dividends.collect();
+        let of_kind = |kind: IncomeKind| -> Vec<_> {
+            let incomes = incomes.iter();
+            let incomes = incomes.filter(|income| (income.account, income.kind) == (account, kind));
+            incomes.collect()
+        };
+        let received = of_kind(IncomeKind::Dividend(asset));
+        let paid_to_lender = of_kind(IncomeKind::OwedDividend(asset));
         let events = timeline(&transactions, &splits);
         // The units are uncertain until the user corrects what a merge left. This holding shows why.
         if check(&events).is_err() {
@@ -258,11 +274,14 @@ fn propose(
             }
             // A file can bring a confirmed dividend, but not the answer.
             let confirmed = IncomeId::of_dividend(account, asset, ex_date);
-            let is_known = dividends.iter().any(|income| income.id == confirmed);
+            let mut known = received.iter().chain(&paid_to_lender);
+            let is_known = known.any(|income| income.id == confirmed);
             if position.is_empty() || is_known || is_answered(ex_date, &answers, reported) {
                 continue;
             }
-            let paid = match paid(position, dividend, &adjusting, &dividends) {
+            let owed = position.is_short();
+            let dividends = if owed { &paid_to_lender } else { &received };
+            let paid = match paid(position, dividend, &adjusting, dividends) {
                 // An absurd amount of the source must not hide all results.
                 Err(Error::Overflow) => continue,
                 paid => paid?,
@@ -278,12 +297,14 @@ fn propose(
                     ex_date,
                 },
                 quantity: paid.quantity,
+                owed,
                 adjusted: paid.adjusted,
                 amount: dividend.amount,
                 gross: paid.gross,
                 currency,
-                usual_tax: paid.usual_tax,
-                entered: entered_by_hand(ex_date, &dividends, &answers),
+                // Nothing is withheld from what the user pays.
+                usual_tax: paid.usual_tax.filter(|_| !owed),
+                entered: entered_by_hand(ex_date, dividends, &answers),
             });
         }
     }
@@ -298,7 +319,7 @@ struct Paid {
     usual_tax: Option<Decimal>,
 }
 
-/// For the units held before the ex-dividend date.
+/// For the units held or owed before the ex-dividend date.
 fn paid(
     mut units: Position,
     dividend: &ReportedDividend,

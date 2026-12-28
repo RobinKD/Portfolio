@@ -76,6 +76,20 @@ export const en = {
     edit: "Edit account",
     delete: "Delete account?",
     deleteText: (name: string) => `“${name}” will be deleted.`,
+    all: "All accounts",
+    allHint: "Together, with property and debts.",
+    shown: "Account shown",
+    shownAs: (name: string) => `Account shown: ${name}`,
+    choiceHint:
+      "The overview and the transactions show only the account chosen here.",
+    elsewhereHint:
+      "This choice applies to the overview and the transactions. The section you are in does not depend on it.",
+    titleOf: (title: string, name: string) => `${title}: ${name}`,
+    only: (name: string) => `Only the account “${name}” is shown.`,
+    noEntry: (name: string) => `No transaction in “${name}”.`,
+    savedElsewhere: (saved: string, shown: string) =>
+      `Saved in “${saved}”. It is not in this list, which only shows “${shown}”.`,
+    showSaved: "Show this account",
   },
   overview: {
     period: "Period",
@@ -130,6 +144,29 @@ export const en = {
     incomeTax: "Tax withheld on income",
     averageUnitCost: "Average unit cost",
     sellAll: "Sell all",
+    /** A holding of units sold short. */
+    short: "short",
+    owedUnits: (units: string) => `${units} to buy back`,
+    toBuyBack: "Units to buy back",
+    averageSalePrice: "Average sale price",
+    countedValue: "Value counted (unrealised gain)",
+    soldShort: "Sold short",
+    buyBackCost: "Cost to buy back today",
+    shortNote: (sold: string, cost: string) =>
+      `Sold short: ${sold}, cost to buy back: ${cost}`,
+    shortGain: "Unrealised gain (since the short sale)",
+    shortPercent: "Return since the short sale",
+    /** For purchases and short sales together. */
+    mixedGain: "Unrealised gain (since purchase or short sale)",
+    mixedPercent: "Return since purchase or short sale",
+    shortCosts: "Borrowing fees and dividends owed",
+    shortParts: (currency: string) =>
+      `The unrealised gain is what the short sale gained in ${currency}, converted at the rate of the last day, plus what the exchange rate changed since the sales.`,
+    shortHint:
+      "These units are borrowed and will have to be bought back: you gain if the price falls, you lose if it rises. A price can rise without limit, so the loss can exceed the amount sold. This is not investment advice.",
+    buyBackAll: "Buy back all",
+    heldAndShort:
+      "In Transactions, correct or delete one of the transactions of this asset around that day: its type, date, quantity or account, for example.",
     incomplete: "Data missing",
     missing: "Enter this data to complete the results:",
     missingFetch:
@@ -158,13 +195,12 @@ export const en = {
       value: "Value",
       worth: "Net worth",
     },
-    shown: "Shown",
-    whole: "Whole portfolio",
     price: "Price",
     marketValue: "Market value",
     investedCapital: "Invested capital",
     sinceStart: (date: string) =>
       `Each day counts from the start of the period, ${date}.`,
+    soldShort: "Sold short",
     netWorth: "Net worth",
     worthHint:
       "The cash of an account counts only from its first known balance on.",
@@ -317,6 +353,10 @@ export const en = {
       `${asset}: split ${ratio} on ${date}.`,
     effect: (before: string, after: string) =>
       `If you apply it, ${before} units become ${after}.`,
+    owedEffect: (before: string, after: string) =>
+      `If you apply it, ${before} units to buy back become ${after}.`,
+    everywhere:
+      "These units and your answer are for all accounts together, not only the one shown.",
     apply: "Apply",
     ignore: "Ignore",
     hint: "Ignore it if the quantities you entered already count this split. Until you answer, the results of this asset are uncertain, and so are the totals that include it.",
@@ -330,6 +370,9 @@ export const en = {
     adjusted: "in units of today, after a split",
     entered: (date: string) =>
       `Probably already entered: a dividend on ${date}.`,
+    owed: "To pay to the lender: these units were sold short. It counts as a cost.",
+    someOwed:
+      "Those of units sold short are owed to the lender: they count as costs.",
     confirm: "Confirm…",
     confirmTitle: "Confirm the dividend",
     save: "Confirm",
@@ -376,7 +419,15 @@ export const en = {
     delete: "Delete transaction?",
     deleteText: (kind: string, quantity: string, asset: string, date: string) =>
       `${kind}, ${quantity} × ${asset}, ${date}`,
-    kinds: { buy: "Purchase", sell: "Sale" },
+    kinds: {
+      buy: "Purchase",
+      sell: "Sale",
+      short_sell: "Short sale",
+      buy_back: "Buy back",
+    },
+    shortHint:
+      "You sell units borrowed from your broker, to buy them back later. You gain if the price falls. If it rises, the loss can exceed the amount sold. This is not investment advice.",
+    buyBackHint: "You buy units sold short, to give them back to their lender.",
     hint: "Enter the price and the quantity as they were on that day, even if a split followed.",
   },
   blocked: {
@@ -384,7 +435,7 @@ export const en = {
     text: "With this change, these sales would sell more than the account holds. Each one is offered what is left for it on its day. You can change these quantities; 0 deletes the sale.",
     correctText:
       "These sales sell more than the account holds. Each one is offered what is left for it on its day. You can change these quantities; 0 deletes the sale.",
-    hint: "Everything is saved together, or nothing. The dates, prices and fees of these sales stay the same: remember to adjust the fees if needed.",
+    hint: "Everything is saved together, or nothing. The dates, prices and fees stay the same: remember to adjust the fees if needed.",
     sale: (quantity: string, price: string) =>
       `Sale of ${quantity} at ${price}`,
     quantity: "New quantity",
@@ -393,11 +444,25 @@ export const en = {
     renewed:
       "The portfolio changed meanwhile, so nothing was saved. Here is the new proposal.",
     unblocked:
-      "The portfolio changed meanwhile, so nothing was saved. No sale blocks the change any more: you can save.",
+      "The portfolio changed meanwhile, so nothing was saved. Nothing blocks the change any more: you can save.",
     save: "Save everything",
     held: (quantity: string) => `Held at that moment: ${quantity}.`,
     fill: "Use this quantity",
     correct: "Correct the sales",
+  },
+  /** The same when purchases that buy back units sold short block the change. */
+  blockedBuyBacks: {
+    title: "Buy backs to change as well",
+    text: "With this change, these purchases would buy back more than the account sold short. Each one is offered what is left to buy back on its day. You can change these quantities; 0 deletes the buy back.",
+    correctText:
+      "These purchases buy back more than the account sold short. Each one is offered what is left to buy back on its day. You can change these quantities; 0 deletes the buy back.",
+    sale: (quantity: string, price: string) =>
+      `Buy back of ${quantity} at ${price}`,
+    deleted: "This buy back will be deleted.",
+    tooMuch: (held: string) =>
+      `Too much: ${held} left to buy back at that moment.`,
+    held: (quantity: string) => `To buy back at that moment: ${quantity}.`,
+    correct: "Correct the buy backs",
   },
   calendar: {
     show: "Show the transactions as",
@@ -411,8 +476,12 @@ export const en = {
     operations: {
       buy: "Purchase",
       sell: "Sale",
+      short_sell: "Short sale",
+      buy_back: "Buy back",
       dividend: "Dividend",
       interest: "Interest",
+      borrow_fee: "Borrowing fee",
+      owed_dividend: "Dividend owed",
     },
     /** Each for one or more. */
     counts: {
@@ -420,6 +489,14 @@ export const en = {
         count === 1 ? "1 purchase" : `${String(count)} purchases`,
       sell: (count: number) =>
         count === 1 ? "1 sale" : `${String(count)} sales`,
+      short_sell: (count: number) =>
+        count === 1 ? "1 short sale" : `${String(count)} short sales`,
+      buy_back: (count: number) =>
+        count === 1 ? "1 buy back" : `${String(count)} buy backs`,
+      borrow_fee: (count: number) =>
+        count === 1 ? "1 borrowing fee" : `${String(count)} borrowing fees`,
+      owed_dividend: (count: number) =>
+        count === 1 ? "1 dividend owed" : `${String(count)} dividends owed`,
       dividend: (count: number) =>
         count === 1 ? "1 dividend" : `${String(count)} dividends`,
       interest: (count: number) =>
@@ -431,6 +508,7 @@ export const en = {
     hidden: "The filter hides the operations of this day.",
     add: "Add on this day",
     addIncome: "Add income on this day",
+    addAnyIncome: "Add income or a cost on this day",
   },
   income: {
     show: "Show",
@@ -442,13 +520,29 @@ export const en = {
     title: "Dividends and interest",
     add: "Add income",
     addTitle: "New dividend or interest",
+    /** Once something was sold short. */
+    addAny: "Add income or a cost",
+    addAnyTitle: "New income, or cost of a short sale",
     edit: "Edit the dividend or interest",
+    editCost: "Edit the cost of a short sale",
     delete: "Delete this entry?",
     deleteText: (name: string, asset: string, date: string) =>
       asset ? `${name}, ${asset}, ${date}` : `${name}, ${date}`,
     staysDeleted:
       "If this dividend was proposed by the source, it will not be proposed again.",
-    kinds: { dividend: "Dividend", interest: "Interest" },
+    kinds: {
+      dividend: "Dividend",
+      interest: "Interest",
+      borrow_fee: "Borrowing fee",
+      owed_dividend: "Dividend owed to the lender",
+    },
+    paid: (amount: string) => `${amount} paid`,
+    costHints: {
+      borrow_fee:
+        "What your broker asks for lending you units sold short, on the day it is charged.",
+      owed_dividend:
+        "A dividend paid during a short sale belongs to the lender: your broker charges it to you. The date is that of the payment.",
+    },
     noAsset: "None",
     amounts: (gross: string, tax: string | null) =>
       `${gross} gross, ${tax === null ? "no tax" : `${tax} of tax`} withheld`,
@@ -477,6 +571,9 @@ export const en = {
       `${kind}, ${amount}, ${account}, ${date}`,
     balanceHint:
       "The balance at the end of this day, with everything of this day. It can be negative.",
+    /** For an account with units still sold short on the day of the balance. */
+    shortBalanceHint:
+      "This account has an open short sale on that day: enter the balance without the money received from it. That money is added when you buy back.",
     moveHint:
       "Counts only after a known balance of the account, which already includes everything until the end of its day.",
     notFollowed:
@@ -504,9 +601,14 @@ export const en = {
     cash: "Cash",
     property: "Property",
     debts: "Debts",
+    shortExchange: "Exchange rate on short sales",
+    shortHint:
+      "Your broker keeps the money of your short sales until you buy back. The exchange rate has changed since these sales: this line is what that money has gained or lost from it.",
     hint: (day: string) =>
       `On ${day}. The net gain and the return are only about the holdings.`,
     of: (total: string) => `Net worth: ${total}`,
+    withoutItems:
+      "Property and debts belong to no account: they count only with all accounts.",
   },
   /** Checks of the alerts while the application is closed. */
   background: {
@@ -592,6 +694,8 @@ export const en = {
       value:
         "The market value of all holdings, without cash, property or debts.",
     },
+    shortHint:
+      "For a short sale, the price is compared with the average sale price: it gains when the price falls, and can lose more than 100%.",
     already:
       "The condition is already true: this alert will only tell you after it was false once.",
     adjusted: (price: string) => `Adjusted for splits, entered as ${price}`,
@@ -618,7 +722,8 @@ export const en = {
         `a price from after the split of ${asset} on ${date} is needed`,
       other_currency: () =>
         "the currency of the asset has changed, enter the price again",
-      oversold: (asset: string) => `more ${asset} is sold than was held`,
+      oversold: (asset: string) =>
+        `the transactions of ${asset} must be corrected: they sell or buy back more than possible`,
       overflow: () => "the numbers are too large",
     },
     fired: "Alerts reached",
@@ -801,6 +906,10 @@ export const en = {
       buy: "Purchase",
       sell: "Sale",
       trade: "Purchase, or sale if the quantity is negative",
+      short_sell: "Short sale",
+      buy_back: "Buy back",
+      borrow_fee: "Borrowing fee",
+      owed_dividend: "Dividend owed to the lender",
       dividend: "Dividend",
       interest: "Interest",
       deposit: "Deposit",
@@ -846,6 +955,10 @@ export const en = {
       day_taken: () => "There is already another one on this day.",
       oversell: () =>
         "More units would be sold than the account holds on that day or later.",
+      over_buy_back: () =>
+        "More units would be bought back than the account sold short, on that day or later.",
+      held_and_short: () =>
+        "The account would both hold this asset and have units of it sold short.",
       mismatch: () =>
         "The amount is not the quantity times the price. Check the columns, the currency and the numbers.",
       unused: (field: string) =>
@@ -1041,6 +1154,8 @@ export const en = {
     problemsAfter: "To correct after the merge",
     twoBalances: (account: string, currency: string, date: string) =>
       `“${account}” has two different known balances in ${currency} on ${date}. Correct or delete one of them in Accounts.`,
+    heldAndShort: (asset: string, account: string, date: string) =>
+      `On ${date}, “${account}” would both hold ${asset} and have units of it sold short. Correct or delete one of these transactions.`,
     twoSplits: (asset: string, first: string, second: string) =>
       `${asset} has the same split on ${first} and on ${second}. If it is one split entered twice, delete one of them.`,
     twoCurrencies: (asset: string) =>
@@ -1066,6 +1181,12 @@ export const en = {
     },
     oversell: (asset: string, account: string, date: string) =>
       `On ${date}, more ${asset} would be sold than “${account}” holds. Add the purchase or split that is missing, or correct or delete a sale.`,
+    over_buy_back: (asset: string, account: string, date: string) =>
+      `On ${date}, more ${asset} would be bought back than “${account}” sold short. Add the short sale or split that is missing, or correct or delete a buy back.`,
+    buy_while_short: (asset: string, account: string, date: string) =>
+      `On ${date}, ${asset} is sold short in “${account}”. To give these units back, choose “Buy back”. A purchase is possible only once everything is bought back.`,
+    short_while_held: (asset: string, account: string, date: string) =>
+      `On ${date}, “${account}” already holds ${asset}. To sell what you hold, choose “Sale”. A short sale is possible only once everything is sold.`,
     missingData: "Prices or exchange rates are missing.",
     notFound: "This item no longer exists.",
     accountInUse:

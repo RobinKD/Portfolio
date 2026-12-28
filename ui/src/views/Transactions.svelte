@@ -20,9 +20,13 @@
   import {
     accountName,
     assetName,
+    chooseAccount,
+    chosenAccount,
     dateText,
     momentText,
     entities,
+    hasShortSales,
+    isCost,
     t,
   } from "../lib/state.svelte";
 
@@ -44,16 +48,21 @@
   let deleting = $state.raw<Entry | null>(null);
   let filter = $state<(typeof FILTERS)[number]>("all");
 
+  const account = $derived(chosenAccount());
+  const isShown = (entry: Transaction | Income) =>
+    account === "" || entry.account === account;
   const ready = $derived(
     entities.accounts.length > 0 && entities.assets.length > 0,
   );
   const trades = $derived(
-    entities.transactions.map((transaction): Entry => {
+    entities.transactions.filter(isShown).map((transaction): Entry => {
       return { date: transaction.date, transaction };
     }),
   );
   const incomes = $derived(
-    entities.incomes.map((income): Entry => ({ date: income.date, income })),
+    entities.incomes
+      .filter(isShown)
+      .map((income): Entry => ({ date: income.date, income })),
   );
   /** With one kind only, there is nothing to choose. */
   const filtered = $derived(trades.length > 0 && incomes.length > 0);
@@ -76,12 +85,12 @@
   );
   const opening = $derived(openingDay([...counts.keys()].sort(), today()));
   // Then the calendar stays where it is, whatever an update or a merge brings. Without any
-  // operation yet, it opens on the first ones.
-  // svelte-ignore state_referenced_locally
-  let chosenDay = $state(newestFirst.length > 0 ? opening : null);
+  // operation yet, it opens on the first ones. Another account opens on its own.
+  let chosen = $state.raw({ account: "", day: null as string | null });
+  const chosenDay = $derived(chosen.account === account ? chosen.day : null);
   const day = $derived(chosenDay ?? opening);
   $effect(() => {
-    if (newestFirst.length > 0) chosenDay ??= opening;
+    if (newestFirst.length > 0 && chosenDay === null) goTo(opening);
   });
   const ofDay = $derived(newestFirst.filter(({ date }) => date === day));
   const hidden = $derived(
@@ -91,10 +100,37 @@
   let dayBox = $state<HTMLElement>();
   let addButton: HTMLButtonElement;
 
+  interface Saved {
+    date: string;
+    account: string;
+    kind: typeof filter;
+  }
+  /** What was saved in an account that is not shown, until another one is chosen. */
+  let elsewhere = $state.raw<(Saved & { shown: string }) | null>(null);
+  $effect(() => {
+    if (elsewhere && elsewhere.shown !== account) elsewhere = null;
+  });
+
+  function goTo(day: string) {
+    chosen = { account, day };
+  }
+
   /** The calendar goes to what was saved, and the filter does not hide it. */
-  function onsaved(date: string, kind: typeof filter) {
-    chosenDay = date;
+  function onsaved(saved: Saved) {
+    const { date, kind } = saved;
+    const isElsewhere = account !== "" && saved.account !== account;
+    elsewhere = isElsewhere ? { ...saved, shown: account } : null;
+    if (isElsewhere) return;
+    goTo(date);
     if (settings.transactions === "calendar" && shown !== kind) filter = "all";
+  }
+
+  async function showSaved(saved: Saved) {
+    chooseAccount(saved.account);
+    onsaved(saved);
+    // The button is gone.
+    if (settings.transactions === "list") addButton.focus();
+    else await keepFocus();
   }
 
   /** What opened a dialog can be gone: then the keyboard goes on from the day, not from the top. */
@@ -125,8 +161,9 @@
     );
   }
 
-  function amounts({ gross, tax, currency }: Income): string {
+  function amounts({ kind, gross, tax, currency }: Income): string {
     const money = (value: string) => formatPrice(value, currency, language());
+    if (isCost(kind)) return t().income.paid(money(gross));
     return t().income.amounts(money(gross), isSome(tax) ? money(tax) : null);
   }
 
@@ -233,7 +270,7 @@
       disabled={entities.accounts.length === 0}
       onclick={() => (editingIncome = { income: null })}
     >
-      {t().income.add}
+      {hasShortSales() ? t().income.addAny : t().income.add}
     </button>
     <button
       class="primary"
@@ -246,6 +283,33 @@
   </div>
 </header>
 
+{#if account}
+  <p class="hint spaced">{t().accounts.only(accountName(account))}</p>
+  <div role="status" class={{ notice: elsewhere }}>
+    {#if elsewhere}
+      {const saved = $derived(elsewhere)}
+      <p>
+        {t().accounts.savedElsewhere(
+          accountName(saved.account),
+          accountName(account),
+        )}
+      </p>
+      <div class="actions start">
+        <button onclick={() => showSaved(saved)}>
+          {t().accounts.showSaved}
+        </button>
+        <button
+          onclick={() => {
+            elsewhere = null;
+            addButton.focus({ preventScroll: true });
+          }}
+        >
+          {t().actions.close}
+        </button>
+      </div>
+    {/if}
+  </div>
+{/if}
 {#if filtered}
   <div class="filters">
     <Choice
@@ -260,7 +324,13 @@
 {/if}
 {#if newestFirst.length === 0}
   <p class="empty">
-    {ready ? t().transactions.empty : t().transactions.needs}
+    {#if !ready}
+      {t().transactions.needs}
+    {:else}
+      {account
+        ? t().accounts.noEntry(accountName(account))
+        : t().transactions.empty}
+    {/if}
   </p>
 {:else}
   <div class="periods views" role="group" aria-label={t().calendar.show}>
@@ -280,14 +350,7 @@
   {#if settings.transactions === "list"}
     {@render operations(newestFirst)}
   {:else}
-    <Calendar
-      {counts}
-      {day}
-      onchoose={(chosen: string) => {
-        chosenDay = chosen;
-      }}
-      onpress={revealDay}
-    />
+    <Calendar {counts} {day} onchoose={goTo} onpress={revealDay} />
     <section aria-labelledby="day-title" tabindex="-1" bind:this={dayBox}>
       <header class="wrap">
         <h2 id="day-title">{formatDay(day, language())}</h2>
@@ -296,7 +359,9 @@
             disabled={entities.accounts.length === 0}
             onclick={() => (editingIncome = { income: null, date: day })}
           >
-            {t().calendar.addIncome}
+            {hasShortSales()
+              ? t().calendar.addAnyIncome
+              : t().calendar.addIncome}
           </button>
           <button
             disabled={!ready}
@@ -324,8 +389,8 @@
   <TransactionForm
     transaction={editing.transaction}
     date={editing.date}
-    onsaved={(date: string) => {
-      onsaved(date, "trades");
+    onsaved={(date: string, account: string) => {
+      onsaved({ date, account, kind: "trades" });
     }}
     onclose={() => {
       editing = null;
@@ -337,8 +402,8 @@
   <IncomeForm
     income={editingIncome.income}
     date={editingIncome.date}
-    onsaved={(date: string) => {
-      onsaved(date, "incomes");
+    onsaved={(date: string, account: string) => {
+      onsaved({ date, account, kind: "incomes" });
     }}
     onclose={() => {
       editingIncome = null;
@@ -351,7 +416,7 @@
   {const { income } = $derived(entry)}
   <DeleteDialog
     title={income ? t().income.delete : t().transactions.delete}
-    text={income?.kind === "dividend"
+    text={income?.kind === "dividend" || income?.kind === "owed_dividend"
       ? `${describe(entry)}. ${t().income.staysDeleted}`
       : describe(entry)}
     remove={() =>

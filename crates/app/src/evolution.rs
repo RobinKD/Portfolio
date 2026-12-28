@@ -16,7 +16,7 @@ use crate::{
     ApiError, Portfolio,
     data::{currency as parse_currency, date as parse_date, decimal_text, parse},
     overview::{
-        OldRateData, PeriodChoice, first_day, first_worth, is_old, known_quantity, old_rates_data,
+        OldRateData, PeriodChoice, first_day, first_worth, is_old, known_units, old_rates_data,
         period_of,
     },
 };
@@ -87,6 +87,8 @@ pub struct ResultData {
     /// `None` for one asset without a recent price, like the gain.
     market_value: Option<String>,
     invested_capital: String,
+    /// What the units owed were sold for.
+    sold_short: String,
     net_gain: Option<String>,
     return_percent: Option<String>,
 }
@@ -172,6 +174,7 @@ impl From<Performance> for ResultData {
         Self {
             market_value: Some(decimal_text(performance.market_value)),
             invested_capital: decimal_text(performance.invested_capital),
+            sold_short: decimal_text(performance.short.sold),
             net_gain: Some(decimal_text(performance.net_gain)),
             return_percent: performance.return_percent.map(decimal_text),
         }
@@ -370,7 +373,7 @@ pub fn price_evolution(
     })
 }
 
-/// Assets the scope holds on this day.
+/// Assets the scope holds or owes on this day.
 fn held(store: &Store, scope: Scope, day: Date) -> Result<BTreeSet<AssetId>> {
     let mut held = BTreeSet::new();
     let transactions = store.transactions(scope)?.into_iter();
@@ -383,10 +386,10 @@ fn held(store: &Store, scope: Scope, day: Date) -> Result<BTreeSet<AssetId>> {
     Ok(held)
 }
 
-/// A holding that sells more than it has counts as open.
+/// A holding whose transactions cannot have happened counts as open.
 fn is_open(store: &Store, holding: (AccountId, AssetId), day: Date) -> Result<bool> {
-    let quantity = known_quantity(store, holding, day)?;
-    Ok(quantity.is_none_or(|quantity| !quantity.is_zero()))
+    let units = known_units(store, holding, day)?;
+    Ok(units.is_none_or(|units| !units.quantity.is_zero()))
 }
 
 /// Those whose last price of the period is old, from the oldest price.

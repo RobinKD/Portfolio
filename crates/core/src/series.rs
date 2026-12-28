@@ -37,7 +37,7 @@ pub struct Series<T> {
     pub old_opening: OldPrices,
 }
 
-/// A purchase or sale, counted in the units of today: adjusted for every later split, like prices.
+/// A purchase or sale, short or not, counted in the units of today: adjusted for every later split, like prices.
 /// Its price is in the currency of the asset.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Trade {
@@ -109,10 +109,9 @@ impl SeriesInput {
     pub fn compute_net_worth(self) -> Result<Series<NetWorth>> {
         let values = self.report.net_worths(self.scope)?.days?;
         let last = values.last().and_then(Option::as_ref);
-        let old_rate = last.and_then(|worth| worth.old_rate);
-        let old_rates = self.days.last().copied().zip(old_rate);
+        let old_rates = last.map(|worth| worth.old_rates.clone());
         Ok(Series {
-            old_rates: old_rates.into_iter().collect(),
+            old_rates: old_rates.unwrap_or_default(),
             old_prices: self.report.old_closing_prices(self.scope)?,
             ..Series::new(self.step, self.days, values)
         })
@@ -177,7 +176,7 @@ pub(crate) fn trades(db: &Connection, asset: AssetId, period: Period) -> Result<
 /// The price stays in the currency of the transaction.
 fn adjust(transaction: &Transaction, splits: &[Split]) -> Result<Trade> {
     let (bought, price) = (transaction.quantity, transaction.unit_price.get());
-    let mut position = Position::holding(bought);
+    let mut position = Position::of(bought);
     let mut adjusted = false;
     // A split applies before the transactions of its day.
     for split in splits.iter().filter(|split| split.date > transaction.date) {

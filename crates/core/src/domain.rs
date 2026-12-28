@@ -185,8 +185,26 @@ code_enum!(
     TransactionKind {
         Buy = "buy",
         Sell = "sell",
+        /// Sale of units borrowed from a broker, which are owed until they are bought back.
+        ShortSell = "short_sell",
+        /// Purchase that returns borrowed units.
+        BuyBack = "buy_back",
     }
 );
+
+impl TransactionKind {
+    /// Whether it adds units, held or owed, rather than taking some away.
+    #[must_use]
+    pub const fn opens(self) -> bool {
+        matches!(self, Self::Buy | Self::ShortSell)
+    }
+
+    /// Whether its amount comes in rather than goes out.
+    #[must_use]
+    pub const fn is_sale(self) -> bool {
+        matches!(self, Self::Sell | Self::ShortSell)
+    }
+}
 
 code_enum!(
     /// Side of the threshold of an [`Alert`] on which it is reached. The threshold is on both.
@@ -343,7 +361,8 @@ pub struct Asset {
     pub currency: Currency,
 }
 
-/// Purchase or sale, exactly as it happened: later splits do not change it.
+/// Purchase or sale, of units held or borrowed, exactly as it happened: later splits do not change
+/// it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Transaction {
     pub id: TransactionId,
@@ -378,13 +397,17 @@ impl Transaction {
     }
 }
 
-/// What was paid, and by what.
+/// What was paid, and by what. Some of it is paid by the user: see [`is_cost`](Self::is_cost).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IncomeKind {
     /// Paid by an asset.
     Dividend(AssetId),
     /// Paid by an asset, or for the money of the account.
     Interest(Option<AssetId>),
+    /// Paid by the user to borrow units of an asset.
+    BorrowFee(AssetId),
+    /// Paid by the user to the lender of the units, who would have received it.
+    OwedDividend(AssetId),
 }
 
 impl IncomeKind {
@@ -394,29 +417,41 @@ impl IncomeKind {
         match self {
             Self::Dividend(_) => "dividend",
             Self::Interest(_) => "interest",
+            Self::BorrowFee(_) => "borrow_fee",
+            Self::OwedDividend(_) => "owed_dividend",
         }
     }
 
-    /// `None` if the code is unknown, or for a dividend without an asset.
+    /// `None` if the code is unknown, or without an asset for anything but interest.
     #[must_use]
     pub fn from_code(code: &str, asset: Option<AssetId>) -> Option<Self> {
         match code {
             "dividend" => asset.map(Self::Dividend),
             "interest" => Some(Self::Interest(asset)),
+            "borrow_fee" => asset.map(Self::BorrowFee),
+            "owed_dividend" => asset.map(Self::OwedDividend),
             _ => None,
         }
+    }
+
+    /// Whether the user pays it, because of units sold short.
+    #[must_use]
+    pub const fn is_cost(self) -> bool {
+        matches!(self, Self::BorrowFee(_) | Self::OwedDividend(_))
     }
 
     #[must_use]
     pub const fn asset(self) -> Option<AssetId> {
         match self {
-            Self::Dividend(asset) => Some(asset),
+            Self::Dividend(asset) | Self::BorrowFee(asset) | Self::OwedDividend(asset) => {
+                Some(asset)
+            }
             Self::Interest(asset) => asset,
         }
     }
 }
 
-/// Money received: a gross amount above zero, and the part of it withheld as tax.
+/// Money received, or paid for a [cost](IncomeKind::is_cost): a gross amount above zero, and the part of it withheld as tax.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Payment {
     gross: Amount,
@@ -450,7 +485,7 @@ impl Payment {
     }
 }
 
-/// A dividend or interest received, exactly as the user entered it.
+/// A dividend or interest received, or a cost of units sold short, exactly as the user entered it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Income {
     pub id: IncomeId,
@@ -627,13 +662,14 @@ pub enum AlertRule {
         side: Side,
         percent: Percent,
     },
-    /// By the latest price of an asset, compared with the average cost of the units held.
+    /// By the latest price of an asset, compared with the average cost of the units held or the
+    /// average price of those sold short, which gain when it falls.
     Gain {
         asset: AssetId,
         side: Side,
         percent: Percent,
     },
-    /// By the market value of all holdings, without cash, manual items and debts.
+    /// By the market value of all holdings, with the gain of what is sold short, without cash, manual items and debts.
     Value {
         side: Side,
         amount: Sum,

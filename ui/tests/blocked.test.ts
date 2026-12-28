@@ -317,7 +317,7 @@ describe("a change that sales block", () => {
     later();
     trades.push(trade("t10", "buy", "2024-01-11", "500"));
     await click("Save everything", dialog);
-    await within(dialog).findByText(/No sale blocks the change any more/);
+    await within(dialog).findByText(/Nothing blocks the change any more/);
     later();
     expect(saved).toEqual([]);
     await click("Save everything", dialog);

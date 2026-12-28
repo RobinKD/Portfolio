@@ -57,6 +57,16 @@ enum ProblemData {
         asset: String,
         date: String,
     },
+    OverBuyBack {
+        account: String,
+        asset: String,
+        date: String,
+    },
+    HeldAndShort {
+        account: String,
+        asset: String,
+        date: String,
+    },
     TwoBalances {
         account: String,
         date: String,
@@ -188,6 +198,24 @@ fn problem(problem: &Problem) -> Option<ProblemData> {
             asset,
             date,
         } => ProblemData::Oversell {
+            account: account.as_str().to_owned(),
+            asset: asset.as_str().to_owned(),
+            date: date.to_string(),
+        },
+        Problem::OverBuyBack {
+            account,
+            asset,
+            date,
+        } => ProblemData::OverBuyBack {
+            account: account.as_str().to_owned(),
+            asset: asset.as_str().to_owned(),
+            date: date.to_string(),
+        },
+        Problem::HeldAndShort {
+            account,
+            asset,
+            date,
+        } => ProblemData::HeldAndShort {
             account: account.as_str().to_owned(),
             asset: asset.as_str().to_owned(),
             date: date.to_string(),

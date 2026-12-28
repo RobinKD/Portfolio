@@ -10,10 +10,11 @@ mod received;
 use common::{account, add_holding, buy, clock, date, dec, price, rate, sell, split};
 use entries::cash;
 use portfolio_core::{
-    CashGap, Error, Missing, NetWorth, Period, Scope, Store,
+    CashGap, Error, Missing, NetWorth, OldRates, Period, Scope, Store,
     domain::{Account, AccountId, Amount, Asset, CashEntry, CashKind, Currency, Sum, Transaction},
 };
 use received::{dividend, interest};
+use rust_decimal::Decimal;
 
 /// An account and a share in dollars, with a rate of 1.25 from January and 1.6 from March.
 fn portfolio() -> (Store, Account, Asset) {
@@ -243,7 +244,8 @@ fn a_balance_can_be_negative() {
         manual_assets: dec("0"),
         debts: dec("0"),
         total: dec("-8.4"),
-        old_rate: None,
+        short_exchange: Decimal::ZERO,
+        old_rates: OldRates::new(),
     };
     assert_eq!(worth.unwrap(), Some(expected));
 }

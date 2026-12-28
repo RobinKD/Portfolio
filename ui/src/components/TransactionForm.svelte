@@ -10,11 +10,12 @@
   } from "../lib/api";
   import { tick } from "svelte";
 
-  import { blockersOf } from "../lib/blocked";
+  import { blockedTexts, blockersOf } from "../lib/blocked";
   import { FieldError } from "../lib/errors";
   import { editDecimal, formatQuantity, isSome, today } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import {
+    accountOfNew,
     entities,
     errorText,
     readDecimal,
@@ -30,12 +31,18 @@
 
   interface Props {
     transaction: Transaction | null;
-    /** Holding to sell completely, with the date and the quantity to fill in. */
-    sale?: { account: string; asset: string; date: string; quantity: string };
+    /** Holding to sell or buy back completely, with the date and the quantity to fill in. */
+    sale?: {
+      account: string;
+      asset: string;
+      date: string;
+      quantity: string;
+      short: boolean;
+    };
     /** Day of a new transaction, instead of today. */
     date?: string | undefined;
     /** Called as soon as it is saved, even if the refresh then fails. */
-    onsaved?: (date: string) => void;
+    onsaved?: (date: string, account: string) => void;
     onclose: () => void;
   }
 
@@ -45,10 +52,10 @@
   // svelte-ignore state_referenced_locally
   const draft = $state({
     id: transaction?.id ?? newId(),
-    account:
-      transaction?.account ?? sale?.account ?? entities.accounts[0]?.id ?? "",
+    account: transaction?.account ?? sale?.account ?? accountOfNew(),
     asset: transaction?.asset ?? sale?.asset ?? entities.assets[0]?.id ?? "",
-    kind: transaction?.kind ?? (sale ? "sell" : "buy"),
+    kind:
+      transaction?.kind ?? (sale ? (sale.short ? "buy_back" : "sell") : "buy"),
     date: transaction?.date ?? sale?.date ?? date ?? today(),
     quantity: editDecimal(
       transaction?.quantity ?? sale?.quantity ?? "",
@@ -79,16 +86,21 @@
   const named = (items: { id: string; name: string }[]) =>
     items.map(({ id, name }) => ({ value: id, label: name }));
 
-  let sellAllError = $state.raw<unknown>(null);
+  const isShort = $derived(
+    draft.kind === "short_sell" || draft.kind === "buy_back",
+  );
+  let closeAllError = $state.raw<unknown>(null);
 
-  async function sellAll() {
-    sellAllError = null;
+  /** Fills in all that is held, or all that is owed for a buy back. */
+  async function closeAll() {
+    closeAllError = null;
     try {
       const { account, asset, date } = draft;
-      const held = await api.heldQuantity(account, asset, date);
-      draft.quantity = editDecimal(held, language());
+      const { quantity, short } = await api.heldUnits(account, asset, date);
+      const all = short === isShort ? quantity : "0";
+      draft.quantity = editDecimal(all, language());
     } catch (error) {
-      sellAllError = error;
+      closeAllError = error;
     }
   }
 
@@ -152,7 +164,7 @@
   async function finish(date: string) {
     // If only the refresh fails, saving again must change this entry.
     isNew = false;
-    onsaved?.(date);
+    onsaved?.(date, draft.account);
     await reload();
     if (needsPrices()) updateAfterChange(draft.asset);
     blocked = null;
@@ -175,6 +187,11 @@
       label: t().transactions.kinds[kind],
     }))}
   />
+  {#if draft.kind === "short_sell"}
+    <p class="hint">{t().transactions.shortHint}</p>
+  {:else if draft.kind === "buy_back"}
+    <p class="hint">{t().transactions.buyBackHint}</p>
+  {/if}
   <Choice
     label={t().fields.asset}
     bind:value={draft.asset}
@@ -219,11 +236,13 @@
     {t().optional(t().fields.note)}
     <input bind:value={draft.note} autocomplete="off" />
   </label>
-  {#if draft.kind === "sell" && transaction === null}
+  {#if (draft.kind === "sell" || draft.kind === "buy_back") && transaction === null}
     <div>
-      <button type="button" onclick={sellAll}>{t().overview.sellAll}</button>
-      {#if sellAllError !== null}
-        <p class="error" role="alert">{errorText(sellAllError)}</p>
+      <button type="button" onclick={closeAll}>
+        {isShort ? t().overview.buyBackAll : t().overview.sellAll}
+      </button>
+      {#if closeAllError !== null}
+        <p class="error" role="alert">{errorText(closeAllError)}</p>
       {/if}
     </div>
   {/if}
@@ -232,7 +251,9 @@
   {#if most?.sale === sold}
     {const { quantity } = $derived(most)}
     <div class="update">
-      <p>{t().blocked.held(formatQuantity(quantity, language()))}</p>
+      <p>
+        {blockedTexts(draft.kind).held(formatQuantity(quantity, language()))}
+      </p>
       <button
         type="button"
         onclick={() => {

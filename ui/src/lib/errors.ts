@@ -11,7 +11,12 @@ export type MissingData =
 export type AppError =
   | { code: "invalid" | "ambiguous_number"; field: Field }
   | { code: "not_positive" | "negative"; field: Field }
-  | { code: "oversell"; account: string; asset: string; date: string }
+  | {
+      code: ImpossibleHolding;
+      account: string;
+      asset: string;
+      date: string;
+    }
   | { code: "missing_data"; missing: MissingData[] }
   | {
       code: "not_found" | "in_use";
@@ -33,6 +38,10 @@ export type AppError =
   | { code: "clocks_differ"; minutes: number }
   | { code: SimpleCode };
 
+/** Why the transactions of an account cannot have happened. */
+type ImpossibleHolding =
+  "oversell" | "over_buy_back" | "buy_while_short" | "short_while_held";
+
 type SimpleCode = keyof Messages["errors"]["simple"];
 
 /** Thrown by a form when a field cannot be read. It is an `AppError` like those of the commands. */
@@ -52,16 +61,15 @@ export class FormError extends Error {
   }
 }
 
-/** Thrown by a form for a sale of more than what is held, like the commands do. */
-export class OversellError extends Error {
-  readonly code = "oversell";
-
+/** Thrown by a form for a sale of more than what is held, or a buy back of more than what is owed. */
+export class ExcessError extends Error {
   constructor(
+    readonly code: "oversell" | "over_buy_back",
     readonly account: string,
     readonly asset: string,
     readonly date: string,
   ) {
-    super("oversell");
+    super(code);
   }
 }
 
@@ -96,7 +104,10 @@ export function describeError(
     case "negative":
       return errors.field[error.code](fields[error.field]);
     case "oversell":
-      return errors.oversell(
+    case "over_buy_back":
+    case "buy_while_short":
+    case "short_while_held":
+      return errors[error.code](
         names.asset(error.asset),
         names.account(error.account),
         formatDate(error.date, language),
