@@ -244,7 +244,7 @@ describe("synchronisation", () => {
     const dialog = screen.getByRole("dialog", {
       name: "Synchronised with Phone",
     });
-    expect(dialog.textContent).toContain("on both devices");
+    expect(dialog.textContent).toContain("would bring it back");
     expect(dialog.textContent).toContain("two separate entries");
     expect(within(dialog).queryByRole("button", { name: "Merge" })).toBeNull();
     await click("Close", dialog);

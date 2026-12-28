@@ -752,7 +752,7 @@ export const en = {
         : "One point to correct is in the details.",
     failed: (device: string) => `Synchronisation with ${device} stopped.`,
     received:
-      "Here is what this device received. To undo it, restore the last automatic backup on both devices, before you synchronise again.",
+      "Here is what this device received. To undo it, restore the automatic backup “Before a merge” of this moment. The next synchronisation would bring it back: first correct on the other device what you do not want.",
     lookalikes: (names: string) =>
       `These exist as two separate entries, probably because the two portfolios were started separately: ${names}. They can count twice. Keep one of each and delete the other, or undo the synchronisation and import a backup of one device into the other.`,
   },

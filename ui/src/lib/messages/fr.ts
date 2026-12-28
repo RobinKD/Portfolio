@@ -753,7 +753,7 @@ export const fr: Messages = {
         : "Un point à corriger est dans les détails.",
     failed: (device) => `La synchronisation avec ${device} s’est arrêtée.`,
     received:
-      "Voici ce que cet appareil a reçu. Pour revenir en arrière, restaurez la dernière sauvegarde automatique sur les deux appareils, avant de synchroniser à nouveau.",
+      "Voici ce que cet appareil a reçu. Pour revenir en arrière, restaurez la sauvegarde automatique « Avant une fusion » de ce moment. La synchronisation suivante le ramènerait : corrigez d’abord sur l’autre appareil ce dont vous ne voulez pas.",
     lookalikes: (names) =>
       `Ces éléments existent en double, sans doute parce que les deux portefeuilles ont été commencés séparément : ${names}. Ils peuvent compter deux fois. Gardez-en un de chaque et supprimez l’autre, ou annulez la synchronisation puis importez la sauvegarde d’un appareil sur l’autre.`,
   },

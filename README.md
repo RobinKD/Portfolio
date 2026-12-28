@@ -134,7 +134,7 @@ Sous Linux, *Fusionner les données de Portfolio* remplace les étapes 1 et 2.
 |---|---|
 | Que se passe-t-il si les deux ont changé ? | Comme pour une [fusion](#fusionner) : pour chaque élément, la modification la plus récente gagne, suppressions comprises. Rien n'est demandé avant. |
 | Et si la connexion coupe ? | Chaque appareil a tout reçu ou n'a rien changé. Recommencez : cela complète l'autre. |
-| Comment annuler ? | Une sauvegarde automatique *Avant une fusion* est faite sur chaque appareil. **Restaurez-la sur les deux avant de synchroniser à nouveau**, sinon les changements reviennent. |
+| Comment annuler ? | Un appareil qui reçoit des changements fait d'abord une sauvegarde automatique *Avant une fusion* : restaurez-la. **La synchronisation suivante ramène les mêmes changements** : corrigez d'abord, sur l'autre appareil, ce dont vous ne voulez pas. |
 | Qu'est-ce qui est envoyé ? | Tout le portefeuille, comme dans une sauvegarde, et seulement à l'appareil associé. La langue, le thème et les clés n'en font pas partie. |
 | Les horloges diffèrent | Au-delà de 5 minutes, rien n'est fusionné : réglez la date et l'heure automatiques sur les deux. |
 | Les versions diffèrent | L'application dit laquelle mettre à jour. |
