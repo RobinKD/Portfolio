@@ -66,7 +66,7 @@ function planned(id: number, choices: ImportChoices): ImportPlan {
     counts: isReady
       ? { add: 119 - without, refused: 1, left_out: without }
       : { refused: 120 },
-    dates: choices.dates === null ? "ambiguous" : "sure",
+    dates: "ambiguous",
     numbers: "sure",
     untold: ["account"],
     kinds: [

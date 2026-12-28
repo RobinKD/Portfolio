@@ -135,7 +135,7 @@
     <p class="error" role="alert">{errorText(planned.failure.error)}</p>
   {/if}
   {#if now}
-    {#if now.dates === "ambiguous" || choices.dates}
+    {#if now.dates === "ambiguous"}
       <Choice
         label={texts.dates}
         bind:value={
@@ -144,7 +144,7 @@
         options={options(["day_first", "month_first"], texts.dateOrders)}
       />
     {/if}
-    {#if now.numbers === "ambiguous" || choices.numbers}
+    {#if now.numbers === "ambiguous"}
       <Choice
         label={texts.numbers}
         bind:value={

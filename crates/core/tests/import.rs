@@ -430,6 +430,17 @@ fn what_can_be_read_in_two_ways_is_asked() {
     let trades = store.transactions(Scope::Portfolio).unwrap();
     assert_eq!(trades[0].date, date("2024-03-04"));
     assert_eq!(trades[0].quantity.get(), dec("1234"));
+
+    // These choices, remembered, do not fit a file that tells the contrary.
+    let told = "date;type;symbol;quantity;price
+03/04/2024;buy;ABC;1,234;5
+31/05/2024;buy;ABC;2,5;5
+";
+    let plan = store.plan_import(&read(told), &choices).unwrap();
+    let rows = plan.rows(None, 0, 2);
+    let shown = format!("{rows:?}");
+    assert!(shown.contains("2024-04-03") && shown.contains("\"1.234\""));
+    assert_eq!(statuses(&plan), ["add", "add"]);
 }
 
 /// Numbers and their currencies, as they are recorded.

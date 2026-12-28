@@ -119,7 +119,7 @@ pub struct Plan {
     pub(super) known: Known,
     pub(super) rows: Vec<Row>,
     pub(super) new_items: Vec<ManualItem>,
-    /// How dates and numbers are read.
+    /// What the file shows about its dates and numbers. The [`Choices`] tell the rest.
     pub dates: Detected<DateOrder>,
     pub numbers: Detected<DecimalSign>,
     pub kinds: Vec<KindFound>,
@@ -137,7 +137,12 @@ impl Plan {
     pub(super) fn of(file: &ImportFile, choices: &Choices, db: &Connection) -> Result<Self> {
         let known = Known::read(db)?;
         let texts = Texts::of(file, choices);
-        let reader = Reader::new(choices, texts.dates.sure(), texts.numbers.sure());
+        // What the file shows wins: a choice remembered from another one can be wrong here.
+        let reader = Reader::new(
+            choices,
+            texts.dates.sure().or(choices.dates),
+            texts.numbers.sure().or(choices.numbers),
+        );
         let mut rows = texts.rows;
         let mut kinds = Kinds::default();
         let mut accounts = Parties::of::<Account>();
@@ -484,13 +489,11 @@ impl<'a> Texts<'a> {
             })
         };
         let numbers = || cells(columns(Field::is_number));
-        let numbers = match (choices.numbers, DecimalSign::detect(numbers())) {
-            (Some(sign), _) => Detected::Sure(sign),
-            (None, Detected::Ambiguous) => own_sign(sheet, numbers()),
-            (None, detected) => detected,
+        let numbers = match DecimalSign::detect(numbers()) {
+            Detected::Ambiguous => own_sign(sheet, numbers()),
+            detected => detected,
         };
-        let dates = || DateOrder::detect(cells(columns(|field| field == Field::Date)));
-        let dates = choices.dates.map_or_else(dates, Detected::Sure);
+        let dates = DateOrder::detect(cells(columns(|field| field == Field::Date)));
         // "Fee (EUR)" says it once for all its cells.
         let header = sheet.header.as_deref().unwrap_or_default();
         let columns = choices.columns.iter().map(|(field, column)| {
