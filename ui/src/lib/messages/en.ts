@@ -92,14 +92,17 @@ export const en = {
   demo: "Demo: fictitious data, nothing is saved",
   fields: {
     account: "Account",
-    asset: "Asset",
     amount: "Amount",
+    annual_return: "Return per year, before inflation",
+    asset: "Asset",
     condition: "Condition",
     currency: "Currency",
     date: "Date",
     denominator: "Units before",
+    expenses: "Expenses per year once independent",
     fee: "Fee",
     gross: "Gross amount",
+    inflation: "Inflation per year",
     kind: "Type",
     name: "Name",
     note: "Note",
@@ -112,12 +115,15 @@ export const en = {
     quantity: "Quantity",
     rate: "Dollars for one euro",
     received: "Amount received",
+    saving: "Saving per month",
+    start: "Starting wealth",
     symbol: "Symbol",
     tax: "Tax withheld",
     time: "Time",
     transaction: "Transaction",
     unit_price: "Unit price",
     value: "Value",
+    withdrawal_rate: "Withdrawal rate per year",
   },
   withUnit: (field: string, unit: string) => `${field} (${unit})`,
   optional: (field: string) => `${field} (optional)`,
@@ -853,6 +859,57 @@ export const en = {
     delete: "Delete with all its values?",
     deleteText: (name: string) =>
       `“${name}” and all its values will be deleted, from the past charts too. If you sold or repaid it, close it instead.`,
+  },
+  /** The simulator of financial independence. */
+  fire: {
+    title: "Financial independence (FIRE)",
+    explained:
+      "Estimates when your investments could pay for your expenses. Everything is in today’s money: inflation is taken off the return.",
+    allAccounts: (name: string) =>
+      `This simulator is about your whole wealth, not only “${name}”: property and debts belong to no account.`,
+    typed:
+      "The starting wealth is the one you entered. Leave it empty to use your net worth.",
+    startFrom: (amount: string) =>
+      `Starting wealth: ${amount}, from your net worth of today.`,
+    debts: (amount: string) =>
+      `It includes your debts, ${amount}, even those for a property that does not count.`,
+    goods: (amount: string) => `Also count property, ${amount}`,
+    goodsHint:
+      "What you entered in “Property and debts”, savings included. A home you live in pays for no expenses.",
+    incomplete:
+      "The net worth is incomplete, so it cannot be the starting wealth. You can enter one instead.",
+    limits:
+      "The withdrawal rate goes up to 100%, the return and inflation from −50% to 100%.",
+    result: "Estimate",
+    needsExpenses:
+      "Enter the expenses you would have per year to see the target.",
+    needsSaving:
+      "Enter what you save per month, or zero, to see when it could be reached.",
+    target: "Target",
+    time: "Time left, about",
+    date: "Around",
+    monthly: "Possible withdrawal per month today",
+    already: "Reached already",
+    never: "Never under these conditions",
+    duration: (years: number, months: number) =>
+      [
+        years > 0 && `${String(years)} ${years === 1 ? "year" : "years"}`,
+        months > 0 && `${String(months)} ${months === 1 ? "month" : "months"}`,
+      ]
+        .filter((part) => part !== false)
+        .join(" and "),
+    withReturn: (percent: string) => `Return of ${percent}`,
+    otherwise: (percent: string, time: string) =>
+      `With a return of ${percent}: ${time.toLowerCase()}.`,
+    warnings: [
+      "A constant return does not exist: markets rise and fall, and a fall at the wrong time changes everything.",
+      "Taxes and social contributions are not counted.",
+      "The 4% rule comes from past data of the United States, over 30 years. It promises nothing.",
+      "This is an estimate, not advice.",
+    ],
+    chart: "Evolution of the wealth",
+    curves:
+      "In today’s money. A curve ends when it reaches the target, or when nothing is left. One that takes more than twice the estimated time is cut.",
   },
   proposal: {
     ask: "Propose a price",

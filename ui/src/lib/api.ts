@@ -431,6 +431,58 @@ export interface Series<T> {
   oldOpening: { asset: string; date: string }[];
 }
 
+/** What the portfolio is worth today, and what makes it less certain, like in the overview. */
+export interface FireStart {
+  withoutGoods: string;
+  withGoods: string;
+  goods: string;
+  /** Zero or below, and counted in both. */
+  debts: string;
+  estimated: boolean;
+  uncertain: boolean;
+  old: Series<unknown>["old"];
+  oldRates: OldRate[];
+  oldItems: Overview["oldItems"];
+}
+
+/** Percentages are those of a year. `null` is what the user did not enter. */
+export interface FireEntries {
+  start: string | null;
+  saving: string | null;
+  expenses: string | null;
+  withdrawalRate: string;
+  annualReturn: string;
+  inflation: string;
+}
+
+/** When the target is reached with a return: `null` if it is not within a hundred years. */
+export interface Reached {
+  annualReturn: string;
+  months: number | null;
+  date: string | null;
+}
+
+/** The wealth with each return. `null` once the target is reached, or nothing is left. */
+export interface FirePoint {
+  date: string;
+  lower: string | null;
+  entered: string | null;
+  higher: string | null;
+}
+
+/** In the money of today. `null` as long as an entry is missing. */
+export interface FireResult {
+  /** What the wealth pays for each month. */
+  monthly: string | null;
+  target: string | null;
+  outlook: {
+    lower: Reached;
+    entered: Reached;
+    higher: Reached;
+    points: FirePoint[];
+  } | null;
+}
+
 /** A purchase or sale counted in the units of today, like the prices. */
 export interface Trade {
   date: string;
@@ -953,6 +1005,11 @@ export const api = {
   /** What the checks of the alerts without a window cannot read from the page. */
   setBackgroundChecks: (on: boolean, language: Language) =>
     invoke<null>("set_background_checks", { on, language }),
+  /** The wealth of the whole portfolio today, to start from. */
+  fireStart: (currency: Currency) =>
+    invoke<FireStart>("fire_start", { currency }),
+  simulateFire: (entries: FireEntries) =>
+    invoke<FireResult>("simulate_fire", { entries }),
   manualItems: () => invoke<KnownItem[]>("manual_items"),
   /** Both or none. */
   addManualItem: (item: ManualItem, value: ManualValue) =>

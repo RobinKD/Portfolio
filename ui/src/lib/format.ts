@@ -86,6 +86,18 @@ export function formatMoney(
   return format(value, language, money(currency));
 }
 
+/** An estimate, in whole units: cents would promise too much. */
+export function formatWhole(
+  value: string,
+  currency: Currency,
+  language: Language,
+): string {
+  return format(value, language, {
+    ...money(currency),
+    maximumFractionDigits: 0,
+  });
+}
+
 /** Gain with its sign, so that it does not depend on a colour. */
 export function formatGain(
   value: string,

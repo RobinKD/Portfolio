@@ -50,7 +50,7 @@ export function language(): Language {
 
 /** Reads the stored values, with the default for any that is missing or unknown. */
 function load(): typeof DEFAULTS {
-  const stored = readStored();
+  const stored = readStored(KEY);
   const pick = <T extends string>(choices: readonly T[], key: string, or: T) =>
     choices.find((choice) => choice === stored[key]) ?? or;
   const day = (key: string, or: string) => {
@@ -98,9 +98,10 @@ function listings(stored: unknown): typeof DEFAULTS.onlyCurrent {
   return found;
 }
 
-function readStored(): Record<string, unknown> {
+/** What is remembered under this key, or nothing if it cannot be read. */
+export function readStored(key: string): Record<string, unknown> {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+    const value: unknown = JSON.parse(localStorage.getItem(key) ?? "{}");
     return { ...(value as object) };
   } catch {
     return {};

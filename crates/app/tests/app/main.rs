@@ -11,6 +11,7 @@ mod common;
 mod exchange;
 #[path = "../../../market/tests/market/fake.rs"]
 mod fake;
+mod fire;
 #[cfg(target_os = "linux")]
 mod linux;
 mod manual;

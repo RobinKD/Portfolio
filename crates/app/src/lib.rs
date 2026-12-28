@@ -17,6 +17,7 @@ mod error;
 mod evolution;
 mod exchange_commands;
 mod files;
+mod fire_commands;
 mod import_commands;
 #[cfg(target_os = "linux")]
 pub mod linux;
@@ -198,6 +199,8 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         update::update_steps,
         update::run_update_step,
         exchange_commands::export_data,
+        fire_commands::fire_start,
+        fire_commands::simulate_fire,
         import_commands::open_import,
         import_commands::read_import,
         import_commands::plan_import,

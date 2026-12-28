@@ -64,6 +64,8 @@ export interface Line {
   stepped: boolean;
   /** Days on which the value is less certain, drawn with dashes. */
   dashed?: boolean[];
+  /** Whether all of it is, also in the legend. */
+  isDashed?: boolean;
 }
 
 export type DateStyle = "day" | "month" | "year";

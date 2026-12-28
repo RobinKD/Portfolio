@@ -92,14 +92,17 @@ export const fr: Messages = {
   demo: "Démo : données fictives, rien n’est enregistré",
   fields: {
     account: "Compte",
-    asset: "Actif",
     amount: "Montant",
+    annual_return: "Rendement par an, avant inflation",
+    asset: "Actif",
     condition: "Condition",
     currency: "Devise",
     date: "Date",
     denominator: "Unités avant",
+    expenses: "Dépenses par an une fois indépendant",
     fee: "Frais",
     gross: "Montant brut",
+    inflation: "Inflation par an",
     kind: "Type",
     name: "Nom",
     note: "Note",
@@ -112,12 +115,15 @@ export const fr: Messages = {
     quantity: "Quantité",
     rate: "Dollars pour un euro",
     received: "Montant reçu",
+    saving: "Épargne par mois",
+    start: "Patrimoine de départ",
     symbol: "Symbole",
     tax: "Impôt retenu",
     time: "Heure",
     transaction: "Transaction",
     unit_price: "Prix unitaire",
     value: "Valeur",
+    withdrawal_rate: "Taux de retrait par an",
   },
   withUnit: (field, unit) => `${field} (${unit})`,
   optional: (field) => `${field} (facultatif)`,
@@ -842,6 +848,56 @@ export const fr: Messages = {
     delete: "Supprimer avec toutes ses valeurs ?",
     deleteText: (name) =>
       `« ${name} » et toutes ses valeurs seront supprimés, y compris des graphiques passés. Si vous l’avez vendu ou remboursé, indiquez-le plutôt.`,
+  },
+  fire: {
+    title: "Indépendance financière (FIRE)",
+    explained:
+      "Estime quand vos placements pourraient payer vos dépenses. Tout est en monnaie d’aujourd’hui : l’inflation est retirée du rendement.",
+    allAccounts: (name) =>
+      `Ce simulateur porte sur tout votre patrimoine, pas seulement sur « ${name} » : les biens et les dettes n’appartiennent à aucun compte.`,
+    typed:
+      "Le patrimoine de départ est celui que vous avez saisi. Laissez-le vide pour partir de votre patrimoine net.",
+    startFrom: (amount) =>
+      `Patrimoine de départ : ${amount}, d’après votre patrimoine net d’aujourd’hui.`,
+    debts: (amount) =>
+      `Vos dettes y comptent, ${amount}, même celles d’un bien qui n’y compte pas.`,
+    goods: (amount) => `Compter aussi les biens, ${amount}`,
+    goodsHint:
+      "Ce que vous avez saisi dans « Biens et dettes », épargne comprise. Le logement où vous vivez ne paie aucune dépense.",
+    incomplete:
+      "Le patrimoine net est incomplet et ne peut pas servir de départ. Vous pouvez en saisir un à la place.",
+    limits:
+      "Le taux de retrait va jusqu’à 100 %, le rendement et l’inflation de −50 % à 100 %.",
+    result: "Estimation",
+    needsExpenses:
+      "Saisissez les dépenses que vous auriez par an pour connaître l’objectif.",
+    needsSaving:
+      "Saisissez votre épargne par mois, ou zéro, pour savoir quand il pourrait être atteint.",
+    target: "Objectif",
+    time: "Temps restant, environ",
+    date: "Vers",
+    monthly: "Retrait possible par mois aujourd’hui",
+    already: "Déjà atteint",
+    never: "Jamais dans ces conditions",
+    duration: (years, months) =>
+      [
+        years > 0 && `${String(years)} ${years === 1 ? "an" : "ans"}`,
+        months > 0 && `${String(months)} mois`,
+      ]
+        .filter((part) => part !== false)
+        .join(" et "),
+    withReturn: (percent) => `Rendement de ${percent}`,
+    otherwise: (percent, time) =>
+      `Avec un rendement de ${percent} : ${time.toLowerCase()}.`,
+    warnings: [
+      "Un rendement constant n’existe pas : les marchés montent et descendent, et une baisse au mauvais moment change tout.",
+      "Les impôts et les prélèvements sociaux ne sont pas comptés.",
+      "La règle des 4 % vient de données passées des États-Unis, sur 30 ans. Elle ne promet rien.",
+      "C’est une estimation, pas un conseil.",
+    ],
+    chart: "Évolution du patrimoine",
+    curves:
+      "En monnaie d’aujourd’hui. Une courbe s’arrête quand elle atteint l’objectif, ou quand il ne reste rien. Celle qui prend plus de deux fois le temps estimé est coupée.",
   },
   proposal: {
     ask: "Proposer un prix",
