@@ -50,6 +50,13 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 | Signing key | The owner created it and keeps it; the workflow reads it from four repository secrets |
 | Back from a form with unsaved input | Ask for confirmation, in M3 |
 | Asset search | By name, symbol or ISIN when creating an asset, in M2.1 with the automatic prices |
+| Dividends | Those a source reports for units held are proposed; nothing counts before the owner confirms, corrects the tax withheld, or ignores; in M2.5 |
+| Income in results | Dividends and interest, net of tax, count in the net gain and the return; in M2.5 |
+| Cash | Optional for each account, from a known balance; without one, nothing changes; in M2.5 |
+| Net worth | A separate total: holdings, cash and manual assets, minus debts. Net gain and return stay those of the holdings; in M2.5 and M2.6 |
+| Import | A general CSV with a choice of columns that is remembered; no format of a particular broker; in M2.7 |
+| Sync | Started with a button; devices paired once with a QR code or a written code; the latest change wins, after an automatic backup, with a summary of what was replaced; in M3 |
+| Work without the owner (2026-12-28, this session only) | The owner is away for 10 hours: go on from M2.5 to M3 locally, each increment reviewed and tested. Copies go to the public branch `agent/wip`, which publishes nothing; `agent/dev` still waits for their approval |
 | Period of a chart | Chosen with buttons on the chart, not with a menu; in M2.4 |
 | Zoom of a chart | Zooms the dates and shows more days when closer; the period and its figures do not change; in M2.4 |
 | Correcting a price | From the chart of the asset; the list of prices per day is no longer the main way; in M2.4 |
@@ -146,7 +153,7 @@ docs/           agent workflow, standards and language rules
 - **Never commit or push to `main`.** The owner merges into `main`, manually or through pull requests.
 - All approved work goes to the integration branch **`agent/dev`**. If a session starts on another branch, base the work on `origin/agent/dev` (create it from `main` if it doesn't exist yet).
 - Temporary work branches and worktrees stay local and are never pushed. Remove them when finished.
-- Push only work the owner has explicitly approved, and only to the integration branch. Approval for one task doesn't carry over to the next.
+- Push only work the owner has explicitly approved, and only to the integration branch (the decisions log has one exception). Approval for one task doesn't carry over to the next.
 - Open a pull request only when the owner asks for one.
 - Never force-push, rewrite history on a shared branch, or skip hooks.
 - Never commit secrets: `.env` files, credentials, tokens, local tool settings. Check `.gitignore` before committing, never force-add an ignored file (`git add -f`), and add new build output, caches or local data to `.gitignore` when a change creates them.
