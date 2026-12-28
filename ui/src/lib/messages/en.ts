@@ -344,6 +344,39 @@ export const en = {
     kinds: { buy: "Purchase", sell: "Sale" },
     hint: "Enter the price and the quantity as they were on that day, even if a split followed.",
   },
+  calendar: {
+    show: "Show the transactions as",
+    views: { calendar: "Calendar", list: "List" },
+    previous: "Previous month",
+    next: "Next month",
+    previousBusy: "Previous with operations",
+    nextBusy: "Next with operations",
+    month: "Month",
+    year: "Year",
+    operations: {
+      buy: "Purchase",
+      sell: "Sale",
+      dividend: "Dividend",
+      interest: "Interest",
+    },
+    /** Each for one or more. */
+    counts: {
+      buy: (count: number) =>
+        count === 1 ? "1 purchase" : `${String(count)} purchases`,
+      sell: (count: number) =>
+        count === 1 ? "1 sale" : `${String(count)} sales`,
+      dividend: (count: number) =>
+        count === 1 ? "1 dividend" : `${String(count)} dividends`,
+      interest: (count: number) =>
+        count === 1
+          ? "1 interest payment"
+          : `${String(count)} interest payments`,
+    },
+    none: "No operation on this day.",
+    hidden: "The filter hides the operations of this day.",
+    add: "Add on this day",
+    addIncome: "Add income on this day",
+  },
   income: {
     show: "Show",
     filters: {
