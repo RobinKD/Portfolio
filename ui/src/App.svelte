@@ -31,6 +31,7 @@
   import { update, updateOnOpening } from "./lib/update.svelte";
   import Accounts from "./views/Accounts.svelte";
   import Alerts from "./views/Alerts.svelte";
+  import Analysis from "./views/Analysis.svelte";
   import Assets from "./views/Assets.svelte";
   import Overview from "./views/Overview.svelte";
   import Property from "./views/Property.svelte";
@@ -43,6 +44,7 @@
     transactions: Transactions,
     assets: Assets,
     accounts: Accounts,
+    analysis: Analysis,
     alerts: Alerts,
     property: Property,
     rates: Rates,
@@ -55,6 +57,9 @@
 
   const View = $derived(section === "settings" ? null : VIEWS[section]);
   const home = $derived(section === "overview");
+  const followsAccount = $derived(
+    home || section === "transactions" || section === "analysis",
+  );
   const systemDark = new MediaQuery("prefers-color-scheme: dark");
   /** A phone, upright or on its side. The style sheet has the same limits. */
   const phone = new MediaQuery("(width < 48rem), (height < 30rem)");
@@ -175,7 +180,7 @@
       <!-- Its place stays in the accounts, which have the choice, so that the bar does not move. -->
       <div class="bubble">
         {#if section !== "accounts"}
-          <AccountBubble applies={home || section === "transactions"} />
+          <AccountBubble applies={followsAccount} />
         {/if}
       </div>
     {/if}

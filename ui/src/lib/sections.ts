@@ -7,6 +7,7 @@ export const MAIN_SECTIONS = [
 ] as const;
 /** Those a phone shows one step further. */
 export const OTHER_SECTIONS = [
+  "analysis",
   "alerts",
   "property",
   "rates",

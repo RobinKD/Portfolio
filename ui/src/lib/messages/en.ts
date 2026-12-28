@@ -6,6 +6,7 @@ export const en = {
     transactions: "Transactions",
     assets: "Assets",
     accounts: "Accounts",
+    analysis: "Analysis",
     alerts: "Alerts",
     property: "Property and debts",
     rates: "Exchange rates",
@@ -83,7 +84,7 @@ export const en = {
     choiceHint:
       "The overview and the transactions show only the account chosen here.",
     elsewhereHint:
-      "This choice applies to the overview and the transactions. The section you are in does not depend on it.",
+      "This choice applies to the overview, the transactions and the analysis. The section you are in does not depend on it.",
     titleOf: (title: string, name: string) => `${title}: ${name}`,
     only: (name: string) => `Only the account “${name}” is shown.`,
     noEntry: (name: string) => `No transaction in “${name}”.`,

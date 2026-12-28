@@ -7,6 +7,7 @@ export const fr: Messages = {
     transactions: "Transactions",
     assets: "Actifs",
     accounts: "Comptes",
+    analysis: "Analyse",
     alerts: "Alertes",
     property: "Biens et dettes",
     rates: "Taux de change",
@@ -85,7 +86,7 @@ export const fr: Messages = {
     choiceHint:
       "La vue d’ensemble et les transactions ne montrent que le compte choisi ici.",
     elsewhereHint:
-      "Ce choix s’applique à la vue d’ensemble et aux transactions. La rubrique où vous êtes n’en dépend pas.",
+      "Ce choix s’applique à la vue d’ensemble, aux transactions et à l’analyse. La rubrique où vous êtes n’en dépend pas.",
     titleOf: (title, name) => `${title} : ${name}`,
     only: (name) => `Seul le compte « ${name} » est affiché.`,
     noEntry: (name) => `Aucune transaction dans « ${name} ».`,
