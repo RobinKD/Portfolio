@@ -540,7 +540,7 @@ export const en = {
     field: {
       invalid: (field: string) => `${field}: this value is not valid.`,
       ambiguous_number: (field: string) =>
-        `${field}: this number can be read in several ways. Use one decimal separator, and nothing but spaces between thousands, for example 1234.5 or 1 234.5.`,
+        `${field}: this number can be read in several ways. Use one decimal separator, and nothing but spaces between thousands, for example 1234.5 or 1\u202f234.5.`,
       not_positive: (field: string) => `${field}: enter more than zero.`,
       negative: (field: string) => `${field}: enter zero or more.`,
     },

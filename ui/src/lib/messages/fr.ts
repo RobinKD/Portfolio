@@ -536,7 +536,7 @@ export const fr: Messages = {
     field: {
       invalid: (field) => `${field} : cette valeur n’est pas valide.`,
       ambiguous_number: (field) =>
-        `${field} : ce nombre peut se lire de plusieurs façons. Utilisez un seul séparateur décimal, et seulement des espaces entre les milliers, par exemple 1234,5 ou 1 234,5.`,
+        `${field} : ce nombre peut se lire de plusieurs façons. Utilisez un seul séparateur décimal, et seulement des espaces entre les milliers, par exemple 1234,5 ou 1\u202f234,5.`,
       not_positive: (field) =>
         `${field} : saisissez une valeur supérieure à zéro.`,
       negative: (field) => `${field} : saisissez zéro ou plus.`,
