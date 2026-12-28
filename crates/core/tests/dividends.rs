@@ -113,6 +113,7 @@ fn units_held_the_day_before_get_the_dividend() {
     ] {
         store.add_transaction(&transaction).unwrap();
     }
+    assert!(proposed(&store).is_sorted_by_key(|(day, ..)| day.clone()));
     let mut of_accounts = Vec::new();
     for account in [&broker, &other] {
         let proposed = store.proposed_dividends().unwrap().into_iter();

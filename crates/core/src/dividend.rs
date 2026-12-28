@@ -103,8 +103,8 @@ impl ReceivedDividend {
 }
 
 impl Store {
-    /// Reported dividends of what was held, which the user has neither confirmed nor ignored. They
-    /// follow every change of the transactions, of the splits and of what the source reports.
+    /// Reported dividends of what was held, by date, which the user has neither confirmed nor
+    /// ignored. They follow every change of the transactions, of the splits and of what the source reports.
     ///
     /// None is proposed for an asset with a [pending split](Self::pending_splits): the number of
     /// units is uncertain until the user has decided about it.
@@ -208,6 +208,8 @@ fn proposed_dividends(db: &Connection) -> Result<Vec<ProposedDividend>> {
             propose(db, first.asset, reported, &mut proposed)?;
         }
     }
+    // Stable, so that those of one day keep their order.
+    proposed.sort_by_key(|proposed| proposed.key.ex_date);
     Ok(proposed)
 }
 
