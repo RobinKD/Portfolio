@@ -156,6 +156,13 @@ async function create(
   await click("Save");
 }
 
+it("asks for the price again once the currency of the asset has changed", async () => {
+  list = [status({ currency: "EUR", threshold: "100" })];
+  await open();
+  await click("Edit: World: price at or above €100.00");
+  expect(screen.getByLabelText("Price (USD)")).toHaveProperty("value", "");
+});
+
 it("only offers the portfolio without an asset", async () => {
   await open("Alerts", []);
   await click("Add");
