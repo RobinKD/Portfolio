@@ -41,6 +41,7 @@ pub(crate) const MIGRATIONS: Migrations = Migrations::new(&[
     include_str!("schema_2.sql"),
     include_str!("schema_3.sql"),
     include_str!("schema_4.sql"),
+    include_str!("schema_5.sql"),
 ]);
 
 /// Source of the current time, used to stamp changes.
@@ -383,7 +384,8 @@ impl Store {
         gap.transpose()
     }
 
-    /// What the portfolio or an account is worth at the close of the day: its holdings and its cash.
+    /// What the portfolio or an account is worth at the close of the day: its holdings and its cash,
+    /// and for the portfolio the [manual items](crate::domain::ManualItem), minus the debts.
     /// `None` if it has nothing else than holdings, whose value the performance gives.
     pub fn net_worth(
         &self,

@@ -4,6 +4,8 @@
 mod common;
 #[path = "common/cash.rs"]
 mod entries;
+#[path = "common/items.rs"]
+mod items;
 #[path = "common/received.rs"]
 mod received;
 
@@ -16,11 +18,12 @@ use std::{
 
 use common::{account, add_holding, asset, buy, clock, date, price, rate, sell, split};
 use entries::cash;
+use items::{add_item, item};
 use jiff::Timestamp;
 use portfolio_core::{
     AutomaticBackups, Backup, Clock, Error, Period, PriceHistory, Reason, ReceivedDividend,
     Recorded, Result, Scope, Store, Summary,
-    domain::{Amount, Currency, Listing, Name, Source},
+    domain::{Amount, Currency, ItemKind, Listing, Name, Source},
 };
 use received::{dividend, interest};
 use rusqlite::Connection;
@@ -64,6 +67,21 @@ impl Fixture {
         let entries = entries.map(|(kind, day, amount)| cash(&broker, kind, day, amount));
         store.add_cash(&entries).unwrap();
         store.delete_cash(entries[2].id).unwrap();
+        let items = [
+            item("Home", ItemKind::RealEstate, Currency::Eur),
+            item("Old car", ItemKind::Vehicle, Currency::Usd),
+        ];
+        for item in &items {
+            add_item(
+                &mut store,
+                item,
+                &[("2024-01-04", "20.50"), ("2024-02-04", "0")],
+            );
+        }
+        store.delete_manual_item(items[1].id).unwrap();
+        store
+            .delete_manual_value(items[0].id, date("2024-02-04"))
+            .unwrap();
         store.set_price(&price(&share, "2024-01-02", "3")).unwrap();
         store.set_exchange_rate(&rate("2024-01-02", "1.1")).unwrap();
         let listing = Listing {
@@ -153,6 +171,8 @@ fn dump(path: &Path) -> Vec<String> {
         ("cash_entry", "*"),
         ("reported_dividend", "*"),
         ("dividend_answer", "*"),
+        ("manual_item", "*"),
+        ("manual_value", "*"),
     ]);
     dump_columns(path, &columns)
 }
@@ -312,7 +332,7 @@ fn a_file_of_the_first_pre_release_keeps_its_rows_and_results() {
         db.pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap()
     };
-    assert_eq!((version(&kept), version(&path)), (1, 4));
+    assert_eq!((version(&kept), version(&path)), (1, 5));
 
     // A backup made by the pre-release can be read too.
     let old = Backup::read(&content[..], folder.path()).unwrap();
@@ -541,6 +561,7 @@ fn a_round_trip_keeps_every_row() {
         transactions: 2,
         incomes: 2,
         cash_entries: 2,
+        manual_items: 1,
         last_change: fixture.store.summary().unwrap().last_change,
     };
     assert!(summary.last_change.is_some());
@@ -703,6 +724,13 @@ fn values_the_application_cannot_write_are_refused() {
         "UPDATE cash_entry SET amount = 'NaN' WHERE kind = 'balance'",
         "UPDATE cash_entry SET currency = 'GBP'",
         "UPDATE cash_entry SET date = '2024-1-3'",
+        "UPDATE manual_item SET name = ''",
+        "UPDATE manual_item SET kind = 'loans'",
+        "UPDATE manual_item SET currency = 'GBP'",
+        "UPDATE manual_value SET amount = '-1'",
+        "UPDATE manual_value SET date = '2024-1-4' WHERE date = '2024-01-04'",
+        // Its values are still there.
+        "UPDATE manual_item SET deleted_at = updated_at",
         "UPDATE reported_dividend SET amount = '-1'",
         "UPDATE reported_dividend SET date = '' WHERE date = '2024-01-25'",
         "UPDATE dividend_answer SET income_id = 'x'",

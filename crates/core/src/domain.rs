@@ -64,6 +64,10 @@ id_type!(
     /// Identifies a [`CashEntry`].
     CashEntryId
 );
+id_type!(
+    /// Identifies a [`ManualItem`].
+    ManualItemId
+);
 
 impl IncomeId {
     /// The same on every device, so that a dividend confirmed on two of them is one income.
@@ -125,6 +129,18 @@ code_enum!(
     }
 );
 code_enum!(
+    /// Kind of a [`ManualItem`], which also tells whether it is owned or owed.
+    ItemKind {
+        RealEstate = "real_estate",
+        Savings = "savings",
+        Vehicle = "vehicle",
+        OtherAsset = "other_asset",
+        Mortgage = "mortgage",
+        Loan = "loan",
+        OtherDebt = "other_debt",
+    }
+);
+code_enum!(
     /// Service that market data can be fetched from.
     Source {
         Yahoo = "yahoo",
@@ -138,6 +154,17 @@ code_enum!(
         Sell = "sell",
     }
 );
+
+impl ItemKind {
+    /// Whether it is money owed rather than something owned.
+    #[must_use]
+    pub const fn is_debt(self) -> bool {
+        match self {
+            Self::RealEstate | Self::Savings | Self::Vehicle | Self::OtherAsset => false,
+            Self::Mortgage | Self::Loan | Self::OtherDebt => true,
+        }
+    }
+}
 
 /// Trimmed text that is not empty: a name or a symbol.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -447,6 +474,30 @@ impl CashEntry {
     pub(crate) const fn is_balance(&self) -> bool {
         matches!(self.kind, CashKind::Balance(_))
     }
+}
+
+/// Something without a market price that counts in the net worth, or a debt. It is never part of the
+/// results of the holdings.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ManualItem {
+    pub id: ManualItemId,
+    pub name: Name,
+    pub kind: ItemKind,
+    /// Of all its values.
+    pub currency: Currency,
+    pub note: Option<String>,
+}
+
+/// What an item is worth at the close of a day, as the user knows it. Identified by item and date.
+///
+/// It applies until the next one, without any guess in between. Before the first one, the item
+/// counts for nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ManualValue {
+    pub item: ManualItemId,
+    pub date: Date,
+    /// What is still owed, for a debt. Zero once the item is sold or repaid.
+    pub amount: Amount,
 }
 
 /// Split of an asset: `denominator` units become `numerator` units. Identified by asset and date.

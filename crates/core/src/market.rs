@@ -18,6 +18,7 @@ use crate::{
         Amount, Asset, AssetId, Currency, ExchangeRate, Listing, Origin, PricePoint, Rate, Source,
         Split,
     },
+    manual::{first_foreign_value, read_manual},
     math::{add, div, mul},
     position::{Position, timeline},
     record::{Record, release, require_change, select, tombstone, upsert, upsert_fetched},
@@ -466,7 +467,8 @@ fn rate_request(db: &Connection, displayed: Currency, today: Date) -> Result<Opt
     let mut incomes = incomes.iter().filter(|income| income.currency != displayed);
     let first_income = incomes.next().map(|income| income.date);
     let first_cash = first_foreign_cash(&read_cash(db, Scope::Portfolio)?, displayed);
-    let Some(first) = [first_trade, first_income, first_cash]
+    let first_item = first_foreign_value(&read_manual(db)?, displayed);
+    let Some(first) = [first_trade, first_income, first_cash, first_item]
         .into_iter()
         .flatten()
         .min()

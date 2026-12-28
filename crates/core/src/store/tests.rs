@@ -21,6 +21,7 @@ const NEXT: Migrations = Migrations::new(&[
     include_str!("../schema_2.sql"),
     include_str!("../schema_3.sql"),
     include_str!("../schema_4.sql"),
+    include_str!("../schema_5.sql"),
     "UPDATE account SET name = name || ' (upgraded)'; CREATE TABLE next (id TEXT) STRICT;",
 ]);
 const KILL_FOLDER: &str = "PORTFOLIO_TEST_KILL_FOLDER";
@@ -227,6 +228,7 @@ fn a_failed_upgrade_changes_nothing() {
         include_str!("../schema_2.sql"),
         include_str!("../schema_3.sql"),
         include_str!("../schema_4.sql"),
+        include_str!("../schema_5.sql"),
         "DELETE FROM account; CREATE TABLE account (id TEXT);",
     ]);
     let folder = tempfile::tempdir().unwrap();
