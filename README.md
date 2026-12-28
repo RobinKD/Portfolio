@@ -31,10 +31,10 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M3.4 | Échange entre version stable et pre-release sur un même appareil, par la fusion | Terminé |
 | M2.8 | Rendement depuis l'achat, effet du change, graphiques sans cours récent | Terminé |
 | M2.9 | Calendrier des transactions ; modifier un achat avec les ventes qui en dépendent | Terminé |
-| M2.10 | Vente à découvert | En cours |
+| M2.10 | Vente à découvert | Terminé |
 | M2.11 | Choix du compte affiché, ou de tous les comptes | Terminé |
 | M4.1 | Alertes, application ouverte | Terminé |
-| M4.2 | Liste de suivi | Prévu |
+| M4.2 | Liste de suivi | En cours |
 | M4.3 | Alertes en arrière-plan sur Android | Terminé, à essayer sur un téléphone |
 | M4.4 | Alertes sans fenêtre sur Linux | Terminé |
 | M5 | Répartition, comparaison avec un indice, analyse des risques, simulateur FIRE | Prévu |
