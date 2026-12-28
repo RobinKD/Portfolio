@@ -395,6 +395,7 @@ export const en = {
   },
   assets: {
     empty: "No asset yet. Add the shares, funds or coins you hold.",
+    all: "All assets",
     add: "New asset",
     edit: "Edit asset",
     delete: "Delete asset?",
@@ -411,9 +412,23 @@ export const en = {
       other: "Other",
     },
   },
+  watched: {
+    title: "Watched",
+    empty:
+      "None yet: “Watch” keeps an asset here with its price, without holding it.",
+    watch: "Watch",
+    unwatch: "Stop watching",
+    already: "Already watched",
+    price: "Last price",
+    dayChange: "Day’s change",
+    noChange: (reason: string) => `No change of the day: ${reason}.`,
+  },
   transactions: {
     empty: "No transaction yet.",
     needs: "Add an account and an asset first.",
+    needsAccount: "To add a transaction, first add an account.",
+    create: "Add a transaction",
+    added: "The transaction is added. The Transactions tab shows them all.",
     add: "New transaction",
     edit: "Edit transaction",
     delete: "Delete transaction?",

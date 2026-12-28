@@ -386,6 +386,7 @@ export const fr: Messages = {
   assets: {
     empty:
       "Aucun actif pour l’instant. Ajoutez les actions, fonds ou cryptomonnaies que vous détenez.",
+    all: "Tous les actifs",
     add: "Nouvel actif",
     edit: "Modifier l’actif",
     delete: "Supprimer l’actif ?",
@@ -402,9 +403,24 @@ export const fr: Messages = {
       other: "Autre",
     },
   },
+  watched: {
+    title: "Suivis",
+    empty:
+      "Aucun pour l’instant : « Suivre » garde ici un actif avec son cours, sans le détenir.",
+    watch: "Suivre",
+    unwatch: "Ne plus suivre",
+    already: "Déjà suivi",
+    price: "Dernier cours",
+    dayChange: "Variation du jour",
+    noChange: (reason) => `Pas de variation du jour : ${reason}.`,
+  },
   transactions: {
     empty: "Aucune transaction pour l’instant.",
     needs: "Ajoutez d’abord un compte et un actif.",
+    needsAccount: "Pour ajouter une transaction, ajoutez d’abord un compte.",
+    create: "Ajouter une transaction",
+    added:
+      "La transaction est ajoutée. La rubrique Transactions les montre toutes.",
     add: "Nouvelle transaction",
     edit: "Modifier la transaction",
     delete: "Supprimer la transaction ?",

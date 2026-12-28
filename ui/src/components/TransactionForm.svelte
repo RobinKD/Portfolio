@@ -39,6 +39,8 @@
       quantity: string;
       short: boolean;
     };
+    /** The asset of a new one. */
+    asset?: string;
     /** Day of a new transaction, instead of today. */
     date?: string | undefined;
     /** Called as soon as it is saved, even if the refresh then fails. */
@@ -46,14 +48,19 @@
     onclose: () => void;
   }
 
-  let { transaction, sale, date, onsaved, onclose }: Props = $props();
+  let { transaction, sale, asset, date, onsaved, onclose }: Props = $props();
 
   // The dialog is created anew for each transaction.
   // svelte-ignore state_referenced_locally
   const draft = $state({
     id: transaction?.id ?? newId(),
     account: transaction?.account ?? sale?.account ?? accountOfNew(),
-    asset: transaction?.asset ?? sale?.asset ?? entities.assets[0]?.id ?? "",
+    asset:
+      transaction?.asset ??
+      sale?.asset ??
+      asset ??
+      entities.assets[0]?.id ??
+      "",
     kind:
       transaction?.kind ?? (sale ? (sale.short ? "buy_back" : "sell") : "buy"),
     date: transaction?.date ?? sale?.date ?? date ?? today(),

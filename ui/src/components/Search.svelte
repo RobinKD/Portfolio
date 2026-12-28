@@ -8,7 +8,7 @@
     type Found,
     type Listing,
   } from "../lib/api";
-  import { errorText, t } from "../lib/state.svelte";
+  import { entities, errorText, isWatched, t } from "../lib/state.svelte";
   import { keepListing } from "../lib/update.svelte";
 
   interface Props {
@@ -17,9 +17,11 @@
     /** Name of a listing to replace: asked at once, and only to the source that has several. */
     query?: string;
     onchoose: (found: Found, currency: Currency) => void;
+    /** Follows a result at once. Without it, nothing offers to. */
+    onwatch?: (found: Found, currency: Currency) => Promise<void>;
   }
 
-  let { currency, query: initial = "", onchoose }: Props = $props();
+  let { currency, query: initial = "", onchoose, onwatch }: Props = $props();
 
   const SOURCES = ["yahoo", "coingecko"] as const;
   /** Without a key, CoinGecko only answers a few requests per minute. */
@@ -32,7 +34,10 @@
     untrack(() => (initial === "" ? [] : [ask("yahoo", initial)])),
   );
   /** Chosen, but it has no history: the user decides. */
-  let doubtful = $state.raw<Found | null>(null);
+  let doubtful = $state.raw<{ item: Found; choose: () => void } | null>(null);
+  let watching = $state(false);
+  /** A result that could not be followed, and why. */
+  let failure = $state.raw<{ item: Found; error: unknown } | null>(null);
   const texts = $derived(t().search);
 
   function ask(source: Listing["source"], query: string) {
@@ -49,6 +54,7 @@
     clearTimeout(timer);
     answers = [];
     doubtful = null;
+    failure = null;
     timer = setTimeout(search, DELAY_MS);
   }
 
@@ -64,6 +70,31 @@
       ? { reason: texts.otherCurrency(currency) }
       : { currency: known };
   }
+
+  function choose(item: Found, action: () => void) {
+    if (item.onlyCurrent) doubtful = { item, choose: action };
+    else action();
+  }
+
+  async function watch(item: Found, code: Currency) {
+    if (watching) return;
+    watching = true;
+    failure = null;
+    try {
+      await onwatch?.(item, code);
+    } catch (error) {
+      failure = { item, error };
+    }
+    watching = false;
+  }
+
+  const isFollowed = ({ listing }: Found, code: Currency) =>
+    entities.assets.some(({ id, currency }) => {
+      const link = entities.links[id];
+      const isSame =
+        link?.source === listing.source && link.symbol === listing.symbol;
+      return isSame && currency === code && isWatched(id);
+    });
 
   function describe({ ticker, exchange, kind, currency }: Found): string {
     const parts = [ticker, exchange, t().assets.kinds[kind], currency];
@@ -99,8 +130,11 @@
               type="button"
               disabled={"reason" in state}
               onclick={() => {
-                if (item.onlyCurrent) doubtful = item;
-                else if ("currency" in state) onchoose(item, state.currency);
+                if (!("currency" in state)) return;
+                const { currency } = state;
+                choose(item, () => {
+                  onchoose(item, currency);
+                });
               }}
             >
               {item.name}
@@ -108,13 +142,39 @@
               {#if "reason" in state}<small>{state.reason}</small>
               {:else if item.onlyCurrent}<small>{texts.onlyCurrent}</small>{/if}
             </button>
-            {#if doubtful === item && "currency" in state}
+            {#if onwatch && "currency" in state}
+              {const { currency } = $derived(state)}
+              {const label = $derived(
+                isFollowed(item, currency)
+                  ? t().watched.already
+                  : t().watched.watch,
+              )}
+              <button
+                type="button"
+                class="watch"
+                aria-label={t().actions.of(
+                  label,
+                  `${item.name}, ${describe(item)}`,
+                )}
+                disabled={isFollowed(item, currency)}
+                onclick={() => {
+                  choose(item, () => void watch(item, currency));
+                }}
+              >
+                {label}
+              </button>
+            {/if}
+            {#if failure?.item === item}
+              <p class="error" role="alert">{errorText(failure.error)}</p>
+            {/if}
+            {#if doubtful?.item === item}
+              {const { choose } = $derived(doubtful)}
               <p class="hint" role="alert">{texts.doubtful}</p>
               <button
                 type="button"
                 onclick={() => {
                   keepListing(item.listing.symbol);
-                  onchoose(item, state.currency);
+                  choose();
                 }}
               >
                 {texts.anyway}

@@ -1,5 +1,5 @@
 /** Texts about alerts. */
-import type { AlertRead, AlertRule, AlertStatus } from "./api";
+import type { AlertRule, AlertStatus, Unchecked } from "./api";
 import { formatCompared, formatPrice, formatShare } from "./format";
 import { language, settings } from "./settings.svelte";
 import { assetName, dateText, t } from "./state.svelte";
@@ -36,7 +36,7 @@ export function uncheckedText({
   reason,
   asset,
   date,
-}: Extract<AlertRead, { unchecked: unknown }>["unchecked"]): string {
+}: Unchecked["unchecked"]): string {
   const name = asset === null ? "" : assetName(asset);
   const day = date === null ? "" : dateText(date);
   return t().alerts.unchecked[reason](name, day);

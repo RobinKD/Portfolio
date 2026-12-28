@@ -530,14 +530,23 @@ export type UncheckedReason =
 
 /** What an alert looks at now, or why it cannot be checked. */
 export type AlertRead =
-  | { reading: { value: string; reached: boolean } }
-  | {
-      unchecked: {
-        reason: UncheckedReason;
-        asset: string | null;
-        date: string | null;
-      };
-    };
+  { reading: { value: string; reached: boolean } } | Unchecked;
+
+export interface Unchecked {
+  unchecked: {
+    reason: UncheckedReason;
+    asset: string | null;
+    date: string | null;
+  };
+}
+
+/** An asset the user follows, held or not, with its latest price even if it is old. */
+export interface Watched {
+  asset: string;
+  price: Price | null;
+  /** In percent with its sign, as the alerts read it, or why they could not. */
+  dayChange: { percent: string } | Unchecked;
+}
 
 export interface FiredAlert {
   /** Local day. */
@@ -991,6 +1000,15 @@ export const api = {
   /** Asks the source first: refused if its prices are in another currency. */
   linkAsset: (asset: string, listing: Listing) =>
     invoke<null>("link_asset", { asset, listing }),
+  watched: () => invoke<Watched[]>("watched"),
+  watchAsset: (asset: string, watched: boolean) =>
+    invoke<null>("watch_asset", { asset, watched }),
+  /**
+   * Follows a listing with a new asset, unless one already has it. Asks the source first, like
+   * `linkAsset`. Returns the asset followed.
+   */
+  watchListing: (asset: Asset, listing: Listing) =>
+    invoke<string>("watch_listing", { asset, listing }),
   unlinkAsset: (asset: string) => invoke<null>("unlink_asset", { asset }),
   answerSplit: ({ asset, date }: Split, apply: boolean) =>
     invoke<null>("answer_reported_split", { asset, date, apply }),
