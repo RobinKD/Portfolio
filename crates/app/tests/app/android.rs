@@ -6,14 +6,22 @@ const EXTRACTION_RULES: &str =
 
 const BUILD: &str = include_str!("../../gen/android/app/build.gradle.kts");
 
-/// The synchronisation needs no other permission as long as the application targets Android 16.
+/// The user is only asked for the camera and the notifications. The job that checks the alerts needs
+/// two more. The synchronisation needs none as long as the application targets Android 16.
 #[test]
-fn android_asks_the_user_for_no_permission_but_the_camera() {
+fn android_has_no_permission_without_a_reason() {
     let names = |element: &str| -> Vec<&str> {
         let found = MANIFEST.split(element).skip(1);
         found.filter_map(|rest| rest.split('"').nth(1)).collect()
     };
-    let permissions = ["android.permission.INTERNET", "android.permission.CAMERA"];
+    let permissions = [
+        "INTERNET",
+        "CAMERA",
+        "POST_NOTIFICATIONS",
+        "ACCESS_NETWORK_STATE",
+        "RECEIVE_BOOT_COMPLETED",
+    ];
+    let permissions = permissions.map(|name| format!("android.permission.{name}"));
     assert_eq!(names("<uses-permission"), permissions);
     assert!(BUILD.contains("targetSdk = 36\n"));
     // The permission alone would keep phones without a camera away.
@@ -34,5 +42,33 @@ fn android_neither_backs_up_nor_transfers_the_portfolio() {
         // Once for the backup and once for the transfer.
         let rule = format!(r#"<exclude domain="{domain}" path="." />"#);
         assert_eq!(EXTRACTION_RULES.matches(&rule).count(), 2, "{domain}");
+    }
+}
+
+/// Other applications can open the window, and nothing else.
+#[test]
+fn only_the_system_starts_the_job_that_checks_the_alerts() {
+    assert_eq!(MANIFEST.matches(r#"android:exported="true""#).count(), 1);
+    let service = MANIFEST.split("<service").nth(1).unwrap();
+    let service = service.split("/>").next().unwrap();
+    assert!(service.contains(r#"android:name=".AlertJob""#));
+    assert!(service.contains(r#"android:exported="false""#));
+    let permission = r#"android:permission="android.permission.BIND_JOB_SERVICE""#;
+    assert!(service.contains(permission));
+}
+
+/// The code Android starts and the one it calls find each other by their names only.
+#[test]
+fn the_job_calls_methods_that_exist() {
+    const JOB: &str =
+        include_str!("../../gen/android/app/src/main/java/io/github/robinkd/portfolio/AlertJob.kt");
+    const RUST: &str = include_str!("../../src/android.rs");
+    const RULES: &str = include_str!("../../gen/android/app/proguard-rules.pro");
+    assert!(JOB.contains("object AlertCheck {"));
+    assert!(RULES.contains("-keep class io.github.robinkd.portfolio.AlertCheck {"));
+    assert_eq!(RUST.matches("AlertCheck,").count(), 2);
+    for method in ["check", "stop"] {
+        assert!(JOB.contains(&format!("external fun {method}(")));
+        assert!(RUST.contains(&format!("fn {method}(")));
     }
 }

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tick } from "svelte";
+
   import { checkAlerts } from "../lib/alerts.svelte";
   import {
     ALERT_KINDS,
@@ -9,6 +11,7 @@
     api,
     newId,
   } from "../lib/api";
+  import { offerBackground } from "../lib/background.svelte";
   import { editDecimal } from "../lib/format";
   import { currentRule, uncheckedText, valueText } from "../lib/rules";
   import { language, settings } from "../lib/settings.svelte";
@@ -120,6 +123,10 @@
     await checkAlerts();
     onsaved?.();
     onclose();
+    if (old) return;
+    // One after the other, so that the focus ends on what opened this dialog.
+    await tick();
+    offerBackground();
   }
 </script>
 

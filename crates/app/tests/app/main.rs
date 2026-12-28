@@ -3,6 +3,7 @@
 
 mod alerts;
 mod android;
+mod background;
 mod backup;
 mod commands;
 mod common;
@@ -11,6 +12,7 @@ mod exchange;
 mod fake;
 mod manual;
 mod merge;
+mod notice;
 mod overview;
 mod store_file;
 mod sync;

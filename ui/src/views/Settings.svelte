@@ -1,8 +1,14 @@
 <script lang="ts">
+  import BackgroundState from "../components/BackgroundState.svelte";
   import Backups from "../components/Backups.svelte";
   import Choice from "../components/Choice.svelte";
   import Devices from "../components/Devices.svelte";
   import Exchange from "../components/Exchange.svelte";
+  import {
+    chooseBackground,
+    hasBackground,
+    isWanted,
+  } from "../lib/background.svelte";
   import {
     AUTOMATIC_CHOICES,
     LANGUAGE_CHOICES,
@@ -66,6 +72,24 @@
     <p>{text}</p>
   {/each}
 </section>
+{#if hasBackground()}
+  <section aria-labelledby="background-title">
+    <h2 id="background-title">{t().nav.alerts}</h2>
+    <div class="form">
+      <Choice
+        label={t().background.choice}
+        bind:value={() => (isWanted() ? "on" : "off"), chooseBackground}
+        options={AUTOMATIC_CHOICES.map((choice) => ({
+          value: choice,
+          label: t().background.choices[choice],
+        }))}
+      />
+    </div>
+    <BackgroundState />
+    <p>{t().background.privacy}</p>
+    <p>{t().background.delays}</p>
+  </section>
+{/if}
 <Devices {demo} />
 <Exchange />
 {#if demo}

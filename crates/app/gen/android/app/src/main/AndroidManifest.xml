@@ -3,6 +3,11 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Asked only when the user scans the code of another device. No phone is refused without it. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Asked only once the user has an alert. Without it, alerts stay inside the application. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- For AlertJob, without a question: it needs a network and survives a restart of the phone. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
@@ -25,6 +30,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Only the system can start it. -->
+        <service
+            android:name=".AlertJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <provider
           android:name="androidx.core.content.FileProvider"

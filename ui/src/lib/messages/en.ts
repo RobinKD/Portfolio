@@ -488,9 +488,39 @@ export const en = {
       `On ${day}. The net gain and the return are only about the holdings.`,
     of: (total: string) => `Net worth: ${total}`,
   },
+  /** Checks of the alerts while the application is closed. */
+  background: {
+    choice: "Check the alerts in the background",
+    choices: {
+      on: "Yes, about every hour",
+      off: "No, only while the application is open",
+    },
+    states: {
+      none: "Alerts are only checked while the application is open.",
+      off: "Alerts are only checked while the application is open.",
+      forbidden:
+        "Android does not allow the notifications of the application: alerts are only checked while it is open. You can change your mind here or in the settings of Android.",
+      idle: "Without an active alert, nothing is checked in the background.",
+      on: "Alerts are also checked about every hour while the application is closed, and a notification tells you.",
+    },
+    allow: "Allow notifications",
+    offer: "Also check in the background…",
+    question: "Also check the alerts while the application is closed?",
+    explained:
+      "About every hour, the application checks your alerts and tells you with a notification if one is reached.",
+    privacy:
+      "A check in the background contacts Yahoo Finance and CoinGecko, so about every hour. They receive the symbols of the assets that your alerts watch, or of everything you hold if an alert is about the value of the portfolio, the dates asked for and your IP address, never your quantities, amounts, accounts or notes.",
+    permission: "You then have to allow the notifications in Android.",
+    later:
+      "Otherwise, your alerts are still checked while the application is open. You can change your mind in the settings of the application.",
+    delays:
+      "Android chooses the moment and can delay a check, above all with the battery saver, or prevent them all if its settings restrict the battery use of the application.",
+    accept: "Check in the background",
+    decline: "Not now",
+  },
   alerts: {
     explained:
-      "An alert tells you when its condition becomes true, then again each time it becomes true anew, at most once a day. For now, alerts are only checked while the application is open. Prices can be late, and an alert is no investment advice.",
+      "An alert tells you when its condition becomes true, then again each time it becomes true anew, at most once a day. Prices can be late, and an alert is no investment advice.",
     empty: "No alert yet.",
     add: "New alert",
     create: "Create an alert",

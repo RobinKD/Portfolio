@@ -27,6 +27,7 @@
       error = cause;
       return;
     }
+    window.alertChecks?.seen(alert.id);
     await checkAlerts();
     // The button is gone: the keyboard stays with the others.
     await tick();

@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{State, command};
 
 use crate::{
-    ApiError, Portfolio,
+    ApiError, Language, Portfolio, background,
     commands::was_added,
     data::{currency as parse_currency, date as parse_date, decimal_text, filled, number, parse},
 };
@@ -253,4 +253,14 @@ pub fn delete_alert(portfolio: State<'_, Portfolio>, id: &str) -> Result<()> {
 pub fn dismiss_alert(portfolio: State<'_, Portfolio>, id: &str, fired_on: &str) -> Result<()> {
     let (id, fired_on) = (parse(id, "alert")?, parse_date(fired_on)?);
     portfolio.with(|store| Ok(store.dismiss_alert(id, fired_on)?))
+}
+
+/// Tells the checks in the background what they cannot read from the page.
+#[command(async)]
+pub fn set_background_checks(
+    portfolio: State<'_, Portfolio>,
+    on: bool,
+    language: Language,
+) -> Result<()> {
+    background::Settings { on, language }.save(portfolio.folder()?)
 }

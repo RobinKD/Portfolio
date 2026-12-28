@@ -5,6 +5,8 @@ import { type Language, today } from "./format";
 export const LANGUAGE_CHOICES = ["system", "fr", "en"] as const;
 export const AUTOMATIC_CHOICES = ["on", "off"] as const;
 export const THEME_CHOICES = ["system", "light", "dark"] as const;
+/** `accepted` when the user was asked: these checks then follow the automatic updates. */
+export const BACKGROUND_CHOICES = ["unasked", "accepted", "on", "off"] as const;
 export const TRANSACTION_VIEWS = ["calendar", "list"] as const;
 
 const KEY = "settings";
@@ -15,6 +17,8 @@ const DEFAULTS = {
   currency: "EUR" as Currency,
   /** Whether prices are updated when the application opens. */
   automatic: "on" as (typeof AUTOMATIC_CHOICES)[number],
+  /** Whether alerts are checked while the application is closed. */
+  background: "unasked" as (typeof BACKGROUND_CHOICES)[number],
   /** UTC time of the last update that reached the sources, or nothing. */
   updated: "",
   /** Whether that update could not get everything. */
@@ -58,6 +62,7 @@ function load(): typeof DEFAULTS {
     theme: pick(THEME_CHOICES, "theme", DEFAULTS.theme),
     currency: pick(CURRENCIES, "currency", DEFAULTS.currency),
     automatic: pick(AUTOMATIC_CHOICES, "automatic", DEFAULTS.automatic),
+    background: pick(BACKGROUND_CHOICES, "background", DEFAULTS.background),
     updated: typeof stored["updated"] === "string" ? stored["updated"] : "",
     incomplete: stored["incomplete"] === true,
     onlyCurrent: listings(stored["onlyCurrent"]),

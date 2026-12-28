@@ -156,7 +156,7 @@ networking.firewall.allowedTCPPortRanges = [ { from = 27483; to = 27485; } ];
 networking.firewall.allowedUDPPortRanges = [ { from = 27483; to = 27485; } ];
 ```
 
-L'application n'écoute sur le réseau que pendant l'association ou quand un appareil est associé, et jamais en mode démo. Sous Android, elle s'arrête dès qu'elle n'est plus au premier plan et ne demande aucune autorisation, sauf celle de l'appareil photo si vous scannez un code. Un réseau en IPv6 seulement ne convient pas. Le protocole et ses limites sont décrits dans [`docs/sync.md`](docs/sync.md), en anglais.
+L'application n'écoute sur le réseau que pendant l'association ou quand un appareil est associé, et jamais en mode démo. Sous Android, la synchronisation s'arrête dès que l'application n'est plus au premier plan et ne demande aucune autorisation, sauf celle de l'appareil photo si vous scannez un code. Un réseau en IPv6 seulement ne convient pas. Le protocole et ses limites sont décrits dans [`docs/sync.md`](docs/sync.md), en anglais.
 
 ## Échange avec d'autres applications
 
@@ -227,7 +227,7 @@ Le fichier JSON contient `format` (`portfolio-exchange`), `version` (`1`), et le
 - Dividendes et intérêts, avec l'impôt retenu ; ceux que la source du cours signale sont proposés, à confirmer
 - Espèces des comptes, facultatives, à partir d'un solde connu, et patrimoine net : positions, espèces et biens, moins les dettes, à part du gain net et du rendement
 - Biens sans cours de marché (logement, livret, véhicule) et dettes, facultatifs, avec les valeurs que vous saisissez
-- [Alertes](#alertes) sur un cours, sa variation du jour, le gain depuis l'achat ou la valeur du portefeuille, vérifiées quand l'application est ouverte
+- [Alertes](#alertes) sur un cours, sa variation du jour, le gain depuis l'achat ou la valeur du portefeuille, vérifiées quand l'application est ouverte et, sous Android, [environ toutes les heures](#alertes-en-arrière-plan) si vous le voulez
 - Vue d'ensemble du portefeuille, des comptes et des positions, en euros ou en dollars, sur la période choisie avec les boutons du graphique : un mois, année en cours, un an, cinq ans, tout, ou des dates au choix
 - Signalement des cours et des taux manquants ou anciens, et des fractionnements à confirmer
 - Sauvegarde, restauration et échange du portefeuille complet
@@ -324,7 +324,7 @@ Avant sa première valeur, un élément ne compte pas : le graphique du patrimoi
 | Gain depuis l'achat, gain ou perte d'au moins x % | Le dernier cours et le prix de revient moyen des unités détenues, tous comptes réunis, sans les frais |
 | Valeur du portefeuille, au moins ou au plus | La valeur de marché de toutes les positions, en euros ou en dollars, sans les espèces, les biens ni les dettes |
 
-- **Quand elles sont vérifiées** : à l'ouverture de l'application, après chaque mise à jour des cours et après chaque modification. **Pour l'instant, rien n'est vérifié quand l'application est fermée**, et il n'y a pas de notification du système. Une alerte atteinte s'affiche en haut de la vue d'ensemble jusqu'à ce que vous la marquiez comme vue.
+- **Quand elles sont vérifiées** : à l'ouverture de l'application, après chaque mise à jour des cours et après chaque modification. Sous Android, elles peuvent aussi l'être [en arrière-plan](#alertes-en-arrière-plan). **Sous Linux, rien n'est vérifié quand l'application est fermée**, et il n'y a pas de notification du système. Une alerte atteinte s'affiche en haut de la vue d'ensemble jusqu'à ce que vous la marquiez comme vue.
 - **Une seule fois** : une alerte prévient quand sa condition devient vraie, puis se réarme dès qu'une vérification la trouve fausse. Elle prévient au plus une fois par jour, et une variation du jour au plus une fois par jour de cours.
 - **Déjà vraie** : une alerte nouvelle, modifiée ou reprise après une pause ne prévient qu'après avoir été fausse une fois. Le formulaire le dit avant d'enregistrer.
 - **Données insuffisantes** : s'il manque un cours ou un taux de change, si le dernier cours d'un actif concerné a plus d'une semaine, ou si un fractionnement attend votre réponse, l'alerte ne prévient pas et la liste dit pourquoi. Pour la valeur du portefeuille, un seul cours manquant ou ancien suffit.
@@ -332,6 +332,16 @@ Avant sa première valeur, un élément ne compte pas : le graphique du patrimoi
 - **Plusieurs appareils** : les alertes sont fusionnées et synchronisées comme le reste. Chaque appareil prévient de son côté, selon ses propres cours.
 
 Les cours peuvent avoir du retard ou contenir des erreurs. Une alerte peut donc arriver tard ou jamais, et **n'est pas un conseil en investissement**.
+
+### Alertes en arrière-plan
+
+Sous Android seulement, l'application peut vérifier les alertes environ toutes les heures quand elle est fermée, et vous prévenir par une notification.
+
+- **Activer** : l'application le propose à la création de la première alerte, puis Android demande d'autoriser les notifications. Si vous refusez, les alertes restent vérifiées quand l'application est ouverte. Le choix se change dans *Alertes* ou dans *Réglages > Alertes*.
+- **Ce qui est contacté** : Yahoo Finance et CoinGecko, environ toutes les heures, pour les actifs surveillés par une alerte active. Une alerte sur la valeur du portefeuille demande les cours de tous les actifs détenus et, s'il le faut, le taux de change. Sans alerte active, il n'y a ni vérification ni demande.
+- **Quand** : Android choisit le moment. Il peut retarder une vérification, surtout avec l'économiseur de batterie ou si vous ouvrez rarement l'application, et il attend un réseau. Si l'utilisation de la batterie est *Restreinte* dans les réglages d'Android pour l'application, ou après un arrêt forcé, rien n'est vérifié. Depuis Android 12, le système met aussi en pause une application restée plusieurs mois sans être ouverte : ouvrez-la de temps en temps, ou désactivez cette pause dans ses réglages. Les vérifications reprennent après un redémarrage du téléphone.
+- **Écran verrouillé** : si vous masquez le contenu sensible dans Android, la notification dit seulement qu'une alerte est atteinte.
+- **Désactiver** : *Réglages > Alertes > Vérifier les alertes en arrière-plan*. Désactiver la mise à jour des cours à l'ouverture les arrête aussi, sauf si vous les avez activées vous-même dans ce réglage.
 
 ### Calendrier des transactions
 
@@ -388,7 +398,7 @@ Les gains réalisé et latent, moins les frais, plus les dividendes et intérêt
 
 - Les données sont dans un fichier SQLite local, **non chiffré**, que seul votre utilisateur peut lire : protégez l'accès à votre appareil.
 - Avec un appareil associé, la clé qui l'authentifie est dans le fichier `devices.json`, à côté des données, avec la même protection.
-- Sur Internet, l'application ne contacte que Yahoo Finance et CoinGecko. Ils reçoivent le texte de vos recherches, les symboles des actifs associés, les dates et heures demandées et votre adresse IP, jamais les quantités, les montants, les comptes ni les notes. Les mises à jour à l'ouverture se désactivent dans *Réglages* : seuls la recherche, l'association d'un actif et les boutons de mise à jour, de proposition d'un prix et de retour au cours automatique contactent alors ces services. Sinon, une nouvelle transaction demande aussi le prix de l'actif au moment choisi, et un changement de la devise affichée demande les taux de change. Le mode démo n'en contacte aucun.
+- Sur Internet, l'application ne contacte que Yahoo Finance et CoinGecko. Ils reçoivent le texte de vos recherches, les symboles des actifs associés, les dates et heures demandées et votre adresse IP, jamais les quantités, les montants, les comptes ni les notes. Sous Android, une [vérification des alertes en arrière-plan](#alertes-en-arrière-plan) les contacte environ toutes les heures, seulement si vous l'avez acceptée. Les mises à jour à l'ouverture et ces vérifications se désactivent dans *Réglages* : seuls la recherche, l'association d'un actif et les boutons de mise à jour, de proposition d'un prix et de retour au cours automatique contactent alors ces services. Sinon, une nouvelle transaction demande aussi le prix de l'actif au moment choisi, et un changement de la devise affichée demande les taux de change. Le mode démo n'en contacte aucun.
 
 ## Développement
 

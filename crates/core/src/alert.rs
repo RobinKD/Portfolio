@@ -145,26 +145,7 @@ impl Store {
         let transaction = self
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        transaction.execute(
-            "DELETE FROM alert_state
-             WHERE alert_id IN (SELECT id FROM alert WHERE deleted_at IS NOT NULL)",
-            [],
-        )?;
-        let mut market = Market::new(&transaction, today);
-        let mut fired = Vec::new();
-        for alert in read_alerts(&transaction)? {
-            let before = read_state(&transaction, alert.id)?;
-            let mut state = State::of(before.as_ref(), &alert);
-            if !alert.paused
-                && let Ok(reading) = market.read(&alert.rule)?
-                && let Some(told) = state.follow(&alert.rule, &reading, today)
-            {
-                fired.push(FiredAlert { alert, fired: told });
-            }
-            if before.as_ref() != Some(&state) {
-                write_state(&transaction, &state)?;
-            }
-        }
+        let fired = check(&transaction, today)?;
         transaction.commit()?;
         Ok(fired)
     }
@@ -236,11 +217,36 @@ impl Store {
     }
 }
 
+/// See [`Store::check_alerts`]. `db` is in a transaction.
+pub(crate) fn check(db: &Connection, today: Date) -> Result<Vec<FiredAlert>> {
+    db.execute(
+        "DELETE FROM alert_state
+         WHERE alert_id IN (SELECT id FROM alert WHERE deleted_at IS NOT NULL)",
+        [],
+    )?;
+    let mut market = Market::new(db, today);
+    let mut fired = Vec::new();
+    for alert in read_alerts(db)? {
+        let before = read_state(db, alert.id)?;
+        let mut state = State::of(before.as_ref(), &alert);
+        if !alert.paused
+            && let Ok(reading) = market.read(&alert.rule)?
+            && let Some(told) = state.follow(&alert.rule, &reading, today)
+        {
+            fired.push(FiredAlert { alert, fired: told });
+        }
+        if before.as_ref() != Some(&state) {
+            write_state(db, &state)?;
+        }
+    }
+    Ok(fired)
+}
+
 fn is_watched(db: &Connection, asset: &str) -> Result<bool> {
     Ok(!select::<Watched>(db, "asset_id = ?1", &[asset])?.is_empty())
 }
 
-fn read_alerts(db: &Connection) -> Result<Vec<Alert>> {
+pub(crate) fn read_alerts(db: &Connection) -> Result<Vec<Alert>> {
     select(db, "TRUE ORDER BY updated_at, id", &[])
 }
 
