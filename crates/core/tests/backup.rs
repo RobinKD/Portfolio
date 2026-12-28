@@ -413,6 +413,11 @@ fn a_file_of_the_second_schema_keeps_its_rows_and_results() {
     results(&Store::restore(&restored, &old, clock()).unwrap());
     assert_eq!(dump_columns(&restored, &columns), rows);
     assert_eq!(currencies(&restored), expected);
+    let merged = folder.path().join("merged.db");
+    let mut store = Store::open(&merged, clock()).unwrap();
+    store.merge(&merged, &old).unwrap();
+    results(&store);
+    assert!(!store.merge(&merged, &old).unwrap());
 }
 
 /// Files with transactions in the other currency, with a time, and an asset no longer linked.

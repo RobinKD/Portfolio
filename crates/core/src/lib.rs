@@ -1,7 +1,8 @@
 //! Core of the portfolio tracker: domain types, performance calculations and SQLite storage.
 //!
 //! No interface or network code lives here. Start with [`Store`], which records the entities of
-//! [`domain`] and computes a [`Performance`]. A [`Backup`] is a checked copy of it to restore.
+//! [`domain`] and computes a [`Performance`]. A [`Backup`] is a checked copy of it to restore or to
+//! [merge](Store::merge).
 
 mod automatic;
 mod backup;
@@ -14,6 +15,7 @@ mod file;
 mod manual;
 mod market;
 mod math;
+mod merge;
 mod migration;
 mod performance;
 mod position;
