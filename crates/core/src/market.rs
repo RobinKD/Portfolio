@@ -13,6 +13,7 @@ use rust_decimal::Decimal;
 use crate::{
     Error, Result, Scope, Store,
     cash::first_foreign_cash,
+    correction::keep_covered,
     dividend::{ReportedDividend, record_dividends},
     domain::{
         Amount, Asset, AssetId, Currency, ExchangeRate, Listing, Origin, PricePoint, Rate, Source,
@@ -27,7 +28,7 @@ use crate::{
     },
     report::is_old_price,
     stamp::later,
-    store::{keep_covered, read_cash, read_dated, read_incomes, read_transactions, require_scope},
+    store::{read_cash, read_dated, read_incomes, read_transactions, require_scope},
 };
 
 /// Days before the first transaction, so that there is a price even after several holidays.
@@ -308,7 +309,7 @@ impl Store {
             if others.iter().any(|other| other.date == date) {
                 return Err(Error::DateTaken(date));
             }
-            keep_covered(db, &[Scope::Asset(asset)], || upsert(db, &split, now))
+            keep_covered(db, vec![Scope::Asset(asset)], || upsert(db, &split, now))
         })
     }
 
