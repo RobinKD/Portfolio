@@ -209,6 +209,21 @@ impl State {
         Ok(self.known.insert(known))
     }
 
+    /// Refuses the code from now on, and gives up one being tried.
+    fn end_pairing(&mut self) {
+        if let Some(pairing) = self.pairing.take() {
+            pairing.cancel.cancel();
+        }
+        let listener = self
+            .known
+            .as_ref()
+            .and_then(|known| known.listener.as_ref());
+        if let Some((_, listener)) = listener {
+            listener.close_pairing();
+        }
+        self.paired = None;
+    }
+
     fn devices(&self) -> &[devices::Device] {
         self.known
             .as_ref()
@@ -332,6 +347,8 @@ pub fn watch<R: Runtime>(app: &AppHandle<R>, interface: Channel<SyncData>) -> Re
     app.state::<Synchroniser>().update(|state| {
         // A page that opens is in front, also in an activity that Android has made anew.
         state.is_in_front = true;
+        // It has no dialog open: nobody would see that a code of the page before is still good.
+        state.end_pairing();
         state.interface = Some(interface);
         state.told = None;
     });
@@ -355,19 +372,7 @@ pub fn open_pairing<R: Runtime>(app: &AppHandle<R>) -> Result<()> {
 }
 
 pub fn close_pairing<R: Runtime>(app: &AppHandle<R>) {
-    app.state::<Synchroniser>().update(|state| {
-        if let Some(pairing) = state.pairing.take() {
-            pairing.cancel.cancel();
-        }
-        if let Some((_, listener)) = state
-            .known
-            .as_ref()
-            .and_then(|known| known.listener.as_ref())
-        {
-            listener.close_pairing();
-        }
-        state.paired = None;
-    });
+    app.state::<Synchroniser>().update(State::end_pairing);
     listening::follow(app);
 }
 

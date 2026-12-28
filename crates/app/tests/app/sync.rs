@@ -214,6 +214,19 @@ fn nothing_listens_before_the_pairing_nor_after_the_last_device() {
     assert_eq!(error, json!({ "code": "not_found", "entity": "device" }));
 }
 
+/// Android can make the page anew while the pairing is open.
+#[test]
+fn a_new_page_ends_the_pairing_of_the_page_before() {
+    let folder = tempdir().unwrap();
+    let one = Device::new(folder.path(), "one");
+    one.code();
+    assert!(one.listens());
+    one.app
+        .ok("watch_sync", json!({ "interface": "__CHANNEL__:8" }));
+    assert_eq!(one.state()["pairing"], Value::Null);
+    assert!(!one.listens());
+}
+
 #[test]
 fn a_phone_is_only_reachable_in_front() {
     let folder = tempdir().unwrap();
