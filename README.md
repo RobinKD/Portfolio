@@ -67,14 +67,14 @@ Installée ainsi, l'application est la même que celle des pre-releases : **Port
 
 Tout se trouve dans *Réglages > Sauvegarde*.
 
-**Une sauvegarde contient tout le portefeuille** : comptes, actifs, transactions, dividendes et intérêts, espèces, fractionnements, cours et taux de change, ainsi que les éléments supprimés et les dates de modification, utiles à la future synchronisation. Elle ne contient pas la langue ni le thème.
+**Une sauvegarde contient tout le portefeuille** : comptes, actifs, transactions, dividendes et intérêts, espèces, biens et dettes, fractionnements, cours et taux de change, ainsi que les éléments supprimés et les dates de modification, utiles à la future synchronisation. Elle ne contient pas la langue ni le thème.
 
 | Pour | Faire |
 |---|---|
 | Sauvegarder | *Exporter une sauvegarde*, puis choisir où écrire le fichier `.portfolio-backup`. Gardez-le sur un autre appareil. |
 | Restaurer | *Importer une sauvegarde*. L'application compare le fichier au portefeuille actuel et demande une confirmation. |
 | Passer de Portfolio à Portfolio Dev | Sous Linux, dans Portfolio Dev : *Copier les données de Portfolio*, qui ne modifie pas Portfolio. Sous Android : exporter depuis l'une, importer dans l'autre. |
-| Revenir à Portfolio | Exporter depuis Portfolio Dev, importer dans Portfolio. Une version plus ancienne refuse une sauvegarde dont le format est plus récent : le format a changé avec M2.1, M2.3 et M2.5. |
+| Revenir à Portfolio | Exporter depuis Portfolio Dev, importer dans Portfolio. Une version plus ancienne refuse une sauvegarde dont le format est plus récent : le format a changé avec M2.1, M2.3, M2.5 et M2.6. |
 | Changer de téléphone | Exporter sur l'ancien, copier le fichier sur le nouveau, puis l'y importer. Android ne transfère pas les données de l'application. |
 
 - **Importer remplace tout** : les deux portefeuilles ne sont pas fusionnés.
@@ -91,12 +91,13 @@ Sous Linux, les données sont dans `~/.local/share/io.github.robinkd.portfolio`,
 - Correction d'un cours depuis le graphique de l'actif, et retour au cours automatique
 - Prix unitaire proposé pour la date et l'heure d'un achat ou d'une vente ; prix et frais saisis chacun en euros ou en dollars, quelle que soit la devise de l'actif
 - Dividendes et intérêts, avec l'impôt retenu ; ceux que la source du cours signale sont proposés, à confirmer
-- Espèces des comptes, facultatives, à partir d'un solde connu, et patrimoine net : positions et espèces, à part du gain net et du rendement
+- Espèces des comptes, facultatives, à partir d'un solde connu, et patrimoine net : positions, espèces et biens, moins les dettes, à part du gain net et du rendement
+- Biens sans cours de marché (logement, livret, véhicule) et dettes, facultatifs, avec les valeurs que vous saisissez
 - Vue d'ensemble du portefeuille, des comptes et des positions, en euros ou en dollars, sur la période choisie avec les boutons du graphique : un mois, année en cours, un an, cinq ans, tout, ou des dates au choix
 - Signalement des cours et des taux manquants ou anciens, et des fractionnements à confirmer
 - Sauvegarde, restauration et échange du portefeuille complet
 - Question avant de quitter un formulaire dont la saisie n'est pas enregistrée, y compris avec le bouton retour d'Android ; fermer la fenêtre sous Linux ne la pose pas encore
-- Sur téléphone, navigation en bas de l'écran ; les taux de change et les réglages sont dans *Plus*
+- Sur téléphone, navigation en bas de l'écran ; les biens et dettes, les taux de change et les réglages sont dans *Plus*
 - Mode démo sur des données fictives
 - Français et anglais, thème clair ou sombre, au choix ou selon le système
 
@@ -157,7 +158,21 @@ Dans *Comptes*, *Ajouter des espèces* est **facultatif** : sans solde connu, ri
 
 Après un solde connu, les ventes, revenus nets, achats et frais du compte modifient ce solde tout seuls, dès le lendemain. Un montant va au solde de sa devise. Si seule l'autre devise est suivie, il est converti au taux de son jour : l'application indique alors que c'est une estimation.
 
-Le **patrimoine net** est la valeur des positions plus les espèces, au dernier jour de la période. Il n'apparaît qu'avec un solde connu et ne change ni le gain net, ni le rendement, ni le capital investi. Son graphique est la mesure *Patrimoine net* : il monte d'un coup le jour du premier solde connu, car les espèces ne comptent pas avant. S'il manque un cours ou un taux, l'application dit lequel au lieu d'afficher un total incomplet.
+Le **patrimoine net** est la valeur des positions, plus les espèces et les [biens](#biens-et-dettes), moins les dettes, au dernier jour de la période. Il n'apparaît qu'avec un solde connu, un bien ou une dette, et ne change ni le gain net, ni le rendement, ni le capital investi. Son graphique est la mesure *Patrimoine net* : il monte d'un coup le jour du premier solde connu, car les espèces ne comptent pas avant. Celui d'un compte ne compte ni les biens ni les dettes. S'il manque un cours ou un taux, l'application dit lequel au lieu d'afficher un total incomplet.
+
+### Biens et dettes
+
+*Biens et dettes*, dans *Plus* sur téléphone, sert à ce qui n'a pas de cours de marché : logement, livret, véhicule, crédit. C'est **facultatif**, et seul le patrimoine net du portefeuille en tient compte.
+
+| Pour | Faire |
+|---|---|
+| Ajouter | *Ajouter*, puis le nom, le type et une première valeur, en euros ou en dollars. Pour une dette, saisissez le reste dû, en positif. |
+| Mettre à jour | *Mettre à jour*, puis la nouvelle valeur. Elle compte à la fin de son jour et jusqu'à la suivante ; rien n'est estimé entre les deux. |
+| Corriger une ancienne valeur | *Détails*, qui montre aussi le graphique de l'élément. |
+| Indiquer une vente ou un remboursement | *Détails*, puis *Vendu ou clos…* ou *Remboursé…* : l'élément vaut zéro à partir de ce jour et reste dans les graphiques passés. |
+| Supprimer | *Détails*, puis *Supprimer* : toutes ses valeurs sont supprimées, y compris des graphiques passés. |
+
+Avant sa première valeur, un élément ne compte pas : le graphique du patrimoine net monte ou descend d'un coup ce jour-là. Une valeur de plus d'un an est signalée avec sa date. L'application ne calcule pas l'échéancier d'un crédit. Un livret déjà suivi dans les espèces d'un compte ne doit pas être ajouté ici : il compterait deux fois.
 
 ### Prix proposé pour une transaction
 
@@ -178,7 +193,7 @@ Sans heure, c'est la clôture du jour, ou le dernier cours si c'est aujourd'hui.
 - Plusieurs comptes et plusieurs actifs : actions, ETF, cryptomonnaies et autres
 - Achats et ventes avec leur date, leur prix et leurs frais, chacun en euros ou en dollars ; un montant déjà dans la devise des résultats est repris tel quel, un autre est converti au taux de son jour
 - Dividendes et intérêts, nets d'impôt, convertis au taux de leur jour
-- Espèces par compte et par devise, et patrimoine net de chaque jour
+- Espèces par compte et par devise, biens et dettes, et patrimoine net de chaque jour
 - Fractionnements d'actions (splits)
 - Performance par position, actif, compte ou portefeuille, sur la période choisie
 - Graphiques d'évolution sur la même période : valeur et capital investi, gain net ou rendement, pour le portefeuille, un compte ou une position ; cours d'un actif avec ses achats et ses ventes. Chaque graphique existe aussi en tableau
