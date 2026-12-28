@@ -373,6 +373,7 @@ export const en = {
           : `${String(count)} interest payments`,
     },
     none: "No operation on this day.",
+    hidden: "The filter hides the operations of this day.",
     add: "Add on this day",
     addIncome: "Add income on this day",
   },

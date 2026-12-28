@@ -84,6 +84,10 @@
     if (newestFirst.length > 0) chosenDay ??= opening;
   });
   const ofDay = $derived(newestFirst.filter(({ date }) => date === day));
+  const hidden = $derived(
+    ofDay.length === 0 &&
+      [...trades, ...incomes].some(({ date }) => date === day),
+  );
   let dayBox = $state<HTMLElement>();
   let addButton: HTMLButtonElement;
 
@@ -303,7 +307,9 @@
         </div>
       </header>
       {#if ofDay.length === 0}
-        <p class="hint">{t().calendar.none}</p>
+        <p class="hint">
+          {hidden ? t().calendar.hidden : t().calendar.none}
+        </p>
       {:else}
         <!-- Another day starts at its first page. -->
         {#key day}

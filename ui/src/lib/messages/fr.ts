@@ -365,6 +365,7 @@ export const fr: Messages = {
           : `${String(count)} versements d’intérêts`,
     },
     none: "Aucune opération ce jour-là.",
+    hidden: "Le filtre masque les opérations de ce jour.",
     add: "Ajouter ce jour-là",
     addIncome: "Ajouter un revenu ce jour-là",
   },

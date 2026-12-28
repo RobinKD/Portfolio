@@ -481,6 +481,41 @@ describe("the calendar", () => {
     expect(chosen()).toBe("Thursday, May 2, 2024, 1 purchase");
   });
 
+  it("does not call a day empty when the filter hides its operations", async () => {
+    await open();
+    await click("Previous with operations");
+    await user.selectOptions(field("Show"), "Dividends and interest");
+    expect(chosen()).toBe("Tuesday, January 2, 2024");
+    expect(screen.queryByText("No operation on this day.")).toBeNull();
+    expect(
+      screen.getByText("The filter hides the operations of this day."),
+    ).toBeTruthy();
+    await click("Wednesday, January 3, 2024");
+    expect(screen.getByText("No operation on this day.")).toBeTruthy();
+  });
+
+  it("survives a merge that removes what a dialog is about", async () => {
+    await open();
+    await click(SALE);
+    trades = [trade("t1", "2024-01-02")];
+    incomes = [];
+    await reload();
+    await click("Cancel");
+    expect(chosen()).toBe("Monday, February 5, 2024");
+    expect(screen.getByText("No operation on this day.")).toBeTruthy();
+    expect(document.activeElement?.tagName).toBe("SECTION");
+  });
+
+  it.each([{}, { transactions: "table" }, { transactions: null }])(
+    "is the default when the remembered setting is %o",
+    async (stored) => {
+      localStorage.setItem("settings", JSON.stringify(stored));
+      vi.resetModules();
+      const fresh = await import("../src/lib/settings.svelte");
+      expect(fresh.settings.transactions).toBe("calendar");
+    },
+  );
+
   it("shows a day with many operations in pages", async () => {
     trades = Array.from({ length: 10_000 }, (_, index) =>
       trade(`t${String(index)}`, "2024-02-05"),
