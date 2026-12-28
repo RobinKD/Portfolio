@@ -17,7 +17,13 @@
   } from "../lib/format";
   import { latest } from "../lib/latest.svelte";
   import { language } from "../lib/settings.svelte";
-  import { entities, readDecimal, reload, t } from "../lib/state.svelte";
+  import {
+    accountOfNew,
+    entities,
+    readDecimal,
+    reload,
+    t,
+  } from "../lib/state.svelte";
   import AmountField from "./AmountField.svelte";
   import Choice from "./Choice.svelte";
   import FormDialog from "./FormDialog.svelte";
@@ -35,7 +41,7 @@
   // svelte-ignore state_referenced_locally
   const draft = $state({
     id: entry?.id ?? newId(),
-    account: entry?.account ?? entities.accounts[0]?.id ?? "",
+    account: entry?.account ?? accountOfNew(),
     date: entry?.date ?? today(),
     amount: editDecimal(entry?.amount ?? "", language()),
     note: entry?.note ?? "",
@@ -43,7 +49,9 @@
   /** The other half of a transfer. */
   const received = $state({
     id: newId(),
-    account: entities.accounts[1]?.id ?? entities.accounts[0]?.id ?? "",
+    account:
+      entities.accounts.find(({ id }) => id !== draft.account)?.id ??
+      draft.account,
   });
   // svelte-ignore state_referenced_locally
   let isNew = $state(entry === null);

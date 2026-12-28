@@ -579,3 +579,20 @@ describe("the transactions", () => {
     });
   });
 });
+
+describe("the cash", () => {
+  it("starts with the account, and moves to another one", async () => {
+    settings.account = "a2";
+    await open();
+    await goTo("Accounts");
+    await click("Add cash");
+    const field = (label: string) =>
+      screen.getByLabelText<HTMLSelectElement>(label, {
+        selector: "dialog *",
+      });
+    expect(field("Account").value).toBe("a2");
+    await user.selectOptions(field("Type"), "transfer");
+    expect(field("From the account").value).toBe("a2");
+    expect(field("To the account").value).toBe("a1");
+  });
+});
