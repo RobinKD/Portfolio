@@ -316,6 +316,143 @@ fn refuses_to_sell_more_than_held() {
     );
 }
 
+/// A purchase of 200 units and the sale of all of them.
+#[cfg(test)]
+fn sold_out(app: &App) -> (Value, Value) {
+    let mut buy = transaction(app, "buy", "2024-01-10", "200");
+    buy["id"] = json!("00000000-0000-4000-8000-000000000001");
+    let mut sale = transaction(app, "sell", "2024-02-10", "200");
+    sale["id"] = json!("00000000-0000-4000-8000-000000000002");
+    for transaction in [&buy, &sale] {
+        app.ok(
+            "save_transaction",
+            json!({ "transaction": transaction, "isNew": true }),
+        );
+    }
+    (buy, sale)
+}
+
+#[test]
+fn changes_a_purchase_with_the_sale_that_blocks_it() {
+    let app = App::with_holding();
+    let (mut buy, _) = sold_out(&app);
+    buy["quantity"] = json!("20");
+    let change = json!({ "kind": "save", "transaction": buy, "isNew": false });
+    let ask = |quantities: Value| {
+        let arguments = json!({ "change": change, "quantities": quantities });
+        app.ok("blockers", arguments)
+    };
+    let saved = app.ok("transactions", json!({}));
+    let proposal = ask(json!([]));
+    assert_eq!(
+        proposal,
+        json!({ "own": null, "sales": [{ "sale": saved[1], "held": "20" }] })
+    );
+    let quantity = |units: &str| json!([{ "id": saved[1]["id"], "quantity": units }]);
+    // Checked again with what the user typed.
+    assert_eq!(ask(quantity("21"))["sales"][0]["held"], "20");
+    assert_eq!(ask(quantity("0"))["sales"], json!([]));
+
+    let save = |shown: &Value, units: &str| {
+        let arguments = json!({ "change": change, "shown": shown, "quantities": quantity(units) });
+        app.call("save_with_sales", arguments)
+    };
+    let refused = save(&proposal["sales"], "20.01").unwrap_err();
+    assert_eq!(refused["code"], "oversell");
+    assert_eq!(
+        save(&json!([]), "20").unwrap_err(),
+        json!({ "code": "outdated" })
+    );
+    let refused = save(&proposal["sales"], "-1").unwrap_err();
+    assert_eq!(refused, json!({ "code": "negative", "field": "quantity" }));
+    assert_eq!(app.ok("transactions", json!({})), saved);
+
+    save(&proposal["sales"], "15").unwrap();
+    let after = app.ok("transactions", json!({}));
+    let mut sale = saved[1].clone();
+    sale["quantity"] = json!("15");
+    assert_eq!(after[0]["quantity"], "20");
+    assert_eq!(after[1], sale);
+}
+
+#[test]
+fn deletes_a_purchase_and_its_sale() {
+    let app = App::with_holding();
+    let (buy, sale) = sold_out(&app);
+    let change = json!({ "kind": "delete", "id": buy["id"] });
+    let blockers = app.ok("blockers", json!({ "change": change, "quantities": [] }));
+    assert_eq!(blockers["sales"][0]["held"], "0");
+    app.ok(
+        "save_with_sales",
+        json!({
+            "change": change,
+            "shown": blockers["sales"],
+            "quantities": [{ "id": sale["id"], "quantity": "0" }],
+        }),
+    );
+    assert_eq!(app.ok("transactions", json!({})), json!([]));
+}
+
+#[test]
+fn proposes_the_most_a_sale_can_sell() {
+    let app = App::with_holding();
+    sold_out(&app);
+    let mut early = transaction(&app, "sell", "2024-01-20", "201");
+    early["id"] = json!("00000000-0000-4000-8000-000000000003");
+    let ask = |sale: &Value| {
+        let change = json!({ "kind": "save", "transaction": sale, "isNew": true });
+        app.ok("blockers", json!({ "change": change, "quantities": [] }))
+    };
+    assert_eq!(ask(&early), json!({ "own": "200", "sales": [] }));
+    early["quantity"] = json!("50");
+    let blockers = ask(&early);
+    assert_eq!(blockers["sales"][0]["held"], "150");
+
+    // The answer to the first try was lost.
+    let arguments = json!({
+        "change": { "kind": "save", "transaction": early, "isNew": true },
+        "shown": blockers["sales"],
+        "quantities": [{ "id": blockers["sales"][0]["sale"]["id"], "quantity": "150" }],
+    });
+    app.ok("save_with_sales", arguments.clone());
+    let after = app.ok("transactions", json!({}));
+    app.ok("save_with_sales", arguments);
+    assert_eq!(app.ok("transactions", json!({})), after);
+    assert_eq!(ask(&early), json!({ "own": null, "sales": [] }));
+}
+
+#[test]
+fn changes_a_split_with_the_sale_that_blocks_it() {
+    let app = App::with_holding();
+    let mut buy = transaction(&app, "buy", "2024-01-10", "10");
+    let asset = buy["asset"].clone();
+    let split = |day: &str, numerator: &str| json!({ "asset": asset, "date": day, "numerator": numerator, "denominator": "1" });
+    app.ok("save_transaction", json!({ "transaction": buy }));
+    app.ok(
+        "save_split",
+        json!({ "split": split("2024-02-01", "4"), "oldDate": null }),
+    );
+    buy["kind"] = json!("sell");
+    buy["date"] = json!("2024-03-01");
+    buy["quantity"] = json!("40");
+    app.ok("save_transaction", json!({ "transaction": buy }));
+    let held = |change: Value| {
+        let blockers = app.ok("blockers", json!({ "change": change, "quantities": [] }));
+        blockers["sales"][0]["held"].clone()
+    };
+    let smaller = split("2024-02-01", "3");
+    let edited = json!({ "kind": "save_split", "split": smaller, "oldDate": "2024-02-01" });
+    assert_eq!(held(edited), "30");
+    let gone = json!({ "kind": "delete_split", "asset": asset, "date": "2024-02-01" });
+    assert_eq!(held(gone), "10");
+    // A new one does not replace the other.
+    let new = json!({ "kind": "save_split", "split": smaller, "oldDate": null });
+    assert_eq!(
+        app.err("blockers", json!({ "change": new, "quantities": [] })),
+        json!({ "code": "date_taken", "date": "2024-02-01" })
+    );
+}
+
 #[test]
 fn protects_accounts_and_assets_in_use() {
     let app = App::with_holding();

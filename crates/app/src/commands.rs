@@ -272,15 +272,7 @@ pub fn save_split(
         if let Some(old_date) = old_date {
             return Ok(store.update_split(old_date, &split)?);
         }
-        if store
-            .splits(split.asset)?
-            .iter()
-            .any(|other| other.date == split.date)
-        {
-            return Err(ApiError::DateTaken {
-                date: split.date.to_string(),
-            });
-        }
+        require_free_day(store, &split)?;
         Ok(store.set_split(&split)?)
     })
 }
@@ -367,6 +359,17 @@ pub(crate) fn was_added<T: PartialEq>(
         Err(Error::NotFound(_)) => Ok(false),
         Err(error) => Err(error.into()),
     }
+}
+
+/// A new split does not replace another one.
+pub(crate) fn require_free_day(store: &Store, split: &Split) -> Result<()> {
+    let others = store.splits(split.asset)?;
+    if others.iter().any(|other| other.date == split.date) {
+        return Err(ApiError::DateTaken {
+            date: split.date.to_string(),
+        });
+    }
+    Ok(())
 }
 
 fn has_amounts(store: &Store, asset: &Asset) -> Result<bool> {
