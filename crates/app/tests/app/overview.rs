@@ -1,5 +1,6 @@
 //! The overview command. Today is 2025-03-31.
 
+use portfolio_core::domain::AccountId;
 use serde_json::{Value, json};
 
 use crate::common::{App, id_of};
@@ -216,6 +217,63 @@ fn counts_dividends_and_interest() {
 }
 
 #[test]
+fn adds_the_cash_to_the_net_worth() {
+    let app = App::with_holding();
+    let asset = app.ok("assets", json!({}))[0].clone();
+    trade(&app, "buy", &asset, "2025-03-10", "10", "20");
+    set_price(&app, &asset, "2025-03-10", "25");
+    let before = overview(&app, "all");
+    assert_eq!(before["netWorth"], json!(null));
+    assert_eq!(before["accounts"][0]["netWorth"], json!(null));
+    assert_eq!(before["accounts"][0]["cash"], json!([]));
+
+    let account = app.ok("accounts", json!({}))[0]["id"].clone();
+    save_cash(&app, &account, "balance", "2025-03-05", "150.50 EUR");
+    let after = overview(&app, "all");
+    // The period now starts with it, and the results do not change.
+    assert_eq!(after["start"], "2025-03-05");
+    assert_eq!(after["portfolio"], before["portfolio"]);
+    // 150.5 - 200 - 1 of fee.
+    let worth = json!({ "worth": {
+        "total": "199.5", "holdings": "250", "cash": "-50.5", "estimated": false,
+    } });
+    assert_eq!(after["netWorth"], worth);
+    assert_eq!(after["accounts"][0]["netWorth"], worth);
+    let cash = json!([{
+        "account": account, "currency": "EUR", "amount": "-50.5", "negative": true,
+        "estimated": false, "known": "2025-03-05",
+    }]);
+    assert_eq!(after["accounts"][0]["cash"], cash);
+    assert_eq!(app.ok("cash_balances", json!({})), cash);
+
+    let arguments = json!({ "period": { "kind": "all" }, "currency": "EUR" });
+    let evolution = app.ok("net_worth_evolution", arguments);
+    let points = evolution["points"].as_array().unwrap();
+    assert_eq!(points.len(), 27);
+    let value = |index: usize| points[index]["value"]["netWorth"].clone();
+    assert_eq!((value(0), value(4)), (json!("150.5"), json!("150.5")));
+    assert_eq!((value(5), value(26)), (json!("199.5"), json!("199.5")));
+    assert_eq!(evolution["old"].as_array().unwrap().len(), 1);
+
+    // Without a rate, the cash is not shown as zero, and the results stay.
+    save_cash(&app, &account, "withdrawal", "2025-03-20", "5 USD");
+    let after = overview(&app, "all");
+    assert_eq!(after["portfolio"], before["portfolio"]);
+    let missing = json!([{ "kind": "exchange_rate", "date": "2025-03-20" }]);
+    assert_eq!(after["netWorth"]["error"]["missing"], missing);
+    assert_eq!(after["accounts"][0]["cash"][0]["amount"], json!(null));
+}
+
+fn save_cash(app: &App, account: &Value, kind: &str, date: &str, amount: &str) {
+    let (amount, currency) = amount.split_once(' ').unwrap();
+    let entry = json!({
+        "id": AccountId::random().to_string(), "account": account, "kind": kind,
+        "date": date, "amount": amount, "currency": currency, "note": null,
+    });
+    app.ok("save_cash", json!({ "entries": [entry], "isNew": true }));
+}
+
+#[test]
 fn sells_everything_with_the_reported_quantity() {
     let app = App::with_holding();
     let asset = app.ok("assets", json!({}))[0].clone();
@@ -248,6 +306,7 @@ fn the_demo_computes_every_period_in_both_currencies() {
             let result = app.ok("overview", arguments);
             assert!(result["portfolio"]["performance"].is_object(), "{result}");
             assert_eq!(result["holdings"].as_array().unwrap().len(), 3);
+            assert!(result["netWorth"]["worth"].is_object(), "{result}");
         }
     }
 }
@@ -275,6 +334,11 @@ fn an_evolution_ends_with_the_figures_of_the_overview() {
                 }
                 assert_eq!(evolution["uncertain"], false);
             };
+            let worths = app.ok("net_worth_evolution", filters.clone());
+            let last = worths["points"].as_array().unwrap().last().unwrap();
+            assert_eq!(last["date"], overview["end"]);
+            let total = &overview["netWorth"]["worth"]["total"];
+            assert_eq!(last["value"]["netWorth"], *total);
             check(
                 evolution(&Value::Null, &Value::Null),
                 &overview["portfolio"],

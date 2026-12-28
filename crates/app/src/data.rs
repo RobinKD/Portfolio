@@ -5,10 +5,12 @@ use std::num::NonZeroU32;
 
 use jiff::civil::Date;
 use portfolio_core::{
-    AutomaticBackup, DividendKey, Error, ProposedDividend, ReceivedDividend, Summary,
+    AutomaticBackup, CashBalance, CashGap, DividendKey, Error, ProposedDividend, ReceivedDividend,
+    Summary,
     domain::{
-        Account, Amount, Asset, AssetKind, Currency, ExchangeRate, Income, IncomeKind, Minute,
-        Name, Origin, Payment, PricePoint, Quantity, Rate, Split, Transaction, TransactionKind,
+        Account, Amount, Asset, AssetKind, CashEntry, CashKind, Currency, ExchangeRate, Income,
+        IncomeKind, Minute, Name, Origin, Payment, PricePoint, Quantity, Rate, Split, Transaction,
+        TransactionKind,
     },
 };
 use rust_decimal::Decimal;
@@ -193,6 +195,97 @@ impl TryFrom<IncomeData> for Income {
             currency: currency(&data.currency)?,
             note: filled(data.note),
         })
+    }
+}
+
+/// A known balance, a deposit or a withdrawal. The interface chooses the `id` of a new one.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct CashEntryData {
+    id: String,
+    account: String,
+    kind: String,
+    date: String,
+    /// Above zero, except for a balance.
+    amount: String,
+    currency: String,
+    note: Option<String>,
+}
+
+impl From<CashEntry> for CashEntryData {
+    fn from(entry: CashEntry) -> Self {
+        Self {
+            id: entry.id.to_string(),
+            account: entry.account.to_string(),
+            kind: entry.kind.code().to_owned(),
+            date: entry.date.to_string(),
+            amount: decimal_text(entry.kind.amount()),
+            currency: entry.currency.code().to_owned(),
+            note: entry.note,
+        }
+    }
+}
+
+impl TryFrom<CashEntryData> for CashEntry {
+    type Error = ApiError;
+
+    fn try_from(data: CashEntryData) -> Result<Self> {
+        let amount = number(&data.amount, "amount", Ok)?;
+        Ok(Self {
+            id: parse(&data.id, "cash")?,
+            account: parse(&data.account, "account")?,
+            kind: CashKind::from_code(&data.kind, amount)?
+                .ok_or(ApiError::Invalid { field: "kind" })?,
+            date: date(&data.date)?,
+            currency: currency(&data.currency)?,
+            note: filled(data.note),
+        })
+    }
+}
+
+/// Cash of an account in one currency, at the close of a day.
+#[derive(Debug, Serialize)]
+pub struct CashBalanceData {
+    pub account: String,
+    currency: &'static str,
+    /// `None` if an exchange rate is missing.
+    amount: Option<String>,
+    /// Below zero once rounded to cents, unlike what a calculation leaves behind.
+    negative: bool,
+    /// Amounts in the other currency were converted since the known balance.
+    estimated: bool,
+    /// Day of the known balance it starts from.
+    known: String,
+}
+
+impl From<CashBalance> for CashBalanceData {
+    fn from(balance: CashBalance) -> Self {
+        let amount = balance.amount.ok();
+        Self {
+            account: balance.account.to_string(),
+            currency: balance.currency.code(),
+            negative: amount.is_some_and(|amount| amount.round_dp(2) < Decimal::ZERO),
+            amount: amount.map(decimal_text),
+            estimated: balance.estimated,
+            known: balance.known.to_string(),
+        }
+    }
+}
+
+/// How far a known balance is from the computed one.
+#[derive(Debug, Serialize)]
+pub struct CashGapData {
+    computed: String,
+    difference: String,
+    estimated: bool,
+}
+
+impl From<CashGap> for CashGapData {
+    fn from(gap: CashGap) -> Self {
+        Self {
+            computed: decimal_text(gap.computed),
+            difference: decimal_text(gap.difference),
+            estimated: gap.estimated,
+        }
     }
 }
 
@@ -396,6 +489,7 @@ pub struct SummaryData {
     assets: i64,
     transactions: i64,
     incomes: i64,
+    cash_entries: i64,
     /// UTC time, such as `2024-01-31T12:00:00Z`.
     last_change: Option<String>,
 }
@@ -407,6 +501,7 @@ impl From<Summary> for SummaryData {
             assets: summary.assets,
             transactions: summary.transactions,
             incomes: summary.incomes,
+            cash_entries: summary.cash_entries,
             last_change: summary.last_change.map(|time| time.to_string()),
         }
     }

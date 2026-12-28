@@ -4,7 +4,7 @@
 
 use portfolio_core::{
     Error, Scope, Store,
-    domain::{Account, Asset, ExchangeRate, Income, PricePoint, Split, Transaction},
+    domain::{Account, Asset, CashEntry, ExchangeRate, Income, PricePoint, Split, Transaction},
 };
 use serde::Serialize;
 use tauri::{AppHandle, Runtime, State, command};
@@ -12,9 +12,9 @@ use tauri::{AppHandle, Runtime, State, command};
 use crate::{
     ApiError, Portfolio,
     data::{
-        AccountData, AssetData, DividendKeyData, IncomeData, PriceData, RateData,
-        ReceivedDividendData, SplitData, TransactionData, currency as parse_currency,
-        date as parse_date, decimal_text, parse,
+        AccountData, AssetData, CashBalanceData, CashEntryData, CashGapData, DividendKeyData,
+        IncomeData, PriceData, RateData, ReceivedDividendData, SplitData, TransactionData,
+        currency as parse_currency, date as parse_date, decimal_text, parse,
     },
     overview::{Overview, PeriodChoice, overview_of},
 };
@@ -160,6 +160,61 @@ pub fn save_income(
 pub fn delete_income(portfolio: State<'_, Portfolio>, id: &str) -> Result<()> {
     let id = parse(id, "income")?;
     portfolio.with(|store| Ok(store.delete_income(id)?))
+}
+
+/// All known balances, deposits and withdrawals, by date.
+#[command(async)]
+pub fn cash_entries(portfolio: State<'_, Portfolio>) -> Result<Vec<CashEntryData>> {
+    portfolio.with(|store| Ok(convert(store.cash_entries(Scope::Portfolio)?)))
+}
+
+/// Saves new entries, all of them or none: a transfer has two. Without `is_new`, replaces them.
+#[command(async)]
+pub fn save_cash(
+    portfolio: State<'_, Portfolio>,
+    entries: Vec<CashEntryData>,
+    is_new: bool,
+) -> Result<()> {
+    let entries = entries.into_iter().map(CashEntry::try_from);
+    let mut entries = entries.collect::<Result<Vec<_>>>()?;
+    portfolio.with(|store| {
+        if !is_new {
+            return Ok(entries
+                .iter()
+                .try_for_each(|entry| store.update_cash(entry))?);
+        }
+        let mut added = Vec::new();
+        for entry in &entries {
+            if was_added(store.cash_entry(entry.id), entry)? {
+                added.push(entry.id);
+            }
+        }
+        entries.retain(|entry| !added.contains(&entry.id));
+        Ok(store.add_cash(&entries)?)
+    })
+}
+
+#[command(async)]
+pub fn delete_cash(portfolio: State<'_, Portfolio>, id: &str) -> Result<()> {
+    let id = parse(id, "cash")?;
+    portfolio.with(|store| Ok(store.delete_cash(id)?))
+}
+
+/// Cash of the accounts today, for those with a known balance.
+#[command(async)]
+pub fn cash_balances(portfolio: State<'_, Portfolio>) -> Result<Vec<CashBalanceData>> {
+    let today = portfolio.today();
+    portfolio.with(|store| Ok(convert(store.cash_balances(today)?)))
+}
+
+/// Compares a known balance, before it is saved, with the computed one.
+#[command(async)]
+pub fn cash_gap(
+    portfolio: State<'_, Portfolio>,
+    entry: CashEntryData,
+) -> Result<Option<CashGapData>> {
+    let entry = CashEntry::try_from(entry)?;
+    portfolio.with(|store| Ok(store.cash_gap(&entry)?.map(Into::into)))
 }
 
 /// Records proposed dividends as the user confirmed them, all of them or none.

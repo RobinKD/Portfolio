@@ -43,6 +43,10 @@ pub enum ApiError {
     DateTaken {
         date: String,
     },
+    /// The account has another known balance of this day and currency.
+    BalanceTaken {
+        date: String,
+    },
     /// No source can be reached, for example without a network.
     Offline,
     Throttled,
@@ -169,6 +173,9 @@ impl From<Error> for ApiError {
             Error::NotFound(entity) => Self::NotFound { entity },
             Error::InUse(entity) => Self::InUse { entity },
             Error::DateTaken(date) => Self::DateTaken {
+                date: date.to_string(),
+            },
+            Error::BalanceTaken(date) => Self::BalanceTaken {
                 date: date.to_string(),
             },
             Error::CurrencyLinked => Self::CurrencyLinked,

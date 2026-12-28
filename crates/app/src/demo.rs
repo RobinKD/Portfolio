@@ -6,9 +6,9 @@ use jiff::{Timestamp, ToSpan, civil::Date};
 use portfolio_core::{
     PriceHistory, Store,
     domain::{
-        Account, AccountId, Amount, Asset, AssetId, AssetKind, Currency, ExchangeRate, Income,
-        IncomeId, IncomeKind, Listing, Name, Origin, Payment, PricePoint, Quantity, Rate, Source,
-        Split, Transaction, TransactionId, TransactionKind,
+        Account, AccountId, Amount, Asset, AssetId, AssetKind, CashEntry, CashEntryId, CashKind,
+        Currency, ExchangeRate, Income, IncomeId, IncomeKind, Listing, Name, Origin, Payment,
+        PricePoint, Quantity, Rate, Source, Split, Transaction, TransactionId, TransactionKind,
     },
 };
 use rust_decimal::Decimal;
@@ -99,6 +99,18 @@ pub fn store(today: Date) -> Result<Store> {
     demo.receive(broker, dividend(fund), 5, (6105, 0), Currency::Eur)?;
     let interest = IncomeKind::Interest(None);
     demo.receive(broker, interest, 3, (420, 126), Currency::Eur)?;
+
+    // The broker keeps euros only: the sale and the dividends in dollars are converted, which the
+    // second balance corrects by about two euros.
+    for (kind, months, cents) in [
+        ("balance", 11, 150_000),
+        ("deposit", 8, 30_000),
+        ("withdrawal", 4, 50_000),
+        ("balance", 2, 210_000),
+        ("deposit", 1, 20_000),
+    ] {
+        demo.cash(broker, kind, months, cents)?;
+    }
     Ok(demo.store)
 }
 
@@ -209,6 +221,19 @@ impl Demo {
             currency,
             note: None,
         })?)
+    }
+
+    /// In euros.
+    fn cash(&mut self, account: AccountId, kind: &str, months: i32, cents: i64) -> Result<()> {
+        let kind = CashKind::from_code(kind, Decimal::new(cents, 2))?;
+        Ok(self.store.add_cash(&[CashEntry {
+            id: CashEntryId::random(),
+            account,
+            kind: kind.ok_or(ApiError::Invalid { field: "kind" })?,
+            date: self.ago(months)?,
+            currency: Currency::Eur,
+            note: None,
+        }])?)
     }
 
     fn trade(

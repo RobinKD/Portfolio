@@ -3,12 +3,15 @@
 use std::collections::BTreeSet;
 
 use jiff::{ToSpan, civil::Date};
-use portfolio_core::{Performance, Period, Report, Scope, Store, domain::Currency};
+use portfolio_core::{
+    NetWorth, Performance, Period, Report, Scope, Store,
+    domain::{CashKind, Currency},
+};
 use serde::{Deserialize, Serialize};
 
 use crate::{
     ApiError,
-    data::{ProposedDividendData, SplitData, date, decimal_text},
+    data::{CashBalanceData, ProposedDividendData, SplitData, date, decimal_text},
 };
 
 type Result<T> = std::result::Result<T, ApiError>;
@@ -22,7 +25,7 @@ pub enum PeriodChoice {
     YearToDate,
     Year,
     FiveYears,
-    /// Since the first transaction, dividend or interest.
+    /// Since the first transaction, dividend, interest or known balance.
     All,
     Custom {
         start: String,
@@ -31,10 +34,13 @@ pub enum PeriodChoice {
 }
 
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Overview {
     start: String,
     end: String,
     portfolio: Outcome,
+    /// `None` if there is nothing else than holdings.
+    net_worth: Option<Worth>,
     accounts: Vec<AccountResult>,
     holdings: Vec<HoldingResult>,
     /// Splits to apply or ignore. The results of their assets are uncertain until then.
@@ -61,9 +67,13 @@ struct PriceDay {
 }
 
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct AccountResult {
     account: String,
     outcome: Outcome,
+    /// At the end of the period, in the currencies with a known balance by then.
+    cash: Vec<CashBalanceData>,
+    net_worth: Option<Worth>,
 }
 
 #[derive(Debug, Serialize)]
@@ -83,6 +93,35 @@ struct HoldingResult {
 enum Outcome {
     Performance(PerformanceData),
     Error(ApiError),
+}
+
+/// The net worth, or why it cannot be computed.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Worth {
+    Worth(NetWorthData),
+    Error(ApiError),
+}
+
+/// At the end of the period.
+#[derive(Debug, Serialize)]
+struct NetWorthData {
+    total: String,
+    holdings: String,
+    cash: String,
+    /// Some of the cash is an estimate.
+    estimated: bool,
+}
+
+impl From<NetWorth> for NetWorthData {
+    fn from(worth: NetWorth) -> Self {
+        Self {
+            total: decimal_text(worth.total),
+            holdings: decimal_text(worth.holdings),
+            cash: decimal_text(worth.cash),
+            estimated: worth.estimated,
+        }
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -122,9 +161,13 @@ impl From<Performance> for PerformanceData {
 pub fn first_day(store: &Store) -> Result<Option<Date>> {
     let transactions = store.transactions(Scope::Portfolio)?;
     let incomes = store.incomes(Scope::Portfolio)?;
+    // Deposits before it count nowhere.
+    let cash = store.cash_entries(Scope::Portfolio)?.into_iter();
+    let mut known = cash.filter(|entry| matches!(entry.kind, CashKind::Balance(_)));
     let first = [
         transactions.first().map(|transaction| transaction.date),
         incomes.first().map(|income| income.date),
+        known.next().map(|entry| entry.date),
     ];
     Ok(first.into_iter().flatten().min())
 }
@@ -161,12 +204,19 @@ pub fn overview_of(
     }
 
     let assets = store.assets()?;
+    let cash = store.cash_balances(period.end())?;
     let mut accounts = Vec::new();
     let mut holdings = Vec::new();
     for account in store.accounts()? {
         accounts.push(AccountResult {
             account: account.id.to_string(),
             outcome: outcome(Scope::Account(account.id))?,
+            cash: cash
+                .iter()
+                .filter(|balance| balance.account == account.id)
+                .map(|balance| balance.clone().into())
+                .collect(),
+            net_worth: worth(&report, Scope::Account(account.id))?,
         });
         for asset in &assets {
             let holding = (account.id, asset.id);
@@ -201,6 +251,7 @@ pub fn overview_of(
         start: period.start().to_string(),
         end: period.end().to_string(),
         portfolio: outcome(Scope::Portfolio)?,
+        net_worth: worth(&report, Scope::Portfolio)?,
         accounts,
         holdings,
         splits: splits.collect(),
@@ -214,13 +265,25 @@ pub fn is_old(price: Date, period: Period) -> bool {
 }
 
 fn outcome(report: &Report, scope: Scope) -> Result<Outcome> {
-    match report.performance(scope).map_err(ApiError::from) {
-        Ok(performance) => Ok(Outcome::Performance(performance.into())),
-        // These concern only this scope; anything else fails the whole overview.
-        Err(error @ (ApiError::MissingData { .. } | ApiError::Overflow)) => {
-            Ok(Outcome::Error(error))
-        }
+    Ok(match of_scope(report.performance(scope))? {
+        Ok(performance) => Outcome::Performance(performance.into()),
+        Err(error) => Outcome::Error(error),
+    })
+}
+
+fn worth(report: &Report, scope: Scope) -> Result<Option<Worth>> {
+    Ok(match of_scope(report.net_worth(scope))? {
+        Ok(worth) => worth.map(|worth| Worth::Worth(worth.into())),
+        Err(error) => Some(Worth::Error(error)),
+    })
+}
+
+/// Separates the errors that concern only one scope. Anything else fails the whole overview.
+fn of_scope<T>(result: portfolio_core::Result<T>) -> Result<Result<T>> {
+    match result.map_err(ApiError::from) {
+        Err(error @ (ApiError::MissingData { .. } | ApiError::Overflow)) => Ok(Err(error)),
         Err(error) => Err(error),
+        Ok(value) => Ok(Ok(value)),
     }
 }
 
