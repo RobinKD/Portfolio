@@ -7,10 +7,11 @@ use jiff::{Timestamp, ToSpan, civil::Date};
 use super::state::{Mergeable, Row, Rows, State};
 use crate::{
     Error,
+    alert::Watched,
     dividend::{DividendAnswer, ReportedDividend},
     domain::{
-        Account, AccountId, Asset, AssetId, CashEntry, CashKind, Currency, ExchangeRate, Income,
-        Listing, ManualItem, ManualItemId, ManualValue, Name, Origin, PricePoint, Split,
+        Account, AccountId, Alert, Asset, AssetId, CashEntry, CashKind, Currency, ExchangeRate,
+        Income, Listing, ManualItem, ManualItemId, ManualValue, Name, Origin, PricePoint, Split,
         Transaction,
     },
     market::{Link, ReportedSplit, is_same},
@@ -54,6 +55,9 @@ pub enum Kind {
     Link,
     /// What the user decided about a reported split or dividend.
     Answer,
+    Alert,
+    /// An asset the user follows.
+    Watched,
     /// Prices, rates and reports of a source.
     Fetched,
 }
@@ -95,6 +99,7 @@ pub enum Entity {
     Price(PricePoint),
     Rate(ExchangeRate),
     Link(Listing),
+    Alert(Alert),
 }
 
 /// Something only the user can correct. The figures concerned give an error until then, except where
@@ -157,6 +162,8 @@ impl Merge {
         report.compare(&ours.reported_splits, &merged.reported_splits);
         report.compare(&ours.reported_dividends, &merged.reported_dividends);
         report.compare(&ours.answers, &merged.answers);
+        report.compare(&ours.alerts, &merged.alerts);
+        report.compare(&ours.watched, &merged.watched);
         let limit = now.checked_add(AHEAD_MINUTES.minutes()).unwrap_or(now);
         Self {
             counts: report.counts,
@@ -456,6 +463,31 @@ impl Shown for DividendAnswer {
         Kind::Answer
     }
 
+    fn entity(&self) -> Option<Entity> {
+        None
+    }
+}
+
+impl Shown for Alert {
+    fn kind(&self) -> Kind {
+        Kind::Alert
+    }
+
+    fn entity(&self) -> Option<Entity> {
+        Some(Entity::Alert(self.clone()))
+    }
+
+    fn owners(&self, state: &State) -> (Vec<Name>, Option<Currency>) {
+        (state.names(None, self.rule.asset()), None)
+    }
+}
+
+impl Shown for Watched {
+    fn kind(&self) -> Kind {
+        Kind::Watched
+    }
+
+    /// Only counted: a mark has nothing to compare.
     fn entity(&self) -> Option<Entity> {
         None
     }

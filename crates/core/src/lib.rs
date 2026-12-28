@@ -4,6 +4,7 @@
 //! [`domain`] and computes a [`Performance`]. A [`Backup`] is a checked copy of it to restore or to
 //! [merge](Store::merge), and [`exchange`] reads and writes files for other applications.
 
+mod alert;
 mod automatic;
 mod backup;
 mod cash;

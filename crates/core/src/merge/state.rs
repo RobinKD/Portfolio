@@ -7,10 +7,11 @@ use rusqlite::{Connection, params_from_iter, types::Value};
 
 use crate::{
     Error, Result,
+    alert::Watched,
     dividend::{DividendAnswer, ReportedDividend},
     domain::{
-        Account, Asset, AssetId, CashEntry, ExchangeRate, Income, ManualItem, ManualValue, Origin,
-        PricePoint, Split, Transaction,
+        Account, Alert, Asset, AssetId, CashEntry, ExchangeRate, Income, ManualItem, ManualValue,
+        Origin, PricePoint, Split, Transaction,
     },
     market::{Link, ReportedSplit},
     record::{Record, read_row},
@@ -35,6 +36,8 @@ impl Mergeable for Income {}
 impl Mergeable for CashEntry {}
 impl Mergeable for ManualItem {}
 impl Mergeable for Link {}
+impl Mergeable for Alert {}
+impl Mergeable for Watched {}
 impl Mergeable for ManualValue {
     const KEY: usize = 2;
 }
@@ -266,6 +269,8 @@ pub(super) struct State {
     pub(super) reported_splits: Rows<ReportedSplit>,
     pub(super) reported_dividends: Rows<ReportedDividend>,
     pub(super) answers: Rows<DividendAnswer>,
+    pub(super) alerts: Rows<Alert>,
+    pub(super) watched: Rows<Watched>,
 }
 
 impl State {
@@ -286,6 +291,8 @@ impl State {
             reported_splits: Rows::read(db)?,
             reported_dividends: Rows::read(db)?,
             answers: Rows::read(db)?,
+            alerts: Rows::read(db)?,
+            watched: Rows::read(db)?,
         };
         state.mark_deleted_with_asset();
         Ok(state)
@@ -323,6 +330,8 @@ impl State {
             reported_splits: self.reported_splits.join(&other.reported_splits),
             reported_dividends: self.reported_dividends.join(&other.reported_dividends),
             answers: self.answers.join(&other.answers),
+            alerts: self.alerts.join(&other.alerts),
+            watched: self.watched.join(&other.watched),
         };
         merged.derive();
         merged
@@ -381,6 +390,8 @@ impl State {
         assets.extend(self.splits.live().map(|split| split.asset));
         let manual = self.prices.live().filter(|p| p.origin == Origin::Manual);
         assets.extend(manual.map(|price| price.asset));
+        assets.extend(self.alerts.live().filter_map(|alert| alert.rule.asset()));
+        assets.extend(self.watched.live().map(|watched| watched.0));
         let items: BTreeSet<_> = self.values.live().map(|value| value.item).collect();
         self.accounts
             .bring_back(|account| accounts.contains(&account.id));
@@ -402,6 +413,11 @@ impl State {
             let dividend = answer.dividend;
             accounts.contains(&dividend.account) && assets.contains(&dividend.asset)
         });
+        self.alerts.follow(|alert| {
+            let asset = alert.rule.asset();
+            asset.is_none_or(|asset| assets.contains(&asset))
+        });
+        self.watched.follow(|watched| assets.contains(&watched.0));
     }
 
     /// Writes what is not the same in the database, a row after those it refers to.
@@ -420,7 +436,9 @@ impl State {
         self.reported_splits.write(&stored.reported_splits, db)?;
         self.reported_dividends
             .write(&stored.reported_dividends, db)?;
-        self.answers.write(&stored.answers, db)
+        self.answers.write(&stored.answers, db)?;
+        self.alerts.write(&stored.alerts, db)?;
+        self.watched.write(&stored.watched, db)
     }
 
     /// Time of the last change.
@@ -440,6 +458,8 @@ impl State {
             self.reported_splits.newest(),
             self.reported_dividends.newest(),
             self.answers.newest(),
+            self.alerts.newest(),
+            self.watched.newest(),
         ]
         .into_iter()
         .max()

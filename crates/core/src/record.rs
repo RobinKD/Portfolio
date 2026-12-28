@@ -8,11 +8,13 @@ use rust_decimal::Decimal;
 
 use crate::{
     Error, Result,
+    alert::Watched,
     dividend::{DividendAnswer, DividendKey, ReportedDividend},
     domain::{
-        Account, Amount, Asset, AssetId, AssetKind, CashEntry, CashKind, Currency, ExchangeRate,
-        Income, IncomeKind, ItemKind, Listing, ManualItem, ManualValue, Name, Origin, Payment,
-        PricePoint, Quantity, Rate, Source, Split, Transaction, TransactionKind,
+        Account, Alert, AlertRule, Amount, Asset, AssetId, AssetKind, CashEntry, CashKind,
+        Currency, ExchangeRate, Income, IncomeKind, ItemKind, Listing, ManualItem, ManualValue,
+        Name, Origin, Payment, Percent, PricePoint, PriceThreshold, Quantity, Rate, Side, Source,
+        Split, Sum, Transaction, TransactionKind,
     },
     market::{Link, ReportedSplit},
     stamp::{GIVEN_BACK, Stamp, later, of_fetched, with_digits, with_parent},
@@ -309,6 +311,17 @@ impl Fields<'_> {
     fn get<T>(&self, index: usize, parse: impl FnOnce(&str) -> Option<T>) -> Result<T> {
         let text: String = self.row.get(index)?;
         parse(&text).ok_or_else(|| self.corrupt(index))
+    }
+
+    /// Like [`get`](Self::get), or `None` without a value.
+    fn optional<T>(
+        &self,
+        index: usize,
+        parse: impl FnOnce(&str) -> Option<T>,
+    ) -> Result<Option<T>> {
+        let text: Option<String> = self.row.get(index)?;
+        text.map(|text| parse(&text).ok_or_else(|| self.corrupt(index)))
+            .transpose()
     }
 
     fn id<T: FromStr>(&self, index: usize) -> Result<T> {
@@ -756,5 +769,96 @@ impl Record for DividendAnswer {
             },
             income: income.map(|_| fields.id(3)).transpose()?,
         })
+    }
+}
+
+impl Record for Alert {
+    const TABLE: &'static str = "alert";
+    const COLUMNS: &'static [&'static str] = &[
+        "id",
+        "kind",
+        "side",
+        "asset_id",
+        "threshold",
+        "currency",
+        "entered_on",
+        "paused",
+        "note",
+    ];
+
+    fn values(&self) -> Vec<Value> {
+        let entered_on = match self.rule {
+            AlertRule::Price { threshold, .. } => Some(threshold.entered_on.to_string()),
+            _ => None,
+        };
+        vec![
+            text(self.id),
+            text(self.rule.code()),
+            text(self.rule.side().code()),
+            self.rule.asset().map(|asset| asset.to_string()).into(),
+            text(self.rule.threshold()),
+            self.rule
+                .currency()
+                .map(|currency| currency.code().to_owned())
+                .into(),
+            entered_on.into(),
+            self.paused.into(),
+            self.note.clone().into(),
+        ]
+    }
+
+    fn read(fields: &Fields<'_>) -> Result<Self> {
+        let side = fields.get(2, Side::from_code)?;
+        let asset = fields.optional(3, |text| text.parse().ok())?;
+        let currency = fields.optional(5, Currency::from_code)?;
+        let entered_on: Option<String> = fields.row.get(6)?;
+        let entered_on = entered_on.map(|_| fields.date(6)).transpose()?;
+        let kind: String = fields.row.get(1)?;
+        let rule = match (kind.as_str(), asset, currency, entered_on) {
+            ("price", Some(asset), Some(currency), Some(entered_on)) => AlertRule::Price {
+                asset,
+                side,
+                threshold: PriceThreshold {
+                    price: fields.decimal(4, Sum::new)?,
+                    currency,
+                    entered_on,
+                },
+            },
+            ("day_change", Some(asset), None, None) => AlertRule::DayChange {
+                asset,
+                side,
+                percent: fields.decimal(4, Percent::new)?,
+            },
+            ("gain", Some(asset), None, None) => AlertRule::Gain {
+                asset,
+                side,
+                percent: fields.decimal(4, Percent::new)?,
+            },
+            ("value", None, Some(currency), None) => AlertRule::Value {
+                side,
+                amount: fields.decimal(4, Sum::new)?,
+                currency,
+            },
+            _ => return Err(fields.corrupt(1)),
+        };
+        Ok(Self {
+            id: fields.id(0)?,
+            rule,
+            paused: fields.flag(7)?,
+            note: fields.row.get(8)?,
+        })
+    }
+}
+
+impl Record for Watched {
+    const TABLE: &'static str = "watched_asset";
+    const COLUMNS: &'static [&'static str] = &["asset_id"];
+
+    fn values(&self) -> Vec<Value> {
+        vec![text(self.0)]
+    }
+
+    fn read(fields: &Fields<'_>) -> Result<Self> {
+        Ok(Self(fields.id(0)?))
     }
 }

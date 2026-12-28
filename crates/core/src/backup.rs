@@ -17,10 +17,11 @@ use tempfile::{NamedTempFile, TempDir};
 
 use crate::{
     Error, Result,
+    alert::Watched,
     dividend::{DividendAnswer, ReportedDividend},
     domain::{
-        Account, Asset, CashEntry, ExchangeRate, Income, ManualItem, ManualValue, PricePoint,
-        Split, Transaction,
+        Account, Alert, Asset, CashEntry, ExchangeRate, Income, ManualItem, ManualValue,
+        PricePoint, Split, Transaction,
     },
     file::replace_file,
     market::{Link, ReportedSplit},
@@ -46,6 +47,9 @@ pub struct Summary {
     pub cash_entries: i64,
     /// Things without a market price, and debts.
     pub manual_items: i64,
+    pub alerts: i64,
+    /// Assets the user follows.
+    pub watched: i64,
     /// When the user last added, edited or deleted anything. Fetched values don't count.
     pub last_change: Option<Timestamp>,
 }
@@ -71,6 +75,8 @@ impl Summary {
                  UNION ALL SELECT updated_at FROM market_link
                  UNION ALL SELECT updated_at FROM reported_split WHERE ignored = 1
                  UNION ALL SELECT updated_at FROM dividend_answer
+                 UNION ALL SELECT updated_at FROM alert
+                 UNION ALL SELECT updated_at FROM watched_asset
              )",
             [],
             |row| row.get(0),
@@ -82,6 +88,8 @@ impl Summary {
             incomes: count(Income::TABLE)?,
             cash_entries: count(CashEntry::TABLE)?,
             manual_items: count(ManualItem::TABLE)?,
+            alerts: count(Alert::TABLE)?,
+            watched: count(Watched::TABLE)?,
             last_change: last_change
                 .map(|text| {
                     parse_stamp(&text).ok_or(Error::Corrupt {
@@ -234,7 +242,8 @@ fn has_our_tables(db: &Connection) -> Result<bool> {
 pub(crate) fn replace_content(from: &Connection, to: &Connection) -> Result<()> {
     // Rows go after those that refer to them, and come back in the opposite order.
     to.execute_batch(
-        "DELETE FROM dividend_answer; DELETE FROM reported_dividend; DELETE FROM reported_split; DELETE FROM market_link; DELETE FROM exchange_rate;
+        "DELETE FROM alert_state; DELETE FROM alert; DELETE FROM watched_asset;
+         DELETE FROM dividend_answer; DELETE FROM reported_dividend; DELETE FROM reported_split; DELETE FROM market_link; DELETE FROM exchange_rate;
          DELETE FROM price; DELETE FROM split; DELETE FROM cash_entry; DELETE FROM income; DELETE FROM \"transaction\";
          DELETE FROM manual_value; DELETE FROM manual_item;
          DELETE FROM asset; DELETE FROM account;",
@@ -253,6 +262,8 @@ pub(crate) fn replace_content(from: &Connection, to: &Connection) -> Result<()> 
     copy_rows::<ReportedSplit>(from, to)?;
     copy_rows::<ReportedDividend>(from, to)?;
     copy_rows::<DividendAnswer>(from, to)?;
+    copy_rows::<Alert>(from, to)?;
+    copy_rows::<Watched>(from, to)?;
     require_live_references(to)?;
     // A merged portfolio can sell more than it holds until the user corrects it, and its backups must
     // stay readable. Any other error is one no entry leaves: units too many to count.
@@ -278,6 +289,8 @@ fn require_live_references(db: &Connection) -> Result<()> {
         (ReportedDividend::TABLE, "asset_id", Asset::TABLE),
         (DividendAnswer::TABLE, "account_id", Account::TABLE),
         (DividendAnswer::TABLE, "asset_id", Asset::TABLE),
+        (Alert::TABLE, "asset_id", Asset::TABLE),
+        (Watched::TABLE, "asset_id", Asset::TABLE),
     ] {
         let sql = format!(
             "SELECT EXISTS (SELECT 1 FROM \"{table}\" source JOIN \"{target}\" target

@@ -1,6 +1,8 @@
 //! Merging portfolios: the same rows on every device, whatever the order, and nothing lost.
 #![cfg(test)]
 
+#[path = "common/alerts.rs"]
+mod alerts;
 mod common;
 #[path = "common/cash.rs"]
 mod entries;
@@ -19,6 +21,7 @@ use std::{
     time::Instant,
 };
 
+use alerts::{alert, day_rule, gain_rule, price_rule, value_rule};
 use common::{account, add_holding, asset, buy, clock, date, dec, price, rate, sell, split};
 use entries::cash;
 use items::{add_item, item, value};
@@ -27,7 +30,8 @@ use portfolio_core::{
     AutomaticBackups, Backup, Effect, Entity, Error, Kind, Merge, NoBalance, Period, PriceHistory,
     Problem, Reason, ReceivedDividend, Recorded, Result, Scope, Store,
     domain::{
-        Account, Amount, Asset, AssetId, Currency, ItemKind, Listing, Name, Origin, Payment, Source,
+        Account, Amount, Asset, AssetId, Currency, ItemKind, Listing, Name, Origin, Payment, Side,
+        Source,
     },
 };
 use received::{dividend, interest};
@@ -89,11 +93,13 @@ impl Device {
         merged
     }
 
-    /// Every row, as stored.
+    /// Every row that devices exchange, as stored.
     fn rows(&self) -> Vec<String> {
         let db = Connection::open(self.path()).unwrap();
         let tables: Vec<String> = db
-            .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name")
+            .prepare(
+                "SELECT name FROM sqlite_schema WHERE type = 'table' AND name != 'alert_state'",
+            )
             .unwrap()
             .query_map([], |row| row.get(0))
             .unwrap()
@@ -120,7 +126,9 @@ impl Device {
         let db = Connection::open(self.path()).unwrap();
         let sql = "SELECT id, updated_at, deleted_at IS NULL FROM \"transaction\"
                    UNION ALL SELECT id, updated_at, deleted_at IS NULL FROM income
-                   UNION ALL SELECT id, updated_at, deleted_at IS NULL FROM cash_entry";
+                   UNION ALL SELECT id, updated_at, deleted_at IS NULL FROM cash_entry
+                   UNION ALL SELECT id, updated_at, deleted_at IS NULL FROM alert
+                       WHERE asset_id IS NULL";
         let mut statement = db.prepare(sql).unwrap();
         let rows = statement.query_map([], |row| Ok((row.get(0)?, (row.get(1)?, row.get(2)?))));
         rows.unwrap().map(rusqlite::Result::unwrap).collect()
@@ -270,6 +278,108 @@ fn a_deletion_wins_over_an_older_change_only() {
     b.at(START + 20).update_transaction(&purchase).unwrap();
     let (into_a, _) = exchange(&mut a, &mut b);
     assert_eq!(count(&into_a, Kind::Transaction, Effect::BroughtBack), 1);
+}
+
+#[test]
+fn the_latest_change_of_an_alert_wins() {
+    let (mut a, _, _, asset) = pair();
+    let first = alert(price_rule(&asset, Side::Above, "120", TODAY));
+    let value = alert(value_rule(Side::Below, "50", Currency::Eur));
+    a.store.add_alert(&first).unwrap();
+    a.store.add_alert(&value).unwrap();
+    let mut b = a.copy();
+    let mut here = first.clone();
+    here.rule = price_rule(&asset, Side::Above, "130", TODAY);
+    a.at(START + 10).update_alert(&here).unwrap();
+    let mut there = first.clone();
+    there.paused = true;
+    b.at(START + 20).update_alert(&there).unwrap();
+    a.at(START + 30).delete_alert(value.id).unwrap();
+    b.store.watch_asset(asset.id, true).unwrap();
+
+    let (into_a, into_b) = exchange(&mut a, &mut b);
+    assert_eq!(a.store.alerts().unwrap(), std::slice::from_ref(&there));
+    assert_eq!(a.store.watched_assets().unwrap(), [asset.id]);
+    let [change] = &into_a.changes[..] else {
+        panic!("one change expected: {into_a:?}");
+    };
+    assert_eq!(change.old, Some(Entity::Alert(here)));
+    assert_eq!(change.new, Some(Entity::Alert(there)));
+    assert_eq!(change.names, std::slice::from_ref(&asset.name));
+    assert_eq!(into_a.counts.len(), 2);
+    assert_eq!(count(&into_a, Kind::Alert, Effect::Replaced), 1);
+    assert_eq!(count(&into_a, Kind::Watched, Effect::Added), 1);
+    assert_eq!(into_b.counts.len(), 1);
+    assert_eq!(count(&into_b, Kind::Alert, Effect::Deleted), 1);
+}
+
+#[test]
+fn an_alert_goes_and_comes_back_with_its_asset() {
+    let mut a = Device::new();
+    let (account, asset) = add_holding(&mut a.store, Currency::Eur);
+    let rule = day_rule(&asset, Side::Above, "5");
+    a.store.add_alert(&alert(rule)).unwrap();
+    a.store.watch_asset(asset.id, true).unwrap();
+    let mut b = a.copy();
+    // Both knew them: the deletion holds.
+    a.at(START + 10).delete_asset(asset.id).unwrap();
+    let mut c = b.copy();
+    exchange(&mut a, &mut b);
+    assert_eq!(b.store.assets().unwrap(), []);
+    assert_eq!(b.store.alerts().unwrap(), []);
+    assert_eq!(b.store.watched_assets().unwrap(), []);
+    // A purchase made meanwhile brings back the asset, and what was deleted with it.
+    let purchase = buy(&account, &asset, "2024-06-04", "1", "1");
+    c.at(START + 5).add_transaction(&purchase).unwrap();
+    let (into_a, _) = exchange(&mut a, &mut c);
+    assert_eq!(count(&into_a, Kind::Alert, Effect::BroughtBack), 1);
+    assert_eq!(count(&into_a, Kind::Watched, Effect::BroughtBack), 1);
+    assert_eq!(a.store.alerts().unwrap()[0].rule, rule);
+    assert_eq!(a.store.watched_assets().unwrap(), [asset.id]);
+
+    // So does an alert or a mark that the other device did not know, like a price entered by hand.
+    for is_alert in [true, false] {
+        let mut a = Device::new();
+        let (_, asset) = add_holding(&mut a.store, Currency::Eur);
+        let mut b = a.copy();
+        a.at(START + 10).delete_asset(asset.id).unwrap();
+        if is_alert {
+            let new = alert(day_rule(&asset, Side::Above, "5"));
+            b.at(START + 5).add_alert(&new).unwrap();
+        } else {
+            b.at(START + 5).watch_asset(asset.id, true).unwrap();
+        }
+        let (into_a, _) = exchange(&mut a, &mut b);
+        assert_eq!(count(&into_a, Kind::Asset, Effect::BroughtBack), 1);
+        let shown = (a.store.alerts().unwrap(), a.store.watched_assets().unwrap());
+        assert_eq!(
+            (shown.0.len(), shown.1.len()),
+            (is_alert.into(), (!is_alert).into())
+        );
+    }
+}
+
+/// Of version 5: it has no alerts, so it can take none away.
+#[test]
+fn a_backup_without_alerts_deletes_none() {
+    let (mut a, _, _, asset) = pair();
+    let path = a.folder.path().join("old.db");
+    a.store.back_up(&path).unwrap();
+    let old = Connection::open(&path).unwrap();
+    old.execute_batch(
+        "DROP TABLE alert_state; DROP TABLE alert; DROP TABLE watched_asset;
+         PRAGMA user_version = 5",
+    )
+    .unwrap();
+    drop(old);
+    let kept = alert(day_rule(&asset, Side::Above, "5"));
+    a.store.add_alert(&kept).unwrap();
+    a.store.watch_asset(asset.id, true).unwrap();
+    let old = Backup::of_database(&path, a.folder.path()).unwrap();
+    let merge = a.store.merge(&a.path(), &old).unwrap();
+    assert!(merge.counts.is_empty());
+    assert_eq!(a.store.alerts().unwrap(), [kept]);
+    assert_eq!(a.store.watched_assets().unwrap(), [asset.id]);
 }
 
 #[test]
@@ -1125,8 +1235,34 @@ impl Random {
     }
 }
 
+/// One change of an alert or a mark.
+fn change_alert(store: &mut Store, random: &mut Random) -> Result<()> {
+    let (assets, alerts) = (store.assets()?, store.alerts()?);
+    let (day, number) = (random.day(), random.number());
+    let asset = random.pick(&assets);
+    match (random.below(6), asset, random.pick(&alerts)) {
+        (0, Some(asset), _) => store.add_alert(&alert(if random.below(2) == 0 {
+            price_rule(asset, Side::Above, &number, &day)
+        } else {
+            gain_rule(asset, Side::Below, &number)
+        })),
+        (1, ..) => store.add_alert(&alert(value_rule(Side::Below, &number, Currency::Eur))),
+        (2, Some(asset), _) => store.watch_asset(asset.id, random.below(2) == 0),
+        (3, _, Some(changed)) => {
+            let mut changed = changed.clone();
+            changed.paused = !changed.paused;
+            store.update_alert(&changed)
+        }
+        (4, _, Some(deleted)) => store.delete_alert(deleted.id),
+        _ => Ok(()),
+    }
+}
+
 /// One change like those of the application, which can be refused.
 fn change(store: &mut Store, random: &mut Random, is_quiet: bool) -> Result<()> {
+    if random.below(6) == 0 {
+        return change_alert(store, random);
+    }
     let (accounts, assets) = (store.accounts()?, store.assets()?);
     let transactions = store.transactions(Scope::Portfolio)?;
     let entries = store.cash_entries(Scope::Portfolio)?;

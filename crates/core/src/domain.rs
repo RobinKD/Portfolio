@@ -94,6 +94,10 @@ id_type!(
     /// Identifies a [`ManualItem`].
     ManualItemId
 );
+id_type!(
+    /// Identifies an [`Alert`].
+    AlertId
+);
 
 impl IncomeId {
     /// The same on every device, so that a dividend confirmed on two of them is one income.
@@ -184,6 +188,14 @@ code_enum!(
     }
 );
 
+code_enum!(
+    /// Side of the threshold of an [`Alert`] on which it is reached. The threshold is on both.
+    Side {
+        Above = "above",
+        Below = "below",
+    }
+);
+
 impl ItemKind {
     /// Whether it is money owed rather than something owned.
     #[must_use]
@@ -261,6 +273,14 @@ decimal_type!(
     /// Exchange rate, greater than zero.
     Rate,
     "an exchange rate",
+    |value| value <= Decimal::ZERO,
+    Error::NotPositive
+);
+
+decimal_type!(
+    /// Percentage, greater than zero.
+    Percent,
+    "a percentage",
     |value| value <= Decimal::ZERO,
     Error::NotPositive
 );
@@ -579,4 +599,107 @@ pub struct ExchangeRate {
     /// US dollars for one euro.
     pub usd_per_eur: Rate,
     pub origin: Origin,
+}
+
+/// Something the user wants to be told once it happens.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Alert {
+    pub id: AlertId,
+    pub rule: AlertRule,
+    /// Not checked for now.
+    pub paused: bool,
+    pub note: Option<String>,
+}
+
+/// When an [`Alert`] is reached. For a percentage, [`Side::Above`] is a rise or a gain of at least
+/// as much, and [`Side::Below`] a fall or a loss.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AlertRule {
+    /// By the latest price of an asset.
+    Price {
+        asset: AssetId,
+        side: Side,
+        threshold: PriceThreshold,
+    },
+    /// By the latest price of an asset, compared with the one of the day before.
+    DayChange {
+        asset: AssetId,
+        side: Side,
+        percent: Percent,
+    },
+    /// By the latest price of an asset, compared with the average cost of the units held.
+    Gain {
+        asset: AssetId,
+        side: Side,
+        percent: Percent,
+    },
+    /// By the market value of all holdings, without cash, manual items and debts.
+    Value {
+        side: Side,
+        amount: Sum,
+        currency: Currency,
+    },
+}
+
+impl AlertRule {
+    /// Stable text code of the kind.
+    #[must_use]
+    pub const fn code(&self) -> &'static str {
+        match self {
+            Self::Price { .. } => "price",
+            Self::DayChange { .. } => "day_change",
+            Self::Gain { .. } => "gain",
+            Self::Value { .. } => "value",
+        }
+    }
+
+    #[must_use]
+    pub const fn side(&self) -> Side {
+        match self {
+            Self::Price { side, .. }
+            | Self::DayChange { side, .. }
+            | Self::Gain { side, .. }
+            | Self::Value { side, .. } => *side,
+        }
+    }
+
+    #[must_use]
+    pub const fn asset(&self) -> Option<AssetId> {
+        match self {
+            Self::Price { asset, .. }
+            | Self::DayChange { asset, .. }
+            | Self::Gain { asset, .. } => Some(*asset),
+            Self::Value { .. } => None,
+        }
+    }
+
+    /// The price, percentage or amount to reach, as it was entered.
+    #[must_use]
+    pub const fn threshold(&self) -> Decimal {
+        match self {
+            Self::Price { threshold, .. } => threshold.price.get(),
+            Self::DayChange { percent, .. } | Self::Gain { percent, .. } => percent.get(),
+            Self::Value { amount, .. } => amount.get(),
+        }
+    }
+
+    /// The currency of the threshold, unless it is a percentage.
+    #[must_use]
+    pub const fn currency(&self) -> Option<Currency> {
+        match self {
+            Self::Price { threshold, .. } => Some(threshold.currency),
+            Self::Value { currency, .. } => Some(*currency),
+            Self::DayChange { .. } | Self::Gain { .. } => None,
+        }
+    }
+}
+
+/// A price as it was when the user entered it. Prices are adjusted for later splits, so it is too.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PriceThreshold {
+    pub price: Sum,
+    /// The one of the asset on that day. The alert cannot be checked in another one.
+    pub currency: Currency,
+    /// Local day. A split of this day is already in the price, like in a transaction of the day.
+    pub entered_on: Date,
 }

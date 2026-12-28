@@ -14,13 +14,14 @@ use rust_decimal::Decimal;
 use crate::{
     AutomaticBackups, Backup, Error, NetWorth, Performance, Period, Reason, Report, Result, Series,
     Summary, Trade,
+    alert::Watched,
     backup::{replace_content, write_copy},
     cash::{CashBalance, CashGap, Ledger},
     dividend::{DividendAnswer, ReportedDividend},
     domain::{
-        Account, AccountId, Amount, Asset, AssetId, CashEntry, CashEntryId, CashKind, Currency,
-        ExchangeRate, Income, IncomeId, ManualItem, Origin, PricePoint, Split, Transaction,
-        TransactionId,
+        Account, AccountId, Alert, Amount, Asset, AssetId, CashEntry, CashEntryId, CashKind,
+        Currency, ExchangeRate, Income, IncomeId, ManualItem, Origin, PricePoint, Split,
+        Transaction, TransactionId,
     },
     fault::checkpoint,
     file::{folder_of, remove_partials},
@@ -44,6 +45,7 @@ pub(crate) const MIGRATIONS: Migrations = Migrations::new(&[
     include_str!("schema_3.sql"),
     include_str!("schema_4.sql"),
     include_str!("schema_5.sql"),
+    include_str!("schema_6.sql"),
 ]);
 
 /// Source of the current time, used to stamp changes.
@@ -239,7 +241,7 @@ impl Store {
         })
     }
 
-    /// Deletes an asset with its splits, prices, reported dividends and link; refused with [`Error::InUse`] while it has
+    /// Deletes an asset with its splits, prices, reported dividends, link and alerts; refused with [`Error::InUse`] while it has
     /// transactions or income.
     pub fn delete_asset(&mut self, asset: AssetId) -> Result<()> {
         self.write(|db, now| {
@@ -254,6 +256,8 @@ impl Store {
             tombstone_with_parent::<ReportedSplit>(db, "asset_id = ?1", &id)?;
             tombstone_with_parent::<ReportedDividend>(db, "asset_id = ?1", &id)?;
             tombstone_with_parent::<DividendAnswer>(db, "asset_id = ?1", &id)?;
+            tombstone_with_parent::<Alert>(db, "asset_id = ?1", &id)?;
+            tombstone_with_parent::<Watched>(db, "asset_id = ?1", &id)?;
             require_change::<Asset>(tombstone::<Asset>(db, "id = ?2", &values)?)
         })
     }
