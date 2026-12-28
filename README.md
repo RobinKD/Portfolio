@@ -234,7 +234,7 @@ Le fichier JSON contient `format` (`portfolio-exchange`), `version` (`1`, ou `2`
 - Dividendes et intérêts, avec l'impôt retenu ; ceux que la source du cours signale sont proposés, à confirmer
 - Espèces des comptes, facultatives, à partir d'un solde connu, et patrimoine net : positions, espèces et biens, moins les dettes, à part du gain net et du rendement
 - Biens sans cours de marché (logement, livret, véhicule) et dettes, facultatifs, avec les valeurs que vous saisissez
-- [Alertes](#alertes) sur un cours, sa variation du jour, le gain depuis l'achat ou la valeur du portefeuille, vérifiées quand l'application est ouverte et, sous Android, [environ toutes les heures](#alertes-en-arrière-plan) si vous le voulez
+- [Alertes](#alertes) sur un cours, sa variation du jour, le gain depuis l'achat ou la valeur du portefeuille, vérifiées quand l'application est ouverte et, si vous le voulez, [environ toutes les heures](#alertes-en-arrière-plan) quand elle est fermée
 - [Actifs suivis](#actifs-suivis) sans les détenir, avec leur dernier cours et sa variation du jour
 - [Choix du compte affiché](#choisir-le-compte-affiché), ou de tous les comptes, dans la vue d'ensemble et les transactions
 - Vue d'ensemble du portefeuille, des comptes et des positions, en euros ou en dollars, sur la période choisie avec les boutons du graphique : un mois, année en cours, un an, cinq ans, tout, ou des dates au choix
@@ -350,7 +350,7 @@ Avant sa première valeur, un élément ne compte pas : le graphique du patrimoi
 | Gain depuis l'achat, gain ou perte d'au moins x % | Le dernier cours et le prix de revient moyen des unités détenues, tous comptes réunis, sans les frais. Pour une [vente à découvert](#vente-à-découvert), le prix de vente moyen ; la perte peut alors dépasser 100 % |
 | Valeur du portefeuille, au moins ou au plus | La valeur de marché de toutes les positions, en comptant le gain latent des ventes à découvert, en euros ou en dollars, sans les espèces, les biens ni les dettes |
 
-- **Quand elles sont vérifiées** : à l'ouverture de l'application, après chaque mise à jour des cours et après chaque modification. Elles peuvent aussi l'être [en arrière-plan](#alertes-en-arrière-plan) ; sous Linux, rien n'est vérifié quand l'application est fermée tant que vous ne l'avez pas activé. Une alerte atteinte s'affiche en haut de la vue d'ensemble jusqu'à ce que vous la marquiez comme vue.
+- **Quand elles sont vérifiées** : à l'ouverture de l'application, après chaque mise à jour des cours et après chaque modification ; sous Linux, aussi [environ toutes les heures](#fenêtre-ouverte-sous-linux) tant que la fenêtre reste ouverte. Elles peuvent aussi l'être [en arrière-plan](#alertes-en-arrière-plan) ; sous Linux, rien n'est vérifié quand l'application est fermée tant que vous ne l'avez pas activé. Une alerte atteinte s'affiche en haut de la vue d'ensemble jusqu'à ce que vous la marquiez comme vue.
 - **Une seule fois** : une alerte prévient quand sa condition devient vraie, puis se réarme dès qu'une vérification la trouve fausse. Elle prévient au plus une fois par jour, et une variation du jour au plus une fois par jour de cours.
 - **Déjà vraie** : une alerte nouvelle, modifiée ou reprise après une pause ne prévient qu'après avoir été fausse une fois. Le formulaire le dit avant d'enregistrer.
 - **Données insuffisantes** : s'il manque un cours ou un taux de change, si le dernier cours d'un actif concerné a plus d'une semaine, ou si un fractionnement attend votre réponse, l'alerte ne prévient pas et la liste dit pourquoi. Pour la valeur du portefeuille, un seul cours manquant ou ancien suffit.
@@ -371,7 +371,7 @@ L'application peut vérifier les alertes environ toutes les heures quand elle es
 
 **Sous Linux**, il faut une session gérée par systemd, comme sur la plupart des distributions ; sinon, les réglages disent que ce n'est pas possible. Un minuteur de votre session lance l'application sans fenêtre, puis elle s'arrête : rien ne reste en mémoire entre deux vérifications.
 
-- **Quand** : seulement si votre session est ouverte, que l'ordinateur n'est pas en veille et que la fenêtre est fermée. Une fenêtre ouverte, même réduite, vérifie elle-même à l'ouverture, au retour dessus et après chaque modification, mais pas toutes les heures. Une vérification manquée pendant une veille se fait au réveil ; sans réseau à ce moment, les cours attendent la suivante.
+- **Quand** : seulement si votre session est ouverte, que l'ordinateur n'est pas en veille et que la fenêtre est fermée. [Une fenêtre ouverte](#fenêtre-ouverte-sous-linux) vérifie elle-même. Une vérification manquée pendant une veille se fait au réveil ; sans réseau à ce moment, les cours attendent la suivante.
 - **Notification** : une par alerte, 20 au plus à la fois. Cliquer dessus n'ouvre pas l'application. Si le bureau n'affiche pas de notifications, l'alerte vous attend dans la vue d'ensemble.
 - **Ce qui est créé**, dans `~/.config/systemd/user/` : `io.github.robinkd.portfolio.alerts.service`, `io.github.robinkd.portfolio.alerts.timer` et un lien vers ce dernier dans `timers.target.wants/`. Pour Portfolio Dev, les noms commencent par `io.github.robinkd.portfolio.dev`. Le choix est noté dans `background.json`, à côté des données. Désactiver supprime ces fichiers.
 - **Application déplacée, mise à jour ou supprimée** : ouvrez l'application une fois après avoir déplacé ou remplacé l'AppImage, et le minuteur suit. S'il ne trouve plus l'application, il se supprime lui-même à la vérification suivante. Sur un disque externe débranché à ce moment, les vérifications s'arrêtent donc aussi, sans message, jusqu'à la prochaine ouverture de l'application. Installée dans un profil Nix ou avec NixOS, elle est retrouvée après une mise à jour ; lancée avec `nix run`, elle ne l'est que jusqu'au prochain nettoyage de Nix.
@@ -386,6 +386,16 @@ systemctl --user daemon-reload
 ```
 
 `systemctl --user list-timers` montre la prochaine vérification, et `journalctl --user -u "$nom"` les précédentes.
+
+#### Fenêtre ouverte sous Linux
+
+Tant que la fenêtre est ouverte, même réduite, l'application vérifie elle-même les alertes, environ une heure après la dernière mise à jour complète ou la dernière vérification.
+
+- **Condition** : la mise à jour automatique des cours (*Réglages > Cours et taux de change*) ou les vérifications en arrière-plan sont activées. Si les deux sont désactivées, ou sans alerte active, rien n'est demandé.
+- **Ce qui est contacté** : la même chose qu'en arrière-plan, seulement pour ce que vos alertes surveillent. *Dernière mise à jour* garde donc l'heure de la dernière mise à jour complète, et l'heure des *cours pour les alertes* s'affiche dessous.
+- **Où l'alerte apparaît** : tout de suite dans la vue d'ensemble, sans toucher à un formulaire en cours. Si les vérifications en arrière-plan sont activées, une notification la signale aussi quand vous utilisez une autre fenêtre. Le système ne dit pas si la fenêtre est cachée ou si l'écran est verrouillé : une fenêtre visible à côté de celle que vous utilisez donne donc une notification, et une fenêtre restée active derrière un écran verrouillé peut ne pas en donner.
+- **Après une veille** : une seule vérification, dans la minute qui suit le réveil. Sans réseau à ce moment, les cours attendent la suivante.
+- **Plus tard** : pendant une mise à jour, une synchronisation, ou tant qu'un fichier à importer, à restaurer ou à fusionner est ouvert, la vérification attend la fin.
 
 ### Choisir le compte affiché
 
@@ -508,7 +518,7 @@ Les gains réalisé et latent, moins les frais, plus les dividendes et intérêt
 
 - Les données sont dans un fichier SQLite local, **non chiffré**, que seul votre utilisateur peut lire : protégez l'accès à votre appareil.
 - Avec un appareil associé, la clé qui l'authentifie est dans le fichier `devices.json`, à côté des données, avec la même protection.
-- Sur Internet, l'application ne contacte que Yahoo Finance et CoinGecko. Ils reçoivent le texte de vos recherches, les symboles des actifs associés, les dates et heures demandées et votre adresse IP, jamais les quantités, les montants, les comptes ni les notes. Une [vérification des alertes en arrière-plan](#alertes-en-arrière-plan) les contacte environ toutes les heures, seulement si vous l'avez activée. Les mises à jour à l'ouverture et ces vérifications se désactivent dans *Réglages* : seuls la recherche, l'association d'un actif, le suivi d'une cotation trouvée et les boutons de mise à jour, de proposition d'un prix et de retour au cours automatique contactent alors ces services. Sinon, une nouvelle transaction demande aussi le prix de l'actif au moment choisi, et un changement de la devise affichée demande les taux de change. Le mode démo n'en contacte aucun.
+- Sur Internet, l'application ne contacte que Yahoo Finance et CoinGecko. Ils reçoivent le texte de vos recherches, les symboles des actifs associés, les dates et heures demandées et votre adresse IP, jamais les quantités, les montants, les comptes ni les notes. Une [vérification des alertes en arrière-plan](#alertes-en-arrière-plan) les contacte environ toutes les heures, seulement si vous l'avez activée. Sous Linux, [une fenêtre qui reste ouverte](#fenêtre-ouverte-sous-linux) le fait aussi, pour vos alertes actives, sauf si vous désactivez à la fois la mise à jour automatique et ces vérifications. Les mises à jour à l'ouverture et ces vérifications se désactivent dans *Réglages* : seuls la recherche, l'association d'un actif, le suivi d'une cotation trouvée et les boutons de mise à jour, de proposition d'un prix et de retour au cours automatique contactent alors ces services. Sinon, une nouvelle transaction demande aussi le prix de l'actif au moment choisi, et un changement de la devise affichée demande les taux de change. Le mode démo n'en contacte aucun.
 
 ## Développement
 
