@@ -2,19 +2,22 @@
 #![cfg(test)]
 
 mod common;
+#[path = "common/costs.rs"]
+mod costs;
 #[path = "common/cash.rs"]
 mod entries;
 #[path = "common/short.rs"]
 mod short;
 
 use common::{add_holding, asset, buy, clock, date, dec, price, rate, sell, split};
+use costs::paid;
 use entries::cash;
 use portfolio_core::{
     Error, Performance, Period, Scope, Store,
     domain::{Account, Amount, Asset, Currency, IncomeKind},
 };
 use rust_decimal::Decimal;
-use short::{buy_back, paid, short_sell};
+use short::{buy_back, short_sell};
 
 const WHOLE: Scope = Scope::Portfolio;
 

@@ -4,6 +4,8 @@
 #[path = "common/alerts.rs"]
 mod alerts;
 mod common;
+#[path = "common/short.rs"]
+mod short;
 
 use std::{path::Path, thread};
 
@@ -17,6 +19,7 @@ use portfolio_core::{
     },
 };
 use rusqlite::Connection;
+use short::{buy_back, short_sell};
 
 use Side::{Above, Below};
 
@@ -783,4 +786,57 @@ fn a_damaged_state_gives_an_error() {
             column: "price_day"
         }
     ));
+}
+
+#[test]
+fn a_short_sale_gains_when_the_price_falls() {
+    let mut store = new_store();
+    let (account, asset) = add_holding(&mut store, Currency::Eur);
+    let sale = short_sell(&account, &asset, "2024-01-02", "10", "100");
+    store.add_transaction(&sale).unwrap();
+    set_prices(&mut store, &asset, &[(FRIDAY, "80")]);
+    let gain = |side, percent| gain_rule(&asset, side, percent);
+    assert_eq!(
+        found(&store, gain(Above, "20"), FRIDAY),
+        ("20".into(), true)
+    );
+    // Only the gain counts in the value, not the whole price of what is owed.
+    let value = |side, amount| value_rule(side, amount, Currency::Eur);
+    assert_eq!(
+        found(&store, value(Above, "200"), FRIDAY),
+        ("200".into(), true)
+    );
+
+    // The loss has no limit.
+    set_prices(&mut store, &asset, &[(FRIDAY, "250")]);
+    assert_eq!(
+        found(&store, gain(Below, "150"), FRIDAY),
+        ("-150".into(), true)
+    );
+    assert_eq!(
+        found(&store, gain(Below, "151"), FRIDAY),
+        ("-150".into(), false)
+    );
+    assert_eq!(
+        found(&store, value(Below, "1"), FRIDAY),
+        ("-1500".into(), true)
+    );
+
+    // Ten held in another account at 200: -1500 + 500 for 1000 + 2000.
+    let other = common::account("Other");
+    store.add_account(&other).unwrap();
+    let purchase = buy(&other, &asset, "2024-01-02", "10", "200");
+    store.add_transaction(&purchase).unwrap();
+    let reading = read(&store, gain(Below, "33"), FRIDAY).unwrap();
+    assert_eq!(
+        (reading.value.round_dp(4), reading.reached),
+        (dec("-33.3333"), true)
+    );
+
+    let back = buy_back(&account, &asset, "2024-06-05", "10", "90");
+    store.add_transaction(&back).unwrap();
+    assert_eq!(
+        found(&store, gain(Above, "25"), FRIDAY),
+        ("25".into(), true)
+    );
 }

@@ -352,7 +352,7 @@ fn a_reported_dividend_is_proposed_then_confirmed_or_ignored() {
         json!({
             "account": account, "asset": asset(&app, "SHR"), "exDate": day, "quantity": "1",
             "adjusted": false, "amount": amount, "gross": amount, "currency": "EUR",
-            "usualTax": null, "entered": null,
+            "usualTax": null, "entered": null, "owed": false,
         })
     };
     let both = [proposed("2025-03-30", "2.5"), proposed("2025-03-31", "0.5")];

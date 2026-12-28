@@ -2,8 +2,10 @@
 
 use jiff::civil::Date;
 use portfolio_core::{
-    AlertStatus, Fired, Reading, Store, Unchecked,
-    domain::{Alert, AlertRule, AssetId, Percent, PriceThreshold, Side, Sum},
+    AlertStatus, Fired, Reading, Scope, Store, Unchecked,
+    domain::{
+        Alert, AlertRule, AssetId, Percent, PriceThreshold, Side, Sum, Transaction, TransactionKind,
+    },
 };
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -48,10 +50,10 @@ impl RuleData {
             parse(asset, "asset")
         };
         let currency = || parse_currency(self.currency.as_deref().unwrap_or_default());
-        let percent = || {
+        let percent = |can_lose_more: bool| {
             let percent = number(&self.threshold, "percent", Percent::new)?;
-            // Nothing can lose more than everything.
-            if side == Side::Below && percent.get() > Decimal::ONE_HUNDRED {
+            // Nothing can lose more than everything, except what is sold short.
+            if side == Side::Below && percent.get() > Decimal::ONE_HUNDRED && !can_lose_more {
                 return Err(ApiError::AboveHundred);
             }
             Ok(percent)
@@ -72,13 +74,18 @@ impl RuleData {
             "day_change" => AlertRule::DayChange {
                 asset: asset()?,
                 side,
-                percent: percent()?,
+                percent: percent(false)?,
             },
-            "gain" => AlertRule::Gain {
-                asset: asset()?,
-                side,
-                percent: percent()?,
-            },
+            "gain" => {
+                let asset = asset()?;
+                let transactions = store.transactions(Scope::Asset(asset))?;
+                let is_short = |t: &Transaction| t.kind == TransactionKind::ShortSell;
+                AlertRule::Gain {
+                    asset,
+                    side,
+                    percent: percent(transactions.iter().any(is_short))?,
+                }
+            }
             "value" => AlertRule::Value {
                 side,
                 amount: number(&self.threshold, "value", Sum::new)?,

@@ -11,7 +11,7 @@ use alerts::{alert, day_rule, gain_rule, price_rule, value_rule};
 use common::{account, asset, buy, clock, date, dec, price, rate, sell, split};
 use portfolio_core::{
     AlertNeeds, Answers, PriceHistory, PriceRequest, Recorded, Store,
-    domain::{Amount, Asset, Currency, Listing, Name, Side, Source},
+    domain::{Amount, Asset, Currency, Listing, Name, Side, Source, Transaction, TransactionKind},
 };
 use rusqlite::Connection;
 
@@ -104,6 +104,29 @@ fn only_what_the_alerts_look_at_is_needed() {
     add(&mut store, day_rule(&sold, Below, "1"));
     expected.assets.extend([dollars.id, sold.id]);
     assert_eq!(needs(&store), Some(expected));
+}
+
+#[test]
+fn a_short_sale_in_another_currency_needs_its_rate() {
+    let mut store = Store::open_in_memory(clock()).unwrap();
+    let (broker, share) = common::add_holding(&mut store, Eur);
+    store
+        .add_alert(&alert(value_rule(Above, "1", Eur)))
+        .unwrap();
+    let mut sale = Transaction {
+        kind: TransactionKind::ShortSell,
+        ..buy(&broker, &share, "2024-01-02", "1", "10")
+    };
+    store.add_transaction(&sale).unwrap();
+    for currency in [None, Some(Usd)] {
+        sale.price_currency = currency.unwrap_or(Eur);
+        store.update_transaction(&sale).unwrap();
+        let expected = AlertNeeds {
+            assets: [share.id].into(),
+            currencies: currency.map(|_| Eur).into_iter().collect(),
+        };
+        assert_eq!(store.alert_needs(date(TODAY)).unwrap(), Some(expected));
+    }
 }
 
 #[test]

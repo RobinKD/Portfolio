@@ -343,8 +343,10 @@ impl TryFrom<DividendKeyData> for DividendKey {
 pub struct ProposedDividendData {
     #[serde(flatten)]
     key: DividendKeyData,
-    /// Units held then, in the units of today.
+    /// Units held or owed then, in the units of today.
     quantity: String,
+    /// The user owes it to the lender of these units.
+    owed: bool,
     /// Whether a later split changed this number.
     adjusted: bool,
     /// For one of these units.
@@ -362,6 +364,7 @@ impl From<ProposedDividend> for ProposedDividendData {
         Self {
             key: proposed.key.into(),
             quantity: decimal_text(proposed.quantity),
+            owed: proposed.owed,
             adjusted: proposed.adjusted,
             amount: decimal_text(proposed.amount.get()),
             gross: decimal_text(proposed.gross),
@@ -377,6 +380,7 @@ impl From<ProposedDividend> for ProposedDividendData {
 pub struct ReceivedDividendData {
     #[serde(flatten)]
     key: DividendKeyData,
+    owed: bool,
     date: String,
     gross: String,
     tax: String,
@@ -390,8 +394,13 @@ impl TryFrom<ReceivedDividendData> for ReceivedDividend {
     fn try_from(data: ReceivedDividendData) -> Result<Self> {
         Ok(Self {
             key: data.key.try_into()?,
+            owed: data.owed,
             date: date(&data.date)?,
-            payment: payment(&data.gross, &data.tax)?,
+            payment: if data.owed {
+                cost(&data.gross, &data.tax)?
+            } else {
+                payment(&data.gross, &data.tax)?
+            },
             currency: currency(&data.currency)?,
             note: filled(data.note),
         })

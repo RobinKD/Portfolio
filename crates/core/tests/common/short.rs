@@ -1,11 +1,8 @@
 //! Fictitious short sales and what they cost, for the tests that need them.
 
-use portfolio_core::domain::{
-    Account, Amount, Asset, Currency, Income, IncomeId, IncomeKind, Payment, Transaction,
-    TransactionKind,
-};
+use portfolio_core::domain::{Account, Asset, Transaction, TransactionKind};
 
-use crate::common::{buy, date, dec};
+use crate::common::buy;
 
 pub fn short_sell(
     account: &Account,
@@ -30,19 +27,5 @@ pub fn buy_back(
     Transaction {
         kind: TransactionKind::BuyBack,
         ..buy(account, asset, day, quantity, price)
-    }
-}
-
-/// A cost in euros.
-pub fn paid(account: &Account, kind: IncomeKind, day: &str, amount: &str) -> Income {
-    let number = |text| Amount::new(dec(text)).unwrap();
-    Income {
-        id: IncomeId::random(),
-        account: account.id,
-        kind,
-        date: date(day),
-        payment: Payment::new(number(amount), number("0")).unwrap(),
-        currency: Currency::Eur,
-        note: None,
     }
 }
