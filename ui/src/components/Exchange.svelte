@@ -1,35 +1,94 @@
 <script lang="ts">
-  import { t } from "../lib/state.svelte";
+  import { api, type ImportFile } from "../lib/api";
+  import { errorText, reload, t } from "../lib/state.svelte";
   import ExportDataDialog from "./ExportDataDialog.svelte";
+  import ImportColumns from "./ImportColumns.svelte";
+  import ImportRows from "./ImportRows.svelte";
 
   let exporting = $state(false);
-  let result = $state("");
+  let file = $state.raw<ImportFile | null>(null);
+  /** Choices for an export in JSON, which has no columns to choose. */
+  let choices = $state<ImportFile["choices"]>();
+  let result = $state.raw<string[]>([]);
+  let error = $state.raw<unknown>(null);
+  let busy = $state(false);
+
+  /** One at a time: the dialogs of the system do not block this window. */
+  async function open() {
+    if (busy) return;
+    busy = true;
+    error = null;
+    result = [];
+    try {
+      file = await api.openImport(t().exchange.import);
+      choices = file?.choices;
+      if (file === null) result = [t().backup.notChosen];
+    } catch (cause) {
+      error = cause;
+    } finally {
+      busy = false;
+    }
+  }
+
+  function close() {
+    file = null;
+    void api.forgetImport();
+  }
+
+  /** Closes the dialog first: a refresh that fails is no reason to import again. */
+  async function onimported(rows: number, newAssets: number) {
+    file = null;
+    const { imported, linkHint } = t().exchange;
+    result = newAssets > 0 ? [imported(rows), linkHint] : [imported(rows)];
+    try {
+      await reload();
+    } catch (cause) {
+      error = cause;
+    }
+  }
 </script>
 
 <section aria-labelledby="exchange-title">
   <h2 id="exchange-title">{t().exchange.title}</h2>
   <p>{t().exchange.explained}</p>
+  <p>{t().exchange.importHint}</p>
   <div class="actions start">
     <button
+      disabled={busy}
       onclick={() => {
         exporting = true;
-        result = "";
+        result = [];
+        error = null;
       }}
     >
       {t().exchange.export}
     </button>
+    <button disabled={busy} onclick={open}>{t().exchange.import}</button>
   </div>
   <div role="status">
-    {#if result}<p>{result}</p>{/if}
+    {#each result as line (line)}<p>{line}</p>{/each}
   </div>
+  {#if error !== null}
+    <p class="error" role="alert">{errorText(error)}</p>
+  {/if}
 </section>
 
 {#if exporting}
   <ExportDataDialog
     onexported={() => {
       exporting = false;
-      result = t().exchange.exported;
+      result = [t().exchange.exported];
     }}
     onclose={() => (exporting = false)}
   />
+{/if}
+{#if file?.table}
+  <ImportColumns
+    table={file.table}
+    suggested={file.choices}
+    {onimported}
+    onclose={close}
+  />
+{:else if file && choices}
+  <ImportRows table={null} bind:choices {onimported} onclose={close} />
 {/if}

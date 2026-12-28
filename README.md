@@ -79,14 +79,42 @@ Tout se trouve dans *Réglages > Sauvegarde*.
 
 - **Importer remplace tout** : les deux portefeuilles ne sont pas fusionnés.
 - **Mot de passe** : il est facultatif. Sans lui, toute personne qui a le fichier peut le lire. **Un mot de passe perdu ne peut pas être récupéré.** Le fichier est alors au format [age](https://age-encryption.org) : `age --decrypt -o copie.portfolio-backup fichier.age` l'ouvre aussi.
-- **Sauvegardes automatiques** : l'application en crée une avant chaque import et avant une mise à jour qui change le format des données. Elle garde les 10 dernières, non chiffrées, dans le dossier `backups` de ses données. Elles ne protègent pas d'une panne ni d'une désinstallation sous Android.
+- **Sauvegardes automatiques** : l'application en crée une avant de restaurer une sauvegarde, avant un import de données et avant une mise à jour qui change le format des données. Elle garde les 10 dernières, non chiffrées, dans le dossier `backups` de ses données. Elles ne protègent pas d'une panne ni d'une désinstallation sous Android.
 - **Données illisibles** : l'écran d'erreur permet aussi d'importer ou de restaurer. Le fichier illisible est d'abord copié dans `backups`, et cette copie n'est jamais supprimée.
 
 Sous Linux, les données sont dans `~/.local/share/io.github.robinkd.portfolio`, avec `.dev` à la fin pour Portfolio Dev.
 
 ## Échange avec d'autres applications
 
-Dans *Réglages > Autres applications*, *Exporter les données* écrit ce que vous avez saisi dans un fichier CSV ou JSON, pour un tableur ou une autre application. **Ce n'est pas une sauvegarde** : le fichier ne contient ni les cours, ni les taux de change, ni les associations aux sources, ni les éléments supprimés, ni les dividendes proposés ou ignorés. Il n'est pas chiffré.
+Dans *Réglages > Autres applications*, un fichier s'exporte ou s'importe. Tout se passe sur l'appareil : aucun service n'est contacté.
+
+### Importer des transactions
+
+1. Chez votre courtier ou votre banque, cherchez l'export de l'historique des opérations, au format CSV. Une feuille de calcul s'enregistre aussi en CSV depuis le tableur.
+2. *Importer des données*, puis choisir le fichier. L'encodage, le séparateur et la ligne des noms de colonnes sont détectés.
+3. Vérifier ce que contient chaque colonne. Les noms courants, en français et en anglais, sont reconnus.
+4. Répondre à ce que le fichier ne dit pas : le compte, la devise, le type des nouveaux actifs, ou le sens d'un type d'opération inconnu. Une date comme `03/04/2024` ou un nombre comme `1,234` est demandé si le fichier ne permet pas de trancher, jamais deviné.
+5. Vérifier les lignes, en exclure si besoin, puis confirmer. Rien n'est écrit avant. Une sauvegarde automatique est faite d'abord, et l'import est complet ou n'a pas lieu.
+
+Le fichier [`docs/exemples/courtier.csv`](docs/exemples/courtier.csv), fictif, permet d'essayer, y compris avec `--demo`.
+
+| Question | Réponse |
+|---|---|
+| Quelles opérations ? | Achats, ventes, dividendes, intérêts, dépôts, retraits, soldes connus, fractionnements et valeurs d'un bien |
+| Le fichier n'a pas de prix unitaire | Il est calculé : total divisé par quantité, exact si le résultat est fini, sinon arrondi à 15 chiffres significatifs. L'application demande si le total compte les frais. |
+| Les ventes ont une quantité négative | C'est accepté. Si le fichier n'a pas de colonne de type, choisir « Achat, ou vente si la quantité est négative ». |
+| Comment les actifs sont-ils reconnus ? | Par identifiant, ISIN, symbole, puis nom, si un seul actif correspond. Sinon, un actif est créé. La liste *Actifs dans le fichier* permet d'en décider autrement, et la source des cours se choisit ensuite dans *Actifs*. |
+| Importer deux fois le même fichier | N'ajoute rien : les lignes identiques à une opération déjà là (compte, actif, type, date, quantité, prix) sont laissées de côté. Elles peuvent être ajoutées une par une. |
+| Une ligne est refusée | Son numéro et la raison sont affichés, par exemple une vente de plus d'unités que le compte n'en détient. Les autres lignes restent possibles. |
+| Limites | 20 Mo, 50 000 lignes, 200 colonnes |
+
+- Les choix sont gardés sur l'appareil pour le prochain fichier qui a les mêmes colonnes.
+- Les intérêts ne sont liés à un actif que si le fichier donne son symbole ou son ISIN : les banques y mettent souvent un simple libellé.
+- Un fichier exporté par l'application s'importe sans question. Ce qui est déjà là n'est pas ajouté ni modifié ; **un élément supprimé depuis l'export revient**.
+
+### Exporter
+
+*Exporter les données* écrit ce que vous avez saisi dans un fichier CSV ou JSON, pour un tableur ou une autre application. **Ce n'est pas une sauvegarde** : le fichier ne contient ni les cours, ni les taux de change, ni les associations aux sources, ni les éléments supprimés, ni les dividendes proposés ou ignorés. Il n'est pas chiffré.
 
 | Format | Contenu |
 |---|---|
@@ -125,7 +153,7 @@ Le fichier JSON contient `format` (`portfolio-exchange`), `version` (`1`), et le
 - Vue d'ensemble du portefeuille, des comptes et des positions, en euros ou en dollars, sur la période choisie avec les boutons du graphique : un mois, année en cours, un an, cinq ans, tout, ou des dates au choix
 - Signalement des cours et des taux manquants ou anciens, et des fractionnements à confirmer
 - Sauvegarde, restauration et échange du portefeuille complet
-- [Export en CSV ou en JSON](#échange-avec-dautres-applications) pour un tableur ou une autre application
+- [Import de fichiers CSV, export en CSV ou en JSON](#échange-avec-dautres-applications)
 - Question avant de quitter un formulaire dont la saisie n'est pas enregistrée, y compris avec le bouton retour d'Android ; fermer la fenêtre sous Linux ne la pose pas encore
 - Sur téléphone, navigation en bas de l'écran ; les biens et dettes, les taux de change et les réglages sont dans *Plus*
 - Mode démo sur des données fictives
