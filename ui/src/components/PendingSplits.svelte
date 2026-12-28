@@ -13,8 +13,10 @@
 
   const texts = $derived(t().reportedSplit);
   let error = $state.raw<unknown>(null);
-  /** A second click would answer again. */
-  let busy = $state(false);
+  /** Answering one of them again would fail, until it leaves the list. The others can be answered. */
+  let answered = $state.raw<string[]>([]);
+
+  const keyOf = (split: PendingSplit) => `${split.asset} ${split.date}`;
 
   const describe = (split: PendingSplit) =>
     texts.found(
@@ -24,14 +26,14 @@
     );
 
   async function answer(split: PendingSplit, apply: boolean) {
-    busy = true;
+    answered = [...answered, keyOf(split)];
     error = null;
     try {
       await api.answerSplit(split, apply);
       onsaved();
     } catch (cause) {
       error = cause;
-      busy = false;
+      answered = answered.filter((key) => key !== keyOf(split));
     }
   }
 </script>
@@ -39,7 +41,7 @@
 <div class="missing">
   {#if error !== null}<p class="error" role="alert">{errorText(error)}</p>{/if}
   <ul>
-    {#each splits as split (`${split.asset} ${split.date}`)}
+    {#each splits as split (keyOf(split))}
       <li>
         <span>
           {describe(split)}
@@ -53,7 +55,7 @@
             {const label = $derived(apply ? texts.apply : texts.ignore)}
             <button
               aria-label={t().actions.of(label, describe(split))}
-              disabled={busy}
+              disabled={answered.includes(keyOf(split))}
               onclick={() => answer(split, apply)}
             >
               {label}

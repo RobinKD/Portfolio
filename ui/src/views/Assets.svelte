@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { ComponentProps } from "svelte";
+  import { type ComponentProps, tick } from "svelte";
 
   import AssetForm from "../components/AssetForm.svelte";
   import DeleteDialog from "../components/DeleteDialog.svelte";
@@ -19,10 +19,25 @@
   > | null>(null);
   let opened = $state.raw<Asset | null>(null);
   let deleting = $state.raw<Asset | null>(null);
+  /** Where the list was when an asset was opened. */
+  let position = 0;
+
+  async function open(asset: Asset) {
+    position = scrollY;
+    opened = asset;
+    await tick();
+    scrollTo(0, 0);
+  }
+
+  async function close() {
+    opened = null;
+    await tick();
+    scrollTo(0, position);
+  }
 </script>
 
 {#if opened}
-  <Market asset={opened} onback={() => (opened = null)} />
+  <Market asset={opened} onback={close} />
 {:else}
   <header>
     <h1>{t().nav.assets}</h1>
@@ -61,7 +76,7 @@
             <td class="row-actions">
               <button
                 aria-label={t().actions.of(t().market.open, asset.name)}
-                onclick={() => (opened = asset)}
+                onclick={() => open(asset)}
               >
                 {t().market.open}
               </button>

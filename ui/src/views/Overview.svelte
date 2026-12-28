@@ -150,9 +150,7 @@
   />
 </div>
 
-{#if missing.length > 0}
-  <Missing {missing} onsaved={() => (result = load())} />
-{/if}
+<Missing {missing} onsaved={() => (result = load())} />
 {#if loaded.failure}
   <p class="error" role="alert">{errorText(loaded.failure.error)}</p>
 {:else if !loaded.value}

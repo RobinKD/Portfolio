@@ -502,7 +502,7 @@ fn reported_split(db: &Connection, asset: AssetId, date: Date) -> Result<Reporte
 }
 
 /// Whether both are the same event, which two sources may date differently.
-fn is_same(a: &Split, b: &Split) -> bool {
+pub(crate) fn is_same(a: &Split, b: &Split) -> bool {
     let product = |x: NonZeroU32, y: NonZeroU32| u64::from(x.get()) * u64::from(y.get());
     product(a.numerator, b.denominator) == product(b.numerator, a.denominator)
         && days_before(a.date, SAME_SPLIT) <= b.date
