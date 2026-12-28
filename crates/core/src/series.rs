@@ -90,7 +90,7 @@ impl SeriesInput {
     /// What the portfolio or an account is worth on each day of the series. Until the first known
     /// balance of an account, only its holdings count, and a manual item counts from its first value.
     pub fn compute_net_worth(self) -> Result<Series<NetWorth>> {
-        let values = self.report.net_worths(self.scope)?.days;
+        let values = self.report.net_worths(self.scope)?.days?;
         Ok(Series::new(self.step, self.days, values))
     }
 }

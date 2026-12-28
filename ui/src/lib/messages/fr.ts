@@ -393,8 +393,11 @@ export const fr: Messages = {
       "Solde calculé négatif : il manque peut-être un dépôt. Un nouveau solde connu le corrige.",
     estimated:
       "Espèces estimées : des montants dans l’autre devise sont convertis au taux de leur jour. Un nouveau solde connu les corrige.",
+    estimate: (amount) => `${amount} (estimation)`,
     missingRate: (currency) =>
       `${currency} : un taux de change manque, voir la vue d’ensemble`,
+    tooLarge: (currency) =>
+      `${currency} : un montant est trop grand pour le calcul`,
   },
   worth: {
     title: "Patrimoine net",

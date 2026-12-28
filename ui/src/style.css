@@ -619,9 +619,9 @@ header.wrap {
   flex-wrap: wrap;
 }
 
-@media (width >= 64rem) {
+@media (width >= 68rem) {
   /* The sign is not left alone at the end of a line. */
-  .number > .gain {
+  .number > :is(.gain, .loss) {
     white-space: nowrap;
   }
 }
@@ -898,7 +898,7 @@ dialog h3 {
 }
 
 /* Where the widest table does not fit, each row becomes a card with labelled values. */
-@media (width < 64rem), (height < 30rem) {
+@media (width < 68rem), (height < 30rem) {
   table,
   tbody {
     display: block;
@@ -1001,7 +1001,7 @@ dialog h3 {
   }
 }
 
-@media (30rem <= width < 64rem), (height < 30rem) and (width >= 30rem) {
+@media (30rem <= width < 68rem), (height < 30rem) and (width >= 30rem) {
   tbody td[data-label]:not(.row-actions) {
     min-width: calc((100% - 3.75rem) / 6);
   }

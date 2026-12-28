@@ -40,6 +40,15 @@ const INCOME = {
   currency: "EUR",
   note: null,
 };
+const CASH = {
+  id: "c1",
+  account: "a1",
+  kind: "balance",
+  date: "2024-01-05",
+  amount: "398",
+  currency: "EUR",
+  note: null,
+};
 const PERFORMANCE = {
   marketValue: "1500",
   investedCapital: "1200",
@@ -112,7 +121,7 @@ async function show(section: string, answers: Record<string, unknown> = {}) {
     assets: [ASSET],
     transactions: [TRANSACTION],
     incomes: [INCOME],
-    cash_entries: [],
+    cash_entries: [CASH],
     cash_balances: [],
     manual_items: [],
     overview: OVERVIEW,
@@ -178,6 +187,8 @@ describe.each(Object.entries(WAYS))("leaving with %s", (_, leave) => {
     ["Transactions", "Edit: Interest, Broker, Jan 5, 2024"],
     ["Overview", `Confirm…: ${DIVIDENDS[0]}`],
     ["Overview", "Confirm all (2)"],
+    ["Accounts", "Add cash"],
+    ["Accounts", "Edit: Known balance, €398.00, Broker, Jan 5, 2024"],
     ["Assets", "Add"],
     ["Assets", "Edit: World"],
     ["Exchange rates", "Add"],
@@ -234,6 +245,18 @@ const FORMS: [string, string, string, () => Promise<void>][] = [
     `Confirm…: ${DIVIDENDS[0]}`,
     "Tax withheld (USD)",
     () => user.type(field("Tax withheld (USD)"), "1"),
+  ],
+  [
+    "Accounts",
+    "Add cash",
+    "Type",
+    () => user.selectOptions(field("Type"), "transfer"),
+  ],
+  [
+    "Accounts",
+    "Edit: Known balance, €398.00, Broker, Jan 5, 2024",
+    "Balance",
+    () => user.type(field("Balance"), "0"),
   ],
   ["Assets", "Edit: World", "Name", () => user.type(field("Name"), "!")],
   [
