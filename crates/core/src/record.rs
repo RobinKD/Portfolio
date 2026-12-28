@@ -9,8 +9,9 @@ use rust_decimal::Decimal;
 use crate::{
     Error, Result,
     domain::{
-        Account, Amount, Asset, AssetKind, Currency, ExchangeRate, Listing, Name, Origin,
-        PricePoint, Quantity, Rate, Source, Split, Transaction, TransactionKind,
+        Account, Amount, Asset, AssetId, AssetKind, Currency, ExchangeRate, Income, IncomeKind,
+        Listing, Name, Origin, Payment, PricePoint, Quantity, Rate, Source, Split, Transaction,
+        TransactionKind,
     },
     market::{Link, ReportedSplit},
 };
@@ -420,6 +421,53 @@ impl Record for Transaction {
             fee: fields.decimal(9, Amount::new)?,
             fee_currency: fields.get(10, Currency::from_code)?,
             note: fields.row.get(11)?,
+        })
+    }
+}
+
+impl Record for Income {
+    const TABLE: &'static str = "income";
+    const COLUMNS: &'static [&'static str] = &[
+        "id",
+        "account_id",
+        "asset_id",
+        "kind",
+        "date",
+        "gross",
+        "tax",
+        "currency",
+        "note",
+    ];
+
+    fn values(&self) -> Vec<Value> {
+        vec![
+            text(self.id),
+            text(self.account),
+            self.kind.asset().map(|asset| asset.to_string()).into(),
+            text(self.kind.code()),
+            text(self.date),
+            text(self.payment.gross().get()),
+            text(self.payment.tax().get()),
+            text(self.currency.code()),
+            self.note.clone().into(),
+        ]
+    }
+
+    fn read(fields: &Fields<'_>) -> Result<Self> {
+        let asset: Option<String> = fields.row.get(2)?;
+        let asset: Option<AssetId> = asset.map(|_| fields.id(2)).transpose()?;
+        let (gross, tax) = (
+            fields.decimal(5, Amount::new)?,
+            fields.decimal(6, Amount::new)?,
+        );
+        Ok(Self {
+            id: fields.id(0)?,
+            account: fields.id(1)?,
+            kind: fields.get(3, |code| IncomeKind::from_code(code, asset))?,
+            date: fields.date(4)?,
+            payment: Payment::new(gross, tax).map_err(|_| fields.corrupt(5))?,
+            currency: fields.get(7, Currency::from_code)?,
+            note: fields.row.get(8)?,
         })
     }
 }

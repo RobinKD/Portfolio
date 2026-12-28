@@ -19,6 +19,8 @@ pub enum Error {
     NotPositive(&'static str),
     #[error("{0} must not be negative")]
     Negative(&'static str),
+    #[error("the tax withheld must not be above the gross amount")]
+    TaxAboveGross,
     #[error("a time must be between 00:00 and 23:59")]
     InvalidTime,
     #[error("the period ends before it starts")]
@@ -37,7 +39,7 @@ pub enum Error {
     MissingData(Vec<Missing>),
     #[error("{0} not found")]
     NotFound(&'static str),
-    #[error("the {0} still has transactions")]
+    #[error("the {0} still has transactions, dividends or interest")]
     InUse(&'static str),
     /// Its prices come in the currency of its listing: unlink it first.
     #[error("the currency of an asset linked to a source cannot change")]

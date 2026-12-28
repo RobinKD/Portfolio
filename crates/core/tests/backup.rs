@@ -2,6 +2,8 @@
 #![cfg(test)]
 
 mod common;
+#[path = "common/received.rs"]
+mod received;
 
 use std::{
     fs::{self, File},
@@ -17,6 +19,7 @@ use portfolio_core::{
     Store, Summary,
     domain::{Amount, Currency, Listing, Name, Source},
 };
+use received::{dividend, interest};
 use rusqlite::Connection;
 use tempfile::TempDir;
 
@@ -42,6 +45,14 @@ impl Fixture {
             store.add_transaction(transaction).unwrap();
         }
         store.delete_transaction(deleted.id).unwrap();
+        let deleted = interest(&broker, "2024-01-15", "1", "0");
+        for income in [
+            &dividend(&broker, &share, "2024-02-05", "1.50", "0.225"),
+            &deleted,
+        ] {
+            store.add_income(income).unwrap();
+        }
+        store.delete_income(deleted.id).unwrap();
         store.set_price(&price(&share, "2024-01-02", "3")).unwrap();
         store.set_exchange_rate(&rate("2024-01-02", "1.1")).unwrap();
         let listing = Listing {
@@ -105,7 +116,11 @@ impl Fixture {
 /// Every row of every table, as text.
 fn dump(path: &Path) -> Vec<String> {
     let mut columns = VERSION_1.map(|(table, _)| (table, "*")).to_vec();
-    columns.extend([("market_link", "*"), ("reported_split", "*")]);
+    columns.extend([
+        ("market_link", "*"),
+        ("reported_split", "*"),
+        ("income", "*"),
+    ]);
     dump_columns(path, &columns)
 }
 
@@ -264,7 +279,7 @@ fn a_file_of_the_first_pre_release_keeps_its_rows_and_results() {
         db.pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap()
     };
-    assert_eq!((version(&kept), version(&path)), (1, 3));
+    assert_eq!((version(&kept), version(&path)), (1, 4));
 
     // A backup made by the pre-release can be read too.
     let old = Backup::read(&content[..], folder.path()).unwrap();
@@ -423,6 +438,7 @@ fn a_round_trip_keeps_every_row() {
         accounts: 1,
         assets: 1,
         transactions: 2,
+        incomes: 1,
         last_change: fixture.store.summary().unwrap().last_change,
     };
     assert!(summary.last_change.is_some());
@@ -572,6 +588,13 @@ fn values_the_application_cannot_write_are_refused() {
         "UPDATE \"transaction\" SET time = '09:30:00'",
         "UPDATE \"transaction\" SET price_currency = 'GBP'",
         "UPDATE \"transaction\" SET fee_currency = 'eur' WHERE deleted_at IS NOT NULL",
+        "UPDATE income SET kind = 'gift'",
+        "UPDATE income SET gross = '0', tax = '0'",
+        "UPDATE income SET tax = '1.51'",
+        "UPDATE income SET tax = '-0.1'",
+        "UPDATE income SET currency = ''",
+        // A dividend without an asset.
+        "UPDATE income SET asset_id = NULL",
         "UPDATE split SET denominator = 0",
         "UPDATE price SET price = ''",
         "UPDATE exchange_rate SET usd_per_eur = '0'",
@@ -587,8 +610,9 @@ fn values_the_application_cannot_write_are_refused() {
         // In use, yet deleted.
         "UPDATE account SET deleted_at = updated_at",
         "UPDATE asset SET deleted_at = updated_at",
-        "DELETE FROM \"transaction\"; DELETE FROM price; DELETE FROM split; DELETE FROM reported_split;
-         UPDATE asset SET deleted_at = updated_at",
+        "DELETE FROM income; DELETE FROM \"transaction\"; DELETE FROM price; DELETE FROM split;
+         DELETE FROM reported_split; UPDATE asset SET deleted_at = updated_at",
+        "DELETE FROM \"transaction\"; UPDATE account SET deleted_at = updated_at",
     ] {
         let error = fixture.refused(sql);
         assert!(matches!(error, Error::Corrupt { .. }), "{sql}: {error}");

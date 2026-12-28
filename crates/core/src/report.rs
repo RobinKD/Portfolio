@@ -7,11 +7,11 @@ use rusqlite::Connection;
 
 use crate::{
     Error, Performance, Result, Scope,
-    domain::{AssetId, Currency, PricePoint, Transaction},
+    domain::{AssetId, Currency, Income, PricePoint, Transaction},
     performance::{AssetData, Computed, Holding, compute, opening_day},
     rates::Rates,
     record::{select_first_of_each, select_id},
-    store::{read_dated, read_transactions},
+    store::{read_dated, read_incomes, read_transactions},
 };
 
 /// The portfolio as it was at one moment, to compute the performance of many scopes over the same
@@ -19,6 +19,7 @@ use crate::{
 #[derive(Debug)]
 pub struct Report {
     transactions: Vec<Transaction>,
+    incomes: Vec<Income>,
     assets: BTreeMap<AssetId, AssetData>,
     rates: Rates,
     start: Date,
@@ -37,6 +38,7 @@ impl Report {
         currency: Currency,
     ) -> Result<Self> {
         let transactions = read_transactions(db, scope)?;
+        let incomes = read_incomes(db, scope)?;
         let asset_ids: BTreeSet<_> = transactions.iter().map(|t| t.asset).collect();
         let mut assets = BTreeMap::new();
         for asset in asset_ids {
@@ -44,6 +46,7 @@ impl Report {
         }
         let rates = if transactions.iter().any(|t| t.needs_rate(currency))
             || assets.values().any(|data| data.asset.currency != currency)
+            || incomes.iter().any(|income| income.currency != currency)
         {
             Rates::read(db)?
         } else {
@@ -51,6 +54,7 @@ impl Report {
         };
         Ok(Self {
             transactions,
+            incomes,
             assets,
             rates,
             start,
@@ -71,7 +75,7 @@ impl Report {
     pub(crate) fn compute(&self, scope: Scope) -> Result<Computed> {
         let mut holdings = BTreeMap::new();
         for transaction in &self.transactions {
-            if scope.covers(transaction)
+            if scope.covers(transaction.account, Some(transaction.asset))
                 && let Some(data) = self.assets.get(&transaction.asset)
             {
                 holdings
@@ -85,8 +89,13 @@ impl Report {
             }
         }
         let holdings: Vec<_> = holdings.into_values().collect();
+        let incomes = self.incomes.iter();
+        let incomes: Vec<_> = incomes
+            .filter(|income| scope.covers(income.account, income.kind.asset()))
+            .collect();
         compute(
             &holdings,
+            &incomes,
             &self.rates,
             self.start,
             &self.ends,

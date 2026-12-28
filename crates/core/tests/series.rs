@@ -2,6 +2,9 @@
 
 #[cfg(test)]
 mod common;
+#[cfg(test)]
+#[path = "common/received.rs"]
+mod received;
 
 use std::ops::Range;
 
@@ -9,8 +12,12 @@ use common::{account, add_holding, asset, buy, clock, date, dec, price, rate, se
 use jiff::{ToSpan, civil::Date};
 use portfolio_core::{
     Error, Performance, Period, Scope, Series, Store, Trade,
-    domain::{Account, Amount, Asset, Currency, Transaction, TransactionKind},
+    domain::{
+        Account, Amount, Asset, Currency, ExchangeRate, Income, IncomeKind, Transaction,
+        TransactionKind,
+    },
 };
+use received::{dividend, interest};
 use rust_decimal::Decimal;
 
 const FIRST_DAY: Date = Date::constant(2023, 1, 1);
@@ -160,6 +167,37 @@ impl Sample {
         }
     }
 
+    /// Adds dividends and interest in any currency, some of them of assets that are not held.
+    fn receive(&mut self, days: u64) {
+        let mut numbers = Numbers(self.numbers.0 ^ 0x5555);
+        let accounts = self.store.accounts().unwrap();
+        let assets = self.store.assets().unwrap();
+        for number in 0..10 + numbers.below(20) {
+            let account = &accounts[usize::from(numbers.one_in(3))];
+            let asset = &assets[usize::try_from(numbers.below(3)).unwrap()];
+            let gross = numbers.amount(1..90_000);
+            let tax = match numbers.below(4) {
+                0 => gross,
+                1 => gross * dec("0.128"),
+                _ => Decimal::ZERO,
+            };
+            let day = numbers.day(days).to_string();
+            let (gross, tax) = (gross.to_string(), tax.to_string());
+            let mut new = match numbers.below(3) {
+                0 => dividend(account, asset, &day, &gross, &tax),
+                _ => interest(account, &day, &gross, &tax),
+            };
+            if numbers.one_in(2) && new.kind.asset().is_none() {
+                new.kind = IncomeKind::Interest(Some(asset.id));
+            }
+            new.id = format!("00000000-0000-4003-8000-{number:012}")
+                .parse()
+                .unwrap();
+            new.currency = [Currency::Eur, Currency::Usd][usize::from(numbers.one_in(2))];
+            self.store.add_income(&new).unwrap();
+        }
+    }
+
     fn period(&mut self, days: u64) -> Period {
         let (a, b) = (self.numbers.day(days), self.numbers.day(days));
         Period::new(a.min(b), a.max(b)).unwrap()
@@ -186,7 +224,9 @@ fn results_keep_every_digit() {
                 for &scope in &sample.scopes {
                     let result = sample.store.performance(scope, period, currency);
                     computed += usize::from(result.is_ok());
-                    for byte in format!("{result:?}").bytes() {
+                    // Without income, the results from before it was counted.
+                    let result = format!("{result:?}").replace("income: 0, income_tax: 0, ", "");
+                    for byte in result.bytes() {
                         digest = (digest ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
                     }
                 }
@@ -242,6 +282,106 @@ fn amounts_in_any_currency_add_up() {
     assert!(computed > 30, "{computed}");
 }
 
+/// The net amount and the tax of the scope, added up one by one. `None` without a rate it needs.
+#[cfg(test)]
+fn sums_of(
+    incomes: &[Income],
+    rates: &[ExchangeRate],
+    scope: Scope,
+    period: Period,
+    currency: Currency,
+) -> Option<[Decimal; 2]> {
+    let mut sums = [Decimal::ZERO; 2];
+    for income in incomes {
+        let asset = income.kind.asset();
+        let counts = match scope {
+            Scope::Portfolio => true,
+            Scope::Account(id) => income.account == id,
+            Scope::Asset(id) => asset == Some(id),
+            Scope::Holding(account, id) => income.account == account && asset == Some(id),
+        };
+        if !counts || income.date < period.start() || income.date > period.end() {
+            continue;
+        }
+        let (gross, tax) = (income.payment.gross().get(), income.payment.tax().get());
+        let rate = rates.iter().rfind(|rate| rate.date <= income.date);
+        for (sum, amount) in sums.iter_mut().zip([gross - tax, tax]) {
+            *sum += match (income.currency, currency) {
+                _ if amount.is_zero() => amount,
+                (Currency::Usd, Currency::Eur) => amount / rate?.usd_per_eur.get(),
+                (Currency::Eur, Currency::Usd) => amount * rate?.usd_per_eur.get(),
+                _ => amount,
+            };
+        }
+    }
+    Some(sums)
+}
+
+/// Income adds its net amount to the gain, and changes nothing else but the return.
+#[test]
+fn income_only_adds_to_the_gain() {
+    let (mut computed, mut missing) = (0, 0);
+    for seed in 200..260 {
+        let mut sample = Sample::mixed(seed, 60);
+        let rates = sample.store.exchange_rates().unwrap();
+        let periods = [sample.period(60), sample.period(60)];
+        let cases: Vec<_> = periods
+            .into_iter()
+            .flat_map(|period| [Currency::Eur, Currency::Usd].map(|currency| (period, currency)))
+            .flat_map(|(period, currency)| {
+                sample
+                    .scopes
+                    .clone()
+                    .into_iter()
+                    .map(move |scope| (scope, period, currency))
+            })
+            .collect();
+        let results = |store: &Store| -> Vec<Option<Performance>> {
+            let results = cases.iter().map(|&(scope, period, currency)| {
+                match store.performance(scope, period, currency) {
+                    Ok(result) => Some(result),
+                    Err(Error::MissingData(_)) => None,
+                    Err(error) => panic!("{error}"),
+                }
+            });
+            results.collect()
+        };
+        let before = results(&sample.store);
+        sample.receive(60);
+        let incomes = sample.store.incomes(Scope::Portfolio).unwrap();
+        for ((case, before), after) in cases.iter().zip(before).zip(results(&sample.store)) {
+            let &(scope, period, currency) = case;
+            let sums = sums_of(&incomes, &rates, scope, period, currency);
+            let (Some(before), Some([income, tax])) = (before, sums) else {
+                assert_eq!(after, None, "{seed} {case:?}");
+                missing += 1;
+                continue;
+            };
+            let after = after.unwrap();
+            let round = |amount: Decimal| amount.round_dp(12);
+            assert_eq!(round(after.income), round(income), "{seed} {case:?}");
+            assert_eq!(round(after.income_tax), round(tax), "{seed} {case:?}");
+            assert_eq!(round(after.net_gain), round(before.net_gain + income));
+            let capital = before.average_invested_capital.filter(|c| !c.is_zero());
+            let percent = capital.map(|capital| after.net_gain * dec("100") / capital);
+            assert_eq!(
+                after.return_percent.map(|p| p.round_dp(9)),
+                percent.map(|p| p.round_dp(9))
+            );
+            let expected = Performance {
+                income: after.income,
+                income_tax: after.income_tax,
+                net_gain: after.net_gain,
+                return_percent: after.return_percent,
+                ..before
+            };
+            assert_eq!(after, expected, "{seed} {case:?}");
+            computed += 1;
+        }
+    }
+    assert!(computed > 1000 && missing > 500, "{computed} {missing}");
+}
+
 #[test]
 fn every_point_is_the_performance_of_the_period_until_then() {
     let (mut computed, mut gaps) = (0, 0);
@@ -255,6 +395,9 @@ fn every_point_is_the_performance_of_the_period_until_then() {
         } else {
             Sample::mixed(seed, days)
         };
+        if seed % 4 > 1 {
+            sample.receive(days);
+        }
         for currency in [Currency::Eur, Currency::Usd] {
             let period = sample.period(days);
             // A chart can show a part of the period: its figures still start with the period.

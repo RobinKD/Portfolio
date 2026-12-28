@@ -16,8 +16,8 @@ use crate::{
     Trade,
     backup::{replace_content, write_copy},
     domain::{
-        Account, AccountId, Amount, Asset, AssetId, Currency, ExchangeRate, Origin, PricePoint,
-        Split, Transaction, TransactionId,
+        Account, AccountId, Amount, Asset, AssetId, Currency, ExchangeRate, Income, IncomeId,
+        Origin, PricePoint, Split, Transaction, TransactionId,
     },
     fault::checkpoint,
     file::{folder_of, remove_partials},
@@ -37,6 +37,7 @@ pub(crate) const MIGRATIONS: Migrations = Migrations::new(&[
     include_str!("schema.sql"),
     include_str!("schema_2.sql"),
     include_str!("schema_3.sql"),
+    include_str!("schema_4.sql"),
 ]);
 
 /// Source of the current time, used to stamp changes.
@@ -55,10 +56,11 @@ pub enum Scope {
 }
 
 impl Scope {
-    /// Whether the transaction is part of it.
-    pub(crate) fn covers(self, transaction: &Transaction) -> bool {
-        self.account().is_none_or(|id| id == transaction.account)
-            && self.asset().is_none_or(|id| id == transaction.asset)
+    /// Whether something of this account and asset is part of it. What an account received without
+    /// an asset is part of the account and the portfolio only.
+    pub(crate) fn covers(self, account: AccountId, asset: Option<AssetId>) -> bool {
+        self.account().is_none_or(|id| id == account)
+            && self.asset().is_none_or(|id| asset == Some(id))
     }
 
     fn account(self) -> Option<AccountId> {
@@ -167,10 +169,10 @@ impl Store {
         self.write(|db, now| update(db, account, now))
     }
 
-    /// Deletes an account; refused with [`Error::InUse`] while it has transactions.
+    /// Deletes an account; refused with [`Error::InUse`] while it has transactions or income.
     pub fn delete_account(&mut self, account: AccountId) -> Result<()> {
         self.write(|db, now| {
-            if !read_transactions(db, Scope::Account(account))?.is_empty() {
+            if is_used(db, Scope::Account(account))? {
                 return Err(Error::InUse("account"));
             }
             let deleted = tombstone::<Account>(db, "id = ?2", &[now, &account.to_string()])?;
@@ -209,10 +211,10 @@ impl Store {
     }
 
     /// Deletes an asset with its splits, prices and link; refused with [`Error::InUse`] while it has
-    /// transactions.
+    /// transactions or income.
     pub fn delete_asset(&mut self, asset: AssetId) -> Result<()> {
         self.write(|db, now| {
-            if !read_transactions(db, Scope::Asset(asset))?.is_empty() {
+            if is_used(db, Scope::Asset(asset))? {
                 return Err(Error::InUse("asset"));
             }
             let values = [now, &asset.to_string()];
@@ -267,6 +269,38 @@ impl Store {
 
     pub fn transactions(&self, scope: Scope) -> Result<Vec<Transaction>> {
         read_transactions(&self.connection, scope)
+    }
+
+    /// Records a dividend or interest. The asset need not be held on that day: a dividend is often
+    /// paid after a sale.
+    pub fn add_income(&mut self, income: &Income) -> Result<()> {
+        self.write(|db, now| {
+            require_scope(db, scope_of(income))?;
+            insert(db, income, now)
+        })
+    }
+
+    pub fn update_income(&mut self, income: &Income) -> Result<()> {
+        self.write(|db, now| {
+            require_scope(db, scope_of(income))?;
+            update(db, income, now)
+        })
+    }
+
+    pub fn delete_income(&mut self, income: IncomeId) -> Result<()> {
+        self.write(|db, now| {
+            let deleted = tombstone::<Income>(db, "id = ?2", &[now, &income.to_string()])?;
+            require_change::<Income>(deleted)
+        })
+    }
+
+    pub fn income(&self, income: IncomeId) -> Result<Income> {
+        select_id(&self.connection, &income.to_string())
+    }
+
+    /// Dividends and interest of the scope. Those without an asset are of their account only.
+    pub fn incomes(&self, scope: Scope) -> Result<Vec<Income>> {
+        read_incomes(&self.connection, scope)
     }
 
     /// Units held at the end of the day, as counted on that day. A sale of this quantity on that
@@ -573,7 +607,29 @@ fn read_deleted_by_hand(db: &Connection, asset: AssetId) -> Result<Vec<Date>> {
     days.map(read).collect()
 }
 
+/// The account of an income, and its asset if it has one.
+fn scope_of(income: &Income) -> Scope {
+    match income.kind.asset() {
+        Some(asset) => Scope::Holding(income.account, asset),
+        None => Scope::Account(income.account),
+    }
+}
+
+/// Whether something the user entered refers to the account or asset.
+fn is_used(db: &Connection, scope: Scope) -> Result<bool> {
+    Ok(!read_transactions(db, scope)?.is_empty() || !read_incomes(db, scope)?.is_empty())
+}
+
 pub(crate) fn read_transactions(db: &Connection, scope: Scope) -> Result<Vec<Transaction>> {
+    read_scope(db, scope)
+}
+
+pub(crate) fn read_incomes(db: &Connection, scope: Scope) -> Result<Vec<Income>> {
+    read_scope(db, scope)
+}
+
+/// What an account or asset did, by date.
+fn read_scope<T: Record>(db: &Connection, scope: Scope) -> Result<Vec<T>> {
     let condition = match scope {
         Scope::Portfolio => "TRUE",
         Scope::Account(_) => "account_id = ?1",

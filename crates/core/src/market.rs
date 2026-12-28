@@ -18,7 +18,7 @@ use crate::{
     math::{add, div, mul},
     position::{Position, timeline},
     record::{Record, release, require_change, select, tombstone, upsert, upsert_fetched},
-    store::{check_holdings, read_dated, read_transactions, require_scope},
+    store::{check_holdings, read_dated, read_incomes, read_transactions, require_scope},
 };
 
 /// Days before the first transaction, so that there is a price even after several holidays.
@@ -440,10 +440,14 @@ fn rate_request(db: &Connection, displayed: Currency, today: Date) -> Result<Opt
     let needs_rate = transactions.iter().any(|t| {
         t.needs_rate(displayed) || currencies.get(&t.asset).is_some_and(|&c| c != displayed)
     });
-    let (Some(first), true) = (transactions.first(), needs_rate) else {
+    let first_trade = transactions.first().filter(|_| needs_rate).map(|t| t.date);
+    let incomes = read_incomes(db, Scope::Portfolio)?;
+    let mut incomes = incomes.iter().filter(|income| income.currency != displayed);
+    let first_income = incomes.next().map(|income| income.date);
+    let Some(first) = [first_trade, first_income].into_iter().flatten().min() else {
         return Ok(None);
     };
-    let needed = days_before(first.date.min(today), MARGIN).max(FIRST_RATE);
+    let needed = days_before(first.min(today), MARGIN).max(FIRST_RATE);
     let newest = |order: &str| -> Result<Option<Date>> {
         let condition = format!("fetched = 1 ORDER BY date {order} LIMIT 1");
         let rates: Vec<ExchangeRate> = select(db, &condition, &[])?;

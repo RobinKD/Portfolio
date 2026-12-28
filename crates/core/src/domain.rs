@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use crate::{
     Error, Result,
-    math::{div, mul},
+    math::{div, mul, sub},
 };
 
 macro_rules! id_type {
@@ -54,6 +54,10 @@ id_type!(
 id_type!(
     /// Identifies a [`Transaction`].
     TransactionId
+);
+id_type!(
+    /// Identifies an [`Income`].
+    IncomeId
 );
 
 /// An enum stored and exchanged as a fixed text code.
@@ -271,6 +275,92 @@ impl Transaction {
             .iter()
             .any(|(amount, currency)| *currency != results && !amount.get().is_zero())
     }
+}
+
+/// What was paid, and by what.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IncomeKind {
+    /// Paid by an asset.
+    Dividend(AssetId),
+    /// Paid by an asset, or for the money of the account.
+    Interest(Option<AssetId>),
+}
+
+impl IncomeKind {
+    /// Stable text code of the kind.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Dividend(_) => "dividend",
+            Self::Interest(_) => "interest",
+        }
+    }
+
+    /// `None` if the code is unknown, or for a dividend without an asset.
+    #[must_use]
+    pub fn from_code(code: &str, asset: Option<AssetId>) -> Option<Self> {
+        match code {
+            "dividend" => asset.map(Self::Dividend),
+            "interest" => Some(Self::Interest(asset)),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn asset(self) -> Option<AssetId> {
+        match self {
+            Self::Dividend(asset) => Some(asset),
+            Self::Interest(asset) => asset,
+        }
+    }
+}
+
+/// Money received: a gross amount above zero, and the part of it withheld as tax.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Payment {
+    gross: Amount,
+    tax: Amount,
+}
+
+impl Payment {
+    pub fn new(gross: Amount, tax: Amount) -> Result<Self> {
+        if gross.get().is_zero() {
+            return Err(Error::NotPositive("a gross amount"));
+        }
+        if tax > gross {
+            return Err(Error::TaxAboveGross);
+        }
+        Ok(Self { gross, tax })
+    }
+
+    #[must_use]
+    pub const fn gross(self) -> Amount {
+        self.gross
+    }
+
+    #[must_use]
+    pub const fn tax(self) -> Amount {
+        self.tax
+    }
+
+    /// What is left after the tax.
+    pub(crate) fn net(self) -> Result<Decimal> {
+        sub(self.gross.get(), self.tax.get())
+    }
+}
+
+/// A dividend or interest received, exactly as the user entered it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Income {
+    pub id: IncomeId,
+    pub account: AccountId,
+    pub kind: IncomeKind,
+    /// Day of the payment. Its exchange rate is the one that converts the amounts.
+    pub date: Date,
+    pub payment: Payment,
+    /// Of the gross amount and the tax.
+    pub currency: Currency,
+    pub note: Option<String>,
 }
 
 /// Split of an asset: `denominator` units become `numerator` units. Identified by asset and date.
