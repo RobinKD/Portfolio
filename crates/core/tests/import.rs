@@ -981,3 +981,47 @@ fn whatever_a_table_says_what_is_planned_can_be_recorded() {
     }
     assert!(added > 500, "{added}");
 }
+
+#[test]
+fn a_file_adds_no_uncovered_sale_to_a_portfolio_that_has_one() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("portfolio.db");
+    let mut store = Store::open(&path, later()).unwrap();
+    let (broker, share) = add_holding(&mut store, Currency::Eur);
+    let other = account("Other");
+    store.add_account(&other).unwrap();
+    store
+        .add_transaction(&buy(&broker, &share, "2024-02-01", "5", "1"))
+        .unwrap();
+    let sale = sell(&broker, &share, "2024-02-02", "5", "1");
+    store.add_transaction(&sale).unwrap();
+    // What a merge can leave.
+    let raw = rusqlite::Connection::open(&path).unwrap();
+    let sql = "UPDATE \"transaction\" SET quantity = '8' WHERE kind = 'sell'";
+    raw.execute(sql, []).unwrap();
+
+    let table = "date,type,account,asset,quantity,price,currency
+2024-02-03,sell,Broker,Share,1,1,EUR
+2024-02-03,sell,Other,Share,1,1,EUR
+2024-02-04,buy,Broker,Share,2,1,EUR
+2024-02-05,sell,Broker,Share,2,1,EUR
+";
+    let first = plan(&store, table);
+    assert_eq!(statuses(&first), ["oversell", "oversell", "add", "add"]);
+    store.import(&first).unwrap();
+
+    // What it lacks can come from a file too.
+    let second = plan(
+        &store,
+        "date,type,account,asset,quantity,price,currency
+2024-02-01,buy,Broker,Share,3,1,EUR
+",
+    );
+    store.import(&second).unwrap();
+    assert_eq!(
+        store
+            .held_quantity(broker.id, share.id, date("2024-02-06"))
+            .unwrap(),
+        dec("0")
+    );
+}
