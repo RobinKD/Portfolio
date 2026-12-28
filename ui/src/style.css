@@ -371,6 +371,7 @@ dd {
 
 .day {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
 }
 
@@ -384,8 +385,9 @@ dd {
 }
 
 .step input {
-  flex: 0 1 12rem;
+  flex: 1 1 9rem;
   min-width: 0;
+  max-width: 12rem;
 }
 
 /* The space of its longest content, so that the chart stays in place. */
@@ -1085,6 +1087,12 @@ dialog h3 {
     min-width: 2.75rem;
     padding: 0.5rem;
     font-size: 0.875rem;
+  }
+
+  /* A long text wraps rather than pushing the icons to another line. */
+  .row-actions button:not(:has(.icon)) {
+    flex: 1 1 8rem;
+    max-width: max-content;
   }
 
   .row-actions .icon {
