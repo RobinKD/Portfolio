@@ -274,7 +274,18 @@ pub(super) fn columns(header: &[String]) -> Vec<(Field, usize)> {
             found.push((field, column));
         }
     }
+    // An income needs its amount before tax.
+    if found.iter().any(|(field, _)| *field == Field::Tax) {
+        found.retain(|&(field, column)| {
+            field != Field::Amount || !header.get(column).is_some_and(|name| is_net(name))
+        });
+    }
     found
+}
+
+/// Whether an amount is what was really paid or received.
+pub(super) fn is_net(column: &str) -> bool {
+    fold(column).split(' ').any(|word| word == "net")
 }
 
 /// "Prix (EUR)" is a price too.
@@ -355,6 +366,10 @@ mod tests {
                 "Amount"
             ]),
             [(Field::Asset, 1), (Field::Date, 2), (Field::Amount, 5)]
+        );
+        assert_eq!(
+            proposed(&["Date", "Montant net", "Imp\u{f4}t"]),
+            [(Field::Date, 0), (Field::Tax, 2)]
         );
         let own: Vec<_> = Field::ALL.iter().map(|field| field.code()).collect();
         assert_eq!(proposed(&own).len(), Field::ALL.len());

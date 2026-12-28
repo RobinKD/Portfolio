@@ -731,6 +731,10 @@ fn the_price_of_a_total_is_exact_or_has_fifteen_digits() {
     assert_eq!(price("8", "101", "1", true), "12.5");
     assert_eq!(price("3", "100", "0", false), "33.3333333333333");
     assert_eq!(price("7", "0.01", "0", false), "0.00142857142857143");
+    // A net amount is what was paid, with the fee.
+    let net =
+        import("Date;Type;Titre;Quantit\u{e9};Montant net;Frais\n15/01/2024;Achat;S;8;101;1\n");
+    assert_eq!(money(&net[0]), "12.5 EUR 1 EUR");
 }
 
 #[test]

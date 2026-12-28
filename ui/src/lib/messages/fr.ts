@@ -516,7 +516,7 @@ export const fr: Messages = {
       "Pour suivre les cours des nouveaux actifs, choisissez leur source dans Actifs.",
     columns: "Que contient chaque colonne ?",
     columnsHint:
-      "Sans le prix d’une unité, choisissez le total dans « Montant » : le prix est alors le total divisé par la quantité.",
+      "Sans le prix d’une unité, choisissez le total dans « Montant » : le prix est alors le total divisé par la quantité. Pour un dividende, c’est le montant avant impôt.",
     moreColumns: "Autres colonnes",
     noColumn: "Aucune",
     column: (number) => `Colonne ${String(number)}`,

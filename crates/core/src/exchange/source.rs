@@ -73,10 +73,13 @@ impl ImportFile {
     #[must_use]
     pub fn proposed_choices(&self) -> Choices {
         let header = self.sheet().and_then(|sheet| sheet.header.as_deref());
+        let header = header.unwrap_or_default();
+        let columns: BTreeMap<_, _> = words::columns(header).into_iter().collect();
+        let amount = columns.get(&Field::Amount);
+        let amount = amount.and_then(|column| header.get(*column));
         Choices {
-            columns: words::columns(header.unwrap_or_default())
-                .into_iter()
-                .collect(),
+            total_with_fee: amount.is_some_and(|name| words::is_net(name)),
+            columns,
             ..Choices::default()
         }
     }

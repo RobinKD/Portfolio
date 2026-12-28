@@ -521,7 +521,7 @@ export const en = {
       "To follow the prices of the new assets, choose their source in Assets.",
     columns: "What does each column hold?",
     columnsHint:
-      "Without the price of one unit, choose the total in “Amount”: the price is then the total divided by the quantity.",
+      "Without the price of one unit, choose the total in “Amount”: the price is then the total divided by the quantity. For a dividend, it is the amount before tax.",
     moreColumns: "Other columns",
     noColumn: "None",
     column: (number: number) => `Column ${String(number)}`,
