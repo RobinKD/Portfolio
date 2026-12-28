@@ -3,11 +3,17 @@ import { type AlertStatus, api } from "./api";
 
 interface Alerts {
   list: AlertStatus[];
+  /** Whether the list was read at least once. */
+  loaded: boolean;
   /** Why the last check failed. */
   failure: unknown;
 }
 
-export const alerts: Alerts = $state({ list: [], failure: null });
+export const alerts: Alerts = $state({
+  list: [],
+  loaded: false,
+  failure: null,
+});
 
 let isHeld = false;
 let last = 0;
@@ -17,15 +23,23 @@ export function holdAlerts(held: boolean): void {
   isHeld = held;
 }
 
+/**
+ * Behind another application on Android, the page would tell an alert that nobody sees: the check in
+ * the background tells it with a notification, and the page checks again once it is shown.
+ */
+const isUnseen = () => window.alertChecks !== undefined && document.hidden;
+
 /** After any change of the data. A failure is shown with the alerts: the change itself succeeded. */
 export async function checkAlerts(): Promise<void> {
   const current = (last += 1);
   let failure: unknown = null;
   let list = alerts.list;
   try {
-    list = await api.alerts(!isHeld);
+    list = await api.alerts(!isHeld && !isUnseen());
   } catch (error) {
     failure = error;
   }
-  if (current === last) Object.assign(alerts, { list, failure });
+  if (current !== last) return;
+  Object.assign(alerts, { list, failure });
+  if (failure === null) alerts.loaded = true;
 }

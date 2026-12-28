@@ -1,6 +1,7 @@
 <script lang="ts">
   import { MediaQuery } from "svelte/reactivity";
 
+  import BackgroundDialog from "./components/BackgroundDialog.svelte";
   import Backups from "./components/Backups.svelte";
   import SyncNotice from "./components/SyncNotice.svelte";
   import Tabs from "./components/Tabs.svelte";
@@ -8,6 +9,11 @@
   import { showSystemBars } from "./lib/android";
   import { api } from "./lib/api";
   import { onBack } from "./lib/back";
+  import {
+    applyBackground,
+    background,
+    readAllowed,
+  } from "./lib/background.svelte";
   import { isUnopened } from "./lib/errors";
   import { type Section, SECTIONS } from "./lib/sections";
   import { language, settings } from "./lib/settings.svelte";
@@ -58,6 +64,18 @@
     document.title = name;
   });
 
+  $effect(applyBackground);
+
+  // What `MainActivity` tells the page.
+  $effect(() => {
+    addEventListener("alertpermission", readAllowed);
+    addEventListener("alertopened", showAlerts);
+    return () => {
+      removeEventListener("alertpermission", readAllowed);
+      removeEventListener("alertopened", showAlerts);
+    };
+  });
+
   $effect(() => {
     if (home) return;
     return onBack(() => {
@@ -71,9 +89,15 @@
     scrollTo(0, 0);
   }
 
+  /** What fired is at the top of the overview. It waits there if the user is typing something. */
+  function showAlerts() {
+    if (!document.querySelector("dialog[open]")) show("overview");
+  }
+
   async function load() {
     ({ name, demo } = await api.appInfo());
     update.available = !demo;
+    readAllowed();
     await reload();
     updateOnOpening();
     if (!demo) followSync();
@@ -81,7 +105,9 @@
 
   /** Android keeps the application in the background for days: coming back opens it again. */
   function onvisibilitychange() {
-    if (document.hidden || update.running) return;
+    if (document.hidden) return;
+    readAllowed();
+    if (update.running) return;
     // It can be another day since the last check.
     void checkAlerts();
     updateOnOpening();
@@ -107,6 +133,9 @@
 <svelte:window {onresize} />
 <svelte:document {onvisibilitychange} />
 
+{#if background.asking}
+  <BackgroundDialog />
+{/if}
 {#await loading}
   <p class="empty">{t().loading}</p>
 {:then}

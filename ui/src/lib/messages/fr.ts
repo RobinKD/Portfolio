@@ -445,9 +445,38 @@ export const fr: Messages = {
       `Au ${day}. Le gain net et le rendement ne concernent que les positions.`,
     of: (total) => `Patrimoine net : ${total}`,
   },
+  background: {
+    choice: "Vérifier les alertes en arrière-plan",
+    choices: {
+      on: "Oui, environ toutes les heures",
+      off: "Non, seulement quand l’application est ouverte",
+    },
+    states: {
+      none: "Les alertes ne sont vérifiées que lorsque l’application est ouverte.",
+      off: "Les alertes ne sont vérifiées que lorsque l’application est ouverte.",
+      forbidden:
+        "Android n’autorise pas les notifications de l’application : les alertes ne sont vérifiées que lorsqu’elle est ouverte. Vous pouvez changer d’avis ici ou dans les réglages d’Android.",
+      idle: "Sans alerte active, rien n’est vérifié en arrière-plan.",
+      on: "Les alertes sont aussi vérifiées environ toutes les heures quand l’application est fermée, et une notification vous prévient.",
+    },
+    allow: "Autoriser les notifications",
+    offer: "Vérifier aussi en arrière-plan…",
+    question: "Vérifier aussi les alertes quand l’application est fermée ?",
+    explained:
+      "Environ toutes les heures, l’application vérifie vos alertes et vous prévient par une notification si l’une est atteinte.",
+    privacy:
+      "Pour cela, elle contacte Yahoo Finance et CoinGecko environ toutes les heures. Ils reçoivent les symboles des actifs que vos alertes surveillent, ou de tous vos actifs détenus si une alerte porte sur la valeur du portefeuille, les dates demandées et votre adresse IP, jamais vos quantités, montants, comptes ou notes.",
+    permission: "Android va vous demander d’autoriser les notifications.",
+    later:
+      "Sinon, vos alertes restent vérifiées quand l’application est ouverte. Vous pouvez changer d’avis dans les réglages de l’application.",
+    delays:
+      "Android choisit le moment et peut retarder une vérification, surtout avec l’économiseur de batterie, ou les empêcher toutes si l’utilisation de la batterie par l’application est restreinte dans ses réglages.",
+    accept: "Vérifier en arrière-plan",
+    decline: "Pas maintenant",
+  },
   alerts: {
     explained:
-      "Une alerte vous prévient quand sa condition devient vraie, puis chaque fois qu’elle le redevient, au plus une fois par jour. Pour l’instant, les alertes ne sont vérifiées que lorsque l’application est ouverte. Les cours peuvent avoir du retard, et une alerte n’est pas un conseil en investissement.",
+      "Une alerte vous prévient quand sa condition devient vraie, puis chaque fois qu’elle le redevient, au plus une fois par jour. Les cours peuvent avoir du retard, et une alerte n’est pas un conseil en investissement.",
     empty: "Aucune alerte pour l’instant.",
     add: "Nouvelle alerte",
     create: "Créer une alerte",

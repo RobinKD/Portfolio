@@ -1,5 +1,6 @@
 <script lang="ts">
   import AlertForm from "../components/AlertForm.svelte";
+  import BackgroundState from "../components/BackgroundState.svelte";
   import DeleteDialog from "../components/DeleteDialog.svelte";
   import Pages from "../components/Pages.svelte";
   import RowActions from "../components/RowActions.svelte";
@@ -43,6 +44,7 @@
   </button>
 </header>
 <p class="hint">{texts.explained}</p>
+<BackgroundState offers />
 {#if error !== null}
   <p class="error" role="alert">{errorText(error)}</p>
 {/if}

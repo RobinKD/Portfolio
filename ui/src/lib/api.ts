@@ -2,6 +2,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 
 import type { AppError } from "./errors";
+import type { Language } from "./format";
 
 export const CURRENCIES = ["EUR", "USD"] as const;
 export type Currency = (typeof CURRENCIES)[number];
@@ -805,6 +806,9 @@ export const api = {
   /** The user saw what it told on this day. */
   dismissAlert: (id: string, firedOn: string) =>
     invoke<null>("dismiss_alert", { id, firedOn }),
+  /** What the checks of the alerts without a window cannot read from the page. */
+  setBackgroundChecks: (on: boolean, language: Language) =>
+    invoke<null>("set_background_checks", { on, language }),
   manualItems: () => invoke<KnownItem[]>("manual_items"),
   /** Both or none. */
   addManualItem: (item: ManualItem, value: ManualValue) =>
