@@ -26,7 +26,7 @@ const MAX_NAME: usize = 40;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Device {
     pub key: DeviceKey,
-    /// Given by the device itself, then chosen by the user. Can be empty.
+    /// Given by the device itself, or its address, then chosen by the user.
     pub name: String,
     /// Where it was last.
     pub address: SocketAddr,
@@ -120,15 +120,28 @@ impl Devices {
             .map_err(|_| ApiError::StoreUnavailable)
     }
 
-    /// Adds a device, or follows one paired again, which keeps the name the user chose.
+    /// Adds a device, or follows one paired again, which keeps the name the user chose. One that was
+    /// installed again or forgot its only device has a new key: only the user can tell it from another
+    /// one, so names are never the same.
     pub fn add(&mut self, new: Paired) {
         if let Some(known) = self.find_mut(&new.key) {
             known.address = new.address;
             return;
         }
+        let name = if new.name.is_empty() {
+            new.address.ip().to_string()
+        } else {
+            new.name
+        };
+        let others = (2..).map(|number| format!("{name} ({number})"));
+        let is_taken = |name: &String| self.paired.iter().any(|device| device.name == *name);
+        let name = std::iter::once(name.clone())
+            .chain(others)
+            .find(|name| !is_taken(name))
+            .unwrap_or(name);
         self.paired.push(Device {
             key: new.key,
-            name: new.name,
+            name,
             address: new.address,
             synchronised: None,
         });
@@ -238,6 +251,18 @@ mod tests {
         devices.save(folder.path()).unwrap();
         assert!(!path(folder.path()).exists());
         devices.save(folder.path()).unwrap();
+    }
+
+    #[test]
+    fn a_new_device_has_a_name_of_its_own() {
+        let mut devices = Devices::new().unwrap();
+        for name in ["Phone", "Phone", "", "Phone", ""] {
+            devices.add(paired(name));
+        }
+        let names: Vec<_> = devices.paired.iter().map(|d| d.name.as_str()).collect();
+        let address = "192.168.1.20";
+        let second = format!("{address} (2)");
+        assert_eq!(names, ["Phone", "Phone (2)", address, "Phone (3)", &second]);
     }
 
     #[test]

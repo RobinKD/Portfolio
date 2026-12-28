@@ -938,7 +938,7 @@ export const fr: Messages = {
       ports_taken:
         "Les ports réseau de la synchronisation sont déjà pris sur cet appareil. Fermez l’autre instance de l’application, puis réessayez.",
       device_not_found:
-        "L’autre appareil ne répond pas. Vérifiez que les deux sont sur le même wifi, pas un réseau invité, et que l’application y est ouverte. Un pare-feu peut bloquer un des deux sens : essayez depuis l’autre appareil. Si cela ne suffit pas, mettez à jour l’application sur les deux.",
+        "L’autre appareil ne répond pas. Vérifiez que les deux sont sur le même wifi, pas un réseau invité, et que l’application y est ouverte. Un pare-feu peut bloquer un des deux sens : essayez depuis l’autre appareil. Si cela ne suffit pas, mettez à jour l’application sur les deux, ou associez-les à nouveau : l’autre a peut-être oublié celui-ci.",
       code_refused:
         "L’autre appareil a refusé ce code. Il a peut-être expiré : saisissez celui qu’il affiche maintenant.",
       code_incomplete: "Ce code n’est pas complet.",

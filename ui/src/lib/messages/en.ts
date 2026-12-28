@@ -931,7 +931,7 @@ export const en = {
       ports_taken:
         "The network ports of the synchronisation are taken on this device. Close the other instance of the application, then try again.",
       device_not_found:
-        "The other device does not answer. Check that both are on the same wifi, not a guest network, and that the application is open on it. A firewall can block one direction: try again from the other device. If it still fails, update the application on both.",
+        "The other device does not answer. Check that both are on the same wifi, not a guest network, and that the application is open on it. A firewall can block one direction: try again from the other device. If it still fails, update the application on both, or pair them again: the other one may have forgotten this one.",
       code_refused:
         "The other device refused this code. It may have expired: type the one it shows now.",
       code_incomplete: "This code is not complete.",
