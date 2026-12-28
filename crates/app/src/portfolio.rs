@@ -18,7 +18,7 @@ use serde::Deserialize;
 use tauri_plugin_dialog::FilePath;
 use tempfile::NamedTempFile;
 
-use crate::{ApiError, data::Comparison, password, store_file};
+use crate::{ApiError, data::Comparison, import_commands::Import, password, store_file};
 
 type Result<T> = std::result::Result<T, ApiError>;
 
@@ -49,8 +49,9 @@ pub struct Portfolio {
     folder: Option<PathBuf>,
     other: Option<OtherInstallation>,
     pending: Mutex<Pending>,
-    /// Number of the last backup read.
-    last_read: AtomicU32,
+    import: Mutex<Option<Import>>,
+    /// The last number given to a backup or to the plan of an import.
+    last_number: AtomicU32,
     now: fn() -> ZonedDateTime,
     demo: bool,
 }
@@ -70,7 +71,8 @@ impl Portfolio {
             folder: None,
             other: None,
             pending: Mutex::new(Pending::Nothing),
-            last_read: AtomicU32::new(0),
+            import: Mutex::new(None),
+            last_number: AtomicU32::new(0),
             now,
             demo: false,
         }
@@ -199,7 +201,7 @@ impl Portfolio {
 
     fn keep(&self, backup: portfolio_core::Result<Backup>) -> Result<Comparison> {
         let backup = backup.map_err(ApiError::from_backup)?;
-        let id = self.last_read.fetch_add(1, Ordering::Relaxed) + 1;
+        let id = self.next_number();
         let comparison = Comparison {
             id,
             backup: backup.summary().into(),
@@ -208,6 +210,16 @@ impl Portfolio {
         };
         *lock(&self.pending) = Pending::Ready(id, backup);
         Ok(comparison)
+    }
+
+    /// A number that no other backup and no other plan had.
+    pub(crate) fn next_number(&self) -> u32 {
+        self.last_number.fetch_add(1, Ordering::Relaxed) + 1
+    }
+
+    /// The file being imported. Commands that also need the store take this first.
+    pub(crate) fn import(&self) -> MutexGuard<'_, Option<Import>> {
+        lock(&self.import)
     }
 
     pub(crate) fn forget_prepared(&self) {

@@ -1292,6 +1292,26 @@ describe("market data", () => {
   });
 });
 
+describe("files for other applications", () => {
+  it("exports in the chosen format, unless the user cancels", async () => {
+    let chosen = false;
+    const formats: unknown[] = [];
+    await open({
+      export_data: ({ format }) => (formats.push(format), chosen),
+    });
+    await click("Settings");
+    await click("Export the data");
+    await click("Choose the file");
+    expect(screen.getByText(/No file was chosen/)).toBeTruthy();
+    chosen = true;
+    await userEvent.selectOptions(screen.getByLabelText("Format"), "JSON");
+    await click("Choose the file");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText("The file is saved.")).toBeTruthy();
+    expect(formats).toEqual(["csv", "json"]);
+  });
+});
+
 describe("backups", () => {
   it("exports, unless the user cancels", async () => {
     let chosen = false;

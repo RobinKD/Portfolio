@@ -12,6 +12,7 @@ use super::*;
 use crate::{
     AutomaticBackup,
     domain::Name,
+    exchange::{Choices, ImportFile, Layout},
     fault::tests::{Fault, plan},
 };
 
@@ -85,12 +86,12 @@ fn restore_until_killed() {
 }
 
 fn restore_in_another_process(folder: &Path, step: &str) -> std::process::Child {
+    run_in_another_process("store::tests::restore_until_killed", folder, step)
+}
+
+fn run_in_another_process(test: &str, folder: &Path, step: &str) -> std::process::Child {
     Command::new(env::current_exe().unwrap())
-        .args([
-            "--exact",
-            "store::tests::restore_until_killed",
-            "--include-ignored",
-        ])
+        .args(["--exact", test, "--include-ignored"])
         .env(KILL_FOLDER, folder)
         .env(KILL_STEP, step)
         .stdout(Stdio::null())
@@ -142,6 +143,54 @@ fn a_failure_or_kill_at_any_step_leaves_one_whole_portfolio() {
             let store = Store::restore(&live, &read(&new), clock()).unwrap();
             assert_eq!(names(&store), ["New"], "{step}");
         }
+    }
+}
+
+/// Runs in a process of its own, started by the test below: imports until it is killed.
+#[test]
+#[ignore = "killed by another test"]
+fn import_until_killed() {
+    let Some(folder) = env::var_os(KILL_FOLDER) else {
+        return;
+    };
+    let step = env::var(KILL_STEP).unwrap();
+    plan(Some(Fault::Kill(String::leak(step))));
+    import_one_account(&Path::new(&folder).join("live.db")).unwrap();
+}
+
+fn import_one_account(path: &Path) -> Result<()> {
+    let file = r#"{"format": "portfolio-exchange", "version": 1, "events": [], "assets": [],
+        "accounts": [{"account": "New", "account_currency": "EUR"}]}"#;
+    let file = ImportFile::read(file.as_bytes(), Layout::default())?;
+    let mut store = Store::open(path, clock())?;
+    let plan = store.plan_import(&file, &Choices::default())?;
+    store.import(&plan)
+}
+
+#[test]
+fn a_failed_or_killed_import_adds_nothing() {
+    for step in ["import backed up", "import written"] {
+        let folder = tempfile::tempdir().unwrap();
+        let live = folder.path().join("live.db");
+        create(&live, "Old", 1);
+        plan(Some(Fault::Fail(step)));
+        import_one_account(&live).unwrap_err();
+        plan(None);
+        assert_eq!(names_in(&live), ["Old"], "{step}");
+        assert!(automatic(&live).is_empty(), "{step}");
+
+        let test = "store::tests::import_until_killed";
+        let mut process = run_in_another_process(test, folder.path(), step);
+        assert!(!process.wait().unwrap().success());
+        assert_eq!(names_in(&live), ["Old"], "{step}");
+        // Made before the kill, it is whole.
+        let backup = automatic(&live).pop().unwrap();
+        let backup = AutomaticBackups::of(&live).open(&backup.name()).unwrap();
+        let backup = Backup::read(backup, folder.path()).unwrap();
+        import_one_account(&live).unwrap();
+        assert_eq!(names_in(&live), ["New", "Old"], "{step}");
+        let store = Store::restore(&live, &backup, clock()).unwrap();
+        assert_eq!(names(&store), ["Old"], "{step}");
     }
 }
 
