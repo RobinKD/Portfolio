@@ -63,6 +63,9 @@
   let renewed = $state(false);
   let saved = false;
   let lastCheck = 0;
+  /** Time to notice a proposal, longer than between the two presses of a double click. */
+  const NOTICED_MS = 700;
+  let shownAt = performance.now();
 
   function isDeleted({ quantity }: Row): boolean {
     const read = parseDecimal(quantity, language());
@@ -125,6 +128,7 @@
     shown = sales;
     rows = rowsOf(sales);
     renewed = true;
+    shownAt = performance.now();
   }
 
   /** It can be above the visible part of a long list. */
@@ -134,6 +138,8 @@
 
   async function submit() {
     if (!saved) {
+      // The button can be where the one that led here was, and this press meant for that one.
+      if (performance.now() - shownAt < NOTICED_MS) return;
       renewed = false;
       const quantities = read();
       try {

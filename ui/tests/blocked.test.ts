@@ -1,7 +1,7 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "../src/App.svelte";
 import type { Change, NewQuantity, Transaction } from "../src/lib/api";
@@ -111,7 +111,14 @@ function saveWithSales(args: {
   return save("save_with_sales", args.change, args.quantities);
 }
 
+/** Time the user took, which the tests do not wait for. */
+let waited = 0;
+const later = () => (waited += 1000);
+const now = performance.now.bind(performance);
+
 beforeEach(() => {
+  waited = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => now() + waited);
   localStorage.clear();
   Object.assign(settings, { language: "en", updated: "", automatic: "off" });
   settings.transactions = "calendar";
@@ -170,8 +177,15 @@ async function type(label: string, text: string, inside = front()) {
   await user.type(field, text);
 }
 
-const proposal = () =>
+const shownNow = () =>
   screen.findByRole("dialog", { name: "Sales to change as well" });
+
+/** The proposal, once the user had the time to see it. */
+async function proposal() {
+  const dialog = await shownNow();
+  later();
+  return dialog;
+}
 const closed = () =>
   waitFor(() => {
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -222,6 +236,7 @@ describe("a change that sales block", () => {
     const dialog = await screen.findByRole("dialog", {
       name: "Ventes à modifier aussi",
     });
+    later();
     const field =
       within(dialog).getByLabelText<HTMLInputElement>("Nouvelle quantité");
     expect(field.value).toBe("0");
@@ -292,19 +307,44 @@ describe("a change that sales block", () => {
     expect(quantities(dialog)).toEqual(["25"]);
     expect(saved).toEqual([]);
     // A sale that was not there blocks it too.
+    later();
     trades.push(trade("t8", "sell", "2024-01-16", "1"));
     await click("Save everything", dialog);
     await waitFor(() => {
       expect(quantities(dialog)).toEqual(["25", "0"]);
     });
     expect(saved).toEqual([]);
+    later();
     trades.push(trade("t10", "buy", "2024-01-11", "500"));
     await click("Save everything", dialog);
     await within(dialog).findByText(/No sale blocks the change any more/);
+    later();
     expect(saved).toEqual([]);
     await click("Save everything", dialog);
     await closed();
     expect(saved).toEqual([["save_with_sales", []]]);
+  });
+
+  it("is not saved by a second press meant for what was shown before", async () => {
+    await open();
+    await click(/^Tuesday, January 2, 2024/, screen.getByRole("grid"));
+    await click(/^Edit: Purchase/);
+    await type("Quantity", "20");
+    await click("Save", front());
+    const dialog = await shownNow();
+    await click("Save everything", dialog);
+    expect(saved).toEqual([]);
+    later();
+    trades.push(trade("t9", "buy", "2024-01-10", "5"));
+    await click("Save everything", dialog);
+    await within(dialog).findByText(/Here is the new proposal/);
+    await click("Save everything", dialog);
+    within(dialog).getByText(/Here is the new proposal/);
+    expect(saved).toEqual([]);
+    later();
+    await click("Save everything", dialog);
+    await closed();
+    expect(saved).toHaveLength(1);
   });
 
   it("is not saved twice if only the refresh fails", async () => {
