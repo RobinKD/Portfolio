@@ -407,6 +407,7 @@ export const fr: Messages = {
     title: "Suivis",
     empty:
       "Aucun pour l’instant : « Suivre » garde ici un actif avec son cours, sans le détenir.",
+    allAccounts: "La même liste pour tous les comptes.",
     watch: "Suivre",
     unwatch: "Ne plus suivre",
     already: "Déjà suivi",

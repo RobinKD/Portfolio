@@ -5,7 +5,7 @@
   import { formatPercent, formatPrice } from "../lib/format";
   import { uncheckedText } from "../lib/rules";
   import { language } from "../lib/settings.svelte";
-  import { dateText, entities, t } from "../lib/state.svelte";
+  import { chosenAccount, dateText, entities, t } from "../lib/state.svelte";
   import Gain from "./Gain.svelte";
   import Pages from "./Pages.svelte";
   import WatchButton from "./WatchButton.svelte";
@@ -43,6 +43,7 @@
   {#if rows.length === 0}
     <p class="hint">{texts.empty}</p>
   {:else}
+    {#if chosenAccount()}<p class="hint spaced">{texts.allAccounts}</p>{/if}
     <Pages items={rows}>
       {#snippet children(shown: Row[])}
         {#if isNarrow.current}

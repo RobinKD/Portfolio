@@ -416,6 +416,7 @@ export const en = {
     title: "Watched",
     empty:
       "None yet: “Watch” keeps an asset here with its price, without holding it.",
+    allAccounts: "The same list for all accounts.",
     watch: "Watch",
     unwatch: "Stop watching",
     already: "Already watched",

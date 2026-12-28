@@ -83,6 +83,7 @@ beforeEach(() => {
   found = [];
   settings.language = "en";
   settings.automatic = "off";
+  settings.account = "";
   settings.onlyCurrent = {};
   update.failures = [];
 });
@@ -284,4 +285,18 @@ it("shows a followed asset as one short button where a table does not fit", asyn
     1,
   );
   expect(screen.queryByRole("button", { name: /^World/ })).toBeNull();
+});
+
+it("says that the list does not depend on the chosen account", async () => {
+  accounts = [
+    { id: "a1", name: "Broker", currency: "EUR" },
+    { id: "a2", name: "Other", currency: "EUR" },
+  ];
+  watched = [{ asset: "s1", price: null, dayChange: { percent: "1" } }];
+  const text = "The same list for all accounts.";
+  await open();
+  expect(screen.queryByText(text)).toBeNull();
+  await click(/All accounts/);
+  await click("Broker");
+  await screen.findByText(text);
 });
