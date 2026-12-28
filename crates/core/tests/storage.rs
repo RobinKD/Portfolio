@@ -383,6 +383,18 @@ fn released_schemas_never_change() {
             include_str!("../src/schema_2.sql"),
             (1053, 8_541_899_962_368_926_801),
         ),
+        (
+            include_str!("../src/schema_3.sql"),
+            (1475, 5_193_557_810_099_026_730),
+        ),
+        (
+            include_str!("../src/schema_4.sql"),
+            (2164, 17_704_772_124_700_685_285),
+        ),
+        (
+            include_str!("../src/schema_5.sql"),
+            (729, 11_579_684_006_985_280_699),
+        ),
     ] {
         let sum = schema.bytes().fold(0_u64, |sum, byte| {
             sum.wrapping_mul(31).wrapping_add(u64::from(byte))

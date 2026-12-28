@@ -87,8 +87,9 @@ export interface CashEntry {
 export interface CashBalance {
   account: string;
   currency: Currency;
-  /** `null` if an exchange rate is missing. */
+  /** `null` if an exchange rate is missing or an amount is too large. */
   amount: string | null;
+  tooLarge: boolean;
   negative: boolean;
   /** Whether amounts in the other currency were converted since the known balance. */
   estimated: boolean;

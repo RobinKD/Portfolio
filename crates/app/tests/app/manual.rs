@@ -195,3 +195,37 @@ fn an_item_alone_has_a_net_worth_and_a_chart() {
     let worth = app.ok("overview", euros)["netWorth"].clone();
     assert_eq!(worth["error"]["missing"], missing);
 }
+
+/// A value typed with too many digits must stay easy to find and correct.
+#[test]
+fn an_item_that_is_too_large_concerns_only_the_total() {
+    let app = App::with_holding();
+    let ids = ["accounts", "assets"].map(|list| app.ok(list, json!({}))[0]["id"].clone());
+    let balance = json!({
+        "id": LOAN, "account": ids[0], "kind": "balance", "date": "2025-03-05", "amount": "40",
+        "currency": "EUR", "note": null,
+    });
+    app.ok("save_cash", json!({ "entries": [balance], "isNew": true }));
+    let all = json!({ "period": { "kind": "all" }, "currency": "EUR" });
+    let mut before = app.ok("overview", all.clone());
+
+    let huge = "79228162514264337593543950335";
+    let other = "00000000-0000-4000-8000-000000000003";
+    for (id, kind) in [(HOME, "savings"), (other, "real_estate")] {
+        add(&app, &item(id, "Home", kind, "EUR"), "2025-03-10", huge).unwrap();
+    }
+    let after = app.ok("overview", all.clone());
+    assert_eq!(
+        after["netWorth"],
+        json!({ "error": { "code": "overflow" } })
+    );
+    before["netWorth"] = after["netWorth"].clone();
+    assert_eq!(after, before);
+    let items = app.ok("manual_items", json!({}));
+    assert_eq!(items[0]["current"]["amount"], huge);
+
+    set_value(&app, HOME, "2025-03-10", "10");
+    set_value(&app, other, "2025-03-10", "20");
+    let after = app.ok("overview", all);
+    assert_eq!(after["netWorth"]["worth"]["total"], "70");
+}

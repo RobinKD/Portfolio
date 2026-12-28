@@ -393,8 +393,11 @@ export const fr: Messages = {
       "Solde calculé négatif : il manque peut-être un dépôt. Un nouveau solde connu le corrige.",
     estimated:
       "Espèces estimées : des montants dans l’autre devise sont convertis au taux de leur jour. Un nouveau solde connu les corrige.",
+    estimate: (amount) => `${amount} (estimation)`,
     missingRate: (currency) =>
       `${currency} : un taux de change manque, voir la vue d’ensemble`,
+    tooLarge: (currency) =>
+      `${currency} : un montant est trop grand pour le calcul`,
   },
   worth: {
     title: "Patrimoine net",
@@ -687,7 +690,7 @@ export const fr: Messages = {
     field: {
       invalid: (field) => `${field} : cette valeur n’est pas valide.`,
       ambiguous_number: (field) =>
-        `${field} : ce nombre peut se lire de plusieurs façons. Utilisez un seul séparateur décimal et aucun séparateur de milliers, par exemple 1234,5.`,
+        `${field} : ce nombre peut se lire de plusieurs façons. Utilisez un seul séparateur décimal, et seulement des espaces entre les milliers, par exemple 1234,5 ou 1\u202f234,5.`,
       not_positive: (field) =>
         `${field} : saisissez une valeur supérieure à zéro.`,
       negative: (field) => `${field} : saisissez zéro ou plus.`,

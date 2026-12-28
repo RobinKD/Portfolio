@@ -398,8 +398,11 @@ export const en = {
       "The computed balance is negative: a deposit may be missing. A new known balance corrects it.",
     estimated:
       "Cash is an estimate: amounts in the other currency are converted with the rate of their day. A new known balance corrects them.",
+    estimate: (amount: string) => `${amount} (estimate)`,
     missingRate: (currency: string) =>
       `${currency}: an exchange rate is missing, see the overview`,
+    tooLarge: (currency: string) =>
+      `${currency}: an amount is too large to calculate with`,
   },
   worth: {
     title: "Net worth",
@@ -685,7 +688,7 @@ export const en = {
     field: {
       invalid: (field: string) => `${field}: this value is not valid.`,
       ambiguous_number: (field: string) =>
-        `${field}: this number can be read in several ways. Use one decimal separator and no thousands separator, for example 1234.5.`,
+        `${field}: this number can be read in several ways. Use one decimal separator, and nothing but spaces between thousands, for example 1234.5 or 1\u202f234.5.`,
       not_positive: (field: string) => `${field}: enter more than zero.`,
       negative: (field: string) => `${field}: enter zero or more.`,
     },

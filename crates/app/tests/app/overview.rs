@@ -241,8 +241,8 @@ fn adds_the_cash_to_the_net_worth() {
     assert_eq!(after["netWorth"], worth);
     assert_eq!(after["accounts"][0]["netWorth"], worth);
     let cash = json!([{
-        "account": account, "currency": "EUR", "amount": "-50.5", "negative": true,
-        "estimated": false, "known": "2025-03-05",
+        "account": account, "currency": "EUR", "amount": "-50.5", "tooLarge": false,
+        "negative": true, "estimated": false, "known": "2025-03-05",
     }]);
     assert_eq!(after["accounts"][0]["cash"], cash);
     assert_eq!(app.ok("cash_balances", json!({})), cash);
@@ -263,6 +263,41 @@ fn adds_the_cash_to_the_net_worth() {
     let missing = json!([{ "kind": "exchange_rate", "date": "2025-03-20" }]);
     assert_eq!(after["netWorth"]["error"]["missing"], missing);
     assert_eq!(after["accounts"][0]["cash"][0]["amount"], json!(null));
+}
+
+#[test]
+fn cash_that_is_too_large_concerns_only_its_account() {
+    let app = App::with_holding();
+    let asset = app.ok("assets", json!({}))[0].clone();
+    set_price(&app, &asset, "2025-03-10", "1");
+    let broker = app.ok("accounts", json!({}))[0]["id"].clone();
+    let savings = json!("00000000-0000-4000-8000-00000000000a");
+    let account = json!({ "id": savings, "name": "Savings", "currency": "EUR" });
+    app.ok("save_account", json!({ "account": account, "isNew": true }));
+    let huge = "100000000000000000000";
+    trade(&app, "buy", &asset, "2025-03-10", huge, huge);
+    // Without cash, there is no net worth to fail.
+    let result = overview(&app, "all");
+    assert_eq!(result["netWorth"], Value::Null);
+    assert_eq!(result["accounts"][0]["netWorth"], Value::Null);
+
+    save_cash(&app, &broker, "balance", "2025-03-05", "1 EUR");
+    save_cash(&app, &savings, "balance", "2025-03-05", "500 EUR");
+    let result = overview(&app, "all");
+    let error = json!({ "code": "overflow" });
+    assert_eq!(result["netWorth"]["error"], error);
+    assert_eq!(result["accounts"][0]["netWorth"]["error"], error);
+    assert_eq!(result["accounts"][0]["cash"][0]["tooLarge"], true);
+    assert_eq!(result["accounts"][1]["netWorth"]["worth"]["total"], "500");
+    let balances = app.ok("cash_balances", json!({}));
+    let mut balances = balances.as_array().unwrap().iter();
+    let balance = balances.find(|balance| balance["account"] == savings);
+    assert_eq!(balance.unwrap()["amount"], "500");
+
+    // A known balance no longer needs what came before it.
+    save_cash(&app, &broker, "balance", "2025-03-20", "2 EUR");
+    let result = overview(&app, "all");
+    assert_eq!(result["accounts"][0]["cash"][0]["amount"], "2");
 }
 
 fn save_cash(app: &App, account: &Value, kind: &str, date: &str, amount: &str) {

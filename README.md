@@ -22,7 +22,9 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M2.2 | Graphiques d'évolution | Terminé |
 | M2.3 | Prix proposé selon la date et l'heure d'achat, saisie en euros ou en dollars | Terminé |
 | M2.4 | Graphiques plus pratiques : période en boutons, zoom, correction d'un cours | Terminé |
-| M2.5 à M2.7 | Dividendes, intérêts et espèces, actifs manuels et dettes, import et export | Prévu |
+| M2.5 | Dividendes, intérêts, espèces et patrimoine net | Terminé |
+| M2.6 | Biens et dettes, comme un logement ou un prêt | Terminé |
+| M2.7 | Import et export CSV et JSON | Prévu |
 | M3.1 | Navigation adaptée au téléphone, confirmation avant d'abandonner une saisie | Terminé |
 | M3.2 à M3.4 | Synchronisation chiffrée par wifi | Prévu |
 | M4 | Alertes et liste de suivi | Prévu |
