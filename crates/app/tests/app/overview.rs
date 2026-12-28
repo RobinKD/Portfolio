@@ -307,7 +307,13 @@ fn the_demo_computes_every_period_in_both_currencies() {
             let result = app.ok("overview", arguments);
             assert!(result["portfolio"]["performance"].is_object(), "{result}");
             assert_eq!(result["holdings"].as_array().unwrap().len(), 3);
-            assert!(result["netWorth"]["worth"].is_object(), "{result}");
+            let worth = &result["netWorth"]["worth"];
+            if currency == "EUR" {
+                assert_eq!(worth["manualAssets"], "224000");
+                assert_eq!(worth["debts"], "-145700");
+            }
+            assert!(worth.is_object(), "{result}");
+            assert_eq!(result["oldItems"], json!([]));
         }
     }
 }
