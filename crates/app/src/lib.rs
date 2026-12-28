@@ -12,6 +12,7 @@ mod evolution;
 mod files;
 mod manual_commands;
 mod market_commands;
+mod merge_commands;
 mod overview;
 mod password;
 mod portfolio;
@@ -135,6 +136,9 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         backup_commands::open_automatic_backup,
         backup_commands::restore_backup,
         backup_commands::forget_backup,
+        merge_commands::preview_merge,
+        merge_commands::merge_changes,
+        merge_commands::merge_backup,
     ])
 }
 

@@ -508,7 +508,7 @@ export const en = {
     notChosen: "No file was chosen. Nothing was changed.",
     automatic: "Automatic backups",
     automaticHint:
-      "Made on this device before each import, and before an update changes the format of the data. The last 10 are kept. They disappear with the data of the application: also export a backup and keep it elsewhere.",
+      "Made on this device before each import or merge, and before an update changes the format of the data. The last 10 are kept. They disappear with the data of the application: also export a backup and keep it elsewhere.",
     reason: "Reason",
     restore: "Restore",
     confirm: "Replace the portfolio?",
@@ -534,7 +534,77 @@ export const en = {
     reasons: {
       "before-restore": "Before an import",
       "before-update": "Before an update",
+      "before-merge": "Before a merge",
     },
+  },
+  merge: {
+    file: "Merge a backup",
+    other: (name: string) => `Merge the data of ${name}`,
+    hint: "Merging a backup keeps this portfolio and adds what the other device or application has. If both changed the same entry, the latest change wins. You first see what changes.",
+    title: "Merge this backup?",
+    confirm: "Merge",
+    comparing: "Comparing…",
+    text: "For each entry, the latest change wins, deletions included. The current portfolio is first added to the automatic backups. The backup itself does not change: to have the same on both sides, also merge the other way.",
+    nothing: "Nothing to merge: this portfolio already has everything.",
+    done: "The backup is merged",
+    doneText:
+      "This is what changed. To go back, restore the last automatic backup.",
+    ahead: (time: string) =>
+      `The last change of this backup is dated ${time}, which is still to come on this device. One of the two clocks is wrong, so the change that wins may not be the latest one. Check the date and time of both devices.`,
+    lookalikes: (names: string) =>
+      `Both sides have these as separate entries, probably because the two portfolios were started separately: ${names}. They will stay separate, and may count twice. If you want one portfolio, cancel, and import a backup of one device on the other instead.`,
+    counts: {
+      account: "Accounts",
+      asset: "Assets",
+      transaction: "Transactions",
+      income: "Dividends and interest",
+      cash: "Cash",
+      item: "Property and debts",
+      item_value: "Values of property and debts",
+      split: "Splits",
+      price: "Prices entered by hand",
+      rate: "Exchange rates entered by hand",
+      link: "Links to a source",
+      answer: "Ignored splits, answers about dividends",
+      fetched: "Automatic prices, rates and events",
+    },
+    counted: {
+      added: (count: number) => `${String(count)} added`,
+      replaced: (count: number) => `${String(count)} replaced`,
+      deleted: (count: number) => `${String(count)} deleted`,
+      brought_back: (count: number) =>
+        `${String(count)} deleted on one side but kept`,
+    },
+    changes: "Replaced, deleted or kept",
+    kinds: {
+      account: "Account",
+      asset: "Asset",
+      transaction: "Transaction",
+      income: "Income",
+      cash: "Cash",
+      item: "Property or debt",
+      item_value: "Value",
+      split: "Split",
+      price: "Price",
+      rate: "Exchange rate",
+      link: "Link to a source",
+    },
+    effects: {
+      added: "Added",
+      replaced: "Replaced",
+      deleted: "Deleted on the other side",
+      brought_back:
+        "Deleted on one side, but changed later or still used on the other: it stays",
+    },
+    instead: (now: string, before: string) => `${now} instead of ${before}`,
+    none: "nothing",
+    source: "Source",
+    problems: "To correct",
+    problemsAfter: "To correct after the merge",
+    twoBalances: (account: string, currency: string, date: string) =>
+      `“${account}” has two different known balances in ${currency} on ${date}. Correct or delete one of them in Accounts.`,
+    twoSplits: (asset: string, first: string, second: string) =>
+      `${asset} has the same split on ${first} and on ${second}. If it is one split entered twice, delete one of them.`,
   },
   errors: {
     title: "The portfolio cannot be opened",

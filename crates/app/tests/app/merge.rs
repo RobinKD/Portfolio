@@ -1,4 +1,6 @@
-//! What a merge can leave.
+//! Merging a backup, and what a merge can leave.
+
+use std::path::Path;
 
 use rusqlite::Connection;
 use serde_json::{Value, json};
@@ -110,4 +112,148 @@ fn every_screen_works_with_records_that_break_a_rule() {
     let overview = app.ok("overview", all);
     assert_eq!(overview["portfolio"]["performance"]["marketValue"], "40");
     assert_eq!(overview["netWorth"]["worth"]["total"], "62");
+}
+
+/// Two installations next to each other, which start with the same portfolio.
+fn pair(folder: &Path) -> (App, App) {
+    let release = App::in_folder(&folder.join("release"), None);
+    let account = json!({ "name": "Broker", "currency": "EUR" });
+    save(&release, "account", "01", account);
+    let own = App::next_to_release(&folder.join("own"), Some(folder.join("chosen")));
+    let id = own.ok("open_other_installation", json!({}))["id"].clone();
+    own.ok("restore_backup", json!({ "id": id }));
+    (release, own)
+}
+
+fn accounts(app: &App) -> Value {
+    app.ok("accounts", json!({}))
+}
+
+fn rename(app: &App, name: &str) {
+    let account = json!({ "id": id_of(&accounts(app)[0]), "name": name, "currency": "EUR" });
+    app.ok(
+        "save_account",
+        json!({ "account": account, "isNew": false }),
+    );
+}
+
+#[test]
+fn merges_the_data_of_the_other_installation() {
+    let folder = tempdir().unwrap();
+    let (release, own) = pair(folder.path());
+    save(
+        &own,
+        "account",
+        "02",
+        json!({ "name": "Own", "currency": "EUR" }),
+    );
+    save(
+        &release,
+        "account",
+        "03",
+        json!({ "name": "Theirs", "currency": "USD" }),
+    );
+    rename(&release, "Renamed");
+
+    let id = own.ok("open_other_installation", json!({}))["id"].clone();
+    let id = json!({ "id": id });
+    let preview = own.ok("preview_merge", id.clone());
+    let expected = json!({
+        "counts": [
+            { "kind": "account", "effect": "added", "count": 1 },
+            { "kind": "account", "effect": "replaced", "count": 1 },
+        ],
+        "changes": 1, "page": 20, "problems": [], "lookalikes": [], "ahead": null,
+    });
+    assert_eq!(preview, expected);
+    let page = json!({ "id": id["id"], "start": 0 });
+    let changes = own.ok("merge_changes", page.clone());
+    let broker = |name: &str| json!({ "id": id_of(&accounts(&release)[0]), "name": name, "currency": "EUR" });
+    let expected = json!([{
+        "kind": "account", "effect": "replaced", "old": broker("Broker"), "new": broker("Renamed"),
+        "names": [], "currency": null,
+    }]);
+    assert_eq!(changes, expected);
+    // Nothing happens before the confirmation.
+    assert_eq!(accounts(&own).as_array().unwrap().len(), 2);
+
+    assert_eq!(own.ok("merge_backup", id.clone()), preview);
+    assert_eq!(own.ok("merge_changes", page), changes);
+    let names: Vec<_> = accounts(&own)
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["name"].clone())
+        .collect();
+    assert_eq!(names, ["Own", "Renamed", "Theirs"]);
+    let automatic = own.ok("automatic_backups", json!({}));
+    assert_eq!(automatic[0]["reason"], "before-merge");
+    // The release has not changed.
+    assert_eq!(accounts(&release).as_array().unwrap().len(), 2);
+
+    // Once only, and never without a preview.
+    let missing = json!({ "code": "not_found", "entity": "backup" });
+    assert_eq!(own.err("merge_backup", id), missing);
+    let id = json!({ "id": own.ok("open_other_installation", json!({}))["id"] });
+    assert_eq!(own.err("merge_backup", id.clone()), missing);
+    assert_eq!(own.ok("preview_merge", id.clone())["counts"], json!([]));
+    own.ok("forget_backup", json!({}));
+    assert_eq!(own.err("preview_merge", id), missing);
+}
+
+#[test]
+fn merges_a_file_and_says_what_to_check() {
+    let folder = tempdir().unwrap();
+    let from = App::in_folder(
+        &folder.path().join("from"),
+        Some(folder.path().join("chosen")),
+    );
+    let to = App::in_folder(
+        &folder.path().join("to"),
+        Some(folder.path().join("chosen")),
+    );
+    // Started apart.
+    save(
+        &from,
+        "account",
+        "01",
+        json!({ "name": "Broker", "currency": "EUR" }),
+    );
+    save(
+        &to,
+        "account",
+        "02",
+        json!({ "name": "broker", "currency": "EUR" }),
+    );
+    from.ok(
+        "export_backup",
+        json!({ "title": "", "password": "secret" }),
+    );
+    let locked = to.err("import_backup", json!({ "title": "" }));
+    assert_eq!(locked["code"], "password_needed");
+    let id = to.ok("unlock_backup", json!({ "password": "secret" }))["id"].clone();
+    let preview = to.ok("preview_merge", json!({ "id": id }));
+    assert_eq!(
+        preview["lookalikes"],
+        json!([{ "kind": "account", "name": "broker" }])
+    );
+    to.ok("merge_backup", json!({ "id": id }));
+    assert_eq!(accounts(&to).as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn a_file_with_times_no_clock_gives_is_damaged() {
+    let folder = tempdir().unwrap();
+    let (release, own) = pair(folder.path());
+    drop(release);
+    let db = Connection::open(folder.path().join("release/portfolio.db")).unwrap();
+    db.execute(
+        "UPDATE account SET updated_at = '9999-01-01T00:00:00.000000Z'",
+        [],
+    )
+    .unwrap();
+    drop(db);
+    let id = own.ok("open_other_installation", json!({}))["id"].clone();
+    let error = own.err("preview_merge", json!({ "id": id }));
+    assert_eq!(error, json!({ "code": "backup_damaged" }));
 }

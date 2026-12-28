@@ -567,10 +567,19 @@ dialog :is(h2, p) {
 }
 
 .missing ul,
+.changes,
 .results {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.changes li {
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
 }
 
 .missing li {
