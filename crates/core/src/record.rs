@@ -8,6 +8,7 @@ use rust_decimal::Decimal;
 
 use crate::{
     Error, Result,
+    dividend::{DividendAnswer, DividendKey, ReportedDividend},
     domain::{
         Account, Amount, Asset, AssetId, AssetKind, Currency, ExchangeRate, Income, IncomeKind,
         Listing, Name, Origin, Payment, PricePoint, Quantity, Rate, Source, Split, Transaction,
@@ -542,7 +543,13 @@ impl Record for ExchangeRate {
 
 impl Record for Link {
     const TABLE: &'static str = "market_link";
-    const COLUMNS: &'static [&'static str] = &["asset_id", "source", "symbol", "fetched_since"];
+    const COLUMNS: &'static [&'static str] = &[
+        "asset_id",
+        "source",
+        "symbol",
+        "fetched_since",
+        "with_dividends",
+    ];
 
     fn values(&self) -> Vec<Value> {
         vec![
@@ -550,6 +557,7 @@ impl Record for Link {
             text(self.listing.source.code()),
             text(self.listing.symbol.as_str()),
             self.since.map(|date| date.to_string()).into(),
+            self.with_dividends.into(),
         ]
     }
 
@@ -562,6 +570,7 @@ impl Record for Link {
                 symbol: fields.get(2, |text| Name::new(text).ok())?,
             },
             since: since.map(|_| fields.date(3)).transpose()?,
+            with_dividends: fields.flag(4)?,
         })
     }
 }
@@ -581,6 +590,53 @@ impl Record for ReportedSplit {
         Ok(Self {
             split: Split::read(fields)?,
             ignored: fields.flag(4)?,
+        })
+    }
+}
+
+impl Record for ReportedDividend {
+    const TABLE: &'static str = "reported_dividend";
+    const COLUMNS: &'static [&'static str] = &["asset_id", "date", "amount"];
+
+    fn values(&self) -> Vec<Value> {
+        vec![
+            text(self.asset),
+            text(self.ex_date),
+            text(self.amount.get()),
+        ]
+    }
+
+    fn read(fields: &Fields<'_>) -> Result<Self> {
+        Ok(Self {
+            asset: fields.id(0)?,
+            ex_date: fields.date(1)?,
+            amount: fields.decimal(2, Amount::new)?,
+        })
+    }
+}
+
+impl Record for DividendAnswer {
+    const TABLE: &'static str = "dividend_answer";
+    const COLUMNS: &'static [&'static str] = &["account_id", "asset_id", "date", "income_id"];
+
+    fn values(&self) -> Vec<Value> {
+        vec![
+            text(self.dividend.account),
+            text(self.dividend.asset),
+            text(self.dividend.ex_date),
+            self.income.map(|income| income.to_string()).into(),
+        ]
+    }
+
+    fn read(fields: &Fields<'_>) -> Result<Self> {
+        let income: Option<String> = fields.row.get(3)?;
+        Ok(Self {
+            dividend: DividendKey {
+                account: fields.id(0)?,
+                asset: fields.id(1)?,
+                ex_date: fields.date(2)?,
+            },
+            income: income.map(|_| fields.id(3)).transpose()?,
         })
     }
 }

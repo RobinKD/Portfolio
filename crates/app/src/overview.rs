@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     ApiError,
-    data::{SplitData, date, decimal_text},
+    data::{ProposedDividendData, SplitData, date, decimal_text},
 };
 
 type Result<T> = std::result::Result<T, ApiError>;
@@ -39,6 +39,8 @@ pub struct Overview {
     holdings: Vec<HoldingResult>,
     /// Splits to apply or ignore. The results of their assets are uncertain until then.
     splits: Vec<PendingSplitData>,
+    /// Reported dividends to confirm or ignore, of any date. No result counts them.
+    dividends: Vec<ProposedDividendData>,
 }
 
 #[derive(Debug, Serialize)]
@@ -194,6 +196,7 @@ pub fn overview_of(
         held_before: decimal_text(pending.held_before),
         held_after: decimal_text(pending.held_after),
     });
+    let dividends = store.proposed_dividends()?.into_iter();
     Ok(Overview {
         start: period.start().to_string(),
         end: period.end().to_string(),
@@ -201,6 +204,7 @@ pub fn overview_of(
         accounts,
         holdings,
         splits: splits.collect(),
+        dividends: dividends.map(Into::into).collect(),
     })
 }
 

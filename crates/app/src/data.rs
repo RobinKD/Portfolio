@@ -5,7 +5,7 @@ use std::num::NonZeroU32;
 
 use jiff::civil::Date;
 use portfolio_core::{
-    AutomaticBackup, Error, Summary,
+    AutomaticBackup, DividendKey, Error, ProposedDividend, ReceivedDividend, Summary,
     domain::{
         Account, Amount, Asset, AssetKind, Currency, ExchangeRate, Income, IncomeKind, Minute,
         Name, Origin, Payment, PricePoint, Quantity, Rate, Split, Transaction, TransactionKind,
@@ -188,6 +188,98 @@ impl TryFrom<IncomeData> for Income {
             id: parse(&data.id, "income")?,
             account: parse(&data.account, "account")?,
             kind: kind.ok_or(ApiError::Invalid { field: "kind" })?,
+            date: date(&data.date)?,
+            payment: payment(&data.gross, &data.tax)?,
+            currency: currency(&data.currency)?,
+            note: filled(data.note),
+        })
+    }
+}
+
+/// Names a reported dividend of one account.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DividendKeyData {
+    account: String,
+    asset: String,
+    ex_date: String,
+}
+
+impl From<DividendKey> for DividendKeyData {
+    fn from(key: DividendKey) -> Self {
+        Self {
+            account: key.account.to_string(),
+            asset: key.asset.to_string(),
+            ex_date: key.ex_date.to_string(),
+        }
+    }
+}
+
+impl TryFrom<DividendKeyData> for DividendKey {
+    type Error = ApiError;
+
+    fn try_from(data: DividendKeyData) -> Result<Self> {
+        Ok(Self {
+            account: parse(&data.account, "account")?,
+            asset: parse(&data.asset, "asset")?,
+            ex_date: date(&data.ex_date)?,
+        })
+    }
+}
+
+/// A reported dividend to confirm or ignore.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProposedDividendData {
+    #[serde(flatten)]
+    key: DividendKeyData,
+    /// Units held then, in the units of today.
+    quantity: String,
+    /// Whether a later split changed this number.
+    adjusted: bool,
+    /// For one of these units.
+    amount: String,
+    gross: String,
+    currency: &'static str,
+    /// At the rate of the last dividend of the holding, if it had any tax.
+    usual_tax: Option<String>,
+    /// Date of a dividend entered by hand that may be the same.
+    entered: Option<String>,
+}
+
+impl From<ProposedDividend> for ProposedDividendData {
+    fn from(proposed: ProposedDividend) -> Self {
+        Self {
+            key: proposed.key.into(),
+            quantity: decimal_text(proposed.quantity),
+            adjusted: proposed.adjusted,
+            amount: decimal_text(proposed.amount.get()),
+            gross: decimal_text(proposed.gross),
+            currency: proposed.currency.code(),
+            usual_tax: proposed.usual_tax.map(decimal_text),
+            entered: proposed.entered.map(|date| date.to_string()),
+        }
+    }
+}
+
+/// A proposed dividend as the user confirms it.
+#[derive(Debug, Deserialize)]
+pub struct ReceivedDividendData {
+    #[serde(flatten)]
+    key: DividendKeyData,
+    date: String,
+    gross: String,
+    tax: String,
+    currency: String,
+    note: Option<String>,
+}
+
+impl TryFrom<ReceivedDividendData> for ReceivedDividend {
+    type Error = ApiError;
+
+    fn try_from(data: ReceivedDividendData) -> Result<Self> {
+        Ok(Self {
+            key: data.key.try_into()?,
             date: date(&data.date)?,
             payment: payment(&data.gross, &data.tax)?,
             currency: currency(&data.currency)?,

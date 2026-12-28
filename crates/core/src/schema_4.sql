@@ -15,3 +15,30 @@ CREATE TABLE income (
     updated_at TEXT NOT NULL,
     deleted_at TEXT
 ) STRICT;
+
+-- Dividends per unit that the source reports, by first day without them, in the currency of the
+-- asset and adjusted for later splits like its prices.
+CREATE TABLE reported_dividend (
+    asset_id TEXT NOT NULL REFERENCES asset (id),
+    date TEXT NOT NULL,
+    amount TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    PRIMARY KEY (asset_id, date)
+) STRICT;
+
+-- What the user decided about a reported dividend in an account: the income it became, or none if
+-- they ignored it. It stays when this income is deleted, so that the dividend is not proposed again.
+CREATE TABLE dividend_answer (
+    account_id TEXT NOT NULL REFERENCES account (id),
+    asset_id TEXT NOT NULL REFERENCES asset (id),
+    date TEXT NOT NULL,
+    income_id TEXT REFERENCES income (id),
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    PRIMARY KEY (account_id, asset_id, date)
+) STRICT;
+
+-- Whether the source was already asked for the dividends since fetched_since. Until version 4, it
+-- was only asked for prices and splits.
+ALTER TABLE market_link ADD COLUMN with_dividends INTEGER NOT NULL DEFAULT 0;

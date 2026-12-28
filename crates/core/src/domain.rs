@@ -60,6 +60,19 @@ id_type!(
     IncomeId
 );
 
+impl IncomeId {
+    /// The same on every device, so that a dividend confirmed on two of them is one income.
+    pub(crate) fn of_dividend(account: AccountId, asset: AssetId, ex_date: Date) -> Self {
+        let day = i32::from(ex_date.year()) * 10_000
+            + i32::from(ex_date.month()) * 100
+            + i32::from(ex_date.day());
+        // Both identifiers are random, so what they are mixed to is too. The day goes to the last
+        // bytes, because the version and the variant take some bits of the others.
+        let mixed = account.0.as_u128() ^ asset.0.as_u128() ^ u128::from(day.unsigned_abs());
+        Self(uuid::Builder::from_custom_bytes(mixed.to_be_bytes()).into_uuid())
+    }
+}
+
 /// An enum stored and exchanged as a fixed text code.
 macro_rules! code_enum {
     ($(#[$doc:meta])* $name:ident { $($(#[$variant_doc:meta])* $variant:ident = $code:literal),+ $(,)? }) => {

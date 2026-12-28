@@ -10,7 +10,10 @@ use fake::{Answer, Fake, ok, status};
 use jiff::{Timestamp, civil::Date};
 use portfolio_core::{
     PriceHistory, PriceRequest, Store,
-    domain::{Asset, AssetId, AssetKind, Currency, Listing, Name, Source, Split},
+    domain::{
+        Account, AccountId, Amount, Asset, AssetId, AssetKind, Currency, Listing, Name, Quantity,
+        Source, Split, Transaction, TransactionId, TransactionKind,
+    },
 };
 use portfolio_market::{Client, Error, Found};
 
@@ -33,6 +36,17 @@ fn date(text: &str) -> Date {
 
 /// Asks for the prices of an asset without transactions, so from ten days before today.
 fn request(source: Source, symbol: &str, currency: Currency, today: &str) -> PriceRequest {
+    request_since(today, source, symbol, currency, today)
+}
+
+/// Asks from ten days before a purchase.
+fn request_since(
+    bought: &str,
+    source: Source,
+    symbol: &str,
+    currency: Currency,
+    today: &str,
+) -> PriceRequest {
     let mut store = Store::open_in_memory(Box::new(|| Timestamp::UNIX_EPOCH)).unwrap();
     let asset = Asset {
         id: AssetId::random(),
@@ -42,6 +56,27 @@ fn request(source: Source, symbol: &str, currency: Currency, today: &str) -> Pri
         currency,
     };
     store.add_asset(&asset).unwrap();
+    let account = Account {
+        id: AccountId::random(),
+        name: Name::new("Account").unwrap(),
+        currency,
+    };
+    store.add_account(&account).unwrap();
+    let purchase = Transaction {
+        id: TransactionId::random(),
+        account: account.id,
+        asset: asset.id,
+        kind: TransactionKind::Buy,
+        date: date(bought),
+        time: None,
+        quantity: Quantity::new(1.into()).unwrap(),
+        unit_price: Amount::new(1.into()).unwrap(),
+        price_currency: currency,
+        fee: Amount::new(0.into()).unwrap(),
+        fee_currency: currency,
+        note: None,
+    };
+    store.add_transaction(&purchase).unwrap();
     let symbol = Name::new(symbol).unwrap();
     store
         .link_asset(asset.id, &Listing { source, symbol })
@@ -99,11 +134,77 @@ fn reads_prices_and_splits_of_yahoo() {
     // Nothing but the symbol and the dates leaves the device.
     let expected = format!(
         "GET /v8/finance/chart/NVDA?period1=1717372800&period2=1718496000&interval=1d\
-         &events=split HTTP/1.1\r\naccept-encoding: gzip\r\n\
+         &events=div%2Csplit HTTP/1.1\r\naccept-encoding: gzip\r\n\
          user-agent: Mozilla/5.0 (compatible)\r\naccept: */*\r\nhost: {}\r\n\r\n",
         fake.address.trim_start_matches("http://")
     );
     assert_eq!(fake.requests(), [expected]);
+}
+
+/// The first answer covers a split of 10 for 1 on 2024-06-10. NVIDIA paid 0.04 dollars
+/// for one share in March 2024, which is 0.004 for each share of today, and then 0.01.
+#[test]
+fn reads_dividends_of_yahoo_adjusted_like_the_prices() {
+    for (answer, symbol, currency, bought, today, expected) in [
+        (
+            include_str!("answers/yahoo-dividends-split.json"),
+            "NVDA",
+            Currency::Usd,
+            "2024-03-01",
+            "2024-06-30",
+            [("2024-03-05", "0.004"), ("2024-06-11", "0.01")],
+        ),
+        // The day begins in Paris two hours earlier than in UTC.
+        (
+            include_str!("answers/yahoo-dividends-euro.json"),
+            "MC.PA",
+            Currency::Eur,
+            "2024-04-12",
+            "2024-12-31",
+            [("2024-04-23", "7.5"), ("2024-12-02", "5.5")],
+        ),
+    ] {
+        let (client, _fake) = answering(move |_| ok(answer));
+        let since = request_since(bought, Source::Yahoo, symbol, currency, today);
+        let history = client.prices(&since).unwrap();
+        let dividends = history.dividends.iter();
+        let dividends: Vec<_> = dividends
+            .map(|(day, amount)| (day.to_string(), amount.get().to_string()))
+            .collect();
+        let expected = expected.map(|(day, amount)| (day.to_owned(), amount.to_owned()));
+        assert_eq!(dividends, expected);
+        // Those from before the days asked for are left out, like the prices.
+        let last = request(Source::Yahoo, symbol, currency, today);
+        assert!(client.prices(&last).unwrap().dividends.is_empty());
+    }
+}
+
+#[test]
+fn dividends_of_one_day_are_added_and_odd_ones_refused() {
+    let dividends_of = |events: &str| {
+        let answer = chart("UTC", "1783296000", "1.5", "").replace(
+            "\"indicators\"",
+            &format!("\"events\":{{\"dividends\":{events}}},\"indicators\""),
+        );
+        let (client, _fake) = answering(move |_| ok(answer.clone()));
+        let request = request(Source::Yahoo, "TEST", Currency::Eur, "2026-07-10");
+        let history = client.prices(&request)?;
+        let dividends = history.dividends.into_iter();
+        let row = |(day, amount): (Date, Amount)| format!("{day} {}", amount.get());
+        Ok(dividends.map(row).collect::<Vec<_>>())
+    };
+    let two = r#"{"a":{"date":1783296000,"amount":0.25},"b":{"date":1783299600,"amount":0.1},
+                  "c":{"date":1783382400,"amount":0}}"#;
+    assert_eq!(dividends_of(two).unwrap(), ["2026-07-06 0.35"]);
+    assert_eq!(dividends_of("{}").unwrap(), [] as [String; 0]);
+    for bad in [
+        r#"{"a":{"date":1783296000,"amount":-0.25}}"#,
+        r#"{"a":{"date":1783296000,"amount":1e30}}"#,
+        r#"{"a":{"date":1783296000}}"#,
+        r#"{"a":{"date":"2026-07-06","amount":1}}"#,
+    ] {
+        assert_eq!(dividends_of(bad), Err(Error::Unexpected), "{bad}");
+    }
 }
 
 #[test]

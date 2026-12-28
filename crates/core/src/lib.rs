@@ -5,6 +5,7 @@
 
 mod automatic;
 mod backup;
+mod dividend;
 pub mod domain;
 mod error;
 mod fault;
@@ -22,6 +23,7 @@ mod store;
 
 pub use automatic::{AutomaticBackup, AutomaticBackups, Reason};
 pub use backup::{Backup, Summary};
+pub use dividend::{DividendKey, ProposedDividend, ReceivedDividend};
 pub use error::{Error, Missing, Result};
 pub use file::replace_file;
 pub use market::{PendingSplit, PriceHistory, PriceRequest, RateRequest, Recorded};

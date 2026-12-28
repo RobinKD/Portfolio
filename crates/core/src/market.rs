@@ -12,8 +12,10 @@ use rust_decimal::Decimal;
 
 use crate::{
     Error, Result, Scope, Store,
+    dividend::{ReportedDividend, record_dividends},
     domain::{
-        Amount, Asset, AssetId, Currency, ExchangeRate, Listing, Origin, PricePoint, Rate, Split,
+        Amount, Asset, AssetId, Currency, ExchangeRate, Listing, Origin, PricePoint, Rate, Source,
+        Split,
     },
     math::{add, div, mul},
     position::{Position, timeline},
@@ -38,6 +40,8 @@ pub(crate) struct Link {
     pub(crate) listing: Listing,
     /// The fetched prices are complete from this day on, as far as the source has them.
     pub(crate) since: Option<Date>,
+    /// So are the dividends. Until version 4 of the schema, they were not asked for.
+    pub(crate) with_dividends: bool,
 }
 
 /// A split the source reports.
@@ -105,6 +109,8 @@ pub struct PriceHistory {
     /// Closing prices, adjusted for every split so far.
     pub closes: BTreeMap<Date, Amount>,
     pub splits: Vec<Split>,
+    /// Dividends of one unit, adjusted like the prices, by ex-dividend date.
+    pub dividends: BTreeMap<Date, Amount>,
 }
 
 /// What became of an answer.
@@ -130,8 +136,8 @@ pub struct RateRequest {
 
 impl Store {
     /// Links an asset to the listing its prices come from. The caller has checked that the listing
-    /// has the currency of the asset. Prices fetched for another listing are deleted; what the user
-    /// entered stays.
+    /// has the currency of the asset. Prices fetched and dividends reported for another listing are
+    /// deleted; what the user entered or answered stays.
     pub fn link_asset(&mut self, asset: AssetId, listing: &Listing) -> Result<()> {
         self.write(|db, now| {
             require_scope(db, Scope::Asset(asset))?;
@@ -148,10 +154,12 @@ impl Store {
             let values = [now, &id];
             tombstone::<PricePoint>(db, "asset_id = ?2 AND fetched = 1", &values)?;
             tombstone::<ReportedSplit>(db, "asset_id = ?2 AND ignored = 0", &values)?;
+            tombstone::<ReportedDividend>(db, "asset_id = ?2", &values)?;
             let link = Link {
                 asset,
                 listing: listing.clone(),
                 since: None,
+                with_dividends: false,
             };
             upsert(db, &link, now)
         })
@@ -242,44 +250,9 @@ impl Store {
     /// Reported splits that wait for the user: until they are applied or ignored, the results of
     /// their assets are uncertain. Only a split after a transaction matters.
     pub fn pending_splits(&self) -> Result<Vec<PendingSplit>> {
+        // One read transaction, so that all queries see the same state.
         let db = self.connection.unchecked_transaction()?;
-        let reported: Vec<ReportedSplit> = select(&db, "ignored = 0 ORDER BY asset_id, date", &[])?;
-        let mut pending = Vec::new();
-        for ReportedSplit { split, .. } in reported {
-            let recorded: Vec<Split> = read_dated(&db, split.asset)?;
-            if recorded.iter().any(|other| is_same(other, &split)) {
-                continue;
-            }
-            let mut holdings: BTreeMap<_, Vec<_>> = BTreeMap::new();
-            for transaction in read_transactions(&db, Scope::Asset(split.asset))? {
-                if transaction.date < split.date {
-                    let holding = holdings.entry(transaction.account).or_default();
-                    holding.push(transaction);
-                }
-            }
-            if holdings.is_empty() {
-                continue;
-            }
-            let earlier: Vec<_> = recorded
-                .into_iter()
-                .filter(|other| other.date < split.date)
-                .collect();
-            let mut held_before = Decimal::ZERO;
-            for transactions in holdings.values() {
-                let mut position = Position::EMPTY;
-                for event in timeline(transactions, &earlier) {
-                    position.apply(event, Decimal::ZERO)?;
-                }
-                held_before = add(held_before, position.quantity()?)?;
-            }
-            let (numerator, denominator) = (split.numerator.get(), split.denominator.get());
-            pending.push(PendingSplit {
-                split,
-                held_before,
-                held_after: div(mul(held_before, numerator.into())?, denominator.into())?,
-            });
-        }
-        Ok(pending)
+        pending_splits(&db)
     }
 
     /// Records a reported split like one the user enters. Refused with [`Error::DateTaken`] if the
@@ -304,6 +277,46 @@ impl Store {
             upsert(db, &ReportedSplit { split, ignored }, now)
         })
     }
+}
+
+pub(crate) fn pending_splits(db: &Connection) -> Result<Vec<PendingSplit>> {
+    let reported: Vec<ReportedSplit> = select(db, "ignored = 0 ORDER BY asset_id, date", &[])?;
+    let mut pending = Vec::new();
+    for ReportedSplit { split, .. } in reported {
+        let recorded: Vec<Split> = read_dated(db, split.asset)?;
+        if recorded.iter().any(|other| is_same(other, &split)) {
+            continue;
+        }
+        let mut holdings: BTreeMap<_, Vec<_>> = BTreeMap::new();
+        for transaction in read_transactions(db, Scope::Asset(split.asset))? {
+            if transaction.date < split.date {
+                let holding = holdings.entry(transaction.account).or_default();
+                holding.push(transaction);
+            }
+        }
+        if holdings.is_empty() {
+            continue;
+        }
+        let earlier: Vec<_> = recorded
+            .into_iter()
+            .filter(|other| other.date < split.date)
+            .collect();
+        let mut held_before = Decimal::ZERO;
+        for transactions in holdings.values() {
+            let mut position = Position::EMPTY;
+            for event in timeline(transactions, &earlier) {
+                position.apply(event, Decimal::ZERO)?;
+            }
+            held_before = add(held_before, position.quantity()?)?;
+        }
+        let (numerator, denominator) = (split.numerator.get(), split.denominator.get());
+        pending.push(PendingSplit {
+            split,
+            held_before,
+            held_after: div(mul(held_before, numerator.into())?, denominator.into())?,
+        });
+    }
+    Ok(pending)
 }
 
 fn price_request(db: &Connection, id: AssetId, today: Date) -> Result<Option<PriceRequest>> {
@@ -332,6 +345,8 @@ fn price_request(db: &Connection, id: AssetId, today: Date) -> Result<Option<Pri
             needed = needed.min(oldest.parse().map_err(|_| corrupt)?);
         }
     }
+    // CoinGecko reports none, and accepts few requests.
+    let lacks_dividends = !link.with_dividends && link.listing.source == Source::Yahoo;
     let newest = "asset_id = ?1 AND fetched = 1 ORDER BY date DESC LIMIT 1";
     let newest: Vec<PricePoint> = select(db, newest, &[&key])?;
     Ok(Some(PriceRequest {
@@ -342,7 +357,7 @@ fn price_request(db: &Connection, id: AssetId, today: Date) -> Result<Option<Pri
         needed,
         since: link.since,
         latest: newest.first().map(|point| point.date),
-        whole: link.since.is_none_or(|since| needed < since),
+        whole: link.since.is_none_or(|since| needed < since) || lacks_dividends,
     }))
 }
 
@@ -379,8 +394,9 @@ fn record_prices(
                 tombstone::<PricePoint>(db, "asset_id = ?2 AND date = ?3", &values)?;
             }
         }
-        let since = "UPDATE market_link SET fetched_since = ?1, updated_at = ?2
-                     WHERE asset_id = ?3 AND fetched_since IS NOT ?1";
+        let since = "UPDATE market_link
+                     SET fetched_since = ?1, with_dividends = 1, updated_at = ?2
+                     WHERE asset_id = ?3 AND (fetched_since IS NOT ?1 OR with_dividends = 0)";
         db.execute(since, [&request.needed.to_string(), now, &id])?;
     }
     let prices: Vec<_> = history
@@ -408,6 +424,8 @@ fn record_prices(
         let ignored = answers.any(|known| is_same(&known.split, &split));
         upsert(db, &ReportedSplit { split, ignored }, now)?;
     }
+    let days = (request.from(), request.today);
+    record_dividends(db, asset, days, request.whole, &history.dividends, now)?;
     Ok(Recorded::Saved)
 }
 

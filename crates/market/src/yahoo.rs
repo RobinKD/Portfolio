@@ -112,6 +112,8 @@ struct DatedSplit {
 struct Events {
     #[serde(default)]
     splits: BTreeMap<String, SplitEvent>,
+    #[serde(default)]
+    dividends: BTreeMap<String, DividendEvent>,
 }
 
 #[derive(Deserialize)]
@@ -119,6 +121,13 @@ struct SplitEvent {
     date: i64,
     numerator: f64,
     denominator: f64,
+}
+
+/// Adjusted for later splits, like the closes. `date` is on the ex-dividend date.
+#[derive(Deserialize)]
+struct DividendEvent {
+    date: i64,
+    amount: f64,
 }
 
 #[derive(Deserialize)]
@@ -235,7 +244,8 @@ pub(crate) fn check(server: &Server, symbol: &str, currency: Currency) -> Result
 pub(crate) fn prices(server: &Server, request: &PriceRequest) -> Result<PriceHistory> {
     let symbol = request.listing.symbol.as_str();
     let (from, today) = (request.from(), request.today);
-    let result = history(server, symbol, request.currency, from, today)?;
+    let events = "div,split";
+    let result = history(server, symbol, request.currency, (from, today), events)?;
     let zone = zone(&result.meta)?;
     let splits = splits(&result, &zone)?.into_iter();
     let splits = splits.map(|split| Split {
@@ -249,7 +259,26 @@ pub(crate) fn prices(server: &Server, request: &PriceRequest) -> Result<PriceHis
     Ok(PriceHistory {
         closes: closes(&result, &zone, from, today)?,
         splits,
+        dividends: dividends(&result, &zone, from)?,
     })
+}
+
+/// Two dividends of the same day are paid together.
+fn dividends(result: &ChartResult, zone: &TimeZone, from: Date) -> Result<BTreeMap<Date, Amount>> {
+    let mut dividends = BTreeMap::new();
+    for event in result.events.dividends.values() {
+        let date = day(event.date, zone)?;
+        if let Some(amount) = price(event.amount)?
+            && date >= from
+        {
+            let sum = match dividends.get(&date).copied().map(Amount::get) {
+                Some(other) => other.checked_add(amount.get()).ok_or(Error::Unexpected)?,
+                None => amount.get(),
+            };
+            dividends.insert(date, Amount::new(sum).map_err(|_| Error::Unexpected)?);
+        }
+    }
+    Ok(dividends)
 }
 
 fn splits(result: &ChartResult, zone: &TimeZone) -> Result<Vec<DatedSplit>> {
@@ -265,7 +294,7 @@ fn splits(result: &ChartResult, zone: &TimeZone) -> Result<Vec<DatedSplit>> {
 }
 
 pub(crate) fn rates(server: &Server, from: Date, today: Date) -> Result<BTreeMap<Date, Rate>> {
-    let result = history(server, EUR_USD, Currency::Usd, from, today)?;
+    let result = history(server, EUR_USD, Currency::Usd, (from, today), "split")?;
     let closes = closes(&result, &zone(&result.meta)?, from, today)?;
     let rates = closes.into_iter().map(|(date, price)| {
         let rate = Rate::new(price.get()).map_err(|_| Error::Unexpected)?;
@@ -278,8 +307,8 @@ fn history(
     server: &Server,
     symbol: &str,
     currency: Currency,
-    from: Date,
-    today: Date,
+    (from, today): (Date, Date),
+    events: &str,
 ) -> Result<ChartResult> {
     // A day starts up to 14 hours earlier or 12 hours later elsewhere than in UTC. What is too
     // much is left out below.
@@ -294,7 +323,7 @@ fn history(
         ("period1", &*start),
         ("period2", &*end),
         ("interval", DAILY),
-        ("events", "split"),
+        ("events", events),
     ];
     chart(server, symbol, currency, &query)
 }

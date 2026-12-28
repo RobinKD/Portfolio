@@ -86,6 +86,8 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::incomes,
         commands::save_income,
         commands::delete_income,
+        commands::confirm_dividends,
+        commands::ignore_dividends,
         commands::held_quantity,
         commands::splits,
         commands::save_split,

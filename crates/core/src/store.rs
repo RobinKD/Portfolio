@@ -15,6 +15,7 @@ use crate::{
     AutomaticBackups, Backup, Error, Performance, Period, Reason, Report, Result, Series, Summary,
     Trade,
     backup::{replace_content, write_copy},
+    dividend::{DividendAnswer, ReportedDividend},
     domain::{
         Account, AccountId, Amount, Asset, AssetId, Currency, ExchangeRate, Income, IncomeId,
         Origin, PricePoint, Split, Transaction, TransactionId,
@@ -175,7 +176,9 @@ impl Store {
             if is_used(db, Scope::Account(account))? {
                 return Err(Error::InUse("account"));
             }
-            let deleted = tombstone::<Account>(db, "id = ?2", &[now, &account.to_string()])?;
+            let values = [now, &account.to_string()];
+            tombstone::<DividendAnswer>(db, "account_id = ?2", &values)?;
+            let deleted = tombstone::<Account>(db, "id = ?2", &values)?;
             require_change::<Account>(deleted)
         })
     }
@@ -193,8 +196,8 @@ impl Store {
     }
 
     /// Replaces the asset with the same id. A new currency changes the meaning of the prices the
-    /// user recorded; it does not convert them. Fetched prices are known to be in the old one: they
-    /// are deleted. Transactions keep their amounts and their own currencies. Refused with
+    /// user recorded; it does not convert them. Fetched prices and reported dividends are known to be
+    /// in the old one: they are deleted. Transactions keep their amounts and their own currencies. Refused with
     /// [`Error::CurrencyLinked`] while the asset is linked to a source.
     pub fn update_asset(&mut self, asset: &Asset) -> Result<()> {
         self.write(|db, now| {
@@ -204,13 +207,15 @@ impl Store {
                 if !links.is_empty() {
                     return Err(Error::CurrencyLinked);
                 }
-                tombstone::<PricePoint>(db, "asset_id = ?2 AND fetched = 1", &[now, &id])?;
+                let values = [now, &id];
+                tombstone::<PricePoint>(db, "asset_id = ?2 AND fetched = 1", &values)?;
+                tombstone::<ReportedDividend>(db, "asset_id = ?2", &values)?;
             }
             update(db, asset, now)
         })
     }
 
-    /// Deletes an asset with its splits, prices and link; refused with [`Error::InUse`] while it has
+    /// Deletes an asset with its splits, prices, reported dividends and link; refused with [`Error::InUse`] while it has
     /// transactions or income.
     pub fn delete_asset(&mut self, asset: AssetId) -> Result<()> {
         self.write(|db, now| {
@@ -222,6 +227,8 @@ impl Store {
             tombstone::<PricePoint>(db, "asset_id = ?2", &values)?;
             tombstone::<Link>(db, "asset_id = ?2", &values)?;
             tombstone::<ReportedSplit>(db, "asset_id = ?2", &values)?;
+            tombstone::<ReportedDividend>(db, "asset_id = ?2", &values)?;
+            tombstone::<DividendAnswer>(db, "asset_id = ?2", &values)?;
             require_change::<Asset>(tombstone::<Asset>(db, "id = ?2", &values)?)
         })
     }
@@ -588,7 +595,7 @@ fn delete_dated<T: Record>(db: &Connection, asset: AssetId, date: Date, now: &st
     require_change::<T>(tombstone::<T>(db, "asset_id = ?2 AND date = ?3", &values)?)
 }
 
-/// Splits or prices of an asset, by date.
+/// What an asset has on some days, such as splits or prices, by date.
 pub(crate) fn read_dated<T: Record>(db: &Connection, asset: AssetId) -> Result<Vec<T>> {
     select(db, "asset_id = ?1 ORDER BY date", &[&asset.to_string()])
 }

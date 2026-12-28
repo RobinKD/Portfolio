@@ -44,6 +44,7 @@ fn history(closes: &[(&str, &str)], splits: &[Split]) -> PriceHistory {
     PriceHistory {
         closes: closes.collect(),
         splits: splits.to_vec(),
+        ..PriceHistory::default()
     }
 }
 

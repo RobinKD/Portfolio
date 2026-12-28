@@ -15,8 +15,8 @@ use std::{
 use common::{account, add_holding, asset, buy, clock, date, price, rate, sell, split};
 use jiff::Timestamp;
 use portfolio_core::{
-    AutomaticBackups, Backup, Clock, Error, Period, PriceHistory, Reason, Recorded, Result, Scope,
-    Store, Summary,
+    AutomaticBackups, Backup, Clock, Error, Period, PriceHistory, Reason, ReceivedDividend,
+    Recorded, Result, Scope, Store, Summary,
     domain::{Amount, Currency, Listing, Name, Source},
 };
 use received::{dividend, interest};
@@ -65,9 +65,28 @@ impl Fixture {
         let history = PriceHistory {
             closes: [(day, Amount::new(3.into()).unwrap())].into(),
             splits: vec![split(&share, "2024-01-30", 5, 1)],
+            dividends: ["2024-01-25", "2024-01-26"]
+                .map(|day| (date(day), Amount::new(1.into()).unwrap()))
+                .into(),
         };
         let recorded = store.record_prices(&request, &history).unwrap();
         assert_eq!(recorded, Recorded::Saved);
+        store
+            .ignore_reported_split(share.id, date("2024-01-30"))
+            .unwrap();
+        let [first, second] = store.proposed_dividends().unwrap()[..] else {
+            panic!("two dividends expected");
+        };
+        store.ignore_dividends(&[first.key]).unwrap();
+        let payment = dividend(&broker, &share, "2024-02-05", "21", "3").payment;
+        let received = ReceivedDividend {
+            key: second.key,
+            date: date("2024-02-20"),
+            payment,
+            currency: Currency::Usd,
+            note: None,
+        };
+        store.confirm_dividends(&[received]).unwrap();
         let unused = asset("Unused", Currency::Eur);
         store.add_asset(&unused).unwrap();
         store.set_price(&price(&unused, "2024-01-02", "3")).unwrap();
@@ -120,6 +139,8 @@ fn dump(path: &Path) -> Vec<String> {
         ("market_link", "*"),
         ("reported_split", "*"),
         ("income", "*"),
+        ("reported_dividend", "*"),
+        ("dividend_answer", "*"),
     ]);
     dump_columns(path, &columns)
 }
@@ -438,7 +459,7 @@ fn a_round_trip_keeps_every_row() {
         accounts: 1,
         assets: 1,
         transactions: 2,
-        incomes: 1,
+        incomes: 2,
         last_change: fixture.store.summary().unwrap().last_change,
     };
     assert!(summary.last_change.is_some());
@@ -595,6 +616,10 @@ fn values_the_application_cannot_write_are_refused() {
         "UPDATE income SET currency = ''",
         // A dividend without an asset.
         "UPDATE income SET asset_id = NULL",
+        "UPDATE reported_dividend SET amount = '-1'",
+        "UPDATE reported_dividend SET date = '' WHERE date = '2024-01-25'",
+        "UPDATE dividend_answer SET income_id = 'x'",
+        "UPDATE market_link SET with_dividends = 2",
         "UPDATE split SET denominator = 0",
         "UPDATE price SET price = ''",
         "UPDATE exchange_rate SET usd_per_eur = '0'",
@@ -610,9 +635,11 @@ fn values_the_application_cannot_write_are_refused() {
         // In use, yet deleted.
         "UPDATE account SET deleted_at = updated_at",
         "UPDATE asset SET deleted_at = updated_at",
-        "DELETE FROM income; DELETE FROM \"transaction\"; DELETE FROM price; DELETE FROM split;
-         DELETE FROM reported_split; UPDATE asset SET deleted_at = updated_at",
+        "DELETE FROM dividend_answer; DELETE FROM income; DELETE FROM \"transaction\";
+         DELETE FROM price; DELETE FROM split; DELETE FROM reported_split; UPDATE asset SET deleted_at = updated_at",
         "DELETE FROM \"transaction\"; UPDATE account SET deleted_at = updated_at",
+        "DELETE FROM \"transaction\"; DELETE FROM dividend_answer WHERE income_id IS NOT NULL;
+         DELETE FROM income; UPDATE account SET deleted_at = updated_at",
     ] {
         let error = fixture.refused(sql);
         assert!(matches!(error, Error::Corrupt { .. }), "{sql}: {error}");

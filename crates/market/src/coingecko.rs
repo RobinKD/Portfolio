@@ -220,6 +220,6 @@ pub(crate) fn prices(server: &Server, request: &PriceRequest) -> Result<PriceHis
     }
     Ok(PriceHistory {
         closes,
-        splits: Vec::new(),
+        ..PriceHistory::default()
     })
 }

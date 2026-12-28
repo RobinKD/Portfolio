@@ -128,7 +128,7 @@ fn update_prices(
         let history = match last {
             Some((day, price)) if request.needs_only(day) => PriceHistory {
                 closes: [(day, price)].into(),
-                splits: Vec::new(),
+                ..PriceHistory::default()
             },
             _ => client.prices(&request)?,
         };

@@ -17,6 +17,7 @@ use tempfile::{NamedTempFile, TempDir};
 
 use crate::{
     Error, Result,
+    dividend::{DividendAnswer, ReportedDividend},
     domain::{Account, Asset, ExchangeRate, Income, PricePoint, Split, Transaction},
     file::replace_file,
     market::{Link, ReportedSplit},
@@ -59,6 +60,7 @@ impl Summary {
                  UNION ALL SELECT updated_at FROM exchange_rate WHERE fetched = 0
                  UNION ALL SELECT updated_at FROM market_link
                  UNION ALL SELECT updated_at FROM reported_split WHERE ignored = 1
+                 UNION ALL SELECT updated_at FROM dividend_answer
              )",
             [],
             |row| row.get(0),
@@ -220,7 +222,7 @@ fn has_our_tables(db: &Connection) -> Result<bool> {
 pub(crate) fn replace_content(from: &Connection, to: &Connection) -> Result<()> {
     // Rows go after those that refer to them, and come back in the opposite order.
     to.execute_batch(
-        "DELETE FROM reported_split; DELETE FROM market_link; DELETE FROM exchange_rate;
+        "DELETE FROM dividend_answer; DELETE FROM reported_dividend; DELETE FROM reported_split; DELETE FROM market_link; DELETE FROM exchange_rate;
          DELETE FROM price; DELETE FROM split; DELETE FROM income; DELETE FROM \"transaction\";
          DELETE FROM asset; DELETE FROM account;",
     )?;
@@ -233,6 +235,8 @@ pub(crate) fn replace_content(from: &Connection, to: &Connection) -> Result<()> 
     copy_rows::<ExchangeRate>(from, to)?;
     copy_rows::<Link>(from, to)?;
     copy_rows::<ReportedSplit>(from, to)?;
+    copy_rows::<ReportedDividend>(from, to)?;
+    copy_rows::<DividendAnswer>(from, to)?;
     require_live_references(to)?;
     check_holdings(to, Scope::Portfolio)
 }
@@ -248,6 +252,9 @@ fn require_live_references(db: &Connection) -> Result<()> {
         (PricePoint::TABLE, "asset_id", Asset::TABLE),
         (Link::TABLE, "asset_id", Asset::TABLE),
         (ReportedSplit::TABLE, "asset_id", Asset::TABLE),
+        (ReportedDividend::TABLE, "asset_id", Asset::TABLE),
+        (DividendAnswer::TABLE, "account_id", Account::TABLE),
+        (DividendAnswer::TABLE, "asset_id", Asset::TABLE),
     ] {
         let sql = format!(
             "SELECT EXISTS (SELECT 1 FROM \"{table}\" source JOIN \"{target}\" target

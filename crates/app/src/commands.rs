@@ -12,8 +12,9 @@ use tauri::{AppHandle, Runtime, State, command};
 use crate::{
     ApiError, Portfolio,
     data::{
-        AccountData, AssetData, IncomeData, PriceData, RateData, SplitData, TransactionData,
-        currency as parse_currency, date as parse_date, decimal_text, parse,
+        AccountData, AssetData, DividendKeyData, IncomeData, PriceData, RateData,
+        ReceivedDividendData, SplitData, TransactionData, currency as parse_currency,
+        date as parse_date, decimal_text, parse,
     },
     overview::{Overview, PeriodChoice, overview_of},
 };
@@ -159,6 +160,28 @@ pub fn save_income(
 pub fn delete_income(portfolio: State<'_, Portfolio>, id: &str) -> Result<()> {
     let id = parse(id, "income")?;
     portfolio.with(|store| Ok(store.delete_income(id)?))
+}
+
+/// Records proposed dividends as the user confirmed them, all of them or none.
+#[command(async)]
+pub fn confirm_dividends(
+    portfolio: State<'_, Portfolio>,
+    dividends: Vec<ReceivedDividendData>,
+) -> Result<()> {
+    let dividends = dividends.into_iter().map(TryInto::try_into);
+    let dividends = dividends.collect::<Result<Vec<_>>>()?;
+    portfolio.with(|store| Ok(store.confirm_dividends(&dividends)?))
+}
+
+/// Remembers that these proposed dividends are not wanted.
+#[command(async)]
+pub fn ignore_dividends(
+    portfolio: State<'_, Portfolio>,
+    dividends: Vec<DividendKeyData>,
+) -> Result<()> {
+    let dividends = dividends.into_iter().map(TryInto::try_into);
+    let dividends = dividends.collect::<Result<Vec<_>>>()?;
+    portfolio.with(|store| Ok(store.ignore_dividends(&dividends)?))
 }
 
 /// Units held at the end of a day, to sell all of them.
