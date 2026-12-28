@@ -24,11 +24,19 @@
 {@render children(items.slice(from, to))}
 {#if last > 0}
   <div class="pages">
-    <button disabled={page === 0} onclick={() => (chosen = page - 1)}>
+    <button
+      type="button"
+      disabled={page === 0}
+      onclick={() => (chosen = page - 1)}
+    >
       {t().pages.previous}
     </button>
     <span role="status">{t().pages.range(from + 1, to, items.length)}</span>
-    <button disabled={page === last} onclick={() => (chosen = page + 1)}>
+    <button
+      type="button"
+      disabled={page === last}
+      onclick={() => (chosen = page + 1)}
+    >
       {t().pages.next}
     </button>
   </div>

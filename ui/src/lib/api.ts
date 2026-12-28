@@ -418,7 +418,157 @@ export interface AutomaticBackup {
   name: string;
   /** UTC time. */
   time: string;
-  reason: "before-restore" | "before-update";
+  reason: "before-restore" | "before-update" | "before-import";
+}
+
+/** What a column of a file can hold, from the most to the least common. */
+export const IMPORT_FIELDS = [
+  "date",
+  "type",
+  "asset",
+  "symbol",
+  "isin",
+  "quantity",
+  "price",
+  "amount",
+  "currency",
+  "fee",
+  "tax",
+  "account",
+  "note",
+  "time",
+  "fee_currency",
+  "split_from",
+  "split_to",
+  "account_currency",
+  "asset_kind",
+  "asset_currency",
+  "id",
+  "account_id",
+  "asset_id",
+] as const;
+export type ImportField = (typeof IMPORT_FIELDS)[number];
+
+export const MEANINGS = [
+  "buy",
+  "sell",
+  "trade",
+  "dividend",
+  "interest",
+  "deposit",
+  "withdrawal",
+  "transfer",
+  "balance",
+  "value",
+  "split",
+  "leave_out",
+] as const;
+/** What the rows of a kind are. A `trade` or a `transfer` is told by its sign. */
+export type Meaning = (typeof MEANINGS)[number];
+
+/** How to understand a file. */
+export interface ImportChoices {
+  /** Position of the column of each field. */
+  columns: Partial<Record<ImportField, number>>;
+  dates: "day_first" | "month_first" | null;
+  numbers: "point" | "comma" | null;
+  /** By the key of the kind in the file. */
+  kinds: Record<string, Meaning>;
+  /** The next ones are for the rows without one. */
+  defaultKind: Meaning | null;
+  account: string | null;
+  /** For a new account. */
+  accountName: string | null;
+  currency: Currency | null;
+  /** Whether a total includes the fee. */
+  totalWithFee: boolean;
+  /** By key in the file: an identifier, `new` or `leave_out`. */
+  accounts: Record<string, string>;
+  assets: Record<string, string>;
+  assetKinds: Record<string, AssetKind>;
+  defaultAssetKind: AssetKind | null;
+  /** Rows to add or to leave out, by number. */
+  rows: Record<number, boolean>;
+}
+
+export interface ImportTable {
+  separator: string;
+  hasHeader: boolean;
+  encoding: string;
+  rows: number;
+  columns: { name: string; examples: string[] }[];
+}
+
+export interface ImportFile {
+  /** `null` for an export of this application in JSON. */
+  table: ImportTable | null;
+  /** What the file suggests. */
+  choices: ImportChoices;
+}
+
+/** An account or asset of a file. */
+export interface ImportParty {
+  key: string;
+  name: string;
+  symbol: string | null;
+  isin: string | null;
+  rows: number;
+  /** An identifier, `new` or `leave_out`. */
+  target: string;
+  /** Of a new asset. */
+  kind: AssetKind | null;
+}
+
+export const ROW_STATUSES = [
+  "add",
+  "refused",
+  "duplicate",
+  "present",
+  "different",
+  "left_out",
+] as const;
+export type RowStatus = (typeof ROW_STATUSES)[number];
+
+export interface ImportPlan {
+  /** Number of the plan, to import this one and no other. */
+  id: number;
+  counts: Partial<Record<RowStatus, number>>;
+  dates: "sure" | "ambiguous" | "irrelevant";
+  numbers: "sure" | "ambiguous" | "irrelevant";
+  /** What the choices have to tell for some rows. */
+  untold: ImportField[];
+  kinds: { key: string; text: string; rows: number; meaning: Meaning | null }[];
+  accounts: ImportParty[];
+  assets: ImportParty[];
+  newAccounts: number;
+  newAssets: number;
+}
+
+export interface Refusal {
+  cause:
+    | "missing"
+    | "invalid"
+    | "ambiguous"
+    | "sign"
+    | "tax_above_gross"
+    | "too_large"
+    | "too_many_cells"
+    | "repeated_id"
+    | "day_taken"
+    | "oversell";
+  field: ImportField | null;
+}
+
+export interface ImportRow {
+  /** Line in the file, or rank in an export in JSON. */
+  number: number;
+  status: RowStatus;
+  refusal: Refusal | null;
+  /** Whether the texts are dates, decimals and codes, or else those of the file. */
+  isRead: boolean;
+  /** Whether the user can add it or leave it out. */
+  isOptional: boolean;
+  texts: Partial<Record<ImportField, string>>;
 }
 
 export const api = {
@@ -552,6 +702,25 @@ export const api = {
   /** Asks where to write the file. `false` if the user cancelled. */
   exportData: (title: string, format: ExportFormat) =>
     invoke<boolean>("export_data", { title, format }),
+  /** Asks for a file and reads it. `null` if the user cancelled. */
+  openImport: (title: string) =>
+    invoke<ImportFile | null>("open_import", { title }),
+  /** Reads the same file again. */
+  readImport: (separator: string, hasHeader: boolean) =>
+    invoke<ImportFile>("read_import", { separator, hasHeader }),
+  /** What the import would do. Replaces the plan before. */
+  planImport: (choices: ImportChoices) =>
+    invoke<ImportPlan>("plan_import", { choices }),
+  /** At most 200 rows of a plan, of one status or of all. */
+  importRows: (
+    id: number,
+    status: RowStatus | null,
+    start: number,
+    count: number,
+  ) => invoke<ImportRow[]>("import_rows", { id, status, start, count }),
+  /** Records what the plan with this number adds, all of it or nothing. */
+  runImport: (id: number) => invoke<null>("run_import", { id }),
+  forgetImport: () => invoke<null>("forget_import"),
   /** Asks where to write the file. `false` if the user cancelled. */
   exportBackup: (title: string, password: string | null) =>
     invoke<boolean>("export_backup", { title, password }),
