@@ -148,6 +148,8 @@ export const en = {
     shortHint:
       "These units are borrowed and will have to be bought back: you gain if the price falls, you lose if it rises. A price can rise without limit, so the loss can exceed the amount sold. This is not investment advice.",
     buyBackAll: "Buy back all",
+    heldAndShort:
+      "In Transactions, correct or delete one of the transactions of this asset around that day: its type, date, quantity or account, for example.",
     incomplete: "Data missing",
     missing: "Enter this data to complete the results:",
     missingFetch:

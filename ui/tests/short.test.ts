@@ -252,6 +252,24 @@ describe("a position sold short", () => {
     ]);
   });
 
+  it("tells how to correct units both held and sold short", async () => {
+    const error = {
+      code: "buy_while_short",
+      account: "a1",
+      asset: "s1",
+      date: "2024-02-01",
+    };
+    const broken = { ...HOLDING, quantity: null, outcome: { error } };
+    answers["overview"] = () => overview(broken as never);
+    await open();
+    await user.click(
+      await screen.findByRole("button", { name: /^Details: World/ }),
+    );
+    within(front()).getByText(
+      /^In Transactions, correct or delete .* its type, date/,
+    );
+  });
+
   it("offers the right correction when too much is bought back", async () => {
     const error = {
       code: "over_buy_back",

@@ -7,7 +7,7 @@
     type GainParts,
     type Holding,
   } from "../lib/api";
-  import { correctionOf } from "../lib/blocked";
+  import { correctionOf, isHeldAndShort } from "../lib/blocked";
   import type { AppError } from "../lib/errors";
   import type { Latest } from "../lib/latest.svelte";
   import { formatGain, formatHeld } from "../lib/format";
@@ -182,6 +182,8 @@
           {#if failure !== null}
             <p class="error" role="alert">{errorText(failure)}</p>
           {/if}
+        {:else if isHeldAndShort(current.outcome.error)}
+          <p>{texts.heldAndShort}</p>
         {/if}
       {/if}
     </div>
