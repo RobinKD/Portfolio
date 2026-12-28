@@ -55,9 +55,10 @@
       .filter(({ id }) => isWatched(id) || id === index?.id)
       .map(({ id, name }) => ({ value: id, label: name })),
   ]);
+  /** Alone, so that reading the assets again, with new objects, asks for nothing. */
+  const indexId = $derived(index?.id ?? "");
   const request = $derived({
-    // The name of the index may change, but not what is asked.
-    index: index?.id ?? "",
+    index: indexId,
     scope: account ? { account } : {},
     period: { kind: settings.period, start: settings.start, end: settings.end },
   });
