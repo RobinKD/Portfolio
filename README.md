@@ -319,7 +319,7 @@ Avant sa première valeur, un élément ne compte pas : le graphique du patrimoi
 - **Une seule fois** : une alerte prévient quand sa condition devient vraie, puis se réarme dès qu'une vérification la trouve fausse. Elle prévient au plus une fois par jour, et une variation du jour au plus une fois par jour de cours.
 - **Déjà vraie** : une alerte nouvelle, modifiée ou reprise après une pause ne prévient qu'après avoir été fausse une fois. Le formulaire le dit avant d'enregistrer.
 - **Données insuffisantes** : s'il manque un cours ou un taux de change, si le dernier cours d'un actif concerné a plus d'une semaine, ou si un fractionnement attend votre réponse, l'alerte ne prévient pas et la liste dit pourquoi. Pour la valeur du portefeuille, un seul cours manquant ou ancien suffit.
-- **Fractionnements** : le seuil d'un cours s'ajuste tout seul aux fractionnements suivants.
+- **Fractionnements** : le seuil d'un cours s'ajuste tout seul aux fractionnements qui suivent le dernier cours connu quand vous l'avez saisi.
 - **Plusieurs appareils** : les alertes sont fusionnées et synchronisées comme le reste. Chaque appareil prévient de son côté, selon ses propres cours.
 
 Les cours peuvent avoir du retard ou contenir des erreurs. Une alerte peut donc arriver tard ou jamais, et **n'est pas un conseil en investissement**.

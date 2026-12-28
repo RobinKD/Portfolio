@@ -549,6 +549,40 @@ fn a_corrected_split_does_not_adjust_the_threshold_twice() {
     assert_eq!(found(&store, rule, MONDAY), ("84".into(), false));
 }
 
+/// On the morning of a split that nobody knows yet, the user goes by the price of Friday.
+#[test]
+fn a_threshold_is_as_of_the_latest_price_when_it_was_entered() {
+    let (mut store, _, asset) = holding();
+    store.link_asset(asset.id, &listing()).unwrap();
+    assert_eq!(
+        store.threshold_day(asset.id, date(MONDAY)).unwrap(),
+        date(MONDAY)
+    );
+    fetch(&mut store, asset.id, FRIDAY, &[(FRIDAY, "300")], &[]);
+    let day = store.threshold_day(asset.id, date(MONDAY)).unwrap();
+    assert_eq!(day, date(FRIDAY));
+    let rule = price_rule(&asset, Below, "250", &day.to_string());
+    store.add_alert(&alert(rule)).unwrap();
+    assert_eq!(check(&mut store, MONDAY), [""; 0]);
+    let closes = [(FRIDAY, "100"), (MONDAY, "99")];
+    let splits = [split(&asset, MONDAY, 3, 1)];
+    fetch(&mut store, asset.id, MONDAY, &closes, &splits);
+    store.apply_reported_split(asset.id, date(MONDAY)).unwrap();
+    assert_eq!(check(&mut store, MONDAY), [""; 0]);
+    assert_eq!(
+        store.threshold_day(asset.id, date(MONDAY)).unwrap(),
+        date(MONDAY)
+    );
+
+    // Once the split is known, the user counts it before there is a price of it, and an old price
+    // says nothing about today.
+    let day = store.threshold_day(asset.id, date("2024-06-20")).unwrap();
+    assert_eq!(day, date("2024-06-20"));
+    store.set_split(&split(&asset, "2024-06-11", 2, 1)).unwrap();
+    let day = store.threshold_day(asset.id, date("2024-06-12")).unwrap();
+    assert_eq!(day, date("2024-06-12"));
+}
+
 /// Until its day, the units held already count it and the price does not: ten units at 100 would be
 /// worth a third.
 #[test]

@@ -73,6 +73,12 @@ impl<'a> Market<'a> {
         }
     }
 
+    /// Day of the latest price, unless the price is old or uncertain.
+    pub(super) fn price_day(&mut self, asset: AssetId) -> Result<Option<Date>> {
+        let price = separate(self.latest_price(asset))?;
+        Ok(price.ok().map(|price| price.date))
+    }
+
     /// What the alert looks at, or why it cannot be checked.
     pub(super) fn read(
         &mut self,
