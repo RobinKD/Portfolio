@@ -120,6 +120,8 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 crates/core/    portfolio-core: domain types, calculations, SQLite storage, backups; what market data to fetch
                 and how to record it, but no interface or network code
 crates/market/  portfolio-market: asks Yahoo Finance and CoinGecko; knows nothing of the storage
+crates/sync/    portfolio-sync: pairing of two devices and encrypted exchange over the local network; knows nothing
+                of the storage nor of what it carries
 crates/app/     portfolio-app: Tauri application; thin commands around portfolio-core, database file, window,
                 file dialogs, passwords of backups
                 tauri.dev*.conf.json: name and identifier of the pre-releases, "Portfolio Dev", and the
