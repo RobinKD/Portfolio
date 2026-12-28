@@ -69,6 +69,11 @@ impl App {
         Self::with(Portfolio::demo(now), None)
     }
 
+    /// The demo, with a user who always chooses this file.
+    pub fn demo_choosing(file: PathBuf) -> Self {
+        Self::with(Portfolio::demo(now), Some(file))
+    }
+
     /// With the database of this folder, and a user who always chooses this file.
     pub fn in_folder(folder: &Path, file: Option<PathBuf>) -> Self {
         Self::with(Portfolio::in_folder(folder.to_owned(), now), file)

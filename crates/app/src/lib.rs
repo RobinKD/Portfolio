@@ -11,6 +11,7 @@ mod error;
 mod evolution;
 mod exchange_commands;
 mod files;
+mod import_commands;
 mod manual_commands;
 mod market_commands;
 mod overview;
@@ -128,6 +129,12 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         update::update_steps,
         update::run_update_step,
         exchange_commands::export_data,
+        import_commands::open_import,
+        import_commands::read_import,
+        import_commands::plan_import,
+        import_commands::import_rows,
+        import_commands::run_import,
+        import_commands::forget_import,
         backup_commands::export_backup,
         backup_commands::import_backup,
         backup_commands::unlock_backup,

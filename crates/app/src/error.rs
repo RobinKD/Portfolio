@@ -87,12 +87,33 @@ pub enum ApiError {
     /// Another entry already has the identifier of the new one.
     IdTaken,
     FileUnreadable,
+    /// Neither a table nor an export of this application.
+    NotATable,
+    /// The file has a quote, a row or a cell without end.
+    MalformedTable {
+        line: u32,
+    },
+    TableTooLarge,
+    ExportNewer,
+    /// What was shown is not what would happen any more: show it again.
+    Outdated,
     /// The other installation was killed during a change. Only it may repair its file.
     OtherInterrupted,
     FileNotWritten,
 }
 
 impl ApiError {
+    /// Error of reading a file to import.
+    pub(crate) fn from_table(error: Error) -> Self {
+        match error {
+            Error::NotATable => Self::NotATable,
+            Error::MalformedTable(line) => Self::MalformedTable { line },
+            Error::TooLarge => Self::TableTooLarge,
+            Error::NewerExport => Self::ExportNewer,
+            _ => Self::FileUnreadable,
+        }
+    }
+
     /// Error of reading a backup, which says nothing about the open portfolio.
     pub(crate) fn from_backup(error: Error) -> Self {
         match error {
@@ -178,6 +199,7 @@ impl From<Error> for ApiError {
             Error::BalanceTaken(date) => Self::BalanceTaken {
                 date: date.to_string(),
             },
+            Error::Outdated => Self::Outdated,
             Error::CurrencyLinked => Self::CurrencyLinked,
             Error::NewerSchema { .. } => Self::NewerSchema,
             Error::Corrupt { .. } => Self::Corrupt,
