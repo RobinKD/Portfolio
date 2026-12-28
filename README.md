@@ -24,9 +24,10 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M2.4 | Graphiques plus pratiques : période en boutons, zoom, correction d'un cours | Terminé |
 | M2.5 | Dividendes, intérêts, espèces et patrimoine net | Terminé |
 | M2.6 | Biens et dettes, comme un logement ou un prêt | Terminé |
-| M2.7 | Import et export CSV et JSON | Prévu |
+| M2.7 | Import et export CSV et JSON | Terminé |
 | M3.1 | Navigation adaptée au téléphone, confirmation avant d'abandonner une saisie | Terminé |
-| M3.2 à M3.4 | Synchronisation chiffrée par wifi | Prévu |
+| M3.2 | Fusion de deux portefeuilles | Terminé |
+| M3.3 et M3.4 | Synchronisation chiffrée par wifi | Prévu |
 | M4 | Alertes et liste de suivi | Prévu |
 | M5 | Répartition, comparaison avec un indice, analyse des risques, simulateur FIRE | Prévu |
 
@@ -112,6 +113,7 @@ Sous Linux, *Fusionner les données de Portfolio* remplace les étapes 1 et 2.
 | L'horloge de l'autre appareil était en avance | L'application vous prévient. |
 
 - **Commencez un nouvel appareil par un import**, pas par une fusion. Deux portefeuilles commencés séparément gardent leurs comptes et leurs actifs en double, même s'ils ont le même nom. L'application vous prévient alors avant de fusionner.
+- **Saisissez ou importez chaque opération sur un seul appareil**, puis fusionnez. La même opération saisie, ou le même fichier CSV importé, des deux côtés compte deux fois : l'application signale celles qui sont exactement pareilles, sans les supprimer.
 - **Après une fusion**, la mise à jour suivante peut télécharger à nouveau tout l'historique des cours. Jusque-là, d'anciens cours automatiques des deux côtés peuvent se mélanger si l'actif a changé de source ou de fractionnement.
 - **Pour annuler**, restaurez la sauvegarde automatique *Avant une fusion*.
 

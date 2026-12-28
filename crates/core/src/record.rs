@@ -15,7 +15,7 @@ use crate::{
         PricePoint, Quantity, Rate, Source, Split, Transaction, TransactionKind,
     },
     market::{Link, ReportedSplit},
-    stamp::{GIVEN_BACK, Stamp, WITH_PARENT, later, of_fetched, with_digits},
+    stamp::{GIVEN_BACK, Stamp, later, of_fetched, with_digits, with_parent},
 };
 
 /// A type stored as one row of a table.
@@ -137,11 +137,13 @@ pub(crate) fn copy_rows<T: Record>(from: &Connection, to: &Connection) -> Result
         })?;
         let updated: String = row.get("updated_at")?;
         let deleted: Option<String> = row.get("deleted_at")?;
-        for (column, stamp) in [
+        for (column, text) in [
             ("updated_at", Some(&updated)),
             ("deleted_at", deleted.as_ref()),
         ] {
-            if stamp.is_some_and(|stamp| parse_stamp(stamp).is_none()) {
+            // No clock gives such a time, and SQLite could not count beyond it.
+            let is_possible = |time: Timestamp| stamp(time).as_str() < "9000";
+            if text.is_some_and(|text| !parse_stamp(text).is_some_and(is_possible)) {
                 return Err(Error::Corrupt {
                     table: T::TABLE,
                     column,
@@ -193,15 +195,25 @@ pub(crate) fn tombstone<T: Record>(
     delete_as::<T>(db, &later("?1", "updated_at"), condition, values)
 }
 
-/// Like [`tombstone`], for what goes with the account, asset or item it belongs to: a merge that
-/// keeps this one also keeps it.
-pub(crate) fn tombstone_with_parent<T: Record>(
+/// Like [`tombstone`], for what a source does not give any more.
+pub(crate) fn tombstone_fetched<T: Record>(
     db: &Connection,
     condition: &str,
     values: &[&str],
 ) -> Result<()> {
-    let stamp = with_digits(&format!("({})", later("?1", "updated_at")), WITH_PARENT);
-    delete_as::<T>(db, &stamp, condition, values)?;
+    let condition = format!("fetched = 1 AND {condition}");
+    delete_as::<T>(db, &of_fetched("?1", "updated_at"), &condition, values)?;
+    Ok(())
+}
+
+/// Deletes what goes with the account, asset or item it belongs to: a merge that keeps this one also
+/// keeps it. The parameters of the condition start at `?1`.
+pub(crate) fn tombstone_with_parent<T: Record>(
+    db: &Connection,
+    condition: &str,
+    parent: &str,
+) -> Result<()> {
+    delete_as::<T>(db, &with_parent("updated_at"), condition, &[parent])?;
     Ok(())
 }
 

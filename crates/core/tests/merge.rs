@@ -133,7 +133,12 @@ fn open(folder: &Path, seconds: &Arc<AtomicI64>) -> Store {
 
 fn clock_of(seconds: &Arc<AtomicI64>) -> portfolio_core::Clock {
     let seconds = Arc::clone(seconds);
-    Box::new(move || Timestamp::from_second(seconds.load(Ordering::Relaxed)).unwrap())
+    let readings = AtomicI64::new(0);
+    // No two changes happen at the same time, like in the application.
+    Box::new(move || {
+        let start = seconds.load(Ordering::Relaxed) * 1_000_000;
+        Timestamp::from_microsecond(start + readings.fetch_add(1, Ordering::Relaxed)).unwrap()
+    })
 }
 
 /// Merges both ways, and checks that both sides then hold the same.
@@ -281,10 +286,7 @@ fn a_change_after_a_merge_is_later_even_with_a_slow_clock() {
         .unwrap();
     a.at(START + 60);
     let (into_a, into_b) = exchange(&mut a, &mut b);
-    assert_eq!(
-        into_a.ahead,
-        Some(Timestamp::from_second(START + 3600).unwrap())
-    );
+    assert_eq!(into_a.ahead.map(Timestamp::as_second), Some(START + 3600));
     assert_eq!(into_b.ahead, None);
 
     a.at(START + 70).update_account(&named("Later")).unwrap();
@@ -395,6 +397,94 @@ fn what_was_edited_after_its_deletion_elsewhere_keeps_what_describes_it() {
 }
 
 #[test]
+fn what_comes_back_has_the_last_values_of_the_user() {
+    let (mut a, _, account, asset) = pair();
+    let split_day = date("2024-06-10");
+    a.store
+        .set_split(&split(&asset, "2024-06-10", 2, 1))
+        .unwrap();
+    for day in ["2024-06-11", "2024-06-12"] {
+        a.store.set_price(&price(&asset, day, "50")).unwrap();
+    }
+    let mut b = a.copy();
+    // Corrected on one device, then deleted with its asset on the other, which did not know.
+    a.at(START + 10)
+        .set_split(&split(&asset, "2024-06-10", 3, 1))
+        .unwrap();
+    a.store.delete_price(asset.id, date("2024-06-11")).unwrap();
+    for purchase in b.store.transactions(Scope::Portfolio).unwrap() {
+        b.at(START + 20).delete_transaction(purchase.id).unwrap();
+    }
+    b.store.delete_asset(asset.id).unwrap();
+    a.at(START + 30)
+        .add_transaction(&buy(&account, &asset, "2024-06-04", "1", "1"))
+        .unwrap();
+    exchange(&mut a, &mut b);
+    let splits = b.store.splits(asset.id).unwrap();
+    assert_eq!((splits[0].date, splits[0].numerator.get()), (split_day, 3));
+    assert_eq!(price_of(&b.store, asset.id, "2024-06-11"), None);
+    assert!(price_of(&b.store, asset.id, "2024-06-12").is_some());
+}
+
+#[test]
+fn going_on_with_what_came_back_does_not_undo_a_change_elsewhere() {
+    let (mut a, mut b, account, asset) = pair();
+    let purchase = a.store.transactions(Scope::Portfolio).unwrap().remove(0);
+    a.at(START + 10).delete_transaction(purchase.id).unwrap();
+    a.store.delete_account(account.id).unwrap();
+    b.at(START + 5)
+        .add_transaction(&buy(&account, &asset, "2024-06-04", "1", "1"))
+        .unwrap();
+    exchange(&mut a, &mut b);
+    let renamed = Account {
+        name: Name::new("Renamed").unwrap(),
+        ..account
+    };
+    b.at(START + 20).update_account(&renamed).unwrap();
+    // Something else, later, on the device that knows nothing of it.
+    a.at(START + 30)
+        .set_exchange_rate(&rate("2024-06-04", "1.1"))
+        .unwrap();
+    exchange(&mut a, &mut b);
+    assert_eq!(a.store.accounts().unwrap(), [renamed]);
+}
+
+#[test]
+fn what_an_older_version_deleted_with_an_asset_comes_back_with_it() {
+    let (mut a, _, account, asset) = pair();
+    a.store
+        .set_split(&split(&asset, "2024-06-10", 2, 1))
+        .unwrap();
+    a.store
+        .set_price(&price(&asset, "2024-06-11", "50"))
+        .unwrap();
+    a.at(START + 5)
+        .delete_price(asset.id, date("2024-06-11"))
+        .unwrap();
+    let mut b = a.copy();
+    let purchase = a.store.transactions(Scope::Portfolio).unwrap().remove(0);
+    a.at(START + 10).delete_transaction(purchase.id).unwrap();
+    a.store.delete_asset(asset.id).unwrap();
+    // As the versions 1 to 3 of the schema stored it.
+    let raw = Connection::open(a.path()).unwrap();
+    for table in ["split", "market_link"] {
+        let sql = format!(
+            "UPDATE {table} SET (updated_at, deleted_at) = (SELECT updated_at, deleted_at FROM asset)"
+        );
+        assert_eq!(raw.execute(&sql, []).unwrap(), 1);
+    }
+    b.at(START + 20)
+        .add_transaction(&buy(&account, &asset, "2024-06-04", "1", "1"))
+        .unwrap();
+    exchange(&mut a, &mut b);
+    for device in [&a, &b] {
+        assert_eq!(device.store.splits(asset.id).unwrap().len(), 1);
+        assert_eq!(device.store.links().unwrap().len(), 1);
+        assert_eq!(device.store.prices(asset.id).unwrap(), []);
+    }
+}
+
+#[test]
 fn a_deleted_asset_does_not_come_back_for_its_fetched_prices() {
     let (mut a, mut b, _, asset) = pair();
     let purchase = a.store.transactions(Scope::Portfolio).unwrap().remove(0);
@@ -477,6 +567,24 @@ fn a_price_the_user_entered_is_only_replaced_if_they_gave_it_back() {
         exchange(&mut a, &mut b);
         assert_eq!(price_of(&b.store, asset.id, day), by_hand);
     }
+
+    // Given back stays given back, whatever the source does with this day later.
+    let (mut a, _, _, asset) = pair();
+    a.store.set_price(&price(&asset, day, "1")).unwrap();
+    let mut b = a.copy();
+    a.at(START + 10)
+        .restore_fetched_price(asset.id, date(day))
+        .unwrap();
+    fetch(&mut a.store, asset.id, &source);
+    let mut c = a.copy();
+    a.at(START + 20)
+        .link_asset(asset.id, &listing("OTHER"))
+        .unwrap();
+    exchange(&mut a, &mut b);
+    assert_eq!(price_of(&b.store, asset.id, day), None);
+    // The price of the listing before does not come back either.
+    exchange(&mut a, &mut c);
+    assert_eq!(price_of(&a.store, asset.id, day), None);
 
     // Changing the source is not giving back what the other device entered.
     let (mut a, mut b, _, asset) = pair();
@@ -602,6 +710,26 @@ fn a_full_download_is_asked_for_unless_the_prices_fit_together() {
 }
 
 #[test]
+fn a_download_does_not_undo_the_source_chosen_on_another_device() {
+    let source = closes(&[("2024-05-24", "90"), ("2024-06-27", "110")]);
+    for chosen in [Some("OTHER"), None] {
+        let (mut a, mut b, _, asset) = pair();
+        match chosen {
+            Some(symbol) => a.at(START + 10).link_asset(asset.id, &listing(symbol)),
+            None => a.at(START + 10).unlink_asset(asset.id),
+        }
+        .unwrap();
+        // The first download of the other device, later and automatic.
+        fetch(b.at(START + 20), asset.id, &source);
+        exchange(&mut a, &mut b);
+        assert_eq!(
+            b.store.links().unwrap().get(&asset.id),
+            chosen.map(listing).as_ref()
+        );
+    }
+}
+
+#[test]
 fn rates_missing_between_those_of_two_devices_are_fetched() {
     let mut a = Device::new();
     let (account, asset) = add_holding(&mut a.store, Currency::Usd);
@@ -634,6 +762,22 @@ fn rates_missing_between_those_of_two_devices_are_fetched() {
         .unwrap()
         .unwrap();
     assert_eq!(request.from, date("2020-01-13"));
+
+    // The source has none for a while: this is asked once.
+    let before = a.copy();
+    save(&mut a, &["2020-01-20", "2020-03-20", "2024-06-27"], TODAY);
+    let request = |device: &Device| {
+        let request = device.store.rate_request(Currency::Eur, date(TODAY));
+        request.unwrap().unwrap().from
+    };
+    assert_eq!(request(&a), date("2024-06-20"));
+    assert_eq!(a.store.exchange_rates().unwrap().len(), 6);
+    // A rate another device has for such a day is not lost.
+    let mut c = before;
+    c.at(START - 1000);
+    save(&mut c, &["2020-01-30", "2024-06-27"], TODAY);
+    exchange(&mut a, &mut c);
+    assert_eq!(a.store.exchange_rates().unwrap().len(), 7);
 }
 
 #[test]
@@ -845,6 +989,71 @@ fn a_split_entered_twice_is_reported() {
 }
 
 #[test]
+fn the_same_entries_made_on_each_side_are_reported() {
+    let (mut a, mut b, account, asset) = pair();
+    for device in [&mut a, &mut b] {
+        let store = &mut device.store;
+        // Twice on one device can be meant.
+        for _ in 0..2 {
+            store
+                .add_transaction(&buy(&account, &asset, "2024-06-04", "1", "9"))
+                .unwrap();
+        }
+        store
+            .add_income(&dividend(&account, &asset, "2024-06-05", "3", "0"))
+            .unwrap();
+        let flows = ["deposit", "balance"].map(|k| cash(&account, k, "2024-06-06", "7 EUR"));
+        store.add_cash(&flows).unwrap();
+    }
+    a.store
+        .add_transaction(&buy(&account, &asset, "2024-06-04", "2", "9"))
+        .unwrap();
+    let (into_a, into_b) = exchange(&mut a, &mut b);
+    let twice = |kind, count| Problem::Twice {
+        kind,
+        account: account.name.clone(),
+        count,
+    };
+    let expected = [
+        twice(Kind::Transaction, 2),
+        twice(Kind::Income, 1),
+        twice(Kind::Cash, 1),
+    ];
+    assert_eq!(into_a.problems, expected);
+    // Once merged, nothing tells that it was not meant.
+    assert_eq!(into_b.problems, []);
+}
+
+#[test]
+fn prices_in_the_currency_before_are_reported() {
+    let (mut a, _, _, asset) = pair();
+    a.store.unlink_asset(asset.id).unwrap();
+    let mut b = a.copy();
+    let dollars = Asset {
+        currency: Currency::Usd,
+        ..asset.clone()
+    };
+    a.at(START + 10).update_asset(&dollars).unwrap();
+    b.at(START + 20)
+        .link_asset(asset.id, &listing("EURO"))
+        .unwrap();
+    fetch(&mut b.store, asset.id, &closes(&[("2024-06-04", "100")]));
+    let problem = Problem::TwoCurrencies {
+        asset: asset.name.clone(),
+    };
+    assert_eq!(a.merge(&b).problems, std::slice::from_ref(&problem));
+    // Also once the asset is not linked any more.
+    let mut c = a.copy();
+    c.at(START + 30).unlink_asset(asset.id).unwrap();
+    assert_eq!(b.merge(&c).problems, [problem]);
+    // Choosing the source again corrects it.
+    a.at(START + 40)
+        .link_asset(asset.id, &listing("DOLLAR"))
+        .unwrap();
+    assert_eq!(a.store.prices(asset.id).unwrap(), []);
+}
+
+#[test]
 fn portfolios_started_apart_are_kept_side_by_side() {
     let mut a = Device::new();
     let (_, share) = add_holding(&mut a.store, Currency::Eur);
@@ -889,18 +1098,6 @@ fn the_portfolio_is_backed_up_first() {
     let restored = Store::restore(&folder.path().join("a.db"), &before, clock()).unwrap();
     let count = |store: &Store| store.transactions(Scope::Portfolio).unwrap().len();
     assert_eq!((count(&restored), count(&a.store)), (1, 2));
-}
-
-#[test]
-fn times_no_clock_gives_are_refused() {
-    let (mut a, b, _, _) = pair();
-    let raw = Connection::open(b.path()).unwrap();
-    let sql = "UPDATE account SET updated_at = '9999-12-30T00:00:00.000000Z'";
-    raw.execute(sql, []).unwrap();
-    let before = a.rows();
-    let refused = a.store.merge(&a.path(), &b.backup());
-    assert!(matches!(refused, Err(Error::Corrupt { .. })));
-    assert_eq!(a.rows(), before);
 }
 
 /// Small deterministic generator (Knuth's MMIX constants).

@@ -21,7 +21,10 @@ use crate::{
     manual::{first_foreign_value, read_manual},
     math::{add, div, mul},
     position::{Position, timeline},
-    record::{Record, release, require_change, select, tombstone, upsert, upsert_fetched},
+    record::{
+        Record, release, require_change, select, tombstone, tombstone_fetched, upsert,
+        upsert_fetched,
+    },
     stamp::later,
     store::{keep_covered, read_cash, read_dated, read_incomes, read_transactions, require_scope},
 };
@@ -41,7 +44,9 @@ const FIRST_RATE: Date = Date::constant(2003, 12, 1);
 pub(crate) struct Link {
     pub(crate) asset: AssetId,
     pub(crate) listing: Listing,
-    /// The fetched prices are complete from this day on, as far as the source has them.
+    /// The fetched prices are complete from this day on, as far as the source has them. It is no
+    /// change of the user, so it leaves the time of the row alone: otherwise an automatic download
+    /// would win over the listing they chose on another device.
     pub(crate) since: Option<Date>,
     /// So are the dividends. Until version 4 of the schema, they were not asked for.
     pub(crate) with_dividends: bool,
@@ -158,7 +163,7 @@ impl Store {
                 return Ok(());
             }
             let values = [now, &id];
-            tombstone::<PricePoint>(db, "asset_id = ?2 AND fetched = 1", &values)?;
+            tombstone_fetched::<PricePoint>(db, "asset_id = ?2", &values)?;
             tombstone::<ReportedSplit>(db, "asset_id = ?2 AND ignored = 0", &values)?;
             tombstone::<ReportedDividend>(db, "asset_id = ?2", &values)?;
             let link = Link {
@@ -190,12 +195,9 @@ impl Store {
         self.write(|db, now| {
             let (id, date) = (asset.to_string(), date.to_string());
             release::<PricePoint>(db, "asset_id = ?2 AND date = ?3", &[now, &id, &date])?;
-            let stamp = later("?1", "updated_at");
-            let incomplete = format!(
-                "UPDATE market_link SET fetched_since = NULL, updated_at = {stamp}
-                 WHERE asset_id = ?2 AND deleted_at IS NULL"
-            );
-            require_change::<Link>(db.execute(&incomplete, [now, &id])?)
+            let incomplete = "UPDATE market_link SET fetched_since = NULL
+                              WHERE asset_id = ?1 AND deleted_at IS NULL";
+            require_change::<Link>(db.execute(incomplete, [&id])?)
         })
     }
 
@@ -252,6 +254,7 @@ impl Store {
                 })
                 .collect();
             upsert_fetched(db, &rates, now)?;
+            fill_rate_gaps(db, &rates)?;
             Ok(Recorded::Saved)
         })
     }
@@ -406,16 +409,12 @@ fn record_prices(
             let kept = history.closes.contains_key(&old.date) || (keeps_older && old.date < first);
             if !kept {
                 let values = [now, &id, &old.date.to_string()];
-                tombstone::<PricePoint>(db, "asset_id = ?2 AND date = ?3", &values)?;
+                tombstone_fetched::<PricePoint>(db, "asset_id = ?2 AND date = ?3", &values)?;
             }
         }
-        let stamp = later("?2", "updated_at");
-        let since = format!(
-            "UPDATE market_link
-             SET fetched_since = ?1, with_dividends = 1, updated_at = {stamp}
-             WHERE asset_id = ?3 AND (fetched_since IS NOT ?1 OR with_dividends = 0)"
-        );
-        db.execute(&since, [&request.needed.to_string(), now, &id])?;
+        let since = "UPDATE market_link SET fetched_since = ?1, with_dividends = 1
+                     WHERE asset_id = ?2";
+        db.execute(since, [&request.needed.to_string(), &id])?;
     }
     let prices: Vec<_> = history
         .closes
@@ -526,6 +525,25 @@ fn first_rate_gap(db: &Connection, needed: Date) -> Result<Option<Date>> {
         })
     };
     gap.map(read).transpose()
+}
+
+/// Remembers the days for which the source has no rate, as deleted rows, so that
+/// [`first_rate_gap`] does not find them again at every update. Their time is older than any other:
+/// a rate that another device has wins.
+fn fill_rate_gaps(db: &Connection, rates: &[ExchangeRate]) -> Result<()> {
+    const OLDEST: &str = "1970-01-01T00:00:00.000000Z";
+    let sql = "INSERT INTO exchange_rate (date, usd_per_eur, fetched, updated_at, deleted_at)
+               VALUES (?1, ?2, 1, ?3, ?3) ON CONFLICT DO NOTHING";
+    for pair in rates.windows(2) {
+        let [before, after] = pair else { continue };
+        let mut day = before.date.saturating_add(MARGIN.days());
+        while day < after.date {
+            let rate = before.usd_per_eur.get().to_string();
+            db.execute(sql, [&day.to_string(), &rate, OLDEST])?;
+            day = day.saturating_add(MARGIN.days());
+        }
+    }
+    Ok(())
 }
 
 fn reported_split(db: &Connection, asset: AssetId, date: Date) -> Result<ReportedSplit> {

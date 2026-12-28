@@ -1,9 +1,6 @@
 //! All rows of a portfolio, and the merge of two of them.
 
-use std::{
-    cmp::Reverse,
-    collections::{BTreeMap, BTreeSet},
-};
+use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::Timestamp;
 use rusqlite::{Connection, params_from_iter, types::Value};
@@ -12,7 +9,7 @@ use crate::{
     Error, Result,
     dividend::{DividendAnswer, ReportedDividend},
     domain::{
-        Account, Asset, CashEntry, ExchangeRate, Income, ManualItem, ManualValue, Origin,
+        Account, Asset, AssetId, CashEntry, ExchangeRate, Income, ManualItem, ManualValue, Origin,
         PricePoint, Split, Transaction,
     },
     market::{Link, ReportedSplit},
@@ -75,7 +72,8 @@ pub(super) struct Row<T> {
     pub(super) record: T,
     pub(super) stamp: Stamp,
     pub(super) live: bool,
-    /// Whether the time of the deletion is the one of the last change, as the application writes it.
+    /// Whether the database has the row as the application writes it now: marked, and with the time
+    /// of the last change as the one of the deletion.
     exact: bool,
 }
 
@@ -100,14 +98,9 @@ impl<T: Mergeable> Row<T> {
 
     /// The row that wins. Both are undone.
     fn later(self, other: Self) -> Self {
-        let order = |row: &Self| {
-            (
-                T::outranks(row),
-                row.stamp.time,
-                Reverse(row.stamp),
-                row.live,
-            )
-        };
+        // At the same time, a row deleted with what it belongs to is the same change as the live
+        // one: whoever deleted it knew it, so it is no reason to bring back what it belongs to.
+        let order = |row: &Self| (T::outranks(row), row.stamp.time, row.stamp, row.live);
         // The text of the values has no meaning, but it is the same on both sides.
         let content = |row: &Self| format!("{:?}", row.record.values());
         let is_other = order(&other)
@@ -215,6 +208,22 @@ impl<T: Mergeable + PartialEq> Rows<T> {
         }
     }
 
+    /// Marks the rows deleted at the same time as their asset.
+    fn mark_deleted_with(
+        &mut self,
+        deleted: &BTreeMap<AssetId, Timestamp>,
+        asset: impl Fn(&T) -> AssetId,
+    ) {
+        for row in self.0.values_mut() {
+            let unmarked = !row.live && !row.stamp.with_parent;
+            if unmarked && deleted.get(&asset(&row.record)) == Some(&row.stamp.time) {
+                row.stamp.with_parent = true;
+                // So that it is written like this.
+                row.exact = false;
+            }
+        }
+    }
+
     /// Makes the rows follow what they belong to.
     fn follow(&mut self, has_parents: impl Fn(&T) -> bool) {
         for row in self.0.values_mut() {
@@ -262,7 +271,7 @@ pub(super) struct State {
 impl State {
     /// `db` is in a transaction, or nothing else uses it.
     pub(super) fn read(db: &Connection) -> Result<Self> {
-        Ok(Self {
+        let mut state = Self {
             accounts: Rows::read(db)?,
             assets: Rows::read(db)?,
             items: Rows::read(db)?,
@@ -277,7 +286,25 @@ impl State {
             reported_splits: Rows::read(db)?,
             reported_dividends: Rows::read(db)?,
             answers: Rows::read(db)?,
-        })
+        };
+        state.mark_deleted_with_asset();
+        Ok(state)
+    }
+
+    /// Versions 1 to 3 of the schema did not mark what went with a deleted asset, but gave all of it
+    /// the time of the deletion. Without its mark, the asset would come back without its splits,
+    /// prices and link.
+    fn mark_deleted_with_asset(&mut self) {
+        let assets = self.assets.0.values();
+        let deleted: BTreeMap<_, _> = assets
+            .filter(|row| !row.live && row.stamp.merged == Merged::Unchanged)
+            .map(|row| (row.record.id, row.stamp.time))
+            .collect();
+        self.splits.mark_deleted_with(&deleted, |split| split.asset);
+        self.prices.mark_deleted_with(&deleted, |price| price.asset);
+        self.links.mark_deleted_with(&deleted, |link| link.asset);
+        self.reported_splits
+            .mark_deleted_with(&deleted, |reported| reported.split.asset);
     }
 
     pub(super) fn merge(&self, other: &Self) -> Self {

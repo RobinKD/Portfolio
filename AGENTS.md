@@ -67,9 +67,9 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 
 ## Status and next steps
 
-- **Current milestone / increment:** M2.7, import and export
-- **Done:** project setup; M1.1, calculation engine and storage; M1.2, Tauri application on Linux; M1.3, `flake.nix`, AppImage, APK and pre-releases; M1.4, backup, restore and exchange between release and pre-release; M2.1, automatic prices and asset search; M2.2, evolution charts; M2.3, entering purchases; M2.4, handier charts; M3.1, Android polish and unsaved input (ahead of the rest of M2); M2.5, dividends, interest, cash and net worth; M2.6, manual assets and debts
-- **Next:** M3.2, merging two portfolios
+- **Current milestone / increment:** M3.3, pairing and synchronising over the wifi (its protocol, `crates/sync`, is done and not used yet)
+- **Done:** project setup; M1.1, calculation engine and storage; M1.2, Tauri application on Linux; M1.3, `flake.nix`, AppImage, APK and pre-releases; M1.4, backup, restore and exchange between release and pre-release; M2.1, automatic prices and asset search; M2.2, evolution charts; M2.3, entering purchases; M2.4, handier charts; M3.1, Android polish and unsaved input (ahead of the rest of M2); M2.5, dividends, interest, cash and net worth; M2.6, manual assets and debts; M2.7, import and export of data; M3.2, merging two portfolios
+- **Next:** M3.4, sync between release and pre-release on one device
 - **To verify on the owner's machine:** date picker, look on a real desktop, following the system theme, keyboard use; AppImage on an older distribution; on a phone: time taken by the password check, migration to schemas 3 to 5, proposed dividends, minus sign in a cash balance, proposed price and time field, zoom with two fingers, correcting a price from the chart, bottom bar, colours of the system bars, forms with the keyboard open, back with unsaved input, large system text, TalkBack (the owner confirmed on a phone: start, display, keyboard, back button and dates with 0.1.0-dev.1; data kept after an update and backups with 0.1.0-dev.2; charts, search and automatic prices with 0.1.0-dev.4)
 - **Open follow-ups:**
   - A second running instance empties the temporary folder of the first: an export or import under way there fails, without data loss; a lock file would fix it
@@ -78,6 +78,9 @@ Read the file for a topic when the task touches it. Rules in this file always ap
   - Dividends: one the source adds later for an old date, or a malformed one it corrects, waits for the next full download; one it moves by more than 3 days is proposed again
   - Cash: saving a transfer again after a failed refresh updates its two halves one after the other
   - Net worth: a value too large on a past day fails its whole chart; changing an asset into a debt changes the sign of its past values without a hint; ideas: loan schedule, items linked to an account
+  - Import: two accounts of one broker give files with the same columns, so the second file proposes the account of the first; no month names in dates; one fee column; no button to erase the remembered choices
+  - Merging: an account, asset or item renamed on one device and deleted later on the other comes back with its older name; a holding already oversold accepts more uncovered sales; each merge with a file whose prices are not complete asks for one whole download per asset
+  - Never publish schema 5 without M3.2: it can add three digits to the change times, which the code before it calls damaged
   - Unsaved input: closing the window on Linux does not ask; changing the system text size on Android restarts the screen and loses it; at 200% text a focused field can end up behind the bottom bar
   - Charts: the series of 10,000 transactions takes about 350 ms on a computer and outdated requests are not cancelled; an ignored split can put earlier purchases far from the price line
   - Proposed price: a time after the close gives the last price of the session, not the official close; a typed price keeps its number when another asset changes the currency; without a readable time zone, a time counts as UTC

@@ -1569,6 +1569,8 @@ describe("backups", () => {
         currency: "EUR",
       },
       { kind: "two_splits", asset: "B", dates: ["2024-01-05", "2024-01-06"] },
+      { kind: "two_currencies", asset: "C" },
+      { kind: "twice", entries: "transaction", account: "D", count: 2 },
     ];
     const lookalikes = Array.from({ length: 7 }, (_, index) => ({
       kind: "account",
@@ -1596,6 +1598,8 @@ describe("backups", () => {
     screen.getByText(/more B would be sold than “A” holds.*Add the purchase/);
     screen.getByText(/two different known balances in EUR on Jan 5, 2024/);
     screen.getByText(/the same split on Jan 5, 2024 and on Jan 6, 2024/);
+    screen.getByText(/currency of C was changed on one side only/);
+    screen.getByText(/“D”: 2 transactions were entered on each side/);
     // A failure keeps the dialog open, and closing it gives the backup up.
     await click("Merge", screen.getByRole("dialog"));
     expect(screen.getByRole("alert").textContent).toContain("free disk space");

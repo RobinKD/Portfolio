@@ -117,6 +117,16 @@ pub enum Problem {
     /// Probably the same split, entered with another date on each side. Both count, so that the
     /// figures are wrong without an error.
     TwoSplits { asset: Name, dates: [Date; 2] },
+    /// The currency of the asset was changed on one side, while the other had its prices from a
+    /// source, in the currency before. They now count in the new one, without an error.
+    TwoCurrencies { asset: Name },
+    /// Transactions, incomes, deposits or withdrawals of an account that each side entered on its
+    /// own, exactly alike. Both of each count, so that the figures are wrong without an error.
+    Twice {
+        kind: Kind,
+        account: Name,
+        count: usize,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -151,7 +161,12 @@ impl Merge {
         Self {
             counts: report.counts,
             changes: report.changes,
-            problems: problems(merged),
+            problems: [
+                problems(merged),
+                two_currencies(ours, theirs, merged),
+                entered_twice(ours, theirs, merged),
+            ]
+            .concat(),
             lookalikes: lookalikes(ours, theirs),
             ahead: theirs.newest().filter(|&newest| newest > limit),
         }
@@ -502,6 +517,140 @@ fn problems(state: &State) -> Vec<Problem> {
         }
     }
     problems
+}
+
+fn two_currencies(ours: &State, theirs: &State, merged: &State) -> Vec<Problem> {
+    let mut problems = Vec::new();
+    for (key, asset) in &merged.assets.0 {
+        let currency = |side: &State| side.assets.0.get(key).map(|row| row.record.currency);
+        let (Some(here), Some(there)) = (currency(ours), currency(theirs)) else {
+            continue;
+        };
+        if here == there || !asset.live {
+            continue;
+        }
+        let before = if here == asset.record.currency {
+            theirs
+        } else {
+            ours
+        };
+        let listing = |side: &State| {
+            let link = side.links.0.get(key).filter(|link| link.live);
+            link.map(|link| link.record.listing.clone())
+        };
+        let linked = listing(merged);
+        let is_link_before = linked.is_some() && linked == listing(before);
+        let fetched = |side: &State, day: &String| {
+            let price = side.prices.0.get(day).filter(|price| price.live);
+            let price = price.map(|price| price.record);
+            price.filter(|price| price.origin == Origin::Fetched)
+        };
+        let days = merged.prices.0.range(key.clone()..);
+        let mut days = days.take_while(|(day, _)| day.starts_with(key));
+        let has_price_before = days.any(|(day, _)| {
+            let price = fetched(merged, day);
+            price.is_some() && price == fetched(before, day)
+        });
+        if is_link_before || has_price_before {
+            problems.push(Problem::TwoCurrencies {
+                asset: asset.record.name.clone(),
+            });
+        }
+    }
+    problems
+}
+
+fn entered_twice(ours: &State, theirs: &State, merged: &State) -> Vec<Problem> {
+    let transactions = repeated(
+        &ours.transactions,
+        &theirs.transactions,
+        |t| (t.account, t.date),
+        |a, b| {
+            let (id, time, note) = (a.id, a.time, a.note.clone());
+            *a == Transaction {
+                id,
+                time,
+                note,
+                ..b.clone()
+            }
+        },
+    );
+    let incomes = repeated(
+        &ours.incomes,
+        &theirs.incomes,
+        |income| (income.account, income.date),
+        |a, b| {
+            let (id, note) = (a.id, a.note.clone());
+            *a == Income {
+                id,
+                note,
+                ..b.clone()
+            }
+        },
+    );
+    // Two equal known balances are no contradiction, and count once.
+    let cash = repeated(
+        &ours.cash,
+        &theirs.cash,
+        |entry| (entry.account, entry.date),
+        |a, b| {
+            let (id, note) = (a.id, a.note.clone());
+            !a.is_balance()
+                && *a
+                    == CashEntry {
+                        id,
+                        note,
+                        ..b.clone()
+                    }
+        },
+    );
+    let all = [
+        (Kind::Transaction, transactions),
+        (Kind::Income, incomes),
+        (Kind::Cash, cash),
+    ];
+    let mut problems = Vec::new();
+    for (kind, accounts) in all {
+        for (account, count) in accounts {
+            if let Some(account) = merged.account(account) {
+                problems.push(Problem::Twice {
+                    kind,
+                    account: account.name.clone(),
+                    count,
+                });
+            }
+        }
+    }
+    problems
+}
+
+/// Number of pairs in each account of a record that only we have and the same one that only they
+/// have.
+fn repeated<T: Mergeable>(
+    ours: &Rows<T>,
+    theirs: &Rows<T>,
+    day: impl Fn(&T) -> (AccountId, Date),
+    is_same: impl Fn(&T, &T) -> bool,
+) -> BTreeMap<AccountId, usize> {
+    let mut only_ours: BTreeMap<_, Vec<_>> = BTreeMap::new();
+    for (key, row) in &ours.0 {
+        if row.live && !theirs.0.contains_key(key) {
+            let same_day = only_ours.entry(day(&row.record)).or_default();
+            same_day.push(&row.record);
+        }
+    }
+    let mut found = BTreeMap::new();
+    for (key, row) in &theirs.0 {
+        if row.live
+            && !ours.0.contains_key(key)
+            && let Some(same_day) = only_ours.get_mut(&day(&row.record))
+            && let Some(at) = same_day.iter().position(|ours| is_same(ours, &row.record))
+        {
+            same_day.swap_remove(at);
+            *found.entry(day(&row.record).0).or_default() += 1;
+        }
+    }
+    found
 }
 
 /// Portfolios that did not start from one backup have different identifiers for the same things.

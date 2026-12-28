@@ -65,6 +65,14 @@ enum ProblemData {
         asset: String,
         dates: [String; 2],
     },
+    TwoCurrencies {
+        asset: String,
+    },
+    Twice {
+        entries: &'static str,
+        account: String,
+        count: usize,
+    },
 }
 
 /// One change of something the user entered.
@@ -192,6 +200,18 @@ fn problem(problem: &Problem) -> Option<ProblemData> {
         Problem::TwoSplits { asset, dates } => ProblemData::TwoSplits {
             asset: asset.as_str().to_owned(),
             dates: dates.map(|date| date.to_string()),
+        },
+        Problem::TwoCurrencies { asset } => ProblemData::TwoCurrencies {
+            asset: asset.as_str().to_owned(),
+        },
+        Problem::Twice {
+            kind,
+            account,
+            count,
+        } => ProblemData::Twice {
+            entries: kind_code(*kind),
+            account: account.as_str().to_owned(),
+            count: *count,
         },
         _ => return None,
     })

@@ -30,7 +30,7 @@ use crate::{
     rates::Rates,
     record::{
         Record, delete_by_hand, insert, require_change, select, select_id, stamp, tombstone,
-        tombstone_with_parent, update, upsert,
+        tombstone_fetched, tombstone_with_parent, update, upsert,
     },
     report::latest_prices,
     series::{self, SeriesInput},
@@ -180,7 +180,7 @@ impl Store {
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let result = change(&transaction, &now)?;
-        keep_brought_back(&transaction, &now)?;
+        keep_brought_back(&transaction)?;
         transaction.commit()?;
         Ok(result)
     }
@@ -199,8 +199,9 @@ impl Store {
             if is_used(db, Scope::Account(account))? {
                 return Err(Error::InUse("account"));
             }
-            let values = [now, &account.to_string()];
-            tombstone_with_parent::<DividendAnswer>(db, "account_id = ?2", &values)?;
+            let id = account.to_string();
+            let values = [now, &id];
+            tombstone_with_parent::<DividendAnswer>(db, "account_id = ?1", &id)?;
             let deleted = tombstone::<Account>(db, "id = ?2", &values)?;
             require_change::<Account>(deleted)
         })
@@ -231,7 +232,7 @@ impl Store {
                     return Err(Error::CurrencyLinked);
                 }
                 let values = [now, &id];
-                tombstone::<PricePoint>(db, "asset_id = ?2 AND fetched = 1", &values)?;
+                tombstone_fetched::<PricePoint>(db, "asset_id = ?2", &values)?;
                 tombstone::<ReportedDividend>(db, "asset_id = ?2", &values)?;
             }
             update(db, asset, now)
@@ -245,13 +246,14 @@ impl Store {
             if is_used(db, Scope::Asset(asset))? {
                 return Err(Error::InUse("asset"));
             }
-            let values = [now, &asset.to_string()];
-            tombstone_with_parent::<Split>(db, "asset_id = ?2", &values)?;
-            tombstone_with_parent::<PricePoint>(db, "asset_id = ?2", &values)?;
-            tombstone_with_parent::<Link>(db, "asset_id = ?2", &values)?;
-            tombstone_with_parent::<ReportedSplit>(db, "asset_id = ?2", &values)?;
-            tombstone_with_parent::<ReportedDividend>(db, "asset_id = ?2", &values)?;
-            tombstone_with_parent::<DividendAnswer>(db, "asset_id = ?2", &values)?;
+            let id = asset.to_string();
+            let values = [now, &id];
+            tombstone_with_parent::<Split>(db, "asset_id = ?1", &id)?;
+            tombstone_with_parent::<PricePoint>(db, "asset_id = ?1", &id)?;
+            tombstone_with_parent::<Link>(db, "asset_id = ?1", &id)?;
+            tombstone_with_parent::<ReportedSplit>(db, "asset_id = ?1", &id)?;
+            tombstone_with_parent::<ReportedDividend>(db, "asset_id = ?1", &id)?;
+            tombstone_with_parent::<DividendAnswer>(db, "asset_id = ?1", &id)?;
             require_change::<Asset>(tombstone::<Asset>(db, "id = ?2", &values)?)
         })
     }
@@ -594,12 +596,13 @@ impl Store {
 }
 
 /// Once the user goes on with what a merge brought back, it stays even if the reason for it goes:
-/// an account does not vanish with the last of its transactions.
-fn keep_brought_back(db: &Connection, now: &str) -> Result<()> {
+/// an account does not vanish with the last of its transactions. Its time is just after the deletion:
+/// the user did not change it now, and this must not win over what they changed on another device.
+fn keep_brought_back(db: &Connection) -> Result<()> {
     for table in [Account::TABLE, Asset::TABLE, ManualItem::TABLE] {
-        let stamp = later("?1", "updated_at");
+        let stamp = later("updated_at", "updated_at");
         let sql = format!("UPDATE {table} SET updated_at = {stamp} WHERE {BROUGHT_BACK}");
-        db.execute(&sql, [now])?;
+        db.execute(&sql, [])?;
     }
     Ok(())
 }
@@ -725,7 +728,10 @@ pub(crate) fn keep_covered(
 
 /// Holdings of the scope whose units cannot be counted, usually because a sale exceeds the units
 /// held at that moment in its account.
-fn holding_errors(db: &Connection, scope: Scope) -> Result<BTreeMap<(AssetId, AccountId), Error>> {
+pub(crate) fn holding_errors(
+    db: &Connection,
+    scope: Scope,
+) -> Result<BTreeMap<(AssetId, AccountId), Error>> {
     let transactions = read_transactions(db, scope)?;
     let mut holdings: BTreeMap<_, Vec<_>> = BTreeMap::new();
     for transaction in &transactions {

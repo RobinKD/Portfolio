@@ -824,6 +824,16 @@ export const en = {
       `“${account}” has two different known balances in ${currency} on ${date}. Correct or delete one of them in Accounts.`,
     twoSplits: (asset: string, first: string, second: string) =>
       `${asset} has the same split on ${first} and on ${second}. If it is one split entered twice, delete one of them.`,
+    twoCurrencies: (asset: string) =>
+      `The currency of ${asset} was changed on one side only. Its automatic prices are those of the other side, in the currency before, and its results are wrong: check its currency, then choose its price source again.`,
+    twice: {
+      transaction: (account: string, count: number) =>
+        `“${account}”: ${String(count)} ${count > 1 ? "transactions were" : "transaction was"} entered on each side, exactly alike, and count twice. Delete what is there twice.`,
+      income: (account: string, count: number) =>
+        `“${account}”: ${String(count)} ${count > 1 ? "dividends or interest payments were" : "dividend or interest payment was"} entered on each side, exactly alike, and count twice. Delete what is there twice.`,
+      cash: (account: string, count: number) =>
+        `“${account}”: ${String(count)} ${count > 1 ? "deposits or withdrawals were" : "deposit or withdrawal was"} entered on each side, exactly alike, and count twice. Delete what is there twice.`,
+    },
   },
   errors: {
     title: "The portfolio cannot be opened",

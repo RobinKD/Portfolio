@@ -26,7 +26,7 @@ use crate::{
     market::{Link, ReportedSplit},
     migration::Migrations,
     record::{Record, copy_rows, parse_stamp},
-    store::MIGRATIONS,
+    store::{MIGRATIONS, Scope, holding_errors},
 };
 
 /// Start of every SQLite file.
@@ -253,9 +253,12 @@ pub(crate) fn replace_content(from: &Connection, to: &Connection) -> Result<()> 
     copy_rows::<ReportedSplit>(from, to)?;
     copy_rows::<ReportedDividend>(from, to)?;
     copy_rows::<DividendAnswer>(from, to)?;
-    // Nothing else: a merged portfolio can sell more than it holds until the user corrects it, and
-    // its backups must stay readable.
-    require_live_references(to)
+    require_live_references(to)?;
+    // A merged portfolio can sell more than it holds until the user corrects it, and its backups must
+    // stay readable. Any other error is one no entry leaves: units too many to count.
+    let errors = holding_errors(to, Scope::Portfolio)?.into_values();
+    let mut errors = errors.filter(|error| !matches!(error, Error::Oversell { .. }));
+    errors.next().map_or(Ok(()), Err)
 }
 
 /// An account or asset in use can't be deleted, and an asset is deleted with all that describes it,

@@ -80,7 +80,6 @@ impl Added {
                 Some(row) if attempt < MAX_ATTEMPTS => {
                     refused.insert(*row, Cause::Oversell);
                 }
-                // The portfolio itself is at fault, which only its own checks can tell.
                 None => break,
                 Some(_) => refused.extend(at_fault.into_iter().map(|row| (row, Cause::Oversell))),
             }
@@ -140,8 +139,13 @@ impl Added {
                             split.date <= date && !refused.contains_key(row)
                         });
                         let mut at_fault: Vec<_> = splits.map(|(row, _)| *row).collect();
-                        at_fault.extend(sales);
-                        return Some(at_fault);
+                        at_fault.extend(&sales);
+                        if !at_fault.is_empty() {
+                            return Some(at_fault);
+                        }
+                        // A merge can leave a sale that is not covered, which is not the fault of
+                        // the file. What the file sells after it still needs units.
+                        position = Position::EMPTY;
                     }
                 }
             }
