@@ -30,12 +30,12 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M3.3 | Synchronisation chiffrée par wifi, avec un QR code ou un code écrit | Terminé |
 | M3.4 | Échange entre version stable et pre-release sur un même appareil, par la fusion | Terminé |
 | M2.8 | Rendement depuis l'achat, effet du change, graphiques sans cours récent | Terminé |
-| M2.9 | Calendrier des transactions ; modifier un achat avec les ventes qui en dépendent | Calendrier terminé |
-| M2.10 | Vente à découvert | Prévu |
+| M2.9 | Calendrier des transactions ; modifier un achat avec les ventes qui en dépendent | Terminé |
+| M2.10 | Vente à découvert | En cours |
 | M4.1 | Alertes, application ouverte | Terminé |
 | M4.2 | Liste de suivi | Prévu |
-| M4.3 | Alertes en arrière-plan sur Android | En cours |
-| M4.4 | Alertes sans fenêtre sur Linux | Prévu |
+| M4.3 | Alertes en arrière-plan sur Android | Terminé, à essayer sur un téléphone |
+| M4.4 | Alertes sans fenêtre sur Linux | Terminé |
 | M5 | Répartition, comparaison avec un indice, analyse des risques, simulateur FIRE | Prévu |
 
 ## Installation
