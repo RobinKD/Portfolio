@@ -180,7 +180,7 @@ fn reads_dividends_of_yahoo_adjusted_like_the_prices() {
 }
 
 #[test]
-fn dividends_of_one_day_are_added_and_odd_ones_refused() {
+fn dividends_of_one_day_are_added_and_odd_ones_left_out() {
     let dividends_of = |events: &str| {
         let answer = chart("UTC", "1783296000", "1.5", "").replace(
             "\"indicators\"",
@@ -188,22 +188,31 @@ fn dividends_of_one_day_are_added_and_odd_ones_refused() {
         );
         let (client, _fake) = answering(move |_| ok(answer.clone()));
         let request = request(Source::Yahoo, "TEST", Currency::Eur, "2026-07-10");
-        let history = client.prices(&request)?;
+        let history = client.prices(&request).unwrap();
+        assert_eq!(closes(&history), ["2026-07-06 1.5"]);
         let dividends = history.dividends.into_iter();
         let row = |(day, amount): (Date, Amount)| format!("{day} {}", amount.get());
-        Ok(dividends.map(row).collect::<Vec<_>>())
+        dividends.map(row).collect::<Vec<_>>()
     };
     let two = r#"{"a":{"date":1783296000,"amount":0.25},"b":{"date":1783299600,"amount":0.1},
                   "c":{"date":1783382400,"amount":0}}"#;
-    assert_eq!(dividends_of(two).unwrap(), ["2026-07-06 0.35"]);
-    assert_eq!(dividends_of("{}").unwrap(), [] as [String; 0]);
+    assert_eq!(dividends_of(two), ["2026-07-06 0.35"]);
+    assert_eq!(dividends_of("{}"), [] as [String; 0]);
     for bad in [
-        r#"{"a":{"date":1783296000,"amount":-0.25}}"#,
-        r#"{"a":{"date":1783296000,"amount":1e30}}"#,
-        r#"{"a":{"date":1783296000}}"#,
-        r#"{"a":{"date":"2026-07-06","amount":1}}"#,
+        r#"{"date":1783296000,"amount":-0.25}"#,
+        r#"{"date":1783296000,"amount":1e30}"#,
+        r#"{"date":1783296000,"amount":null}"#,
+        r#"{"date":1783296000}"#,
+        r#"{"date":"2026-07-06","amount":1}"#,
+        r#"{"date":9e18,"amount":1}"#,
+        r#"{"date":9000000000000000000,"amount":1}"#,
+        "null",
     ] {
-        assert_eq!(dividends_of(bad), Err(Error::Unexpected), "{bad}");
+        let events = format!(r#"{{"a":{bad},"b":{{"date":1783382400,"amount":0.1}}}}"#);
+        assert_eq!(dividends_of(&events), ["2026-07-07 0.1"], "{bad}");
+    }
+    for none in ["null", "[]", "1"] {
+        assert_eq!(dividends_of(none), [] as [String; 0]);
     }
 }
 

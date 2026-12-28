@@ -12,6 +12,7 @@ use portfolio_core::{
     PriceHistory, PriceRequest,
     domain::{Amount, AssetKind, Currency, Listing, Name, Rate, Source, Split},
 };
+use rust_decimal::Decimal;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -112,8 +113,9 @@ struct DatedSplit {
 struct Events {
     #[serde(default)]
     splits: BTreeMap<String, SplitEvent>,
+    /// Read one by one: an odd dividend must not cost the prices that come with it.
     #[serde(default)]
-    dividends: BTreeMap<String, DividendEvent>,
+    dividends: Value,
 }
 
 #[derive(Deserialize)]
@@ -259,26 +261,33 @@ pub(crate) fn prices(server: &Server, request: &PriceRequest) -> Result<PriceHis
     Ok(PriceHistory {
         closes: closes(&result, &zone, from, today)?,
         splits,
-        dividends: dividends(&result, &zone, from)?,
+        dividends: dividends(&result, &zone, from),
     })
 }
 
-/// Two dividends of the same day are paid together.
-fn dividends(result: &ChartResult, zone: &TimeZone, from: Date) -> Result<BTreeMap<Date, Amount>> {
+/// Two dividends of the same day are paid together. What makes no sense is left out.
+fn dividends(result: &ChartResult, zone: &TimeZone, from: Date) -> BTreeMap<Date, Amount> {
     let mut dividends = BTreeMap::new();
-    for event in result.events.dividends.values() {
-        let date = day(event.date, zone)?;
-        if let Some(amount) = price(event.amount)?
-            && date >= from
-        {
-            let sum = match dividends.get(&date).copied().map(Amount::get) {
-                Some(other) => other.checked_add(amount.get()).ok_or(Error::Unexpected)?,
-                None => amount.get(),
-            };
-            dividends.insert(date, Amount::new(sum).map_err(|_| Error::Unexpected)?);
+    let events = result.events.dividends.as_object().into_iter().flatten();
+    let read = |event: &Value| {
+        let event = DividendEvent::deserialize(event).ok()?;
+        let amount = price(event.amount).ok()??;
+        Some((day(event.date, zone).ok()?, amount))
+    };
+    for (date, amount) in events.filter_map(|(_, event)| read(event)) {
+        if date < from {
+            continue;
+        }
+        let other = dividends
+            .get(&date)
+            .copied()
+            .map_or(Decimal::ZERO, Amount::get);
+        let sum = other.checked_add(amount.get()).map(Amount::new);
+        if let Some(Ok(sum)) = sum {
+            dividends.insert(date, sum);
         }
     }
-    Ok(dividends)
+    dividends
 }
 
 fn splits(result: &ChartResult, zone: &TimeZone) -> Result<Vec<DatedSplit>> {
