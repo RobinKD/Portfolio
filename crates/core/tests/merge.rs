@@ -133,7 +133,12 @@ fn open(folder: &Path, seconds: &Arc<AtomicI64>) -> Store {
 
 fn clock_of(seconds: &Arc<AtomicI64>) -> portfolio_core::Clock {
     let seconds = Arc::clone(seconds);
-    Box::new(move || Timestamp::from_second(seconds.load(Ordering::Relaxed)).unwrap())
+    let readings = AtomicI64::new(0);
+    // No two changes happen at the same time, like in the application.
+    Box::new(move || {
+        let start = seconds.load(Ordering::Relaxed) * 1_000_000;
+        Timestamp::from_microsecond(start + readings.fetch_add(1, Ordering::Relaxed)).unwrap()
+    })
 }
 
 /// Merges both ways, and checks that both sides then hold the same.
@@ -281,10 +286,7 @@ fn a_change_after_a_merge_is_later_even_with_a_slow_clock() {
         .unwrap();
     a.at(START + 60);
     let (into_a, into_b) = exchange(&mut a, &mut b);
-    assert_eq!(
-        into_a.ahead,
-        Some(Timestamp::from_second(START + 3600).unwrap())
-    );
+    assert_eq!(into_a.ahead.map(Timestamp::as_second), Some(START + 3600));
     assert_eq!(into_b.ahead, None);
 
     a.at(START + 70).update_account(&named("Later")).unwrap();
@@ -445,6 +447,41 @@ fn going_on_with_what_came_back_does_not_undo_a_change_elsewhere() {
         .unwrap();
     exchange(&mut a, &mut b);
     assert_eq!(a.store.accounts().unwrap(), [renamed]);
+}
+
+#[test]
+fn what_an_older_version_deleted_with_an_asset_comes_back_with_it() {
+    let (mut a, _, account, asset) = pair();
+    a.store
+        .set_split(&split(&asset, "2024-06-10", 2, 1))
+        .unwrap();
+    a.store
+        .set_price(&price(&asset, "2024-06-11", "50"))
+        .unwrap();
+    a.at(START + 5)
+        .delete_price(asset.id, date("2024-06-11"))
+        .unwrap();
+    let mut b = a.copy();
+    let purchase = a.store.transactions(Scope::Portfolio).unwrap().remove(0);
+    a.at(START + 10).delete_transaction(purchase.id).unwrap();
+    a.store.delete_asset(asset.id).unwrap();
+    // As the versions 1 to 3 of the schema stored it.
+    let raw = Connection::open(a.path()).unwrap();
+    for table in ["split", "market_link"] {
+        let sql = format!(
+            "UPDATE {table} SET (updated_at, deleted_at) = (SELECT updated_at, deleted_at FROM asset)"
+        );
+        assert_eq!(raw.execute(&sql, []).unwrap(), 1);
+    }
+    b.at(START + 20)
+        .add_transaction(&buy(&account, &asset, "2024-06-04", "1", "1"))
+        .unwrap();
+    exchange(&mut a, &mut b);
+    for device in [&a, &b] {
+        assert_eq!(device.store.splits(asset.id).unwrap().len(), 1);
+        assert_eq!(device.store.links().unwrap().len(), 1);
+        assert_eq!(device.store.prices(asset.id).unwrap(), []);
+    }
 }
 
 #[test]
