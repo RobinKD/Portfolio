@@ -34,7 +34,7 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M2.10 | Vente à découvert | Terminé |
 | M2.11 | Choix du compte affiché, ou de tous les comptes | Terminé |
 | M4.1 | Alertes, application ouverte | Terminé |
-| M4.2 | Liste de suivi | En cours |
+| M4.2 | Liste de suivi | Terminé |
 | M4.3 | Alertes en arrière-plan sur Android | Terminé, à essayer sur un téléphone |
 | M4.4 | Alertes sans fenêtre sur Linux | Terminé |
 | M5 | Répartition, comparaison avec un indice, analyse des risques, simulateur FIRE | Prévu |
@@ -78,7 +78,7 @@ Installée ainsi, l'application est la même que celle des pre-releases : **Port
 
 Tout se trouve dans *Réglages > Sauvegarde*.
 
-**Une sauvegarde contient tout le portefeuille** : comptes, actifs, transactions, dividendes et intérêts, espèces, biens et dettes, fractionnements, cours et taux de change, ainsi que les éléments supprimés et les dates de modification, utiles à la synchronisation. Elle ne contient pas la langue ni le thème.
+**Une sauvegarde contient tout le portefeuille** : comptes, actifs, transactions, dividendes et intérêts, espèces, biens et dettes, fractionnements, cours, taux de change, alertes et actifs suivis, ainsi que les éléments supprimés et les dates de modification, utiles à la synchronisation. Elle ne contient pas la langue ni le thème.
 
 | Pour | Faire |
 |---|---|
@@ -114,7 +114,7 @@ Sous Linux, *Fusionner les données de Portfolio* remplace les étapes 1 et 2.
 |---|---|
 | Le même élément a été modifié des deux côtés | La modification la plus récente gagne. |
 | Il a été supprimé d'un côté | La suppression gagne si elle est plus récente que la dernière modification de l'autre côté. |
-| Un compte, un actif ou un bien supprimé d'un côté est encore utilisé de l'autre | Il revient, avec ses fractionnements, ses cours, ses valeurs et ses alertes. Une alerte suffit pour cela. L'application le signale. |
+| Un compte, un actif ou un bien supprimé d'un côté est encore utilisé de l'autre | Il revient, avec ses fractionnements, ses cours, ses valeurs, ses alertes et son suivi. Une alerte ou le suivi suffit pour cela. L'application le signale. |
 | Un cours ou un taux a été saisi ou supprimé à la main | Un cours automatique ne le remplace jamais, sauf si vous êtes revenu au cours automatique. |
 | Un fractionnement ou un dividende a reçu une réponse | Elle reste. Un dividende confirmé des deux côtés ne compte qu'une fois. |
 | Les ventes réunies dépassent la quantité détenue, ou un jour a deux soldes d'espèces différents | Rien n'est perdu. Les résultats concernés affichent une erreur qui dit quoi corriger ; les autres restent affichés. Pour des ventes, *Détails* de la position, puis *Corriger les ventes* propose des quantités possibles. |
@@ -192,7 +192,7 @@ Le fichier [`docs/exemples/courtier.csv`](docs/exemples/courtier.csv), fictif, p
 
 ### Exporter
 
-*Exporter les données* écrit ce que vous avez saisi dans un fichier CSV ou JSON, pour un tableur ou une autre application. **Ce n'est pas une sauvegarde** : le fichier ne contient ni les cours, ni les taux de change, ni les associations aux sources, ni les éléments supprimés, ni les dividendes proposés ou ignorés, ni les alertes. Il n'est pas chiffré.
+*Exporter les données* écrit ce que vous avez saisi dans un fichier CSV ou JSON, pour un tableur ou une autre application. **Ce n'est pas une sauvegarde** : le fichier ne contient ni les cours, ni les taux de change, ni les associations aux sources, ni les éléments supprimés, ni les dividendes proposés ou ignorés, ni les alertes, ni la liste des actifs suivis. Il n'est pas chiffré.
 
 | Format | Contenu |
 |---|---|
@@ -232,6 +232,7 @@ Le fichier JSON contient `format` (`portfolio-exchange`), `version` (`1`, ou `2`
 - Espèces des comptes, facultatives, à partir d'un solde connu, et patrimoine net : positions, espèces et biens, moins les dettes, à part du gain net et du rendement
 - Biens sans cours de marché (logement, livret, véhicule) et dettes, facultatifs, avec les valeurs que vous saisissez
 - [Alertes](#alertes) sur un cours, sa variation du jour, le gain depuis l'achat ou la valeur du portefeuille, vérifiées quand l'application est ouverte et, sous Android, [environ toutes les heures](#alertes-en-arrière-plan) si vous le voulez
+- [Actifs suivis](#actifs-suivis) sans les détenir, avec leur dernier cours et sa variation du jour
 - [Choix du compte affiché](#choisir-le-compte-affiché), ou de tous les comptes, dans la vue d'ensemble et les transactions
 - Vue d'ensemble du portefeuille, des comptes et des positions, en euros ou en dollars, sur la période choisie avec les boutons du graphique : un mois, année en cours, un an, cinq ans, tout, ou des dates au choix
 - Signalement des cours et des taux manquants ou anciens, et des fractionnements à confirmer
@@ -275,6 +276,21 @@ Seuls les cours saisis ou supprimés à la main sont en liste ; tous les autres 
 **Certaines cotations n'ont que leur cours actuel**, par exemple à Stuttgart : la source ne donne aucun historique, donc les graphiques n'ont pas de passé. La recherche le dit avant l'association. Si un actif est déjà associé à une telle cotation, sa page et le résultat des mises à jour le disent, et *Choisir une autre cotation* cherche les autres sur Yahoo Finance avec le nom que la source donne à l'actif. *Garder cette cotation* retire l'avertissement des mises à jour ; il reste sur la page de l'actif. La page dit aussi si l'historique commence après votre première transaction.
 
 Seules les cotations en euros ou en dollars sont utilisables. Les cours sont les clôtures ajustées des fractionnements, pas des dividendes. Si la source signale un fractionnement que vous n'avez pas saisi, l'application montre son effet et vous demande de l'appliquer ou de l'ignorer.
+
+### Actifs suivis
+
+*Actifs* commence par les **suivis** : des actifs dont vous voulez voir le cours, que vous les déteniez ou non. Chacun montre son dernier cours, dans sa devise et avec sa date, et sa variation du jour, la même que celle des [alertes](#alertes). Si elle ne peut pas être calculée, par exemple parce que le dernier cours a plus d'une semaine, la ligne dit pourquoi.
+
+| Pour | Où |
+|---|---|
+| Suivre un nouvel actif | *Actifs > Ajouter*, puis *Suivre* à côté d'un résultat : l'actif est créé et associé à cette cotation, sans transaction. S'il existe déjà avec cette cotation, c'est lui qui est suivi. |
+| Suivre un actif déjà saisi | *Suivre*, dans la liste ou sur sa page |
+| Voir son graphique, créer une alerte ou ajouter une transaction | *Détails* |
+| Arrêter | *Ne plus suivre* : l'actif, ses cours, son association et ses alertes restent. Supprimer l'actif retire aussi le suivi. |
+
+- **Aucun chiffre du portefeuille n'en tient compte**, et le choix du compte ne s'y applique pas.
+- **Ce qui est demandé** : les cours sont mis à jour avec les autres, aux mêmes sources. La première fois, un an d'historique est demandé, puis seulement les derniers jours. Les vérifications en arrière-plan ne demandent rien pour un actif suivi sans alerte active.
+- La liste est sauvegardée, fusionnée et synchronisée. Les exports CSV et JSON ne la contiennent pas.
 
 ### Dividendes et intérêts
 
@@ -489,7 +505,7 @@ Les gains réalisé et latent, moins les frais, plus les dividendes et intérêt
 
 - Les données sont dans un fichier SQLite local, **non chiffré**, que seul votre utilisateur peut lire : protégez l'accès à votre appareil.
 - Avec un appareil associé, la clé qui l'authentifie est dans le fichier `devices.json`, à côté des données, avec la même protection.
-- Sur Internet, l'application ne contacte que Yahoo Finance et CoinGecko. Ils reçoivent le texte de vos recherches, les symboles des actifs associés, les dates et heures demandées et votre adresse IP, jamais les quantités, les montants, les comptes ni les notes. Une [vérification des alertes en arrière-plan](#alertes-en-arrière-plan) les contacte environ toutes les heures, seulement si vous l'avez activée. Les mises à jour à l'ouverture et ces vérifications se désactivent dans *Réglages* : seuls la recherche, l'association d'un actif et les boutons de mise à jour, de proposition d'un prix et de retour au cours automatique contactent alors ces services. Sinon, une nouvelle transaction demande aussi le prix de l'actif au moment choisi, et un changement de la devise affichée demande les taux de change. Le mode démo n'en contacte aucun.
+- Sur Internet, l'application ne contacte que Yahoo Finance et CoinGecko. Ils reçoivent le texte de vos recherches, les symboles des actifs associés, les dates et heures demandées et votre adresse IP, jamais les quantités, les montants, les comptes ni les notes. Une [vérification des alertes en arrière-plan](#alertes-en-arrière-plan) les contacte environ toutes les heures, seulement si vous l'avez activée. Les mises à jour à l'ouverture et ces vérifications se désactivent dans *Réglages* : seuls la recherche, l'association d'un actif, le suivi d'une cotation trouvée et les boutons de mise à jour, de proposition d'un prix et de retour au cours automatique contactent alors ces services. Sinon, une nouvelle transaction demande aussi le prix de l'actif au moment choisi, et un changement de la devise affichée demande les taux de change. Le mode démo n'en contacte aucun.
 
 ## Développement
 
