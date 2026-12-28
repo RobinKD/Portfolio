@@ -104,7 +104,8 @@ impl ReceivedDividend {
 
 impl Store {
     /// Reported dividends of what was held, by date, which the user has neither confirmed nor
-    /// ignored. They follow every change of the transactions, of the splits and of what the source reports.
+    /// ignored. They follow every change of the transactions, of the splits and of what the source
+    /// reports.
     ///
     /// None is proposed for an asset with a [pending split](Self::pending_splits): the number of
     /// units is uncertain until the user has decided about it.
