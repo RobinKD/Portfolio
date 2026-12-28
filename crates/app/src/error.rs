@@ -22,6 +22,8 @@ pub enum ApiError {
     Negative {
         field: &'static str,
     },
+    /// More tax withheld than the gross amount.
+    TaxAboveGross,
     InvalidPeriod,
     Overflow,
     Oversell {
@@ -149,6 +151,7 @@ impl From<Error> for ApiError {
             // `data` names the field itself; these only cover values it does not build.
             Error::NotPositive(_) => Self::NotPositive { field: "amount" },
             Error::Negative(_) => Self::Negative { field: "amount" },
+            Error::TaxAboveGross => Self::TaxAboveGross,
             Error::InvalidPeriod => Self::InvalidPeriod,
             Error::Overflow => Self::Overflow,
             Error::Oversell {

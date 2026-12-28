@@ -22,7 +22,7 @@ pub enum PeriodChoice {
     YearToDate,
     Year,
     FiveYears,
-    /// Since the first transaction.
+    /// Since the first transaction, dividend or interest.
     All,
     Custom {
         start: String,
@@ -93,6 +93,9 @@ struct PerformanceData {
     realised_gain: String,
     unrealised_gain: String,
     fees: String,
+    /// Dividends and interest of the period, net of tax. Part of the net gain.
+    income: String,
+    income_tax: String,
     average_unit_cost: Option<String>,
 }
 
@@ -106,12 +109,26 @@ impl From<Performance> for PerformanceData {
             realised_gain: decimal_text(performance.realised_gain),
             unrealised_gain: decimal_text(performance.unrealised_gain),
             fees: decimal_text(performance.fees),
+            income: decimal_text(performance.income),
+            income_tax: decimal_text(performance.income_tax),
             average_unit_cost: performance.average_unit_cost.map(decimal_text),
         }
     }
 }
 
-/// Holdings closed before the period, or opened after it, are left out.
+/// The first day something happened in the portfolio.
+pub fn first_day(store: &Store) -> Result<Option<Date>> {
+    let transactions = store.transactions(Scope::Portfolio)?;
+    let incomes = store.incomes(Scope::Portfolio)?;
+    let first = [
+        transactions.first().map(|transaction| transaction.date),
+        incomes.first().map(|income| income.date),
+    ];
+    Ok(first.into_iter().flatten().min())
+}
+
+/// Holdings closed before the period, or opened after it, are left out, unless they still paid
+/// something during the period.
 pub fn overview_of(
     store: &Store,
     choice: &PeriodChoice,
@@ -119,17 +136,25 @@ pub fn overview_of(
     today: Date,
 ) -> Result<Overview> {
     let transactions = store.transactions(Scope::Portfolio)?;
-    let period = period_of(choice, today, transactions.first().map(|t| t.date))?;
+    let period = period_of(choice, today, first_day(store)?)?;
     let report = store.report(period, currency)?;
     let outcome = |scope| outcome(&report, scope);
 
+    // With a transaction before the end of the period, and with something in the period.
     let mut traded = BTreeSet::new();
-    let mut traded_in_period = BTreeSet::new();
+    let mut active = BTreeSet::new();
     for transaction in transactions.iter().filter(|t| t.date <= period.end()) {
         let holding = (transaction.account, transaction.asset);
         traded.insert(holding);
         if transaction.date >= period.start() {
-            traded_in_period.insert(holding);
+            active.insert(holding);
+        }
+    }
+    for income in store.incomes(Scope::Portfolio)? {
+        if let Some(asset) = income.kind.asset()
+            && (period.start()..=period.end()).contains(&income.date)
+        {
+            active.insert((income.account, asset));
         }
     }
 
@@ -143,11 +168,11 @@ pub fn overview_of(
         });
         for asset in &assets {
             let holding = (account.id, asset.id);
-            if !traded.contains(&holding) {
+            if !traded.contains(&holding) && !active.contains(&holding) {
                 continue;
             }
             let quantity = store.held_quantity(account.id, asset.id, period.end())?;
-            if quantity.is_zero() && !traded_in_period.contains(&holding) {
+            if quantity.is_zero() && !active.contains(&holding) {
                 continue;
             }
             let price = report.closing_price(asset.id);
@@ -195,11 +220,7 @@ fn outcome(report: &Report, scope: Scope) -> Result<Outcome> {
     }
 }
 
-pub fn period_of(
-    choice: &PeriodChoice,
-    today: Date,
-    first_transaction: Option<Date>,
-) -> Result<Period> {
+pub fn period_of(choice: &PeriodChoice, today: Date, first_day: Option<Date>) -> Result<Period> {
     let since = |span| {
         // The gain is measured from the close of that day, so the period starts on the next one.
         let day = today.checked_sub(span).and_then(Date::tomorrow);
@@ -210,8 +231,8 @@ pub fn period_of(
         PeriodChoice::YearToDate => (today.first_of_year(), today),
         PeriodChoice::Year => (since(1.year())?, today),
         PeriodChoice::FiveYears => (since(5.years())?, today),
-        // A first transaction in the future leaves a period of today, without any holding.
-        PeriodChoice::All => (first_transaction.unwrap_or(today).min(today), today),
+        // A first day in the future leaves a period of today, without any holding.
+        PeriodChoice::All => (first_day.unwrap_or(today).min(today), today),
         PeriodChoice::Custom { start, end } => (date(start)?, date(end)?),
     };
     Ok(Period::new(start, end)?)

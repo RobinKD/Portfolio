@@ -7,8 +7,8 @@ use jiff::civil::Date;
 use portfolio_core::{
     AutomaticBackup, Error, Summary,
     domain::{
-        Account, Amount, Asset, AssetKind, Currency, ExchangeRate, Minute, Name, Origin,
-        PricePoint, Quantity, Rate, Split, Transaction, TransactionKind,
+        Account, Amount, Asset, AssetKind, Currency, ExchangeRate, Income, IncomeKind, Minute,
+        Name, Origin, Payment, PricePoint, Quantity, Rate, Split, Transaction, TransactionKind,
     },
 };
 use rust_decimal::Decimal;
@@ -144,6 +144,58 @@ impl TryFrom<TransactionData> for Transaction {
     }
 }
 
+/// A dividend or interest received. The interface chooses the `id` of a new one.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct IncomeData {
+    id: String,
+    account: String,
+    asset: Option<String>,
+    kind: String,
+    date: String,
+    gross: String,
+    /// Part of the gross amount.
+    tax: String,
+    currency: String,
+    note: Option<String>,
+}
+
+impl From<Income> for IncomeData {
+    fn from(income: Income) -> Self {
+        Self {
+            id: income.id.to_string(),
+            account: income.account.to_string(),
+            asset: income.kind.asset().map(|asset| asset.to_string()),
+            kind: income.kind.code().to_owned(),
+            date: income.date.to_string(),
+            gross: decimal_text(income.payment.gross().get()),
+            tax: decimal_text(income.payment.tax().get()),
+            currency: income.currency.code().to_owned(),
+            note: income.note,
+        }
+    }
+}
+
+impl TryFrom<IncomeData> for Income {
+    type Error = ApiError;
+
+    fn try_from(data: IncomeData) -> Result<Self> {
+        let asset = filled(data.asset).map(|asset| parse(&asset, "asset"));
+        let kind = match (data.kind.as_str(), asset.transpose()?) {
+            ("dividend", None) => return Err(ApiError::Invalid { field: "asset" }),
+            (kind, asset) => IncomeKind::from_code(kind, asset),
+        };
+        Ok(Self {
+            id: parse(&data.id, "income")?,
+            account: parse(&data.account, "account")?,
+            kind: kind.ok_or(ApiError::Invalid { field: "kind" })?,
+            date: date(&data.date)?,
+            payment: payment(&data.gross, &data.tax)?,
+            currency: currency(&data.currency)?,
+            note: filled(data.note),
+        })
+    }
+}
+
 /// A split: `denominator` units become `numerator` units.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct SplitData {
@@ -251,6 +303,7 @@ pub struct SummaryData {
     accounts: i64,
     assets: i64,
     transactions: i64,
+    incomes: i64,
     /// UTC time, such as `2024-01-31T12:00:00Z`.
     last_change: Option<String>,
 }
@@ -261,6 +314,7 @@ impl From<Summary> for SummaryData {
             accounts: summary.accounts,
             assets: summary.assets,
             transactions: summary.transactions,
+            incomes: summary.incomes,
             last_change: summary.last_change.map(|time| time.to_string()),
         }
     }
@@ -327,6 +381,14 @@ pub fn time(text: Option<String>) -> Result<Option<Minute>> {
 
 pub fn parse<T: std::str::FromStr>(text: &str, field: &'static str) -> Result<T> {
     text.parse().map_err(|_| ApiError::Invalid { field })
+}
+
+pub fn payment(gross: &str, tax: &str) -> Result<Payment> {
+    let gross = number(gross, "gross", Amount::new)?;
+    if gross.get().is_zero() {
+        return Err(ApiError::NotPositive { field: "gross" });
+    }
+    Ok(Payment::new(gross, number(tax, "tax", Amount::new)?)?)
 }
 
 /// Parses a decimal and checks it with the constructor of its type.

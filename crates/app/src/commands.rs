@@ -4,7 +4,7 @@
 
 use portfolio_core::{
     Error, Scope, Store,
-    domain::{Account, Asset, ExchangeRate, PricePoint, Split, Transaction},
+    domain::{Account, Asset, ExchangeRate, Income, PricePoint, Split, Transaction},
 };
 use serde::Serialize;
 use tauri::{AppHandle, Runtime, State, command};
@@ -12,7 +12,7 @@ use tauri::{AppHandle, Runtime, State, command};
 use crate::{
     ApiError, Portfolio,
     data::{
-        AccountData, AssetData, PriceData, RateData, SplitData, TransactionData,
+        AccountData, AssetData, IncomeData, PriceData, RateData, SplitData, TransactionData,
         currency as parse_currency, date as parse_date, decimal_text, parse,
     },
     overview::{Overview, PeriodChoice, overview_of},
@@ -129,6 +129,36 @@ pub fn save_transaction(
 pub fn delete_transaction(portfolio: State<'_, Portfolio>, id: &str) -> Result<()> {
     let id = parse(id, "transaction")?;
     portfolio.with(|store| Ok(store.delete_transaction(id)?))
+}
+
+/// All dividends and interest, by date.
+#[command(async)]
+pub fn incomes(portfolio: State<'_, Portfolio>) -> Result<Vec<IncomeData>> {
+    portfolio.with(|store| Ok(convert(store.incomes(Scope::Portfolio)?)))
+}
+
+#[command(async)]
+pub fn save_income(
+    portfolio: State<'_, Portfolio>,
+    income: IncomeData,
+    is_new: bool,
+) -> Result<()> {
+    let income = Income::try_from(income)?;
+    portfolio.with(|store| {
+        if !is_new {
+            return Ok(store.update_income(&income)?);
+        }
+        if !was_added(store.income(income.id), &income)? {
+            store.add_income(&income)?;
+        }
+        Ok(())
+    })
+}
+
+#[command(async)]
+pub fn delete_income(portfolio: State<'_, Portfolio>, id: &str) -> Result<()> {
+    let id = parse(id, "income")?;
+    portfolio.with(|store| Ok(store.delete_income(id)?))
 }
 
 /// Units held at the end of a day, to sell all of them.

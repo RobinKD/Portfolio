@@ -13,7 +13,7 @@ use tauri::{State, command};
 use crate::{
     ApiError, Portfolio,
     data::{currency as parse_currency, date as parse_date, decimal_text, parse, rounded},
-    overview::{PeriodChoice, is_old, period_of},
+    overview::{PeriodChoice, first_day, is_old, period_of},
 };
 
 type Result<T> = std::result::Result<T, ApiError>;
@@ -167,8 +167,7 @@ pub fn evolution(
     let today = portfolio.today();
     let (input, uncertain, old) = portfolio.with(|store| {
         // The same period as the overview, even for an account that opened later.
-        let first = store.transactions(Scope::Portfolio)?;
-        let period = period_of(&period, today, first.first().map(|t| t.date))?;
+        let period = period_of(&period, today, first_day(store)?)?;
         let window = window(visible.as_ref(), period)?;
         let input = store.series_input(scope, period, window, currency)?;
         let old = old_prices(store, held(store, scope, period.end())?, period)?;

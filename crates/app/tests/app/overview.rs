@@ -50,6 +50,8 @@ fn reports_the_portfolio_its_accounts_and_its_holdings() {
         "realisedGain": "20",
         "unrealisedGain": "30",
         "fees": "2",
+        "income": "0",
+        "incomeTax": "0",
         "averageUnitCost": null,
     });
     assert_eq!(result["start"], "2025-03-01");
@@ -80,6 +82,8 @@ fn compares_with_the_purchase_price_in_a_short_period() {
         "realisedGain": "0",
         "unrealisedGain": "100",
         "fees": "0",
+        "income": "0",
+        "incomeTax": "0",
         "averageUnitCost": null,
     });
     let result = overview(&app, "month");
@@ -167,6 +171,48 @@ fn leaves_out_holdings_closed_before_the_period() {
         all["holdings"][0]["outcome"]["performance"]["realisedGain"],
         "2"
     );
+}
+
+#[test]
+fn counts_dividends_and_interest() {
+    let app = App::with_holding();
+    let asset = app.ok("assets", json!({}))[0].clone();
+    trade(&app, "buy", &asset, "2024-01-01", "1", "10");
+    trade(&app, "sell", &asset, "2024-02-01", "1", "12");
+    let account = app.ok("accounts", json!({}))[0]["id"].clone();
+    for (kind, asset, date, gross, tax) in [
+        ("dividend", &asset["id"], "2025-03-10", "5.00", "1.5"),
+        ("interest", &json!(null), "2023-12-25", "2", "0"),
+    ] {
+        let income = json!({
+            "account": account, "asset": asset, "kind": kind, "date": date, "gross": gross,
+            "tax": tax, "currency": "EUR", "note": null,
+        });
+        app.ok("save_income", json!({ "income": income }));
+    }
+
+    // The dividend came long after the sale: the holding is back for this period.
+    let month = overview(&app, "month");
+    let holding = &month["holdings"][0];
+    assert_eq!(holding["quantity"], "0");
+    let performance = &holding["outcome"]["performance"];
+    let figures = ["income", "incomeTax", "netGain"].map(|name| performance[name].clone());
+    assert_eq!(figures, ["3.5", "1.5", "3.5"]);
+    assert_eq!(performance["returnPercent"], json!(null));
+    assert_eq!(month["portfolio"], holding["outcome"]);
+
+    // Everything starts with the interest, a week before the purchase. 2 - 2 of fees + 5.5.
+    let all = overview(&app, "all");
+    assert_eq!(all["start"], "2023-12-25");
+    assert_eq!(all["portfolio"]["performance"]["netGain"], "5.5");
+    let evolution = app.ok(
+        "evolution",
+        json!({ "period": { "kind": "all" }, "currency": "EUR" }),
+    );
+    let points = evolution["points"].as_array().unwrap();
+    assert_eq!(points[0]["date"], "2023-12-25");
+    assert_eq!(points[0]["value"]["netGain"], "2");
+    assert_eq!(points[points.len() - 1]["value"]["netGain"], "5.5");
 }
 
 #[test]

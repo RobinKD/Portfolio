@@ -97,6 +97,72 @@ fn creates_edits_and_deletes_a_transaction() {
     assert_eq!(app.ok("transactions", json!({})), json!([]));
 }
 
+fn dividend(app: &App) -> serde_json::Value {
+    json!({
+        "account": id_of(&app.ok("accounts", json!({}))[0]),
+        "asset": id_of(&app.ok("assets", json!({}))[0]),
+        "kind": "dividend",
+        "date": "2024-01-10",
+        "gross": "12.50",
+        "tax": "0",
+        "currency": "USD",
+        "note": " ",
+    })
+}
+
+#[test]
+fn creates_edits_and_deletes_a_dividend() {
+    let app = App::with_holding();
+    app.ok("save_income", json!({ "income": dividend(&app) }));
+    let mut saved = app.ok("incomes", json!({}))[0].clone();
+    assert_eq!(
+        (&saved["gross"], &saved["note"]),
+        (&json!("12.5"), &json!(null))
+    );
+    for (key, entity) in [("account", "accounts"), ("asset", "assets")] {
+        let id = app.ok(entity, json!({}))[0]["id"].clone();
+        let error = app.err(&format!("delete_{key}"), json!({ "id": id }));
+        assert_eq!(error, json!({ "code": "in_use", "entity": key }));
+    }
+
+    saved["kind"] = json!("interest");
+    saved["asset"] = json!(null);
+    saved["tax"] = json!("12.5");
+    saved["note"] = json!("Savings");
+    app.ok("save_income", json!({ "income": saved }));
+    assert_eq!(app.ok("incomes", json!({})), json!([saved]));
+
+    app.ok("delete_income", json!({ "id": id_of(&saved) }));
+    assert_eq!(app.ok("incomes", json!({})), json!([]));
+}
+
+#[test]
+fn refuses_an_impossible_dividend() {
+    let app = App::with_holding();
+    for (field, value, code, reported) in [
+        ("gross", "0", "not_positive", "gross"),
+        ("gross", "-1", "negative", "gross"),
+        ("gross", "", "invalid", "gross"),
+        ("tax", "-1", "negative", "tax"),
+        ("asset", "", "invalid", "asset"),
+        ("kind", "gift", "invalid", "kind"),
+        ("currency", "GBP", "invalid", "currency"),
+        ("date", "", "invalid", "date"),
+    ] {
+        let mut data = dividend(&app);
+        data[field] = json!(value);
+        assert_eq!(
+            app.err("save_income", json!({ "income": data })),
+            json!({ "code": code, "field": reported }),
+            "{field} = {value:?}"
+        );
+    }
+    let mut data = dividend(&app);
+    data["tax"] = json!("12.51");
+    let error = app.err("save_income", json!({ "income": data }));
+    assert_eq!(error, json!({ "code": "tax_above_gross" }));
+}
+
 #[test]
 fn refuses_invalid_fields() {
     let app = App::with_holding();
@@ -281,7 +347,10 @@ fn saving_a_new_entry_again_neither_duplicates_nor_replaces() {
     buy["id"] = json!("11111111-1111-4111-8111-111111111111");
     let account = json!({ "id": buy["account"], "name": "Broker", "currency": "EUR" });
     let asset = app.ok("assets", json!({}))[0].clone();
+    let mut income = dividend(&app);
+    income["id"] = buy["id"].clone();
     for (command, list, key, entity) in [
+        ("save_income", "incomes", "income", income),
         ("save_transaction", "transactions", "transaction", buy),
         ("save_account", "accounts", "account", account),
         ("save_asset", "assets", "asset", asset),
@@ -296,13 +365,14 @@ fn saving_a_new_entry_again_neither_duplicates_nor_replaces() {
         assert_eq!(saved.as_array().unwrap().len(), 1);
 
         let mut other = entity.clone();
-        let field = if key == "transaction" { "note" } else { "name" };
+        let has_name = ["account", "asset"].contains(&key);
+        let field = if has_name { "name" } else { "note" };
         other[field] = json!("Something else");
         assert_eq!(save(&other), Err(json!({ "code": "id_taken" })));
         assert_eq!(app.ok(list, json!({})), saved);
 
-        if key == "transaction" {
-            app.ok("delete_transaction", json!({ "id": id_of(&entity) }));
+        if !has_name {
+            app.ok(&format!("delete_{key}"), json!({ "id": id_of(&entity) }));
             assert_eq!(save(&entity), Err(json!({ "code": "id_taken" })));
             assert_eq!(app.ok(list, json!({})), json!([]));
         }
