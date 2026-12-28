@@ -74,7 +74,7 @@ impl Updated for Portfolio {
     }
 }
 
-/// What a step could not update. The rest of it is saved.
+/// What a step could not update, or that its listing has no history. The rest of it is saved.
 #[derive(Debug, Serialize)]
 pub struct Failure {
     /// `None` for the exchange rates.
@@ -192,7 +192,10 @@ fn update_prices(
             _ => client.prices(&request)?,
         };
         match target.record_prices(&request, &history)? {
-            Recorded::Saved => return Ok(()),
+            Recorded::Saved => {
+                let only_current = |name| Err(ApiError::OnlyCurrentPrice { name });
+                return history.only_current.map_or(Ok(()), only_current);
+            }
             Recorded::WholeNeeded => whole = true,
             Recorded::Outdated => {}
         }

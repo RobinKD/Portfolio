@@ -100,6 +100,7 @@ impl Fixture {
             dividends: ["2024-01-25", "2024-01-26"]
                 .map(|day| (date(day), Amount::new(1.into()).unwrap()))
                 .into(),
+            only_current: None,
         };
         let recorded = store.record_prices(&request, &history).unwrap();
         assert_eq!(recorded, Recorded::Saved);

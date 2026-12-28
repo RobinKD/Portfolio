@@ -12,6 +12,7 @@ use portfolio_core::{
         IncomeKind, Minute, Name, Origin, Payment, PricePoint, Quantity, Rate, Split, Transaction,
         TransactionKind,
     },
+    recent_until,
 };
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -434,6 +435,9 @@ pub struct PriceData {
     /// Whether it comes from a source. Not read: what the user saves is entered by hand.
     #[serde(skip_deserializing)]
     fetched: bool,
+    /// Last day it can value the asset without a word. Not read either.
+    #[serde(rename = "recentUntil", skip_deserializing)]
+    recent_until: String,
 }
 
 impl From<PricePoint> for PriceData {
@@ -443,6 +447,7 @@ impl From<PricePoint> for PriceData {
             date: point.date.to_string(),
             price: decimal_text(point.price.get()),
             fetched: point.origin == Origin::Fetched,
+            recent_until: recent_until(point.date).to_string(),
         }
     }
 }

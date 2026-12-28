@@ -243,6 +243,7 @@ fn a_balance_can_be_negative() {
         manual_assets: dec("0"),
         debts: dec("0"),
         total: dec("-8.4"),
+        old_rate: None,
     };
     assert_eq!(worth.unwrap(), Some(expected));
 }

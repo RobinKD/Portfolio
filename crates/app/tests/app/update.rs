@@ -128,6 +128,33 @@ fn one_failing_asset_does_not_stop_the_others() {
     assert_eq!(rates.as_array().unwrap().len(), 2);
 }
 
+/// No failure: the current price is saved. Once linked to another listing, nothing is said.
+#[test]
+fn a_listing_without_history_is_told_after_each_update() {
+    let fake = Fake::new(|path| match path {
+        _ if path.contains("/GOOD?") => chart("GOOD", "EUR"),
+        _ => ok(
+            r#"{"chart":{"result":[{"meta":{"currency":"EUR","symbol":"ONLY","firstTradeDate":null,
+            "longName":"Gold 3x","exchangeTimezoneName":"UTC","dataGranularity":"1d",
+            "regularMarketPrice":5,"regularMarketTime":1743422400},
+            "indicators":{"quote":[{}]}}],"error":null}}"#,
+        ),
+    });
+    let app = linked(&[(Source::Yahoo, "ONLY", Currency::Eur)], &fake);
+    buy(&app, "ONLY");
+    let id = asset(&app, "ONLY");
+    let error = json!({ "code": "only_current_price", "name": "Gold 3x" });
+    for _ in 0..2 {
+        let told = json!([{ "asset": id, "error": error }]);
+        assert_eq!(json!(update(&app)), told);
+        assert_eq!(prices(&app, "ONLY"), ["2025-03-31 5"]);
+    }
+    let good = json!({ "source": "yahoo", "symbol": "GOOD" });
+    app.ok("link_asset", json!({ "asset": id, "listing": good }));
+    assert_eq!(json!(update(&app)), json!([]));
+    assert_eq!(prices(&app, "ONLY"), FETCHED);
+}
+
 #[test]
 fn coins_share_a_request_for_their_current_prices() {
     let fake = Fake::new(|path| {
@@ -254,7 +281,7 @@ fn a_listing_found_is_linked_and_its_split_applied() {
     let listing = json!({ "source": "yahoo", "symbol": "SHR" });
     let found = json!([{
         "listing": listing, "ticker": "SHR", "name": "Share", "kind": "stock",
-        "exchange": "Paris", "currency": "EUR",
+        "exchange": "Paris", "currency": "EUR", "onlyCurrent": false,
     }]);
     assert_eq!(app.ok("search_listings", search), found);
     let other = json!({ "asset": asset(&app, "DOLLARS"), "listing": listing });

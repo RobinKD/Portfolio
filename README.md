@@ -261,6 +261,8 @@ Seuls les cours saisis ou supprimés à la main sont en liste ; tous les autres 
 | Yahoo Finance | Actions, ETF, fonds et leurs dividendes, principales cryptomonnaies, taux EUR/USD | Service non officiel, qui peut changer ou s'arrêter |
 | CoinGecko : [Data provided by CoinGecko](https://www.coingecko.com/en/api) | Cryptomonnaies | Un an d'historique, peu de demandes par minute |
 
+**Certaines cotations n'ont que leur cours actuel**, par exemple à Stuttgart : la source ne donne aucun historique, donc les graphiques n'ont pas de passé. La recherche le dit avant l'association. Si un actif est déjà associé à une telle cotation, sa page et le résultat des mises à jour le disent, et *Choisir une autre cotation* cherche les autres sur Yahoo Finance avec le nom que la source donne à l'actif. *Garder cette cotation* retire l'avertissement des mises à jour ; il reste sur la page de l'actif. La page dit aussi si l'historique commence après votre première transaction.
+
 Seules les cotations en euros ou en dollars sont utilisables. Les cours sont les clôtures ajustées des fractionnements, pas des dividendes. Si la source signale un fractionnement que vous n'avez pas saisi, l'application montre son effet et vous demande de l'appliquer ou de l'ignorer.
 
 ### Dividendes et intérêts
@@ -375,10 +377,14 @@ Sans heure, c'est la clôture du jour, ou le dernier cours si c'est aujourd'hui.
 
 - **Capital investi** : coût d'achat des unités encore détenues, au coût moyen pondéré et sans les frais, quelle que soit la période choisie.
 - **Gain latent** : valeur de marché moins capital investi, donc le gain depuis l'achat.
+- **Rendement depuis l'achat** : gain latent divisé par le capital investi, quelle que soit la période choisie. Comme le gain latent, il ne compte ni les frais, ni les ventes, ni les dividendes et intérêts.
 - **Gain réalisé** : ventes de la période moins le coût d'achat des unités vendues.
 - **Gain net** : gain de la période seulement, frais déduits, avec les dividendes et intérêts nets d'impôt reçus pendant la période. Les unités déjà détenues comptent à partir de leur valeur au début de la période.
-- **Rendement** : gain net divisé par le capital moyen des jours où une position était ouverte. Ce capital part lui aussi de la valeur au début de la période.
+- **Rendement sur 1 an, depuis le 1er janvier…** : gain net divisé par le capital moyen des jours où une position était ouverte. Ce capital part lui aussi de la valeur au début de la période. **Il porte le nom de la période et n'est pas le rendement depuis l'achat**, même sur tout l'historique : il compte aussi les frais, les ventes et les revenus, et le capital y est une moyenne.
+- **En euros ou en dollars** : tout est converti dans la devise affichée, chaque achat au taux de son jour et la valeur au taux du dernier jour. Un même placement a donc deux rendements différents en euros et en dollars. Dans les détails d'une position dont l'actif est dans l'autre devise, le gain latent est séparé en deux montants : la variation de l'actif dans sa devise, convertie au taux du dernier jour, et l'effet du taux de change, qui est le reste.
+- **Taux de change ancien** : si le taux utilisé pour un achat, un revenu ou la fin de la période date de plus d'une semaine avant ce jour, comme pour un cours, le résultat le signale.
 - **Graphiques** : chaque point donne les chiffres de la période allant de son premier jour à ce jour-là, donc le dernier point est égal à la vue d'ensemble. Une longue période montre au plus 400 jours, à intervalles réguliers ; le zoom en montre davantage. Un jour sans cours ou sans taux de change reprend le dernier connu, comme la vue d'ensemble ; s'il n'en existe aucun avant, le graphique laisse un trou, jamais une estimation.
+- **Jours sans cours récent** : quand le dernier cours connu date de plus d'une semaine, le graphique d'un seul actif laisse un trou, et seul le capital investi reste tracé. Celui du portefeuille, d'un compte ou du patrimoine continue en pointillés et nomme les actifs concernés. Les week-ends et les jours fériés ne sont pas concernés. Les chiffres de la vue d'ensemble utilisent toujours le dernier cours connu, et le signalent s'il est ancien à la fin ou au début de la période.
 
 Les gains réalisé et latent, moins les frais, plus les dividendes et intérêts nets, ne donnent donc le gain net que si la période commence avant le premier achat. Convertir un ancien achat demande le taux de change de sa date : s'il manque, l'application propose de le saisir.
 
@@ -386,7 +392,7 @@ Les gains réalisé et latent, moins les frais, plus les dividendes et intérêt
 
 - Les données sont dans un fichier SQLite local, **non chiffré**, que seul votre utilisateur peut lire : protégez l'accès à votre appareil.
 - Avec un appareil associé, la clé qui l'authentifie est dans le fichier `devices.json`, à côté des données, avec la même protection.
-- Sur Internet, l'application ne contacte que Yahoo Finance et CoinGecko. Ils reçoivent le texte de vos recherches, les symboles des actifs associés, les dates et heures demandées et votre adresse IP, jamais les quantités, les montants, les comptes ni les notes. Sous Android, une [vérification des alertes en arrière-plan](#alertes-en-arrière-plan) les contacte environ toutes les heures, seulement si vous l'avez acceptée. Les mises à jour à l'ouverture et ces vérifications se désactivent dans *Réglages* : seuls la recherche, l'association d'un actif et les boutons de mise à jour, de proposition d'un prix et de retour au cours automatique contactent alors ces services. Sinon, une nouvelle transaction demande aussi le prix de l'actif au moment choisi. Le mode démo n'en contacte aucun.
+- Sur Internet, l'application ne contacte que Yahoo Finance et CoinGecko. Ils reçoivent le texte de vos recherches, les symboles des actifs associés, les dates et heures demandées et votre adresse IP, jamais les quantités, les montants, les comptes ni les notes. Sous Android, une [vérification des alertes en arrière-plan](#alertes-en-arrière-plan) les contacte environ toutes les heures, seulement si vous l'avez acceptée. Les mises à jour à l'ouverture et ces vérifications se désactivent dans *Réglages* : seuls la recherche, l'association d'un actif et les boutons de mise à jour, de proposition d'un prix et de retour au cours automatique contactent alors ces services. Sinon, une nouvelle transaction demande aussi le prix de l'actif au moment choisi, et un changement de la devise affichée demande les taux de change. Le mode démo n'en contacte aucun.
 
 ## Développement
 

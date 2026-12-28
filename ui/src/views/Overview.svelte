@@ -13,11 +13,17 @@
   import SyncButtons from "../components/SyncButtons.svelte";
   import UpdateBar from "../components/UpdateBar.svelte";
   import { checkAlerts } from "../lib/alerts.svelte";
-  import { api, CURRENCIES, type Holding, type Overview } from "../lib/api";
+  import {
+    api,
+    CURRENCIES,
+    type Holding,
+    type Outcome,
+    type Overview,
+  } from "../lib/api";
   import type { MissingData } from "../lib/errors";
   import { formatHeld, isSome } from "../lib/format";
   import { latest } from "../lib/latest.svelte";
-  import { oldItemNotes, worthNotes } from "../lib/notes";
+  import { oldItemNotes, oldRateNotes, worthNotes } from "../lib/notes";
   import { language, saveSettings, settings } from "../lib/settings.svelte";
   import {
     accountName,
@@ -26,7 +32,7 @@
     errorText,
     t,
   } from "../lib/state.svelte";
-  import { afterUpdates } from "../lib/update.svelte";
+  import { afterUpdates, updateRates } from "../lib/update.svelte";
 
   let opened = $state.raw<Holding | null>(null);
   let sale = $state.raw<(Holding & { quantity: string; date: string }) | null>(
@@ -127,10 +133,18 @@
     return Object.values(missing);
   }
 
-  function notes({ asset, price }: Holding, { splits }: Overview): string[] {
+  const ratesOf = (outcome: Outcome) =>
+    "error" in outcome ? [] : oldRateNotes(outcome.performance.oldRates);
+
+  function notes(
+    { asset, price, oldOpening, outcome }: Holding,
+    { splits }: Overview,
+  ): string[] {
     const day = price && dateText(price.date);
     return [
       day && (price.old ? texts.oldPrice(day) : texts.priceOf(day)),
+      oldOpening && texts.oldOpening(dateText(oldOpening)),
+      ...ratesOf(outcome),
       splits.some((split) => split.asset === asset) && texts.uncertain,
     ].filter((note) => typeof note === "string");
   }
@@ -161,7 +175,10 @@
     label={t().fields.currency}
     bind:value={settings.currency}
     options={CURRENCIES.map((code) => ({ value: code, label: code }))}
-    onchange={saveSettings}
+    onchange={() => {
+      saveSettings();
+      updateRates();
+    }}
   />
 </div>
 
@@ -187,7 +204,7 @@
         />
       {/if}
       {#if "performance" in portfolio}
-        {#each totalNotes(overview, holdings) as note (note)}
+        {#each [...totalNotes(overview, holdings), ...ratesOf(portfolio)] as note (note)}
           <p class="hint">{note}</p>
         {/each}
         <Figures
@@ -205,6 +222,9 @@
         day={dateText(end)}
         notes={[
           ...totalNotes(overview, holdings),
+          ...("worth" in overview.netWorth
+            ? oldRateNotes(overview.netWorth.worth.oldRates)
+            : []),
           ...oldItemNotes(overview.oldItems),
         ]}
       />
@@ -263,6 +283,7 @@
                 overview,
                 holdings.filter((holding) => holding.account === account),
               ),
+              ...ratesOf(outcome),
               ...worthNotes(cash, netWorth),
             ],
             outcome,

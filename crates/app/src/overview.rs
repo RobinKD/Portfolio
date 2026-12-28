@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use jiff::{ToSpan, civil::Date};
 use portfolio_core::{
-    NetWorth, Performance, Period, Report, Scope, Store,
+    NetWorth, OldRates, Performance, Period, Report, Scope, Store,
     domain::{AccountId, AssetId, CashKind, Currency},
     is_old_price,
 };
@@ -64,6 +64,22 @@ struct PendingSplitData {
     held_after: String,
 }
 
+/// An exchange rate from more than a week before the day it converts on.
+#[derive(Debug, Serialize)]
+pub struct OldRateData {
+    on: String,
+    /// Day of the rate.
+    rate: String,
+}
+
+pub fn old_rates_data(old: &OldRates) -> Vec<OldRateData> {
+    let data = |(on, rate): (&Date, &Date)| OldRateData {
+        on: on.to_string(),
+        rate: rate.to_string(),
+    };
+    old.iter().map(data).collect()
+}
+
 /// Day of the price a result uses.
 #[derive(Debug, Serialize)]
 struct PriceDay {
@@ -83,6 +99,7 @@ struct AccountResult {
 }
 
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct HoldingResult {
     account: String,
     asset: String,
@@ -91,14 +108,35 @@ struct HoldingResult {
     quantity: Option<String>,
     /// `None` without a price, or once everything is sold.
     price: Option<PriceDay>,
+    /// Day of the price that values it when the period starts, if it is held then and this price is
+    /// old.
+    old_opening: Option<String>,
     outcome: Outcome,
+    /// `None` without a result, once everything is sold, or if the asset is in the displayed currency.
+    parts: Option<Parts>,
+}
+
+/// The two parts of an unrealised gain, or why they cannot be told apart.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Parts {
+    Parts(PartsData),
+    Error(ApiError),
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PartsData {
+    asset: String,
+    exchange_rate: String,
+    old_rates: Vec<OldRateData>,
 }
 
 /// A result, or why this one cannot be computed while others can.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum Outcome {
-    Performance(PerformanceData),
+    Performance(Box<PerformanceData>),
     Error(ApiError),
 }
 
@@ -122,11 +160,14 @@ struct NetWorthData {
     manual_assets: String,
     /// Zero or below, so that the parts add up to the total.
     debts: String,
+    old_rates: Vec<OldRateData>,
 }
 
-impl From<NetWorth> for NetWorthData {
-    fn from(worth: NetWorth) -> Self {
+impl NetWorthData {
+    fn new(worth: &NetWorth, end: Date) -> Self {
+        let old_rates = worth.old_rate.map(|rate| (end, rate));
         Self {
+            old_rates: old_rates_data(&old_rates.into_iter().collect()),
             total: decimal_text(worth.total),
             holdings: decimal_text(worth.holdings),
             cash: decimal_text(worth.cash),
@@ -146,16 +187,21 @@ struct PerformanceData {
     return_percent: Option<String>,
     realised_gain: String,
     unrealised_gain: String,
+    /// Since the purchase, whatever the period.
+    unrealised_percent: Option<String>,
     fees: String,
     /// Dividends and interest of the period, net of tax. Part of the net gain.
     income: String,
     income_tax: String,
     average_unit_cost: Option<String>,
+    old_rates: Vec<OldRateData>,
 }
 
-impl From<Performance> for PerformanceData {
-    fn from(performance: Performance) -> Self {
+impl PerformanceData {
+    fn new(performance: &Performance, old_rates: &OldRates) -> Self {
         Self {
+            unrealised_percent: performance.unrealised_percent().map(decimal_text),
+            old_rates: old_rates_data(old_rates),
             market_value: decimal_text(performance.market_value),
             invested_capital: decimal_text(performance.invested_capital),
             net_gain: decimal_text(performance.net_gain),
@@ -206,7 +252,8 @@ pub fn overview_of(
     let transactions = store.transactions(Scope::Portfolio)?;
     let period = period_of(choice, today, first_day(store)?)?;
     let report = store.report(period, currency)?;
-    let outcome = |scope| outcome(&report, scope);
+    let total = |scope| Ok::<_, ApiError>(outcome(&report, scope)?.0);
+    let worth = |scope| worth(&report, scope, period.end());
 
     // With a transaction before the end of the period, and with something in the period.
     let mut traded = BTreeSet::new();
@@ -233,13 +280,13 @@ pub fn overview_of(
     for account in store.accounts()? {
         accounts.push(AccountResult {
             account: account.id.to_string(),
-            outcome: outcome(Scope::Account(account.id))?,
+            outcome: total(Scope::Account(account.id))?,
             cash: cash
                 .iter()
                 .filter(|balance| balance.account == account.id)
                 .map(|balance| balance.clone().into())
                 .collect(),
-            net_worth: worth(&report, Scope::Account(account.id))?,
+            net_worth: worth(Scope::Account(account.id))?,
         });
         for asset in &assets {
             let holding = (account.id, asset.id);
@@ -252,6 +299,8 @@ pub fn overview_of(
                 continue;
             }
             let price = report.closing_price(asset.id);
+            let scope = Scope::Holding(account.id, asset.id);
+            let (outcome, parts) = outcome(&report, scope)?;
             holdings.push(HoldingResult {
                 account: account.id.to_string(),
                 asset: asset.id.to_string(),
@@ -260,7 +309,9 @@ pub fn overview_of(
                     date: price.date.to_string(),
                     old: is_old(price.date, period),
                 }),
-                outcome: outcome(Scope::Holding(account.id, asset.id))?,
+                old_opening: old_opening(&report, scope, asset.id)?,
+                outcome,
+                parts,
             });
         }
     }
@@ -274,8 +325,8 @@ pub fn overview_of(
     Ok(Overview {
         start: period.start().to_string(),
         end: period.end().to_string(),
-        portfolio: outcome(Scope::Portfolio)?,
-        net_worth: worth(&report, Scope::Portfolio)?,
+        portfolio: total(Scope::Portfolio)?,
+        net_worth: worth(Scope::Portfolio)?,
         accounts,
         holdings,
         old_items: old_items(store, period.end())?,
@@ -296,21 +347,39 @@ pub fn known_quantity(
     }
 }
 
+/// Without a result, there is nothing it counts in.
+fn old_opening(report: &Report, scope: Scope, asset: AssetId) -> Result<Option<String>> {
+    let old = of_scope(report.old_opening_prices(scope))?.unwrap_or_default();
+    Ok(old.get(&asset).map(ToString::to_string))
+}
+
 /// Whether a price is too far from the end of the period to use it without a word.
 pub fn is_old(price: Date, period: Period) -> bool {
     is_old_price(price, period.end())
 }
 
-fn outcome(report: &Report, scope: Scope) -> Result<Outcome> {
-    Ok(match of_scope(report.performance(scope))? {
-        Ok(performance) => Outcome::Performance(performance.into()),
-        Err(error) => Outcome::Error(error),
-    })
+fn outcome(report: &Report, scope: Scope) -> Result<(Outcome, Option<Parts>)> {
+    let (performance, old_rates) = match of_scope(report.performance_with_old(scope))? {
+        Ok(found) => found,
+        Err(error) => return Ok((Outcome::Error(error), None)),
+    };
+    let parts = match of_scope(report.gain_parts(scope, &performance))? {
+        Ok(parts) => parts.map(|parts| {
+            Parts::Parts(PartsData {
+                asset: decimal_text(parts.asset),
+                exchange_rate: decimal_text(parts.exchange_rate),
+                old_rates: old_rates_data(&parts.old_rates),
+            })
+        }),
+        Err(error) => Some(Parts::Error(error)),
+    };
+    let data = PerformanceData::new(&performance, &old_rates);
+    Ok((Outcome::Performance(Box::new(data)), parts))
 }
 
-fn worth(report: &Report, scope: Scope) -> Result<Option<Worth>> {
+fn worth(report: &Report, scope: Scope, end: Date) -> Result<Option<Worth>> {
     Ok(match of_scope(report.net_worth(scope))? {
-        Ok(worth) => worth.map(|worth| Worth::Worth(worth.into())),
+        Ok(worth) => worth.map(|worth| Worth::Worth(NetWorthData::new(&worth, end))),
         Err(error) => Some(Worth::Error(error)),
     })
 }

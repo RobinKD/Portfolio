@@ -7,10 +7,12 @@
 
   interface Props {
     asset: Asset;
+    /** Searched for at once, to choose another listing. */
+    query?: string;
     onclose: () => void;
   }
 
-  let { asset, onclose }: Props = $props();
+  let { asset, query = "", onclose }: Props = $props();
 
   let chosen = $state.raw<Found | null>(null);
 
@@ -35,6 +37,7 @@
   {:else}
     <Search
       currency={asset.currency}
+      {query}
       onchoose={(found: Found) => (chosen = found)}
     />
   {/if}

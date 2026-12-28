@@ -4,7 +4,8 @@ use std::collections::BTreeSet;
 
 use jiff::civil::Date;
 use portfolio_core::{
-    NetWorth, Performance, Period, Scope, Series, SeriesInput, Store, Trade,
+    LateHistory, NetWorth, OldPrices, Performance, Period, Scope, Series, SeriesInput, Store,
+    Trade,
     domain::{AccountId, Amount, AssetId},
     rounded_price,
 };
@@ -14,7 +15,10 @@ use tauri::{State, command};
 use crate::{
     ApiError, Portfolio,
     data::{currency as parse_currency, date as parse_date, decimal_text, parse},
-    overview::{PeriodChoice, first_day, first_worth, is_old, known_quantity, period_of},
+    overview::{
+        OldRateData, PeriodChoice, first_day, first_worth, is_old, known_quantity, old_rates_data,
+        period_of,
+    },
 };
 
 type Result<T> = std::result::Result<T, ApiError>;
@@ -34,8 +38,18 @@ pub fn window(visible: Option<&Visible>, period: Period) -> Result<Period> {
     Ok(Period::new(parse_date(start)?, parse_date(end)?)?)
 }
 
+/// How the days with an old price show.
+#[derive(Clone, Copy)]
+pub enum Old<T> {
+    /// The value counts other assets too.
+    Marked,
+    /// The value is only about this asset, so it says nothing: what is left of it.
+    Left(fn(T) -> Option<T>),
+}
+
 /// Days of a chart: the first one, then one every `step` days, and the last one.
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SeriesData<T> {
     step: i32,
     points: Vec<PointData<T>>,
@@ -43,6 +57,10 @@ pub struct SeriesData<T> {
     uncertain: bool,
     /// Assets whose last value uses an old price, like in the overview.
     old: Vec<OldPrice>,
+    /// Old exchange rates used for the last day.
+    old_rates: Vec<OldRateData>,
+    /// Old prices the gains and returns count from.
+    old_opening: Vec<OldPrice>,
 }
 
 #[derive(Debug, Serialize)]
@@ -57,16 +75,32 @@ struct PointData<T> {
     date: String,
     /// `None` if data is missing: a gap, never zero.
     value: Option<T>,
+    /// Assets whose price is old on this day.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    old: Vec<String>,
 }
 
 /// The figures of the overview for the period from the same start to one day.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ResultData {
-    market_value: String,
+    /// `None` for one asset without a recent price, like the gain.
+    market_value: Option<String>,
     invested_capital: String,
-    net_gain: String,
+    net_gain: Option<String>,
     return_percent: Option<String>,
+}
+
+impl ResultData {
+    /// The capital does not depend on the price.
+    fn without_price(self) -> Option<Self> {
+        Some(Self {
+            market_value: None,
+            net_gain: None,
+            return_percent: None,
+            ..self
+        })
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -93,6 +127,25 @@ pub struct PriceEvolution {
     trades: Vec<TradeData>,
     /// Whether a split changed the quantity and price of one of them.
     adjusted: bool,
+    /// The source has no price around the first purchase.
+    late: Option<LateData>,
+}
+
+#[derive(Debug, Serialize)]
+struct LateData {
+    /// Day of the first transaction.
+    needed: String,
+    /// Day of the first price.
+    first: String,
+}
+
+impl From<LateHistory> for LateData {
+    fn from(late: LateHistory) -> Self {
+        Self {
+            needed: late.needed.to_string(),
+            first: late.first.to_string(),
+        }
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -117,9 +170,9 @@ struct EnteredData {
 impl From<Performance> for ResultData {
     fn from(performance: Performance) -> Self {
         Self {
-            market_value: decimal_text(performance.market_value),
+            market_value: Some(decimal_text(performance.market_value)),
             invested_capital: decimal_text(performance.invested_capital),
-            net_gain: decimal_text(performance.net_gain),
+            net_gain: Some(decimal_text(performance.net_gain)),
             return_percent: performance.return_percent.map(decimal_text),
         }
     }
@@ -152,13 +205,27 @@ impl<T> SeriesData<T> {
         series: Series<U>,
         uncertain: bool,
         old: Vec<OldPrice>,
+        on_old_days: Old<T>,
         convert: fn(U) -> T,
     ) -> Self {
-        let points = series.points.into_iter().map(|(date, value)| PointData {
-            date: date.to_string(),
-            value: value.map(convert),
+        let mut old_days = series.old_prices.into_iter();
+        let points = series.points.into_iter().map(|(date, value)| {
+            // Without a value, no price is used: the day lacks something else.
+            let old = old_days.next().filter(|_| value.is_some());
+            let old = old.unwrap_or_default();
+            let value = value.map(convert);
+            PointData {
+                date: date.to_string(),
+                value: match on_old_days {
+                    Old::Left(left) if !old.is_empty() => value.and_then(left),
+                    _ => value,
+                },
+                old: old.keys().map(ToString::to_string).collect(),
+            }
         });
         Self {
+            old_opening: by_age(series.old_opening),
+            old_rates: old_rates_data(&series.old_rates),
             step: series.step,
             points: points.collect(),
             uncertain,
@@ -196,7 +263,17 @@ pub fn evolution(
     )?;
     // The other commands do not wait for the calculation.
     let series = input.compute()?;
-    Ok(SeriesData::new(series, uncertain, old, ResultData::from))
+    let on_old_days = match scope {
+        Scope::Portfolio | Scope::Account(_) => Old::Marked,
+        Scope::Asset(_) | Scope::Holding(..) => Old::Left(ResultData::without_price),
+    };
+    Ok(SeriesData::new(
+        series,
+        uncertain,
+        old,
+        on_old_days,
+        ResultData::from,
+    ))
 }
 
 /// Evolution of what the portfolio or an account is worth: holdings and cash, and for the portfolio
@@ -225,7 +302,13 @@ pub fn net_worth_evolution(
         first_day,
     )?;
     let series = input.compute_net_worth()?;
-    Ok(SeriesData::new(series, uncertain, old, NetWorthPoint::from))
+    Ok(SeriesData::new(
+        series,
+        uncertain,
+        old,
+        Old::Marked,
+        NetWorthPoint::from,
+    ))
 }
 
 /// What a series needs, whether it is uncertain, and its old prices.
@@ -273,9 +356,14 @@ pub fn price_evolution(
         let uncertain = pending.any(|pending| pending.split.asset == asset);
         let old = old_prices(store, [asset].into(), period)?;
         Ok(PriceEvolution {
-            prices: SeriesData::new(prices, uncertain, old, |price: Amount| {
-                decimal_text(price.get())
-            }),
+            prices: SeriesData::new(
+                prices,
+                uncertain,
+                old,
+                Old::Left(|_| None),
+                |price: Amount| decimal_text(price.get()),
+            ),
+            late: store.late_history(asset)?.map(LateData::from),
             adjusted: trades.iter().any(|trade| trade.adjusted),
             trades: trades.into_iter().map(TradeData::from).collect(),
         })
@@ -303,17 +391,23 @@ fn is_open(store: &Store, holding: (AccountId, AssetId), day: Date) -> Result<bo
 
 /// Those whose last price of the period is old, from the oldest price.
 fn old_prices(store: &Store, assets: BTreeSet<AssetId>, period: Period) -> Result<Vec<OldPrice>> {
-    let mut old = Vec::new();
+    let mut old = OldPrices::new();
     for asset in assets {
         let price = store.price_on(asset, period.end())?;
-        old.extend(price.filter(|price| is_old(price.date, period)));
+        let price = price.filter(|price| is_old(price.date, period));
+        old.extend(price.map(|price| (asset, price.date)));
     }
-    old.sort_by_key(|price| price.date);
-    let old = old.into_iter().map(|price| OldPrice {
-        asset: price.asset.to_string(),
-        date: price.date.to_string(),
+    Ok(by_age(old))
+}
+
+fn by_age(old: OldPrices) -> Vec<OldPrice> {
+    let mut old: Vec<_> = old.into_iter().collect();
+    old.sort_by_key(|&(_, date)| date);
+    let old = old.into_iter().map(|(asset, date)| OldPrice {
+        asset: asset.to_string(),
+        date: date.to_string(),
     });
-    Ok(old.collect())
+    old.collect()
 }
 
 /// Whether a split waits for the user on an asset the scope held during the period.

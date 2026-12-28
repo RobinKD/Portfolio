@@ -9,6 +9,7 @@
     path,
     type Point,
     runs,
+    strokes,
     toDate,
     toNumber,
   } from "../lib/chart";
@@ -189,7 +190,7 @@
   const isVisible = ([x]: Point) => x >= left - 1 && x <= right + 1;
 
   const drawn = $derived(
-    lines.map(({ values, stepped }) => {
+    lines.map(({ values, stepped, dashed }) => {
       const points = values
         .slice(from, to)
         .map((value, index): Point | null =>
@@ -201,9 +202,10 @@
       return {
         points,
         stepped,
-        paths: parts
-          .filter((part) => part.length > 1)
-          .map((part) => path(part, stepped)),
+        paths: strokes(points, dashed?.slice(from, to)).map((part) => ({
+          d: path(part.points, stepped),
+          dashed: part.dashed,
+        })),
         // A day between two gaps has no line.
         alone: parts
           .filter((part) => part.length === 1)
@@ -452,7 +454,9 @@
         {const read = $derived(points[current - from])}
         <g class="series-{drawn.length - index}">
           <g clip-path="url(#{id}-view)">
-            {#each paths as d, index (index)}<path class="line" {d} />{/each}
+            {#each paths as { d, dashed }, index (index)}
+              <path class={["line", { dashed }]} {d} />
+            {/each}
           </g>
           {#each alone as single, index (index)}
             {#if single}{@render dot(single, stepped)}{/if}

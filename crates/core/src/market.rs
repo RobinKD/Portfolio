@@ -25,6 +25,7 @@ use crate::{
         Record, release, require_change, select, tombstone, tombstone_fetched, upsert,
         upsert_fetched,
     },
+    report::is_old_price,
     stamp::later,
     store::{keep_covered, read_cash, read_dated, read_incomes, read_transactions, require_scope},
 };
@@ -119,6 +120,17 @@ pub struct PriceHistory {
     pub splits: Vec<Split>,
     /// Dividends of one unit, adjusted like the prices, by ex-dividend date.
     pub dividends: BTreeMap<Date, Amount>,
+    /// What the source calls the listing, if it only ever gives its current price.
+    pub only_current: Option<String>,
+}
+
+/// The source of an asset knows no price around its first purchase.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LateHistory {
+    /// Day of the first transaction.
+    pub needed: Date,
+    /// Day of the first price, from the source or from the user.
+    pub first: Date,
 }
 
 /// What became of an answer.
@@ -206,6 +218,26 @@ impl Store {
         let links: Vec<Link> = select(&self.connection, "TRUE", &[])?;
         let links = links.into_iter().map(|link| (link.asset, link.listing));
         Ok(links.collect())
+    }
+
+    /// Whether the first price of a linked asset comes too late for its first transaction, although
+    /// everything the source has was fetched.
+    pub fn late_history(&self, asset: AssetId) -> Result<Option<LateHistory>> {
+        let db = self.connection.unchecked_transaction()?;
+        let links: Vec<Link> = select(&db, "asset_id = ?1", &[&asset.to_string()])?;
+        let transactions = read_transactions(&db, Scope::Asset(asset))?;
+        let (Some(since), Some(transaction)) = (
+            links.first().and_then(|link| link.since),
+            transactions.first(),
+        ) else {
+            return Ok(None);
+        };
+        let first = "asset_id = ?1 ORDER BY date LIMIT 1";
+        let first: Vec<PricePoint> = select(&db, first, &[&asset.to_string()])?;
+        let needed = transaction.date;
+        let first = first.first().map(|point| point.date);
+        let late = first.filter(|&first| since <= needed && is_old_price(needed, first));
+        Ok(late.map(|first| LateHistory { needed, first }))
     }
 
     /// Prices to fetch to be up to date, or `None` if the asset is not linked.

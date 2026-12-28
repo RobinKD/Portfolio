@@ -168,6 +168,11 @@ small {
   font-size: 0.875rem;
 }
 
+.figures + .hint,
+.hint + .figures {
+  margin-top: 1rem;
+}
+
 .hint + .actions.start,
 .hint + table {
   margin-top: 0.75rem;
@@ -212,8 +217,21 @@ section > header {
   max-width: 48rem;
 }
 
+/* The names of the measures are long. */
+.filters:has(+ .chart-box) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+}
+
 .filters > label:only-child {
   max-width: 12rem;
+}
+
+.filters:has(+ .chart-box) > label:only-child {
+  max-width: 19rem;
+}
+
+.filters:has(+ .chart-box) select {
+  padding-inline: 0.25rem;
 }
 
 .figures {
@@ -486,6 +504,11 @@ dd {
   stroke-linejoin: round;
 }
 
+/* Only for days without a recent price. */
+.dashed {
+  stroke-dasharray: 2 5;
+}
+
 /* A ring of the surface separates a marker from what it covers. */
 .dot,
 .trade {
@@ -603,6 +626,10 @@ video {
   gap: 0.375rem;
 }
 
+.results .hint {
+  margin-block: 0.5rem;
+}
+
 .results button {
   width: 100%;
   text-align: left;
@@ -705,6 +732,19 @@ header.wrap {
 }
 
 @media (width >= 68rem) {
+  /* Results have many columns: the numbers get smaller and closer rather than breaking the names. */
+  .wide :is(th, td) {
+    padding-inline: 0.5rem;
+  }
+
+  .wide td {
+    font-size: 0.875rem;
+  }
+
+  .wide tbody th {
+    min-width: 7rem;
+  }
+
   /* The sign is not left alone at the end of a line. */
   .number > :is(.gain, .loss) {
     white-space: nowrap;

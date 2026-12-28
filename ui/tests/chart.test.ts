@@ -180,7 +180,14 @@ const POINTS = [
   point("2024-01-03", "1234.567890123456789012", "-5.5"),
   point("2024-01-04", "9007199254740993.129", "7"),
 ];
-const SERIES = { step: 1, points: POINTS, uncertain: false, old: [] };
+const SERIES = {
+  step: 1,
+  points: POINTS,
+  uncertain: false,
+  old: [],
+  oldRates: [],
+  oldOpening: [],
+};
 
 type Handler = (args: Record<string, unknown>) => unknown;
 
@@ -270,11 +277,11 @@ describe("evolution", () => {
     });
     show();
     await slider();
-    await choose("Chart", "Net gain");
-    const gain = "Net gain since the start of the period";
+    await choose("Chart", "Net gain over the whole history");
+    const gain = "Net gain over the whole history";
     expect(await spoken()).toBe(`Jan 4, 2024, ${gain} +€7.00`);
-    await choose("Chart", "Return");
-    const percent = "Return since the start of the period";
+    await choose("Chart", "Return over the whole history");
+    const percent = "Return over the whole history";
     expect(await spoken()).toBe(`Jan 4, 2024, ${percent} +12.35%`);
     expect(asked).toBe(1);
   });
@@ -350,7 +357,14 @@ describe("evolution", () => {
 
   it("explains a chart without any value, and an error", async () => {
     const points = [{ date: "2024-01-01", value: null }];
-    answer("evolution", () => ({ step: 1, points, uncertain: true, old: [] }));
+    answer("evolution", () => ({
+      step: 1,
+      points,
+      uncertain: true,
+      old: [],
+      oldRates: [],
+      oldOpening: [],
+    }));
     const { unmount } = show();
     await screen.findByText(/^No value can be shown/);
     screen.getByText(/^Uncertain result/);
@@ -391,6 +405,8 @@ describe("price evolution", () => {
         ],
         uncertain: false,
         old: [{ asset: "s1", date: "2023-11-12" }],
+        oldRates: [],
+        oldOpening: [],
       },
       trades: [
         trade("2024-01-01", "buy", "1.4"),
@@ -410,6 +426,7 @@ describe("price evolution", () => {
       prices,
       deleted: [],
       isLinked: false,
+      hasHistory: true,
       onadd: vi.fn(),
       onedit: vi.fn(),
       ondelete: vi.fn(),

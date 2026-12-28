@@ -69,6 +69,7 @@ pub(crate) fn search(server: &Server, text: &str) -> Result<Vec<Found>> {
                 kind: AssetKind::Crypto,
                 exchange: None,
                 currency: Some(currency.code().to_owned()),
+                only_current: false,
             });
         }
     }
