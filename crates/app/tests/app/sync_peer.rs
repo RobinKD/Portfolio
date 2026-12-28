@@ -170,6 +170,8 @@ fn what_a_device_sends_is_checked() {
     assert_eq!(one.last()["error"]["code"], "sync_interrupted");
     one.start();
     let session = peer.session();
+    // Before, it is only a connection that closes.
+    one.wait(|state| state["activity"]["step"] == "exchanging");
     one.app.ok("cancel_sync", json!({}));
     let stopped = exchange(session, offer(b""), b"");
     assert!(matches!(stopped, Err(Error::StoppedByPeer)), "{stopped:?}");
