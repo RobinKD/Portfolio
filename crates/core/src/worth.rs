@@ -58,10 +58,8 @@ pub(crate) fn net_worths(
         days: vec![Day::default(); ends.len()],
         missing: BTreeSet::new(),
     };
-    let holdings = holdings.iter();
-    let holdings = holdings
-        .map(|holding| sums.add_holding(holding))
-        .collect::<Result<()>>();
+    let mut holdings = holdings.iter();
+    let holdings = holdings.try_for_each(|holding| sums.add_holding(holding));
     let mut beyond_holdings = false;
     for ledger in ledgers.values() {
         ledger.follow(rates, ends, |index, balances| {
