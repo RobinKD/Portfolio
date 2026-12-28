@@ -415,6 +415,24 @@ describe("cash", () => {
     expect(screen.getByText(/its cash is not followed/)).toBeTruthy();
   });
 
+  it("starts each account with a known balance", async () => {
+    await open({
+      accounts: () => [ACCOUNT, SAVINGS],
+      cash_entries: () => [KNOWN],
+    });
+    await click("Accounts");
+    await click("Add cash");
+    const kind = screen.getByLabelText("Type");
+    expect(kind).toHaveProperty("value", "deposit");
+    const account = screen.getByLabelText("Account", { selector: "dialog *" });
+    await userEvent.selectOptions(account, "Savings");
+    expect(kind).toHaveProperty("value", "balance");
+    // What the user chose stays.
+    await userEvent.selectOptions(kind, "withdrawal");
+    await userEvent.selectOptions(account, "Broker");
+    expect(kind).toHaveProperty("value", "withdrawal");
+  });
+
   it("saves both halves of an exchange together", async () => {
     let refreshed = true;
     await open({
@@ -449,6 +467,10 @@ describe("cash", () => {
     await userEvent.selectOptions(to, "Savings");
     await type("Amount received", "103.25");
     await click("Save");
+    // Another type would leave the other half behind.
+    expect(
+      texts("option").filter((text) => /Deposit|Transfer/.test(text)),
+    ).toEqual(["Transfer or exchange"]);
     await click("Save");
     const half = { date: "2024-03-05", note: "" };
     const [first, second] = sent();
@@ -504,7 +526,9 @@ describe("cash", () => {
     const netWorth = { error: { code: "overflow" } };
     const accounts = [{ ...row, cash, netWorth }];
     await open({ overview: () => ({ ...WITH_CASH, accounts }) });
-    await screen.findByText("Cash: EUR: an amount is too large to calculate with");
+    await screen.findByText(
+      "Cash: EUR: an amount is too large to calculate with",
+    );
   });
 
   it("explains a second balance of the same day", async () => {
