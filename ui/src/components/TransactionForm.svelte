@@ -16,6 +16,7 @@
     reload,
     t,
   } from "../lib/state.svelte";
+  import { updateAfterChange } from "../lib/update.svelte";
   import AmountField from "./AmountField.svelte";
   import Choice from "./Choice.svelte";
   import FormDialog from "./FormDialog.svelte";
@@ -81,6 +82,13 @@
     }
   }
 
+  /** Whether other days, another asset or another currency now need prices or rates. */
+  const needsPrices = () =>
+    transaction?.date !== draft.date ||
+    transaction.asset !== draft.asset ||
+    transaction.priceCurrency !== priceCurrency ||
+    transaction.feeCurrency !== feeCurrency;
+
   async function submit() {
     // Without its minutes, a time on screen reads as an empty field.
     if (timeInput?.validity.badInput) throw new FieldError("invalid", "time");
@@ -97,6 +105,7 @@
     // If only the refresh fails, saving again must change this entry.
     isNew = false;
     await reload();
+    if (needsPrices()) updateAfterChange(draft.asset);
     onclose();
   }
 </script>

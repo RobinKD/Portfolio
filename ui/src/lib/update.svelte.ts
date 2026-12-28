@@ -37,6 +37,15 @@ export function updateOnOpening(): void {
   if (settings.automatic === "on" && !recent) void startUpdate();
 }
 
+/**
+ * After a change of the portfolio, fetches what it needs, if the user wants automatic updates: an
+ * earlier purchase leaves the charts empty until the older prices are there. Without an asset,
+ * everything is updated.
+ */
+export function updateAfterChange(asset: string | null = null): void {
+  if (settings.automatic === "on") void startUpdate(asset);
+}
+
 /** Updates everything, or what this asset needs. A failure is shown, never thrown. */
 export async function startUpdate(asset: string | null = null): Promise<void> {
   if (!update.available) return;

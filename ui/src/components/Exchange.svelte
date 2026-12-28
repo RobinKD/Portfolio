@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, type ImportFile } from "../lib/api";
   import { errorText, reload, t } from "../lib/state.svelte";
+  import { updateAfterChange } from "../lib/update.svelte";
   import ExportDataDialog from "./ExportDataDialog.svelte";
   import ImportColumns from "./ImportColumns.svelte";
   import ImportRows from "./ImportRows.svelte";
@@ -42,6 +43,7 @@
     result = newAssets > 0 ? [imported(rows), linkHint] : [imported(rows)];
     try {
       await reload();
+      updateAfterChange();
     } catch (cause) {
       error = cause;
     }

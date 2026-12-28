@@ -1,7 +1,7 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 import App from "../src/App.svelte";
 import type { ImportChoices, ImportPlan, ImportRow } from "../src/lib/api";
@@ -189,8 +189,15 @@ it("asks what the file does not tell, then adds exactly what it showed", async (
   await waitFor(() => {
     expect(last()?.rows).toEqual({ 2: false });
   });
+  const steps = vi.fn(() => []);
+  answers["update_steps"] = steps;
+  settings.automatic = "on";
   await click("Add 118 rows");
   expect(await screen.findByText("118 rows were added.")).toBeTruthy();
+  // Older transactions need older prices.
+  await waitFor(() => {
+    expect(steps).toHaveBeenCalledTimes(1);
+  });
   expect(screen.queryByRole("dialog")).toBeNull();
   // The plan with the last choices.
   expect(calls).toEqual([["run_import", { id: plans.length }]]);

@@ -1,6 +1,7 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -11,7 +12,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "../src/App.svelte";
 import { settings } from "../src/lib/settings.svelte";
-import { startUpdate } from "../src/lib/update.svelte";
+import { startUpdate, update } from "../src/lib/update.svelte";
 
 const ACCOUNT = { id: "a1", name: "Broker", currency: "EUR" };
 const ASSET = {
@@ -278,6 +279,57 @@ describe("transactions", () => {
     await type("Unit price", "1234");
     await click("Save");
     expect(calls).toHaveLength(1);
+  });
+
+  describe("asks for the prices that a change needs", () => {
+    /** The steps run after opening the form of the transaction, changing it and saving. */
+    async function stepsAfter(change: () => Promise<void>) {
+      const steps: unknown[] = [];
+      await open({
+        update_steps: () => [
+          { kind: "rates" },
+          { kind: "prices", asset: "s1" },
+          { kind: "prices", asset: "s2" },
+        ],
+        run_update_step: ({ step }) => (steps.push(step), []),
+      });
+      await waitFor(() => {
+        expect(update.running).toBe(false);
+      });
+      steps.length = 0;
+      await click("Transactions");
+      await click("Edit: Purchase, 1.5 × World, Jan 2, 2024");
+      await change();
+      await click("Save");
+      expect(calls).toHaveLength(1);
+      await waitFor(() => {
+        expect(update.running).toBe(false);
+      });
+      return steps;
+    }
+    const earlier = () =>
+      fireEvent.input(screen.getByLabelText("Date"), {
+        target: { value: "2020-01-02" },
+      });
+
+    it("when the date changes", async () => {
+      settings.automatic = "on";
+      expect(await stepsAfter(async () => void (await earlier()))).toEqual([
+        { kind: "rates" },
+        { kind: "prices", asset: "s1" },
+      ]);
+    });
+
+    it("but not for a note", async () => {
+      settings.automatic = "on";
+      expect(await stepsAfter(() => type("Note (optional)", "Gift"))).toEqual(
+        [],
+      );
+    });
+
+    it("nor without automatic updates", async () => {
+      expect(await stepsAfter(async () => void (await earlier()))).toEqual([]);
+    });
   });
 
   it("shows a long list in pages, from the newest", async () => {
