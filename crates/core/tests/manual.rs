@@ -76,6 +76,33 @@ fn an_item_counts_from_its_first_value_by_the_last_known_one() {
 }
 
 #[test]
+fn the_wealth_is_known_without_anything_else_than_holdings() {
+    let day = date("2024-03-01");
+    let period = Period::new(day, day).unwrap();
+    let wealth = |store: &Store| store.report(period, Currency::Eur).unwrap().wealth();
+    let mut nothing = Store::open_in_memory(clock()).unwrap();
+    assert_eq!(wealth(&nothing).unwrap().total, dec("0"));
+
+    let (mut store, ..) = portfolio();
+    assert_eq!(worth(&store, "2024-03-01", Currency::Eur), None);
+    assert_eq!(wealth(&store).unwrap().total, dec("125"));
+    let home = item("Home", ItemKind::RealEstate, Currency::Eur);
+    add_item(&mut store, &home, &[("2024-01-10", "1000")]);
+    let same = worth(&store, "2024-03-01", Currency::Eur).unwrap();
+    assert_eq!(wealth(&store).unwrap(), same);
+
+    // What is missing is named.
+    let (account, share) = add_holding(&mut nothing, Currency::Eur);
+    let purchase = buy(&account, &share, "2024-01-05", "10", "20");
+    nothing.add_transaction(&purchase).unwrap();
+    let Err(Error::MissingData(missing)) = wealth(&nothing) else {
+        panic!("a price was missing")
+    };
+    let asset = share.id;
+    assert_eq!(missing, [Missing::Price { asset, date: day }]);
+}
+
+#[test]
 fn a_debt_is_taken_away_and_zero_ends_an_item() {
     let (mut store, account, _) = portfolio();
     store

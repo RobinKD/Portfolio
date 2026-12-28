@@ -19,6 +19,8 @@ pub enum Error {
     NotPositive(&'static str),
     #[error("{0} must not be negative")]
     Negative(&'static str),
+    #[error("{0} is out of range")]
+    OutOfRange(&'static str),
     #[error("the tax withheld must not be above the gross amount")]
     TaxAboveGross,
     #[error("a time must be between 00:00 and 23:59")]

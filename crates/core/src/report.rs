@@ -173,9 +173,13 @@ impl Report {
         if !worths.beyond_holdings {
             return Ok(None);
         }
-        let last = worths.days?.pop().flatten();
-        let missing = || Error::MissingData(worths.missing.into_iter().collect());
-        last.ok_or_else(missing).map(Some)
+        last_worth(worths).map(Some)
+    }
+
+    /// Like the [net worth](Self::net_worth) of the portfolio, also if it has nothing else than
+    /// holdings, or nothing at all.
+    pub fn wealth(&self) -> Result<NetWorth> {
+        last_worth(self.net_worths(Scope::Portfolio)?)
     }
 
     /// What the scope is worth at each end.
@@ -210,9 +214,7 @@ impl Report {
             &self.ends,
             self.currency,
         )?;
-        let last = worths.days?.pop().flatten();
-        let missing = || Error::MissingData(worths.missing.into_iter().collect());
-        last.map(|worth| worth.holdings).ok_or_else(missing)
+        Ok(last_worth(worths)?.holdings)
     }
 
     /// Assets of which units are held or owed at the last end, in any account.
@@ -258,6 +260,12 @@ impl Report {
     pub fn closing_price(&self, asset: AssetId) -> Option<PricePoint> {
         *self.assets.get(&asset)?.closing_prices.last()?
     }
+}
+
+/// The net worth at the last end, or the data it lacks.
+fn last_worth(worths: NetWorths) -> Result<NetWorth> {
+    let last = worths.days?.pop().flatten();
+    last.ok_or_else(|| Error::MissingData(worths.missing.into_iter().collect()))
 }
 
 /// Last day on which this price is still recent.
