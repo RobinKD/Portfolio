@@ -18,7 +18,7 @@
 //! | `transaction`, `income`, `cash_entry` | latest | A dividend confirmed on two devices has one identifier, so it is one income |
 //! | `split`, `manual_value` | latest for the day | Go and come back with their asset or item |
 //! | `price`, `exchange_rate` | what the user entered, deleted or gave back, then what was fetched | Whatever the times. A value given back lets the later fetched one win over what was entered before |
-//! | `market_link` | latest listing | `fetched_since` is empty, which asks for the whole history, if it is on one side, or if the sides have another listing or know other splits. Otherwise the later day: only what both have is complete. `with_dividends` needs both |
+//! | `market_link` | latest listing, whenever its prices were fetched | `fetched_since` is empty, which asks for the whole history, if it is on one side, or if the sides have another listing or know other splits. Otherwise the later day: only what both have is complete. `with_dividends` needs both |
 //! | `reported_split` | the one the user ignored, then the latest | An applied one is a `split` |
 //! | `reported_dividend` | latest | |
 //! | `dividend_answer` | latest | An ignored dividend that was confirmed elsewhere is not proposed, but its income stays |

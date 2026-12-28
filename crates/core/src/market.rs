@@ -41,7 +41,9 @@ const FIRST_RATE: Date = Date::constant(2003, 12, 1);
 pub(crate) struct Link {
     pub(crate) asset: AssetId,
     pub(crate) listing: Listing,
-    /// The fetched prices are complete from this day on, as far as the source has them.
+    /// The fetched prices are complete from this day on, as far as the source has them. It is no
+    /// change of the user, so it leaves the time of the row alone: otherwise an automatic download
+    /// would win over the listing they chose on another device.
     pub(crate) since: Option<Date>,
     /// So are the dividends. Until version 4 of the schema, they were not asked for.
     pub(crate) with_dividends: bool,
@@ -190,12 +192,9 @@ impl Store {
         self.write(|db, now| {
             let (id, date) = (asset.to_string(), date.to_string());
             release::<PricePoint>(db, "asset_id = ?2 AND date = ?3", &[now, &id, &date])?;
-            let stamp = later("?1", "updated_at");
-            let incomplete = format!(
-                "UPDATE market_link SET fetched_since = NULL, updated_at = {stamp}
-                 WHERE asset_id = ?2 AND deleted_at IS NULL"
-            );
-            require_change::<Link>(db.execute(&incomplete, [now, &id])?)
+            let incomplete = "UPDATE market_link SET fetched_since = NULL
+                              WHERE asset_id = ?1 AND deleted_at IS NULL";
+            require_change::<Link>(db.execute(incomplete, [&id])?)
         })
     }
 
@@ -409,13 +408,9 @@ fn record_prices(
                 tombstone::<PricePoint>(db, "asset_id = ?2 AND date = ?3", &values)?;
             }
         }
-        let stamp = later("?2", "updated_at");
-        let since = format!(
-            "UPDATE market_link
-             SET fetched_since = ?1, with_dividends = 1, updated_at = {stamp}
-             WHERE asset_id = ?3 AND (fetched_since IS NOT ?1 OR with_dividends = 0)"
-        );
-        db.execute(&since, [&request.needed.to_string(), now, &id])?;
+        let since = "UPDATE market_link SET fetched_since = ?1, with_dividends = 1
+                     WHERE asset_id = ?2";
+        db.execute(since, [&request.needed.to_string(), &id])?;
     }
     let prices: Vec<_> = history
         .closes

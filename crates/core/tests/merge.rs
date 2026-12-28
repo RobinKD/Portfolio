@@ -602,6 +602,26 @@ fn a_full_download_is_asked_for_unless_the_prices_fit_together() {
 }
 
 #[test]
+fn a_download_does_not_undo_the_source_chosen_on_another_device() {
+    let source = closes(&[("2024-05-24", "90"), ("2024-06-27", "110")]);
+    for chosen in [Some("OTHER"), None] {
+        let (mut a, mut b, _, asset) = pair();
+        match chosen {
+            Some(symbol) => a.at(START + 10).link_asset(asset.id, &listing(symbol)),
+            None => a.at(START + 10).unlink_asset(asset.id),
+        }
+        .unwrap();
+        // The first download of the other device, later and automatic.
+        fetch(b.at(START + 20), asset.id, &source);
+        exchange(&mut a, &mut b);
+        assert_eq!(
+            b.store.links().unwrap().get(&asset.id),
+            chosen.map(listing).as_ref()
+        );
+    }
+}
+
+#[test]
 fn rates_missing_between_those_of_two_devices_are_fetched() {
     let mut a = Device::new();
     let (account, asset) = add_holding(&mut a.store, Currency::Usd);
