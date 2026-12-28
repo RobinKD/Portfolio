@@ -65,7 +65,7 @@ let found: typeof FOUND;
 let calls: [string, unknown][];
 const user = userEvent.setup();
 
-async function open() {
+async function open(assets: object[] = ASSETS) {
   mockIPC((command, args) => {
     calls.push([command, args]);
     switch (command) {
@@ -74,7 +74,7 @@ async function open() {
       case "accounts":
         return ACCOUNTS;
       case "assets":
-        return ASSETS;
+        return assets;
       case "allocation":
         return found;
       case "overview":
@@ -334,6 +334,22 @@ describe("the geometry", () => {
         expect(Math.min(wide, high)).toBeLessThan(1e-6);
       }
     });
+  });
+
+  it("stays inside, with values too small to see beside large ones", () => {
+    // The same sets each time, over 50 orders of size.
+    let seed = 1;
+    const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    for (let set = 0; set < 300; set += 1) {
+      const values = Array.from(
+        { length: 1 + Math.floor(random() * 100) },
+        () => 10 ** (random() * 50 - 25),
+      ).sort((a, b) => b - a);
+      for (const { x, y, width, height } of treemap(values, 1100, 320)) {
+        expect(x + width).toBeLessThan(1100 + 1e-6);
+        expect(y + height).toBeLessThan(320 + 1e-6);
+      }
+    }
   });
 
   it("makes rectangles close to squares, whatever their order of size", () => {

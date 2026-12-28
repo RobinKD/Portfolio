@@ -49,11 +49,15 @@ export function treemap(
     )
       end += 1;
     const row = areas.slice(next, end);
-    const length = row.reduce((a, b) => a + b, 0) / side;
+    // Rounding can leave a side of almost nothing, which a small area would go far beyond.
+    const length = Math.min(
+      row.reduce((a, b) => a + b, 0) / side,
+      Math.max(free.width, free.height),
+    );
     const isColumn = free.width >= free.height;
     let at = 0;
     for (const area of row) {
-      const part = area / length;
+      const part = Math.min(area / length, side);
       rects.push(
         isColumn
           ? { x: free.x, y: free.y + at, width: length, height: part }
