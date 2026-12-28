@@ -38,6 +38,7 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M4.3 | Alertes en arrière-plan sur Android | Terminé, à essayer sur un téléphone |
 | M4.4 | Alertes sans fenêtre sur Linux | Terminé |
 | M4.5 | Alertes vérifiées chaque heure quand la fenêtre reste ouverte sur Linux | Terminé |
+| M5.6 | Simulateur d'indépendance financière (FIRE) | Terminé |
 | M5 | Répartition, comparaison avec un indice, analyse des risques, simulateur FIRE | Prévu |
 
 ## Installation
@@ -338,6 +339,23 @@ Le **patrimoine net** est la valeur des positions, plus les espèces et les [bie
 | Supprimer | *Détails*, puis *Supprimer* : toutes ses valeurs sont supprimées, y compris des graphiques passés. |
 
 Avant sa première valeur, un élément ne compte pas : le graphique du patrimoine net monte ou descend d'un coup ce jour-là. Une valeur de plus d'un an est signalée avec sa date. L'application ne calcule pas l'échéancier d'un crédit. Un livret déjà suivi dans les espèces d'un compte ne doit pas être ajouté ici : il compterait deux fois.
+
+### Indépendance financière (FIRE)
+
+*Analyse*, dans *Plus* sur téléphone, contient un simulateur : quand vos placements pourraient-ils payer vos dépenses, et combien pourriez-vous en retirer par mois aujourd'hui ? Le résultat change pendant la saisie.
+
+| Entrée | Au départ |
+|---|---|
+| Patrimoine de départ | Le [patrimoine net](#espèces-et-patrimoine-net) sans les biens, moins toutes les dettes. Une case ajoute les biens, et un montant saisi le remplace. S'il manque un cours ou un taux, l'application le dit et ne devine rien. |
+| Épargne par mois, dépenses par an | Vides : rien n'est deviné. Une épargne négative est un retrait. |
+| Taux de retrait, rendement et inflation par an | 4 %, 5 % et 2 % |
+
+- **Calcul** : l'objectif est la dépense annuelle divisée par le taux de retrait. Chaque mois, le patrimoine grandit du rendement moins l'inflation, puis l'épargne s'ajoute, pendant cent ans au plus. Tout est en monnaie d'aujourd'hui. Un patrimoine négatif ne rapporte rien, et les intérêts des dettes ne sont pas comptés.
+- **Trois courbes** : le rendement saisi, puis 2 points de moins et de plus. Un tableau donne les mêmes valeurs.
+- **Tous les comptes** : le simulateur ne suit pas le [compte affiché](#choisir-le-compte-affiché), car les biens et les dettes n'appartiennent à aucun compte.
+- **Données** : ce que vous saisissez reste dans les réglages de cet appareil, séparément en euros et en dollars. Ces entrées ne sont ni sauvegardées ni synchronisées, et rien n'est envoyé.
+
+Un rendement constant n'existe pas, les impôts et les prélèvements sociaux ne sont pas comptés, et la règle des 4 % vient de données passées des États-Unis. C'est une estimation, **pas un conseil en investissement**.
 
 ### Alertes
 
