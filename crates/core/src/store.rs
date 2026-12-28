@@ -725,7 +725,10 @@ pub(crate) fn keep_covered(
 
 /// Holdings of the scope whose units cannot be counted, usually because a sale exceeds the units
 /// held at that moment in its account.
-fn holding_errors(db: &Connection, scope: Scope) -> Result<BTreeMap<(AssetId, AccountId), Error>> {
+pub(crate) fn holding_errors(
+    db: &Connection,
+    scope: Scope,
+) -> Result<BTreeMap<(AssetId, AccountId), Error>> {
     let transactions = read_transactions(db, scope)?;
     let mut holdings: BTreeMap<_, Vec<_>> = BTreeMap::new();
     for transaction in &transactions {

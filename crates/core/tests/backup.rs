@@ -790,6 +790,15 @@ fn values_the_application_cannot_write_are_refused() {
         let error = fixture.refused(sql);
         assert!(matches!(error, Error::Sqlite(_)), "{sql}: {error}");
     }
+    // More units than can be counted would fail the whole overview.
+    let error = fixture.refused(
+        "INSERT INTO split
+         SELECT asset_id, day, 4294967295, 1, '2024-01-01T00:00:00.000000Z', NULL
+         FROM (SELECT DISTINCT asset_id FROM \"transaction\" WHERE deleted_at IS NULL),
+              (SELECT '2024-01-21' AS day UNION SELECT '2024-01-22' UNION SELECT '2024-01-23'
+               UNION SELECT '2024-01-24' UNION SELECT '2024-01-25')",
+    );
+    assert!(matches!(error, Error::Overflow), "{error}");
 }
 
 /// A merge can leave such a portfolio, and its backups must not be lost.
