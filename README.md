@@ -125,7 +125,7 @@ Sous Linux, *Fusionner les données de Portfolio* remplace les étapes 1 et 2.
 
 1. Si un des deux n'a encore rien, vous n'avez rien à préparer. Si les deux ont déjà un portefeuille commencé séparément, [importez](#sauvegarde-et-échange) d'abord la sauvegarde de l'un sur l'autre, sinon les comptes et les actifs seront en double.
 2. Connecter les deux au même wifi, puis ouvrir *Associer un appareil* sur les deux.
-3. Saisir sur l'un le code affiché par l'autre, dans le sens de votre choix. Il est valable 10 minutes et une seule fois. Ne le montrez à personne.
+3. Sur le téléphone, *Scanner le code de l'autre appareil* et viser le code QR affiché par l'ordinateur ou l'autre téléphone. Ou saisir sur l'un le code écrit affiché par l'autre, dans le sens de votre choix : sur un ordinateur, c'est la seule façon d'entrer un code. Un code est valable 10 minutes et une seule fois. Ne le montrez à personne.
 4. Vérifier le nom de l'appareil associé. Si ce n'est pas le vôtre, *Oublier*.
 
 **Ensuite, un seul bouton** : *Synchroniser*, dans la vue d'ensemble ou dans les réglages, sur l'un ou l'autre appareil. L'application doit être ouverte sur les deux, et au premier plan sur le téléphone. Un message dit alors sur chacun ce qui a changé, avec le détail de ce qui a été remplacé ou supprimé.
@@ -139,16 +139,17 @@ Sous Linux, *Fusionner les données de Portfolio* remplace les étapes 1 et 2.
 | Les horloges diffèrent | Au-delà de 5 minutes, rien n'est fusionné : réglez la date et l'heure automatiques sur les deux. |
 | Les versions diffèrent | L'application dit laquelle mettre à jour. |
 | L'autre appareil ne répond pas | Même wifi, pas un réseau invité, et application ouverte sur les deux. Un VPN peut aussi gêner. Sinon, essayez depuis l'autre appareil : un pare-feu bloque souvent un seul sens. |
+| L'appareil photo est-il nécessaire ? | Non. Android demande l'autorisation la première fois que vous scannez, et le code écrit suffit si vous refusez. Les images sont lues sur le téléphone, une à une, et ne sont ni gardées ni envoyées. L'appareil photo s'arrête dès que le code est lu, que vous fermez la fenêtre ou que vous quittez l'application. |
 | Un téléphone est perdu | *Oublier* sur l'autre appareil lui ferme l'accès aussitôt. Ce qu'il contient déjà y reste. |
 
-**Pare-feu de l'ordinateur** : commencer depuis l'ordinateur suffit, sans rien ouvrir ; pour associer, saisissez alors le code du téléphone sur l'ordinateur. Pour commencer aussi depuis le téléphone, ouvrez les ports 27483 à 27485 en TCP et en UDP. Sous NixOS :
+**Pare-feu de l'ordinateur** : commencer depuis l'ordinateur suffit, sans rien ouvrir ; pour associer, saisissez alors le code écrit du téléphone sur l'ordinateur, car scanner celui de l'ordinateur ne marcherait pas. Pour commencer aussi depuis le téléphone, ouvrez les ports 27483 à 27485 en TCP et en UDP. Sous NixOS :
 
 ```nix
 networking.firewall.allowedTCPPortRanges = [ { from = 27483; to = 27485; } ];
 networking.firewall.allowedUDPPortRanges = [ { from = 27483; to = 27485; } ];
 ```
 
-L'application n'écoute sur le réseau que pendant l'association ou quand un appareil est associé, et jamais en mode démo. Sous Android, elle s'arrête dès qu'elle n'est plus au premier plan et ne demande aucune autorisation. Un réseau en IPv6 seulement ne convient pas. Le protocole et ses limites sont décrits dans [`docs/sync.md`](docs/sync.md), en anglais.
+L'application n'écoute sur le réseau que pendant l'association ou quand un appareil est associé, et jamais en mode démo. Sous Android, elle s'arrête dès qu'elle n'est plus au premier plan et ne demande aucune autorisation, sauf celle de l'appareil photo si vous scannez un code. Un réseau en IPv6 seulement ne convient pas. Le protocole et ses limites sont décrits dans [`docs/sync.md`](docs/sync.md), en anglais.
 
 ## Échange avec d'autres applications
 
