@@ -163,7 +163,7 @@ beforeEach(() => {
 });
 
 const show = () =>
-  render(Evolution, { accounts: ["a1", "a2"], currency: "EUR", version: {} });
+  render(Evolution, { scope: {}, currency: "EUR", version: {} });
 
 describe("the zoom of a chart", () => {
   it("shows more days with the buttons, and says which", async () => {
@@ -322,7 +322,7 @@ describe("the zoom of a chart", () => {
     await select("Chart", "Net gain over the whole history");
     expect(range()).toBe(zoomed);
 
-    await select("Shown", "a2");
+    await rerender({ scope: { account: "a2" } });
     await waitFor(() => {
       expect(range()).toBe(WHOLE);
     });
@@ -333,9 +333,9 @@ describe("the zoom of a chart", () => {
       expect(range()).toBe(WHOLE);
     });
     // The zoom of the earlier period is forgotten too.
-    await select("Shown", "a1");
+    await rerender({ scope: { account: "a1" } });
     await click("All, since the first transaction, income or known balance");
-    await select("Shown", "a2");
+    await rerender({ scope: { account: "a2" } });
     await waitFor(() => {
       expect(range()).toBe(WHOLE);
     });

@@ -116,6 +116,15 @@ const shortText = (balance: CashBalance) =>
 const lacksData = (worth: NetWorth) =>
   "error" in worth && worth.error.code === "missing_data";
 
+/** The balances of an account, and what to know about them. */
+export const cashNotes = (balances: CashBalance[]) =>
+  balances.length === 0
+    ? []
+    : [
+        t().cash.of(balances.map(shortText).join(", ")),
+        ...negativeNotes(balances),
+      ];
+
 /** The cash and the net worth of an account, under its name. The total explains the estimates. */
 export function worthNotes(
   balances: CashBalance[],

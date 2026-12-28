@@ -4,6 +4,7 @@
     overview: "M4 4v16h16M8 14l4-5 3 3 5-6",
     transactions: "M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4",
     assets: "M12 3a9 9 0 1 0 9 9h-9zM16 3.5A9 9 0 0 1 20.5 8H16z",
+    check: "M5 13l4 4L19 7",
     accounts: "M3 9l9-5 9 5zM5 12v5M10 12v5M14 12v5M19 12v5M3 20h18",
     alerts: "M5 17h14l-2-3v-4a5 5 0 0 0-10 0v4zM10 20h4M12 3v2",
     property: "M3 11l9-8 9 8M5 9.5V20h14V9.5M10 20v-6h4v6",

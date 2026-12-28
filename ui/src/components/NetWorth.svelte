@@ -5,15 +5,21 @@
   import { errorText, t } from "../lib/state.svelte";
 
   interface Props {
+    title: string;
     worth: NetWorth;
     currency: Currency;
     /** The last day of the period, as text. */
     day: string;
     /** What to know about its parts. */
     notes: string[];
+    /** The balances of a single account, told even if its net worth is not known. */
+    cash: string[];
+    /** Whether there are property or debts that it leaves out. */
+    withoutItems: boolean;
   }
 
-  let { worth, currency, day, notes }: Props = $props();
+  let { title, worth, currency, day, notes, cash, withoutItems }: Props =
+    $props();
 
   const texts = $derived(t().worth);
   /** Less than a cent, left by the calculation, is nothing to explain. */
@@ -45,7 +51,9 @@
 </script>
 
 <section>
-  <header><h2>{texts.title}</h2></header>
+  <header><h2>{title}</h2></header>
+  {#each cash as note (note)}<p class="hint">{note}</p>{/each}
+  {#if withoutItems}<p class="hint">{texts.withoutItems}</p>{/if}
   {#if "error" in worth}
     <p class={worth.error.code === "missing_data" ? "hint" : "error"}>
       {worth.error.code === "missing_data"

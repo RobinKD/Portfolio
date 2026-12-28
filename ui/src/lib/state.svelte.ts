@@ -16,7 +16,7 @@ import { describeError, type Field, FieldError } from "./errors";
 import { formatDate, formatTime, parseDecimal } from "./format";
 import { en, type Messages } from "./messages/en";
 import { fr } from "./messages/fr";
-import { language } from "./settings.svelte";
+import { language, saveSettings, settings } from "./settings.svelte";
 
 interface Entities {
   accounts: Account[];
@@ -69,6 +69,9 @@ export async function reload(): Promise<void> {
     items,
     links,
   });
+  // An account that is gone would otherwise be shown again by itself if it came back.
+  const account = chosenAccount();
+  if (settings.account !== account) chooseAccount(account);
   await checkAlerts();
 }
 
@@ -80,6 +83,41 @@ export function t(): Messages {
 
 export function accountName(id: string): string {
   return entities.accounts.find((account) => account.id === id)?.name ?? "?";
+}
+
+/** With a single account, there is nothing to choose. */
+export const canChooseAccount = () => entities.accounts.length > 1;
+
+/**
+ * The account the overview and the transactions show, or an empty text for all of them, also once
+ * the chosen one is gone.
+ */
+export function chosenAccount(): string {
+  const { account } = settings;
+  return canChooseAccount() &&
+    entities.accounts.some(({ id }) => id === account)
+    ? account
+    : "";
+}
+
+export function chooseAccount(id: string): void {
+  settings.account = id;
+  saveSettings();
+}
+
+/** What can be chosen: all the accounts together, then each one. */
+export const accountChoices = () => [
+  { id: "", name: t().accounts.all },
+  ...entities.accounts,
+];
+
+/** Where a new entry goes, unless the user chooses another account in its form. */
+export const accountOfNew = () =>
+  chosenAccount() || (entities.accounts[0]?.id ?? "");
+
+/** A title that says which account it is about, if one is chosen. */
+export function titleOf(title: string, account: string): string {
+  return account ? t().accounts.titleOf(title, accountName(account)) : title;
 }
 
 export function assetName(id: string): string {

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { MediaQuery } from "svelte/reactivity";
 
+  import AccountBubble from "./components/AccountBubble.svelte";
   import BackgroundDialog from "./components/BackgroundDialog.svelte";
   import Backups from "./components/Backups.svelte";
   import SyncNotice from "./components/SyncNotice.svelte";
@@ -18,7 +19,7 @@
   import { isUnopened } from "./lib/errors";
   import { type Section, SECTIONS } from "./lib/sections";
   import { language, settings } from "./lib/settings.svelte";
-  import { errorText, reload, t } from "./lib/state.svelte";
+  import { canChooseAccount, errorText, reload, t } from "./lib/state.svelte";
   import { dismissSync, followSync } from "./lib/sync.svelte";
   import { update, updateOnOpening } from "./lib/update.svelte";
   import Accounts from "./views/Accounts.svelte";
@@ -159,6 +160,14 @@
           </button>
         {/each}
       </nav>
+    {/if}
+    {#if canChooseAccount()}
+      <!-- Its place stays in the accounts, which have the choice, so that the bar does not move. -->
+      <div class="bubble">
+        {#if section !== "accounts"}
+          <AccountBubble applies={home || section === "transactions"} />
+        {/if}
+      </div>
     {/if}
   </div>
   <main>

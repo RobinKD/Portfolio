@@ -248,12 +248,12 @@ describe("days without a recent price", () => {
     oldOpening: [{ asset: "gold", date: "2023-12-01" }],
   });
 
-  async function show(holding?: Scope) {
+  async function show(scope: Scope = {}) {
     entities.assets = [GOLD, WORLD];
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(400);
-    mockIPC(() => series(points(holding !== undefined)));
+    mockIPC(() => series(points(scope.asset !== undefined)));
     render(Evolution, {
-      ...(holding && { holding }),
+      scope,
       currency: "EUR",
       version: {},
     });

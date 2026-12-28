@@ -78,6 +78,20 @@ export const fr: Messages = {
     edit: "Modifier le compte",
     delete: "Supprimer le compte ?",
     deleteText: (name) => `« ${name} » sera supprimé.`,
+    all: "Tous les comptes",
+    allHint: "Ensemble, avec les biens et les dettes.",
+    shown: "Compte affiché",
+    shownAs: (name) => `Compte affiché : ${name}`,
+    choiceHint:
+      "La vue d’ensemble et les transactions ne montrent que le compte choisi ici.",
+    elsewhereHint:
+      "Ce choix s’applique à la vue d’ensemble et aux transactions. La rubrique où vous êtes n’en dépend pas.",
+    titleOf: (title, name) => `${title} : ${name}`,
+    only: (name) => `Seul le compte « ${name} » est affiché.`,
+    noEntry: (name) => `Aucune transaction dans « ${name} ».`,
+    savedElsewhere: (saved, shown) =>
+      `Enregistré dans « ${saved} ». Ce n’est pas dans cette liste, qui ne montre que « ${shown} ».`,
+    showSaved: "Afficher ce compte",
   },
   overview: {
     period: "Période",
@@ -177,8 +191,6 @@ export const fr: Messages = {
       value: "Valeur",
       worth: "Patrimoine net",
     },
-    shown: "Affichage",
-    whole: "Tout le portefeuille",
     price: "Cours",
     marketValue: "Valeur de marché",
     investedCapital: "Capital investi",
@@ -335,6 +347,8 @@ export const fr: Messages = {
       `Si vous l’appliquez, ${before} unités deviennent ${after}.`,
     owedEffect: (before, after) =>
       `Si vous l’appliquez, ${before} unités à racheter deviennent ${after}.`,
+    everywhere:
+      "Ces unités et votre réponse concernent tous les comptes, pas seulement celui affiché.",
     apply: "Appliquer",
     ignore: "Ignorer",
     hint: "Ignorez-le si les quantités saisies en tiennent déjà compte. Sans réponse de votre part, les résultats de cet actif sont incertains, comme les totaux qui le comptent.",
@@ -582,6 +596,8 @@ export const fr: Messages = {
     hint: (day) =>
       `Au ${day}. Le gain net et le rendement ne concernent que les positions.`,
     of: (total) => `Patrimoine net : ${total}`,
+    withoutItems:
+      "Les biens et les dettes n’appartiennent à aucun compte : ils ne comptent qu’avec tous les comptes.",
   },
   background: {
     choice: "Vérifier les alertes en arrière-plan",

@@ -32,7 +32,7 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M2.8 | Rendement depuis l'achat, effet du change, graphiques sans cours récent | Terminé |
 | M2.9 | Calendrier des transactions ; modifier un achat avec les ventes qui en dépendent | Terminé |
 | M2.10 | Vente à découvert | En cours |
-| M2.11 | Choix du compte affiché, ou de tous les comptes | Prévu |
+| M2.11 | Choix du compte affiché, ou de tous les comptes | Terminé |
 | M4.1 | Alertes, application ouverte | Terminé |
 | M4.2 | Liste de suivi | Prévu |
 | M4.3 | Alertes en arrière-plan sur Android | Terminé, à essayer sur un téléphone |
@@ -232,6 +232,7 @@ Le fichier JSON contient `format` (`portfolio-exchange`), `version` (`1`, ou `2`
 - Espèces des comptes, facultatives, à partir d'un solde connu, et patrimoine net : positions, espèces et biens, moins les dettes, à part du gain net et du rendement
 - Biens sans cours de marché (logement, livret, véhicule) et dettes, facultatifs, avec les valeurs que vous saisissez
 - [Alertes](#alertes) sur un cours, sa variation du jour, le gain depuis l'achat ou la valeur du portefeuille, vérifiées quand l'application est ouverte et, sous Android, [environ toutes les heures](#alertes-en-arrière-plan) si vous le voulez
+- [Choix du compte affiché](#choisir-le-compte-affiché), ou de tous les comptes, dans la vue d'ensemble et les transactions
 - Vue d'ensemble du portefeuille, des comptes et des positions, en euros ou en dollars, sur la période choisie avec les boutons du graphique : un mois, année en cours, un an, cinq ans, tout, ou des dates au choix
 - Signalement des cours et des taux manquants ou anciens, et des fractionnements à confirmer
 - Sauvegarde, restauration et échange du portefeuille complet
@@ -366,6 +367,18 @@ systemctl --user daemon-reload
 ```
 
 `systemctl --user list-timers` montre la prochaine vérification, et `journalctl --user -u "$nom"` les précédentes.
+
+### Choisir le compte affiché
+
+Avec au moins deux comptes, la vue d'ensemble et les transactions montrent **tous les comptes**, ou un seul. Le choix se fait dans *Comptes*, ou depuis les autres rubriques avec la bulle en haut à droite, qui porte le nom du compte affiché. Il est gardé sur cet appareil et n'est ni sauvegardé ni synchronisé. Si le compte choisi est supprimé, tous les comptes sont affichés.
+
+| Avec un seul compte | |
+|---|---|
+| Vue d'ensemble | Total, espèces, patrimoine net, graphique, positions, cours manquants et dividendes à confirmer de ce compte. Les chiffres sont ceux de sa ligne dans le tableau *Par compte*, qui n'apparaît qu'avec tous les comptes. |
+| Biens et dettes | Ils n'appartiennent à aucun compte : ils ne comptent qu'avec tous les comptes. |
+| Fractionnements à confirmer | Ceux des actifs du compte. Les unités et la réponse valent pour tous les comptes. |
+| Alertes atteintes | Toujours affichées, quel que soit le compte. |
+| Transactions | Calendrier et liste de ce compte. Une nouvelle opération le propose, sans l'imposer : si elle est enregistrée dans un autre compte, l'application dit lequel et propose de l'afficher. |
 
 ### Calendrier des transactions
 

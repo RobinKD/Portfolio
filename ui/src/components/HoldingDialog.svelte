@@ -189,7 +189,7 @@
     </div>
   {/if}
   <Evolution
-    holding={{ account: holding.account, asset: holding.asset }}
+    scope={{ account: holding.account, asset: holding.asset }}
     {currency}
     {version}
     {instead}
