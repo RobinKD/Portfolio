@@ -12,7 +12,7 @@ use std::{path::Path, thread};
 use alerts::{alert, day_rule, gain_rule, price_rule, value_rule};
 use common::{account, add_holding, asset, buy, clock, date, dec, price, rate, sell, split};
 use portfolio_core::{
-    Backup, Error, PriceHistory, Reading, Recorded, Store, Unchecked,
+    Backup, Error, Period, PriceHistory, Reading, Recorded, Scope, Store, Unchecked, WatchedAsset,
     domain::{
         Account, Alert, AlertRule, Amount, Asset, AssetId, Currency, Listing, Name, Percent, Side,
         Source, Split, Sum,
@@ -71,9 +71,13 @@ fn check(store: &mut Store, day: &str) -> Vec<String> {
 }
 
 fn listing() -> Listing {
+    listing_of("SHR")
+}
+
+fn listing_of(symbol: &str) -> Listing {
     Listing {
         source: Source::Yahoo,
-        symbol: Name::new("SHR").unwrap(),
+        symbol: Name::new(symbol).unwrap(),
     }
 }
 
@@ -839,4 +843,125 @@ fn a_short_sale_gains_when_the_price_falls() {
         found(&store, gain(Above, "25"), FRIDAY),
         ("25".into(), true)
     );
+}
+
+/// An asset that is followed, and not held.
+fn followed() -> (Store, Asset) {
+    let mut store = Store::open_in_memory(clock()).unwrap();
+    let asset = asset("Followed", Currency::Usd);
+    store.add_asset(&asset).unwrap();
+    store.watch_asset(asset.id, true).unwrap();
+    (store, asset)
+}
+
+#[track_caller]
+fn only(store: &Store, today: &str) -> WatchedAsset {
+    let [watched] = store.watched_prices(date(today)).unwrap()[..] else {
+        panic!("one asset expected");
+    };
+    watched
+}
+
+#[test]
+fn the_change_of_the_day_is_the_one_of_the_alerts() {
+    let (mut store, asset) = followed();
+    let none = only(&store, MONDAY);
+    assert_eq!(none.price, None);
+    assert_eq!(none.day_change, Err(Unchecked::NoPrice(asset.id)));
+
+    let friday = price(&asset, FRIDAY, "80");
+    store.set_price(&friday).unwrap();
+    let alone = only(&store, MONDAY);
+    assert_eq!(alone.price, Some(friday));
+    assert_eq!(alone.day_change, Err(Unchecked::NoEarlierPrice));
+
+    // From 80 to 78 is 2.5 % less. The price of tomorrow does not count yet.
+    let monday = price(&asset, MONDAY, "78");
+    store.set_price(&monday).unwrap();
+    store
+        .set_price(&price(&asset, "2024-06-11", "500"))
+        .unwrap();
+    let watched = only(&store, MONDAY);
+    assert_eq!(watched.price, Some(monday));
+    assert_eq!(watched.day_change, Ok(dec("-2.5")));
+    let rule = day_rule(&asset, Side::Below, "1");
+    let reading = store.read_alert(&rule, date(MONDAY)).unwrap().unwrap();
+    assert_eq!(watched.day_change, Ok(reading.value));
+}
+
+#[test]
+fn an_old_price_is_shown_without_a_change() {
+    let (mut store, asset) = followed();
+    let last = price(&asset, FRIDAY, "80");
+    store.set_price(&price(&asset, "2024-06-06", "70")).unwrap();
+    store.set_price(&last).unwrap();
+    assert!(only(&store, "2024-06-14").day_change.is_ok());
+    let old = only(&store, "2024-06-15");
+    assert_eq!(old.price, Some(last));
+    let reason = Unchecked::OldPrice(asset.id, date(FRIDAY));
+    assert_eq!(old.day_change, Err(reason));
+
+    store.set_split(&split(&asset, FRIDAY, 2, 1)).unwrap();
+    let reason = Unchecked::Split(asset.id, date(FRIDAY));
+    assert_eq!(only(&store, FRIDAY).day_change, Err(reason));
+}
+
+#[test]
+fn following_an_asset_changes_no_result_and_its_end_deletes_nothing() {
+    let mut store = Store::open_in_memory(clock()).unwrap();
+    let (account, held) = add_holding(&mut store, Currency::Eur);
+    let purchase = buy(&account, &held, FRIDAY, "10", "100");
+    store.add_transaction(&purchase).unwrap();
+    store.set_price(&price(&held, FRIDAY, "110")).unwrap();
+    let day = date(MONDAY);
+    let period = Period::new(date("2024-01-01"), day).unwrap();
+    let report = |store: &Store| {
+        let report = store.report(period, Currency::Eur).unwrap();
+        let result = report.performance(Scope::Portfolio).unwrap();
+        format!("{result:?}")
+    };
+    let before = report(&store);
+    // Without a rate: any conversion of the other one would fail.
+    let other = asset("Other", Currency::Usd);
+    let id = store.watch_listing(&other, &listing_of("OTH")).unwrap();
+    assert_eq!(id, other.id);
+    store.watch_asset(held.id, true).unwrap();
+    store.set_price(&price(&other, FRIDAY, "5")).unwrap();
+    let rule = day_rule(&other, Side::Above, "5");
+    store.add_alert(&alert(rule)).unwrap();
+    assert_eq!(report(&store), before);
+
+    store.watch_asset(other.id, false).unwrap();
+    assert_eq!(store.watched_assets().unwrap(), [held.id]);
+    assert_eq!(store.asset(other.id).unwrap(), other);
+    assert_eq!(store.prices(other.id).unwrap().len(), 1);
+    assert_eq!(store.links().unwrap()[&other.id], listing_of("OTH"));
+    assert_eq!(store.alerts().unwrap().len(), 1);
+}
+
+#[test]
+fn a_listing_is_followed_with_the_asset_that_has_it() {
+    let mut store = Store::open_in_memory(clock()).unwrap();
+    let first = asset("First", Currency::Eur);
+    assert_eq!(
+        store.watch_listing(&first, &listing_of("ONE")).unwrap(),
+        first.id
+    );
+    // A second try, whose first answer was lost, and one after it was no longer followed.
+    let again = asset("First", Currency::Eur);
+    for watched in [true, false] {
+        store.watch_asset(first.id, watched).unwrap();
+        let id = store.watch_listing(&again, &listing_of("ONE")).unwrap();
+        assert_eq!(id, first.id);
+        assert_eq!(store.watched_assets().unwrap(), [first.id]);
+    }
+    assert_eq!(store.assets().unwrap(), [first]);
+    // A coin has the same listing in both currencies.
+    let dollars = asset("Dollars", Currency::Usd);
+    let id = store.watch_listing(&dollars, &listing_of("ONE")).unwrap();
+    assert_eq!(id, dollars.id);
+    // A refusal leaves nothing.
+    let refused = store.watch_listing(&dollars, &listing_of("TWO"));
+    assert!(refused.is_err());
+    assert_eq!(store.links().unwrap().len(), 2);
 }

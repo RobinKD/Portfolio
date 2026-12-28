@@ -715,10 +715,78 @@ video {
   margin-block: 0.5rem;
 }
 
+.results li:has(.watch) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+/* Beside the result, and what they answer goes below both. */
+.results li:has(.watch) > :not(.watch) {
+  flex: 1 1 100%;
+}
+
 .results button {
   width: 100%;
   text-align: left;
   overflow-wrap: anywhere;
+}
+
+.results li:has(.watch) > button:first-child {
+  flex: 1 1 60%;
+  width: auto;
+  min-width: 0;
+}
+
+.results li > .watch {
+  flex: none;
+  width: auto;
+}
+
+/* The name and the day of the price, then the figures on the right, or below if they do not fit. */
+.watched button {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.75rem;
+  align-items: center;
+  padding: 0.5rem 0.75rem;
+  border-color: var(--line);
+}
+
+.watched button > span {
+  display: grid;
+  min-width: 0;
+}
+
+.watched button > span:first-child {
+  flex: 1 1 8rem;
+}
+
+.watched button > .number {
+  max-width: 100%;
+  margin-left: auto;
+}
+
+.watched button > small {
+  flex-basis: 100%;
+}
+
+.watched strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* Only read aloud. */
+.unseen {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .missing {
@@ -809,6 +877,11 @@ td small,
 .number {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+.number small,
+.kind {
+  white-space: nowrap;
 }
 
 /* Several buttons go under a title rather than on two lines each. */

@@ -7,7 +7,9 @@
   import LinkForm from "../components/LinkForm.svelte";
   import PriceEvolution from "../components/PriceEvolution.svelte";
   import SplitForm from "../components/SplitForm.svelte";
+  import TransactionForm from "../components/TransactionForm.svelte";
   import ValueForm from "../components/ValueForm.svelte";
+  import WatchButton from "../components/WatchButton.svelte";
   import { checkAlerts } from "../lib/alerts.svelte";
   import { api, type Asset, type Price, type Split } from "../lib/api";
   import { formatPrice } from "../lib/format";
@@ -17,6 +19,7 @@
     entities,
     errorText,
     listingText,
+    readWatched,
     t,
   } from "../lib/state.svelte";
   import {
@@ -49,8 +52,11 @@
   let evolution = $state<{ focus: () => void }>();
   let list = $state<{ focus: () => void }>();
   let editingSplit = $state.raw<{ split: Split | null } | null>(null);
-  let dialog = $state<"link" | "another" | "unlink" | "alert" | null>(null);
-  let alertAdded = $state(false);
+  let dialog = $state<
+    "link" | "another" | "unlink" | "alert" | "transaction" | null
+  >(null);
+  /** What was just added from here. */
+  let added = $state<"alert" | "transaction" | null>(null);
   let lastLoad = 0;
   let loading = $state(load());
   const listing = $derived(entities.links[asset.id]);
@@ -77,7 +83,7 @@
 
   async function afterChange() {
     void checkAlerts();
-    await load();
+    await Promise.all([load(), readWatched()]);
   }
 
   async function removePrice(date: string) {
@@ -169,16 +175,35 @@
 {/if}
 
 <div class="actions start">
+  <WatchButton {asset} />
   <button
     onclick={() => {
       dialog = "alert";
-      alertAdded = false;
+      added = null;
     }}
   >
     {t().alerts.create}
   </button>
+  <button
+    disabled={entities.accounts.length === 0}
+    onclick={() => {
+      dialog = "transaction";
+      added = null;
+    }}
+  >
+    {t().transactions.create}
+  </button>
 </div>
-<p class="hint outcome" role="status">{alertAdded ? t().alerts.added : ""}</p>
+{#if entities.accounts.length === 0}
+  <p class="hint">{t().transactions.needsAccount}</p>
+{/if}
+<p class="hint outcome" role="status">
+  {added === "alert"
+    ? t().alerts.added
+    : added === "transaction"
+      ? t().transactions.added
+      : ""}
+</p>
 
 {#await loading then}
   {#if prices.length > 0}
@@ -261,7 +286,19 @@
   <AlertForm
     status={null}
     asset={asset.id}
-    onsaved={() => (alertAdded = true)}
+    onsaved={() => (added = "alert")}
+    onclose={() => (dialog = null)}
+  />
+{/if}
+{#if dialog === "transaction"}
+  <TransactionForm
+    transaction={null}
+    asset={asset.id}
+    onsaved={() => {
+      added = "transaction";
+      // Its mark on the chart. A failure is shown when the asset is opened again.
+      load().catch(() => undefined);
+    }}
     onclose={() => (dialog = null)}
   />
 {/if}

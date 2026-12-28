@@ -11,6 +11,7 @@ import {
   type Links,
   type Listing,
   type Transaction,
+  type Watched,
 } from "./api";
 import { describeError, type Field, FieldError } from "./errors";
 import { formatDate, formatTime, parseDecimal } from "./format";
@@ -28,6 +29,7 @@ interface Entities {
   items: KnownItem[];
   /** By asset. */
   links: Links;
+  watched: Watched[];
 }
 
 export const entities: Entities = $state({
@@ -38,6 +40,7 @@ export const entities: Entities = $state({
   cash: [],
   items: [],
   links: {},
+  watched: [],
 });
 
 /** Whether anything was sold short: without, nothing about it is shown before it is chosen. */
@@ -50,7 +53,7 @@ export const isCost = (kind: IncomeKind) =>
 
 /** Reads everything again, after a change, and checks the alerts. */
 export async function reload(): Promise<void> {
-  const [accounts, assets, transactions, incomes, cash, items, links] =
+  const [accounts, assets, transactions, incomes, cash, items, links, watched] =
     await Promise.all([
       api.accounts(),
       api.assets(),
@@ -59,6 +62,7 @@ export async function reload(): Promise<void> {
       api.cashEntries(),
       api.manualItems(),
       api.links(),
+      api.watched(),
     ]);
   Object.assign(entities, {
     accounts,
@@ -68,11 +72,33 @@ export async function reload(): Promise<void> {
     cash,
     items,
     links,
+    watched,
   });
   // An account that is gone would otherwise be shown again by itself if it came back.
   const account = chosenAccount();
   if (settings.account !== account) chooseAccount(account);
   await checkAlerts();
+}
+
+/** After a change of prices alone, or on another day. */
+export async function readWatched(): Promise<void> {
+  entities.watched = await api.watched();
+}
+
+export const isWatched = (id: string) =>
+  entities.watched.some(({ asset }) => asset === id);
+
+/**
+ * The assets to choose from for what counts in the portfolio, by name: those that are only followed
+ * come last, so that none of them is proposed before one of the portfolio.
+ */
+export function assetsToEnter(): Asset[] {
+  const { assets, transactions } = entities;
+  const last = assets.filter(
+    ({ id }) =>
+      isWatched(id) && !transactions.some(({ asset }) => asset === id),
+  );
+  return [...assets.filter((asset) => !last.includes(asset)), ...last];
 }
 
 const messages = { en, fr };

@@ -19,7 +19,13 @@
   import { isUnopened } from "./lib/errors";
   import { type Section, SECTIONS } from "./lib/sections";
   import { language, settings } from "./lib/settings.svelte";
-  import { canChooseAccount, errorText, reload, t } from "./lib/state.svelte";
+  import {
+    canChooseAccount,
+    errorText,
+    readWatched,
+    reload,
+    t,
+  } from "./lib/state.svelte";
   import { dismissSync, followSync } from "./lib/sync.svelte";
   import { update, updateOnOpening } from "./lib/update.svelte";
   import Accounts from "./views/Accounts.svelte";
@@ -113,6 +119,7 @@
     if (update.running) return;
     // It can be another day since the last check.
     void checkAlerts();
+    readWatched().catch(() => undefined);
     updateOnOpening();
   }
 

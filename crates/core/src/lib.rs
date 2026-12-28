@@ -33,7 +33,7 @@ mod stamp;
 mod store;
 mod worth;
 
-pub use alert::{AlertStatus, Fired, FiredAlert, Reading, Unchecked};
+pub use alert::{AlertStatus, Fired, FiredAlert, Reading, Unchecked, WatchedAsset};
 pub use automatic::{AutomaticBackup, AutomaticBackups, Reason};
 pub use background::{AlertNeeds, Answers};
 pub use backup::{Backup, Summary};

@@ -12,6 +12,7 @@ use rust_decimal::Decimal;
 
 use crate::{
     Error, Result, Scope, Store,
+    alert::is_watched,
     cash::first_foreign_cash,
     correction::keep_covered,
     dividend::{ReportedDividend, record_dividends},
@@ -38,6 +39,8 @@ const MARGIN: i32 = 10;
 const OVERLAP: i32 = 7;
 /// Two sources, or a source and the user, may date the same split a few days apart.
 const SAME_SPLIT: i32 = 7;
+/// Prices of an asset the user follows: enough for a chart, and all that `CoinGecko` gives.
+const WATCHED_YEARS: i64 = 1;
 /// No source has an EUR/USD rate from before this day.
 const FIRST_RATE: Date = Date::constant(2003, 12, 1);
 
@@ -372,9 +375,12 @@ fn price_request(db: &Connection, id: AssetId, today: Date) -> Result<Option<Pri
     let Some(asset) = assets.into_iter().next() else {
         return Ok(None);
     };
-    let first = read_transactions(db, Scope::Asset(id))?
+    let mut first = read_transactions(db, Scope::Asset(id))?
         .first()
         .map_or(today, |transaction| transaction.date.min(today));
+    if is_watched(db, id)? {
+        first = first.min(today.saturating_sub(WATCHED_YEARS.years()));
+    }
     let mut needed = days_before(first, MARGIN);
     if link.since.is_none() {
         // At least what was fetched before, for a price given back to the source.

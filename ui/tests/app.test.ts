@@ -143,6 +143,7 @@ async function open(handlers: Record<string, Handler> = {}) {
     }),
     automatic_backups: () => [],
     links: () => ({}),
+    watched: () => [],
     prices: () => [],
     deleted_prices: () => [],
     splits: () => [],
@@ -1179,7 +1180,9 @@ describe("sources", () => {
     expect(search).not.toHaveBeenCalled();
     const pence = await screen.findByRole("button", { name: /X\.L.*GBp/ });
     expect(pence).toHaveProperty("disabled", true);
-    await userEvent.click(screen.getByRole("button", { name: /WRLD\.PA/ }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /^Fund WRLD\.PA/ }),
+    );
     expect(screen.getByLabelText("Currency")).toHaveProperty("disabled", true);
     await click("Save");
     const [saved, linked] = calls.map(([, args]) => args as never);

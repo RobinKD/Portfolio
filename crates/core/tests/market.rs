@@ -11,6 +11,7 @@ use portfolio_core::{
     Error, Period, PriceHistory, PriceRequest, Recorded, Scope, Store,
     domain::{
         Account, Amount, Asset, AssetId, Currency, Listing, Name, Origin, Rate, Source, Split,
+        Transaction, TransactionKind,
     },
 };
 use rusqlite::Connection;
@@ -89,6 +90,87 @@ fn asks_for_everything_once_then_for_the_last_days() {
     assert_eq!(store.price_request(other.id, date(TODAY)).unwrap(), None);
     store.link_asset(other.id, &listing("OTH")).unwrap();
     assert_eq!(request(&store, other.id).from(), date("2024-06-18"));
+}
+
+#[test]
+fn a_followed_asset_needs_a_year_once() {
+    let mut store = Store::open_in_memory(clock()).unwrap();
+    let asset = asset("Followed", Currency::Eur);
+    store.add_asset(&asset).unwrap();
+    store.link_asset(asset.id, &listing("FOL")).unwrap();
+    save(&mut store, &asset, &[("2024-06-27", "10")], &[]);
+    assert_eq!(request(&store, asset.id).from(), date("2024-06-20"));
+
+    // An answer to what was asked before the mark is not enough.
+    let before = request(&store, asset.id);
+    store.watch_asset(asset.id, true).unwrap();
+    let outdated = store.record_prices(&before, &history(&[], &[])).unwrap();
+    assert_eq!(outdated, Recorded::Outdated);
+    assert_eq!(request(&store, asset.id).from(), date("2023-06-18"));
+    let closes = [("2023-06-19", "8"), ("2024-06-27", "10")];
+    save(&mut store, &asset, &closes, &[]);
+    assert_eq!(request(&store, asset.id).from(), date("2024-06-20"));
+    let later = store.price_request(asset.id, date("2024-07-05")).unwrap();
+    assert_eq!(later.unwrap().from(), date("2024-06-20"));
+
+    // Neither the end of it nor a new mark asks again for what is known.
+    for watched in [false, true] {
+        store.watch_asset(asset.id, watched).unwrap();
+        assert_eq!(request(&store, asset.id).from(), date("2024-06-20"));
+    }
+    assert_eq!(prices(&store, &asset).len(), 2);
+    // No amount is converted for it.
+    let rates = store.rate_request(Currency::Usd, date(TODAY)).unwrap();
+    assert_eq!(rates, None);
+}
+
+#[test]
+fn a_followed_asset_that_is_held_needs_the_oldest_of_both() {
+    let (mut store, account, asset) = linked(Currency::Eur);
+    store.watch_asset(asset.id, true).unwrap();
+    assert_eq!(request(&store, asset.id).from(), date("2023-06-18"));
+    let older = buy(&account, &asset, "2023-01-20", "1", "5");
+    store.add_transaction(&older).unwrap();
+    assert_eq!(request(&store, asset.id).from(), date("2023-01-10"));
+}
+
+#[test]
+fn a_year_never_replaces_the_history_of_a_position() {
+    for kind in [TransactionKind::Buy, TransactionKind::ShortSell] {
+        let mut store = Store::open_in_memory(clock()).unwrap();
+        let (account, asset) = add_holding(&mut store, Currency::Eur);
+        store.link_asset(asset.id, &listing("SHR")).unwrap();
+        store.watch_asset(asset.id, true).unwrap();
+        save(&mut store, &asset, &[("2024-06-27", "10")], &[]);
+
+        // An older date than the year that was fetched, and nothing is held since long ago.
+        let open = Transaction {
+            kind,
+            ..buy(&account, &asset, "2020-03-02", "5", "4")
+        };
+        let end = Transaction {
+            kind: match kind {
+                TransactionKind::Buy => TransactionKind::Sell,
+                _ => TransactionKind::BuyBack,
+            },
+            ..buy(&account, &asset, "2021-03-02", "5", "4")
+        };
+        store.add_transaction(&open).unwrap();
+        store.add_transaction(&end).unwrap();
+        assert_eq!(request(&store, asset.id).from(), date("2020-02-21"));
+        let closes = [("2020-03-02", "4"), ("2024-06-27", "10")];
+        save(&mut store, &asset, &closes, &[]);
+
+        // A split asks for everything again, still from the first transaction.
+        for watched in [true, false, true] {
+            store.watch_asset(asset.id, watched).unwrap();
+            let whole = request(&store, asset.id).whole();
+            assert_eq!(whole.from(), date("2020-02-21"));
+            let recorded = store.record_prices(&whole, &history(&closes, &[]));
+            assert_eq!(recorded.unwrap(), Recorded::Saved);
+            assert_eq!(prices(&store, &asset).len(), 2);
+        }
+    }
 }
 
 #[test]
