@@ -5,7 +5,7 @@ For the next session, on any account or tool. `AGENTS.md` stays the source of tr
 ## Start here
 
 1. Read `AGENTS.md`, then this file, then the brief of the increment in [`m5/`](m5/).
-2. Fetch `agent/dev` and check that "Status and next steps" matches its last commits. Is M4.5 merged? If not, ask the owner whether it is finished elsewhere: its goal is in the milestones of `AGENTS.md`.
+2. Fetch `agent/dev` and check that "Status and next steps" matches its last commits. M1 to M4 are complete.
 3. Ask the owner the open questions of the increment (table below) in one batch, record the answers in the decisions log, and wait for a clear go. **The owner asked for these documents only: nothing of M5 has been started or approved for launch.**
 4. Follow the workflow: Implementer, Reviewer, then Regression tester if Risky. Ask before every push.
 
@@ -77,5 +77,6 @@ Schemas released so far: 1 to 7. Never change their files; pin schema 7 in `rele
 ## Waiting for the owner's feedback
 
 - 0.1.0-dev.11: notifications on a real phone (delay, restart, tap), desktop notification on Linux, grouped changes.
-- The version with M2.10, M2.11 and M4.2: a short sale compared with the broker, figures of each account, following a real asset.
+- 0.1.0-dev.12: a short sale compared with the broker, figures of each account, following a real asset.
+- The version after it (M4.5): on Linux, a notification while the window is minimised, and one check after a real sleep.
 - The list "To verify on the owner's machine" in `AGENTS.md`.
