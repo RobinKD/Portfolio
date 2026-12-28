@@ -69,6 +69,20 @@ pub struct PairingCode {
 }
 
 impl PairingCode {
+    /// A new code for a device that listens at these addresses, the best one first.
+    pub(crate) fn new(addresses: &[Ipv4Addr], port: u16) -> Result<Self> {
+        if addresses.is_empty() {
+            return Err(Error::NoNetwork);
+        }
+        let mut secret = [0; SECRET_LENGTH];
+        getrandom::fill(&mut secret).map_err(|_| Error::Crypto)?;
+        Ok(Self {
+            secret: Secret(secret),
+            addresses: addresses.iter().copied().take(MAX_ADDRESSES).collect(),
+            port,
+        })
+    }
+
     /// Where the device that shows the code can be, the most likely address first.
     #[must_use]
     pub fn addresses(&self) -> Vec<SocketAddr> {
@@ -76,6 +90,20 @@ impl PairingCode {
             .iter()
             .map(|&ip| (ip, self.port).into())
             .collect()
+    }
+
+    /// The same code with this address first: the only one that the written code holds. For a user whose
+    /// other device is not on the network of the first address.
+    #[must_use]
+    pub fn with_first(&self, address: Ipv4Addr) -> Self {
+        let others = self.addresses.iter().copied().filter(|&ip| ip != address);
+        Self {
+            addresses: std::iter::once(address)
+                .chain(others)
+                .take(MAX_ADDRESSES)
+                .collect(),
+            ..self.clone()
+        }
     }
 
     /// The code to type on the other device.
@@ -326,7 +354,8 @@ mod tests {
         }
         let several = code(&[[192, 168, 1, 20], [10, 0, 0, 3]], 27483);
         assert_eq!(PairingCode::parse(&several.scanned()).unwrap(), several);
-        assert_eq!(several.addresses().len(), 2);
+        let other = several.with_first([10, 0, 0, 3].into());
+        assert_eq!(other, code(&[[10, 0, 0, 3], [192, 168, 1, 20]], 27483));
         assert!(!format!("{several:?}").contains("127"), "{several:?}");
     }
 
@@ -395,6 +424,28 @@ mod tests {
             PairingCode::parse(&away.written()).unwrap_err(),
             CodeError::Mistyped
         );
+    }
+
+    /// A scanner can read any QR code: whatever its text, the answer is an error, not a crash.
+    #[test]
+    fn random_texts_are_refused() {
+        let mut seed: u32 = 1;
+        let mut next = |below: u32| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 8) % below
+        };
+        for round in 0..50_000 {
+            let mut text = String::from(if round % 2 == 0 { QR_PREFIX } else { "" });
+            for _ in 0..next(40) {
+                text.push(if next(20) == 0 {
+                    char::from_u32(next(0x3000)).unwrap_or(':')
+                } else {
+                    char::from(ALPHABET[index(next(32))])
+                });
+            }
+            assert!(PairingCode::parse(&text).is_err(), "{text}");
+            assert_eq!(crate::parse_address(&text), None, "{text}");
+        }
     }
 
     #[test]

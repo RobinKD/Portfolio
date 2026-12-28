@@ -1,22 +1,37 @@
 //! Pairing of two devices and encrypted exchange between them over the local network.
 //!
 //! The design and its threat model are in `docs/sync.md`. This crate knows nothing of what it carries.
+//! Its calls block and can be cancelled from another thread with [`Cancel`].
+//!
+//! An [`Endpoint`] is this device. [`Endpoint::listen`] accepts the other one, and [`Endpoint::pair`]
+//! reads the code it shows.
 
 mod address;
 #[allow(dead_code, reason = "the next increment uses it")]
 mod channel;
 mod code;
+mod endpoint;
 mod key;
+mod listener;
 #[allow(dead_code, reason = "the next increment uses it")]
 mod message;
 #[allow(dead_code, reason = "the next increment uses it")]
 mod noise;
 
-use std::io;
+use std::{
+    io,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
 
 pub use address::{DEFAULT_PORTS, Reach, parse_address};
 pub use code::{CodeError, PairingCode};
+pub use endpoint::{Endpoint, Paired};
 pub use key::{DeviceKey, Identity, KEY_LENGTH};
+pub use listener::{Event, Listener, PairingEnd};
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
@@ -62,4 +77,51 @@ pub enum Error {
     Damaged,
     #[error("the data could not be read or written on this device: {0}")]
     Local(io::ErrorKind),
+}
+
+/// Stops what it was given to, from any thread.
+#[derive(Debug, Clone, Default)]
+pub struct Cancel(Arc<AtomicBool>);
+
+impl Cancel {
+    pub fn cancel(&self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+
+    #[must_use]
+    pub fn is_cancelled(&self) -> bool {
+        self.0.load(Ordering::Relaxed)
+    }
+}
+
+/// How an [`Endpoint`] uses the network. The defaults suit the application.
+#[derive(Debug, Clone)]
+pub struct Settings {
+    pub reach: Reach,
+    /// To listen on, the first one free, and to search.
+    pub ports: Vec<u16>,
+    /// To reach an address.
+    pub connect: Duration,
+    /// For the whole handshake, before which the other side is unknown.
+    pub handshake: Duration,
+    /// For the other device to have its data ready.
+    pub prepare: Duration,
+    /// For each message of at most 64 KiB.
+    pub message: Duration,
+    /// For a whole exchange.
+    pub exchange: Duration,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            reach: Reach::default(),
+            ports: DEFAULT_PORTS.to_vec(),
+            connect: Duration::from_secs(3),
+            handshake: Duration::from_secs(5),
+            prepare: Duration::from_secs(60),
+            message: Duration::from_secs(20),
+            exchange: Duration::from_secs(15 * 60),
+        }
+    }
 }
