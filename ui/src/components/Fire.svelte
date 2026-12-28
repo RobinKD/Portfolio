@@ -20,7 +20,7 @@
     readDecimal,
     t,
   } from "../lib/state.svelte";
-  import { afterUpdates } from "../lib/update.svelte";
+  import { afterUpdates, refreshSections } from "../lib/update.svelte";
   import { zoomed } from "../lib/zoom.svelte";
   import Chart from "./Chart.svelte";
   import Missing from "./Missing.svelte";
@@ -40,8 +40,8 @@
     () => undefined,
   );
 
-  // Asked again after an update, and assigned after a change of the data.
-  let worth = $derived(readWorth());
+  // Asked again after an update or a change of the data.
+  const worth = $derived(readWorth());
   const known = latest(() => worth);
   const isTyped = $derived(amounts.start.trim() !== "");
   const own = $derived(
@@ -244,7 +244,7 @@
       {fire.goods ? texts.goodsCounted : ""}
     </p>
   {/if}
-  <Missing {missing} onsaved={() => (worth = readWorth())} />
+  <Missing {missing} onsaved={refreshSections} />
 
   {#if loaded.failure}
     <p class="error spaced" role="alert">

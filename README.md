@@ -304,7 +304,7 @@ Seules les cotations en euros ou en dollars sont utilisables. Les cours sont les
 
 *Analyse* répond à la question : et si le même argent avait été placé dans un indice ? Choisissez-en un parmi vos [actifs suivis](#actifs-suivis), par exemple un ETF qui réplique le MSCI World et réinvestit ses dividendes (« capitalisant » ou « Acc »). Tant qu'aucun n'est choisi, rien n'est calculé ni demandé en plus. Le choix est gardé sur cet appareil.
 
-- **Le calcul** : chaque achat et chaque vente sont refaits le même jour avec l'indice, pour le même montant hors frais ; une vente partielle vend la même part des deux côtés. La valeur, le gain net et le rendement suivent ensuite les [mêmes règles](#comment-lire-les-résultats), sur la période et pour le compte choisis.
+- **Le calcul** : chaque achat et chaque vente sont refaits le même jour avec l'indice, pour le même montant hors frais ; une vente partielle vend la même part des deux côtés. La valeur, le gain net et le rendement suivent ensuite les [mêmes règles](#comment-lire-les-résultats), sur la période et pour le compte choisis. La période est la même que dans la vue d'ensemble ; la répartition et le simulateur n'en dépendent pas.
 - **Ce qui diffère entre les deux côtés** : vos positions comptent leurs frais, leurs dividendes et l'impôt retenu ; l'indice n'en a aucun. Un indice qui distribue ses dividendes est donc désavantagé.
 - **Ce qui n'est comparé d'aucun côté** : espèces, biens et dettes, ventes à découvert et intérêts d'un compte. L'écran dit lesquels vous avez ; les chiffres peuvent alors différer de ceux de la vue d'ensemble.
 - **Un indice trop récent** : la comparaison commence le lendemain de son premier cours connu, et le dit.
@@ -453,7 +453,7 @@ Avec au moins deux comptes, la vue d'ensemble, les transactions et l'analyse mon
 | Avec un seul compte | |
 |---|---|
 | Vue d'ensemble | Total, espèces, patrimoine net, graphique, positions, cours manquants et dividendes à confirmer de ce compte. Les chiffres sont ceux de sa ligne dans le tableau *Par compte*, qui n'apparaît qu'avec tous les comptes. |
-| Analyse | Répartition de ce compte seul, sans le regroupement par compte. |
+| Analyse | Répartition de ce compte seul, sans le regroupement par compte, et comparaison de ses positions avec l'indice. Le simulateur FIRE part toujours de tous les comptes. |
 | Biens et dettes | Ils n'appartiennent à aucun compte : ils ne comptent qu'avec tous les comptes. |
 | Fractionnements à confirmer | Ceux des actifs du compte. Les unités et la réponse valent pour tous les comptes. |
 | Alertes atteintes | Toujours affichées, quel que soit le compte. |

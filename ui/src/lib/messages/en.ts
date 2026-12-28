@@ -29,7 +29,7 @@ export const en = {
   allocation: {
     title: "Allocation",
     hint: (day: string) =>
-      `At the prices of ${day}, whatever the period of the overview.`,
+      `At the prices of ${day}, whatever the chosen period.`,
     grouping: "Group by",
     groupings: {
       asset: "Asset",
@@ -501,12 +501,15 @@ export const en = {
     holdings: "Your holdings",
     twin: "In the index",
     difference: "Difference",
+    chart: "Evolution of your holdings and of the index",
     points: "The difference of the returns is in percentage points.",
     how: "Each purchase and sale is repeated on the same day with the index, for the same amount without the fees. Your holdings count their fees, dividends and withheld tax; the index has none of them.",
     distributing:
       "An index that pays out its dividends is at a disadvantage, because they are not counted: prefer one that reinvests them.",
     late: (day: string) =>
-      `The first known price of the index is of ${day}: both sides only count from the next day, not from the start of the period. An update asks for earlier prices, if there are any.`,
+      `The first known price of the index is of ${day}: both sides only count from the next day, not from the start of the period.`,
+    earlier:
+      "An update asks for earlier prices of the index, if there are any.",
     oldTrades: (count: number, day: string, price: string) =>
       `Purchases or sales with an old price of the index: ${String(count)}. The first, of ${day}, uses the price of ${price}.`,
     leftOut: (names: string) =>

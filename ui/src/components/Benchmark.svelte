@@ -28,6 +28,7 @@
   } from "../lib/state.svelte";
   import {
     afterUpdates,
+    refreshSections,
     update,
     updateAfterChange,
   } from "../lib/update.svelte";
@@ -54,13 +55,14 @@
       .filter(({ id }) => isWatched(id) || id === index?.id)
       .map(({ id, name }) => ({ value: id, label: name })),
   ]);
+  /** Alone, so that reading the assets again, with new objects, asks for nothing. */
+  const indexId = $derived(index?.id ?? "");
   const request = $derived({
-    // The name of the index may change, but not what is asked.
-    index: index?.id ?? "",
+    index: indexId,
     scope: account ? { account } : {},
     period: { kind: settings.period, start: settings.start, end: settings.end },
   });
-  let result = $derived(load());
+  const result = $derived(load());
   const loaded = latest(() => result);
   const zoom = zoomed({
     key: () => JSON.stringify(request),
@@ -133,6 +135,7 @@
     const parts = PARTS.filter((part) => leftOut[part]);
     return [
       late && texts.late(dateText(late)),
+      late && canUpdate && texts.earlier,
       oldTrades &&
         texts.oldTrades(
           oldTrades.count,
@@ -168,7 +171,7 @@
 {#snippet comparison(name: string)}
   {const found = $derived(loaded.value)}
   {#if canUpdate}
-    {#if lacksIndex}<p class="spaced">{texts.noPrices(name)}</p>{/if}
+    {#if lacksIndex}<p class="spaced named">{texts.noPrices(name)}</p>{/if}
     {#if settings.automatic === "off"}
       <p class="hint spaced">{texts.onDemand}</p>
     {/if}
@@ -176,9 +179,9 @@
   {/if}
   <Missing
     missing={canUpdate ? missing.filter((item) => !isOfIndex(item)) : missing}
-    onsaved={() => (result = load())}
+    onsaved={refreshSections}
   />
-  <div class="chart-box">
+  <div class={["chart-box", { short: !!loaded.failure || found?.isEmpty }]}>
     <Periods />
     {#if loaded.failure}
       {#if missing.length === 0}
@@ -196,7 +199,7 @@
       ])}
       <Chart
         {zoom}
-        label={texts.title}
+        label={texts.chart}
         waiting={!loaded.isCurrent}
         dates={points.map(({ date }) => date)}
         remarks={dayRemarks(points, true)}

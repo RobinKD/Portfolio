@@ -248,6 +248,12 @@ small {
   margin-block: 0.75rem;
 }
 
+/* The name of a fund can be one long word. */
+.named,
+.error {
+  overflow-wrap: anywhere;
+}
+
 .error {
   margin: 0;
   padding: 0.75rem;

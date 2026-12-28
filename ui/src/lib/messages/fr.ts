@@ -29,8 +29,7 @@ export const fr: Messages = {
   },
   allocation: {
     title: "Répartition",
-    hint: (day) =>
-      `Aux cours du ${day}, quelle que soit la période de la vue d’ensemble.`,
+    hint: (day) => `Aux cours du ${day}, quelle que soit la période choisie.`,
     grouping: "Regrouper par",
     groupings: {
       asset: "Actif",
@@ -491,12 +490,15 @@ export const fr: Messages = {
     holdings: "Vos positions",
     twin: "Dans l’indice",
     difference: "Écart",
+    chart: "Évolution de vos positions et de l’indice",
     points: "L’écart entre les rendements est en points de pourcentage.",
     how: "Chaque achat et chaque vente sont refaits le même jour avec l’indice, pour le même montant hors frais. Vos positions comptent leurs frais, leurs dividendes et l’impôt retenu ; l’indice n’en a aucun.",
     distributing:
       "Un indice qui distribue ses dividendes est désavantagé, car ils ne sont pas comptés : préférez-en un qui les réinvestit.",
     late: (day) =>
-      `Le premier cours connu de l’indice est du ${day} : les deux côtés ne comptent qu’à partir du lendemain, pas du début de la période. Une mise à jour demande les cours plus anciens, s’il y en a.`,
+      `Le premier cours connu de l’indice est du ${day} : les deux côtés ne comptent qu’à partir du lendemain, pas du début de la période.`,
+    earlier:
+      "Une mise à jour demande les cours plus anciens de l’indice, s’il y en a.",
     oldTrades: (count, day, price) =>
       `Achats ou ventes avec un cours ancien de l’indice : ${String(count)}. Le premier, du ${day}, utilise le cours du ${price}.`,
     leftOut: (names) =>
