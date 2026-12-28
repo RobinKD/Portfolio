@@ -299,7 +299,6 @@ it("stays open during a restoration, whatever closes it", async () => {
   });
   expect(dialog.open).toBe(true);
 
-  // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
   fail({ code: "database" });
   await within(dialog).findByRole("alert");
   await WAYS["the back button"]?.();
