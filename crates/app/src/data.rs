@@ -554,18 +554,6 @@ pub fn decimal_text(value: Decimal) -> String {
     value.normalize().to_string()
 }
 
-/// A converted price, which is only as exact as its exchange rate: 6 significant digits, and never
-/// less than cents.
-pub fn rounded(price: Decimal) -> Decimal {
-    const CENTS: u32 = 2;
-    let short = price.round_sf(6).unwrap_or(price);
-    if short.scale() < CENTS {
-        price.round_dp(CENTS)
-    } else {
-        short
-    }
-}
-
 pub fn currency(code: &str) -> Result<Currency> {
     Currency::from_code(code).ok_or(ApiError::Invalid { field: "currency" })
 }

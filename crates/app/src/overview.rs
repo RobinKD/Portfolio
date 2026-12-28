@@ -6,6 +6,7 @@ use jiff::{ToSpan, civil::Date};
 use portfolio_core::{
     NetWorth, Performance, Period, Report, Scope, Store,
     domain::{AccountId, AssetId, CashKind, Currency},
+    is_old_price,
 };
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -297,7 +298,7 @@ pub fn known_quantity(
 
 /// Whether a price is too far from the end of the period to use it without a word.
 pub fn is_old(price: Date, period: Period) -> bool {
-    price < period.end().saturating_sub(1.week())
+    is_old_price(price, period.end())
 }
 
 fn outcome(report: &Report, scope: Scope) -> Result<Outcome> {

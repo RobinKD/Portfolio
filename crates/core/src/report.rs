@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use jiff::civil::Date;
+use jiff::{ToSpan, civil::Date};
 use rusqlite::Connection;
 
 use crate::{
@@ -186,4 +186,10 @@ pub(crate) fn latest_prices(
     let id = asset.to_string();
     let sets = days.iter().map(|day| [id.clone(), day.to_string()]);
     select_first_of_each(db, condition, sets)
+}
+
+/// Whether a price is too far before the day to use it without a word.
+#[must_use]
+pub fn is_old_price(price: Date, day: Date) -> bool {
+    price < day.saturating_sub(1.week())
 }
