@@ -36,7 +36,7 @@ Each brief gives the reasons. The recommendation is what to do without another a
 | M5.3 | Which index by default? | None until chosen; suggest an accumulating MSCI World ETF |
 | M5.4 | Tags on what? | Assets, transactions and income |
 | M5.5 | Which limits? | Those of the brief, all editable |
-| M5.6 | Do goods such as a home count in the starting wealth? | No, with a switch |
+| M5.6 | Do goods such as a home count in the starting wealth? | Decided: yes, with the mortgage and the savings; a switch leaves the goods out |
 | M5.7 | VIX from Yahoo only, or also a new service for cryptocurrencies? | VIX only: no new service |
 
 ## Rules shared by all briefs

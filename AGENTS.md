@@ -76,9 +76,9 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 | Currency of a transaction | The price and the fee can each be in euros or dollars; the entered amount is kept exactly and only converted for results in the other currency; in M2.3 |
 | Backup password | Optional, none by default (announced to the owner) |
 | Start of M5 | M5.1 launched on 2026-12-28, with M5.3 and M5.6 in parallel because they touch other parts; nothing is pushed before their approval |
-| Allocation | Of the holdings by default, with a switch to the net worth (default announced to the owner); in M5.1 |
+| Allocation | Of the holdings by default, with a switch to the net worth (default announced to the owner); always the portfolio of today, whatever the period of the overview; in M5.1 |
 | Comparison with an index | None until the owner chooses one (default announced to the owner); in M5.3 |
-| Starting wealth of the FIRE simulator | Without goods such as a home, with a switch (default announced to the owner); in M5.6 |
+| Starting wealth of the FIRE simulator | The whole net worth by default: the home, its mortgage and the savings entered as goods all count; the switch that leaves the goods out stays; in M5.6 |
 | Linux installation | A `flake.nix` is one of the supported ways to install |
 
 ## Status and next steps
