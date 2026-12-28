@@ -37,6 +37,7 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M4.2 | Liste de suivi | Terminé |
 | M4.3 | Alertes en arrière-plan sur Android | Terminé, à essayer sur un téléphone |
 | M4.4 | Alertes sans fenêtre sur Linux | Terminé |
+| M4.5 | Alertes vérifiées chaque heure quand la fenêtre reste ouverte sur Linux | En cours |
 | M5 | Répartition, comparaison avec un indice, analyse des risques, simulateur FIRE | Prévu |
 
 ## Installation
