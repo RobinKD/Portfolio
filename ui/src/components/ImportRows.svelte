@@ -61,6 +61,10 @@
   const submitLabel = $derived(
     added > 0 ? texts.run(added) : created > 0 ? texts.runNew : null,
   );
+  /** An export of this application names its entries, even those deleted here since. */
+  const isOurs = $derived(
+    table === null || choices.columns.account_id !== undefined,
+  );
   /** Whether the amount of a trade is what its price comes from. */
   const pricesTotals = $derived(
     choices.columns.amount !== undefined &&
@@ -317,6 +321,7 @@
         </p>
       {/if}
       <p>{texts.creates(now.newAccounts, now.newAssets)}</p>
+      {#if isOurs && submitLabel !== null}<p>{texts.deletedReturns}</p>{/if}
       <p class="hint">
         {submitLabel === null ? texts.nothing : texts.allOrNothing}
       </p>

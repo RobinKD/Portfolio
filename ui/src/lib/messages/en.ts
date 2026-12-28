@@ -648,6 +648,8 @@ export const en = {
       rows === 1 ? "Add 1 row" : `Add ${String(rows)} rows`,
     runNew: "Add the accounts and assets",
     nothing: "There is nothing to add.",
+    deletedReturns:
+      "What you deleted since the export comes back, unless you clear its row.",
     allOrNothing: "If anything fails, nothing is added.",
   },
   backup: {

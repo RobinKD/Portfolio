@@ -649,6 +649,8 @@ export const fr: Messages = {
       rows === 1 ? "Ajouter 1 ligne" : `Ajouter ${String(rows)} lignes`,
     runNew: "Ajouter les comptes et les actifs",
     nothing: "Il n’y a rien à ajouter.",
+    deletedReturns:
+      "Ce que vous avez supprimé depuis l’export revient, sauf si vous décochez sa ligne.",
     allOrNothing: "En cas d’échec, rien n’est ajouté.",
   },
   backup: {

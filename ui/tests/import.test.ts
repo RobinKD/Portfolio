@@ -305,6 +305,7 @@ it("plans again when the portfolio changed meanwhile", async () => {
   await userEvent.click(
     await screen.findByRole("button", { name: "Add 119 rows" }),
   );
+  expect(screen.getByText(/deleted since the export comes back/)).toBeTruthy();
   expect((await screen.findByRole("alert")).textContent).toContain("Check");
   await waitFor(() => {
     expect(plans.length).toBe(2);
