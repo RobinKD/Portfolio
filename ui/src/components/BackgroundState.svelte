@@ -3,6 +3,7 @@
     background,
     backgroundState,
     hasBackground,
+    lacksBackground,
   } from "../lib/background.svelte";
   import { errorText, t } from "../lib/state.svelte";
 
@@ -14,7 +15,13 @@
   let { offers = false }: Props = $props();
 
   /** Whether the alerts are checked while the application is closed. */
-  const state = $derived(hasBackground() ? backgroundState() : "none");
+  const state = $derived(
+    hasBackground()
+      ? backgroundState()
+      : lacksBackground()
+        ? "impossible"
+        : "none",
+  );
 </script>
 
 <div class="spaced">

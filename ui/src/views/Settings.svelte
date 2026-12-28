@@ -5,9 +5,11 @@
   import Devices from "../components/Devices.svelte";
   import Exchange from "../components/Exchange.svelte";
   import {
+    background,
     chooseBackground,
     hasBackground,
     isWanted,
+    lacksBackground,
   } from "../lib/background.svelte";
   import {
     AUTOMATIC_CHOICES,
@@ -87,7 +89,14 @@
     </div>
     <BackgroundState />
     <p>{t().background.privacy}</p>
-    <p>{t().background.delays}</p>
+    <p>
+      {background.schedulable ? t().background.session : t().background.delays}
+    </p>
+  </section>
+{:else if lacksBackground()}
+  <section aria-labelledby="background-title">
+    <h2 id="background-title">{t().nav.alerts}</h2>
+    <BackgroundState />
   </section>
 {/if}
 <Devices {demo} />

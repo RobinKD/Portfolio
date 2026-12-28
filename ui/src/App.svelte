@@ -13,6 +13,7 @@
     applyBackground,
     background,
     readAllowed,
+    readSchedulable,
   } from "./lib/background.svelte";
   import { isUnopened } from "./lib/errors";
   import { type Section, SECTIONS } from "./lib/sections";
@@ -98,6 +99,7 @@
     ({ name, demo } = await api.appInfo());
     update.available = !demo;
     readAllowed();
+    void readSchedulable();
     await reload();
     updateOnOpening();
     if (!demo) followSync();

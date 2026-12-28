@@ -1,7 +1,7 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "../src/App.svelte";
 import { alerts, checkAlerts } from "../src/lib/alerts.svelte";
@@ -34,6 +34,8 @@ let demo: boolean;
 let allowed: boolean;
 let hidden: boolean;
 let failing: string;
+/** Whether Linux can start the checks. */
+let schedulable: boolean;
 /** What the page asked of Android and of the core, in order. */
 let asked: string[];
 
@@ -48,6 +50,10 @@ async function open(section?: string) {
     if (command === "set_background_checks") {
       const { on, language } = args as { on: boolean; language: string };
       asked.push(`${on ? "on" : "off"} ${language}`);
+    }
+    if (command === "can_schedule_checks") {
+      asked.push("can");
+      return schedulable;
     }
     if (command === "save_alert") list = [ALERT];
     if (command === "app_info") return { name: "Test build", demo };
@@ -86,8 +92,13 @@ beforeEach(() => {
   allowed = false;
   hidden = false;
   failing = "";
+  schedulable = false;
   asked = [];
-  background.asking = false;
+  Object.assign(background, {
+    asking: false,
+    schedulable: null,
+    failure: null,
+  });
   Object.assign(alerts, { list: [], loaded: false });
   settings.language = "en";
   settings.automatic = "on";
@@ -275,22 +286,102 @@ it("removes the notification of an alert that was seen", async () => {
   expect(asked).toContain("seen w1");
 });
 
-it("does nothing in the demo or outside Android", async () => {
+describe("on Linux", () => {
+  const choice = () =>
+    screen.findByLabelText("Check the alerts in the background");
+
+  beforeEach(() => {
+    vi.stubGlobal("alertChecks", undefined);
+    schedulable = true;
+  });
+
+  it("proposes the checks without asking by itself, and is off until then", async () => {
+    await open("Alerts");
+    await addAlert();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(asked).toEqual(["can", "off en"]);
+    asked = [];
+    await click("Also check in the background…");
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.textContent).toContain("Yahoo Finance and CoinGecko");
+    expect(dialog.textContent).not.toContain("Android");
+    await click("Check in the background");
+    await waitFor(() => {
+      expect(asked).toEqual(["on en"]);
+    });
+    await screen.findByText(/^Alerts are also checked about every hour/);
+  });
+
+  it("changes in the settings, which say how it works there", async () => {
+    list = [ALERT];
+    await open("Settings");
+    expect(await choice()).toHaveProperty("value", "off");
+    screen.getByText(/^A timer of your session/);
+    expect(screen.queryByText(/^Android chooses/)).toBeNull();
+    await settle();
+    asked = [];
+    await userEvent.selectOptions(await choice(), "on");
+    await settle();
+    await userEvent.selectOptions(await choice(), "off");
+    await settle();
+    expect(asked).toEqual(["on en", "off en"]);
+  });
+
+  it("says why the checks could not be started", async () => {
+    list = [ALERT];
+    settings.background = "on";
+    failing = "set_background_checks";
+    await open("Alerts");
+    await screen.findByRole("alert");
+  });
+
+  it("goes on checking behind another window", async () => {
+    list = [ALERT];
+    settings.background = "on";
+    await open();
+    await settle();
+    expect(asked).toEqual(["can", "on en"]);
+    asked = [];
+    hidden = true;
+    await checkAlerts();
+    expect(asked).toEqual([]);
+  });
+
+  it("says that this computer cannot, instead of offering it", async () => {
+    list = [ALERT];
+    settings.background = "on";
+    schedulable = false;
+    await open("Alerts");
+    await screen.findByText(/needs a session managed by systemd/);
+    expect(screen.queryByText("Also check in the background…")).toBeNull();
+    await click("Settings");
+    await screen.findByText(/needs a session managed by systemd/);
+    expect(
+      screen.queryByLabelText("Check the alerts in the background"),
+    ).toBeNull();
+    expect(asked).toEqual(["can"]);
+  });
+
+  it("asks nothing in the demo", async () => {
+    demo = true;
+    settings.background = "on";
+    await open("Settings");
+    await settle();
+    expect(asked).toEqual([]);
+    expect(
+      screen.queryByLabelText("Check the alerts in the background"),
+    ).toBeNull();
+  });
+});
+
+it("does nothing in the demo", async () => {
   list = [ALERT];
   allowed = true;
   settings.background = "on";
   demo = true;
   await open("Alerts");
   await screen.findByText(/^Alerts are only checked while/);
-  demo = false;
-  document.body.innerHTML = "";
-  vi.stubGlobal("alertChecks", undefined);
-  await open("Settings");
-  await settle();
   expect(asked).toEqual([]);
-  expect(
-    screen.queryByLabelText("Check the alerts in the background"),
-  ).toBeNull();
 });
 
 it("writes rules and values like the notifications", () => {
