@@ -39,11 +39,15 @@
   /** Whether the user is asked what to do with their input. */
   let asking = $state(false);
 
-  /** Closes the dialog, unless that loses input. Then it asks first and returns `false`. */
+  /** Closes the dialog, unless that loses input: then it asks first. Returns `false` if it stays open. */
   function leave(): boolean {
-    asking = !informative && input?.isChanged() === true;
-    if (!asking) onclose();
-    return !asking;
+    if (informative || !input?.isChanged()) {
+      onclose();
+      return true;
+    }
+    // Going back twice at once also closes the question, which then has to open anew.
+    void tick().then(() => (asking = true));
+    return false;
   }
 
   async function discard() {

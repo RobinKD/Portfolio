@@ -250,6 +250,35 @@ describe.each(Object.entries(WAYS))("leaving input with %s", (_, leave) => {
   });
 });
 
+it("answers the back button after it was pressed twice in a row", async () => {
+  await show("Accounts");
+  await click("Add");
+  await user.type(field("Name"), "Bank");
+  await WAYS["the button"]?.();
+  await waitFor(() => {
+    expect(question()).toBeTruthy();
+    expect(history.state).toBe(3);
+  });
+
+  // Android then goes back by two entries at once: past the question and the form.
+  await new Promise((resolve) => {
+    window.addEventListener("popstate", resolve, { once: true });
+    history.go(-2);
+  });
+  await waitFor(() => {
+    expect(question()).toBeTruthy();
+    expect(history.state).toBe(3);
+  });
+  await WAYS["the back button"]?.();
+  await waitFor(() => {
+    expect(question()).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Cancel" }),
+    );
+  });
+  expect(field("Name").value).toBe("Bank");
+});
+
 it("asks nothing once a change is undone", async () => {
   await show("Transactions");
   await click("Edit: Sale, 1.5 × World, Jan 2, 2024");
