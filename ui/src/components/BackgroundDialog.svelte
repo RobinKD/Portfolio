@@ -26,8 +26,8 @@
     answer(false);
   }}
 >
-  <p>{texts.explained}</p>
-  <p>{texts.privacy}</p>
-  {#if !background.allowed}<p>{texts.permission}</p>{/if}
+  <p class="summary">{texts.explained}</p>
+  <p class="summary">{texts.privacy}</p>
+  {#if !background.allowed}<p class="summary">{texts.permission}</p>{/if}
   <p class="hint">{texts.later}</p>
 </FormDialog>

@@ -112,7 +112,7 @@ it("asks with the first alert, and says what is contacted before Android asks", 
   await addAlert();
   const dialog = screen.getByRole("dialog");
   expect(dialog.textContent).toContain("Yahoo Finance and CoinGecko");
-  expect(dialog.textContent).toContain("Android will ask you");
+  expect(dialog.textContent).toContain("in Android");
   expect(asked).toEqual([]);
   await click("Check in the background");
   expect(asked).toEqual(["allow"]);
@@ -132,7 +132,7 @@ it("keeps the alerts in the application after a refusal", async () => {
   allowed = true;
   await open("Alerts");
   await addAlert();
-  expect(screen.getByRole("dialog").textContent).not.toContain("will ask you");
+  expect(screen.getByRole("dialog").textContent).not.toContain("in Android");
   await click("Not now");
   await settle();
   expect(settings.background).toBe("off");

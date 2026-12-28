@@ -17,20 +17,22 @@
   const state = $derived(hasBackground() ? backgroundState() : "none");
 </script>
 
-<p class="hint" role="status">{t().background.states[state]}</p>
-{#if background.failure !== null}
-  <p class="error" role="alert">{errorText(background.failure)}</p>
-{/if}
-{#if state === "forbidden"}
-  <div class="actions start">
-    <button onclick={() => window.alertChecks?.allow()}>
-      {t().background.allow}
-    </button>
-  </div>
-{:else if state === "off" && offers}
-  <div class="actions start">
-    <button onclick={() => (background.asking = true)}>
-      {t().background.offer}
-    </button>
-  </div>
-{/if}
+<div class="spaced">
+  <p class="hint" role="status">{t().background.states[state]}</p>
+  {#if background.failure !== null}
+    <p class="error" role="alert">{errorText(background.failure)}</p>
+  {/if}
+  {#if state === "forbidden"}
+    <div class="actions start">
+      <button onclick={() => window.alertChecks?.allow()}>
+        {t().background.allow}
+      </button>
+    </div>
+  {:else if state === "off" && offers}
+    <div class="actions start">
+      <button onclick={() => (background.asking = true)}>
+        {t().background.offer}
+      </button>
+    </div>
+  {/if}
+</div>

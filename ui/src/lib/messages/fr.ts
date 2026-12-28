@@ -461,12 +461,13 @@ export const fr: Messages = {
     },
     allow: "Autoriser les notifications",
     offer: "Vérifier aussi en arrière-plan…",
-    question: "Vérifier aussi les alertes quand l’application est fermée ?",
+    question:
+      "Vérifier aussi les alertes quand l’application est fermée\u00a0?",
     explained:
       "Environ toutes les heures, l’application vérifie vos alertes et vous prévient par une notification si l’une est atteinte.",
     privacy:
-      "Pour cela, elle contacte Yahoo Finance et CoinGecko environ toutes les heures. Ils reçoivent les symboles des actifs que vos alertes surveillent, ou de tous vos actifs détenus si une alerte porte sur la valeur du portefeuille, les dates demandées et votre adresse IP, jamais vos quantités, montants, comptes ou notes.",
-    permission: "Android va vous demander d’autoriser les notifications.",
+      "Une vérification en arrière-plan contacte Yahoo Finance et CoinGecko, donc environ toutes les heures. Ils reçoivent les symboles des actifs que vos alertes surveillent, ou de tous vos actifs détenus si une alerte porte sur la valeur du portefeuille, les dates demandées et votre adresse IP, jamais vos quantités, montants, comptes ou notes.",
+    permission: "Il faut ensuite autoriser les notifications dans Android.",
     later:
       "Sinon, vos alertes restent vérifiées quand l’application est ouverte. Vous pouvez changer d’avis dans les réglages de l’application.",
     delays:

@@ -474,8 +474,8 @@ export const en = {
     explained:
       "About every hour, the application checks your alerts and tells you with a notification if one is reached.",
     privacy:
-      "To do so, it contacts Yahoo Finance and CoinGecko about every hour. They receive the symbols of the assets that your alerts watch, or of everything you hold if an alert is about the value of the portfolio, the dates asked for and your IP address, never your quantities, amounts, accounts or notes.",
-    permission: "Android will ask you to allow notifications.",
+      "A check in the background contacts Yahoo Finance and CoinGecko, so about every hour. They receive the symbols of the assets that your alerts watch, or of everything you hold if an alert is about the value of the portfolio, the dates asked for and your IP address, never your quantities, amounts, accounts or notes.",
+    permission: "You then have to allow the notifications in Android.",
     later:
       "Otherwise, your alerts are still checked while the application is open. You can change your mind in the settings of the application.",
     delays:
