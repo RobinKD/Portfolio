@@ -46,4 +46,6 @@ One-line rules added after a finding this role should have caught. Keep them sho
 - One absurd or malformed record hides only its own figure, never a whole page.
 - An automatic action (download, update, merge) never counts as a change by the user.
 - After a successful save, a refresh that fails must not invite a second save or lose a correction.
+- Measure the size of the change along the way (`git diff --shortstat`), not only at the end, and propose the split before passing the limit.
+- Sections that share a page refresh each other after an entry, and each one keeps its tests independent of the others.
 - Test the network between two namespaces with a real link: the loopback hides full buffers, silent addresses and slowness.
