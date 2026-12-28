@@ -353,6 +353,57 @@ fn the_demo_computes_every_period_in_both_currencies() {
     }
 }
 
+/// The figures of the overview and of the charts of the portfolio, from before returns were named
+/// after their period.
+#[test]
+fn the_demo_keeps_every_digit() {
+    fn figures(value: &Value, found: &mut String) {
+        const KNOWN: [&str; 14] = [
+            "marketValue",
+            "investedCapital",
+            "netGain",
+            "returnPercent",
+            "realisedGain",
+            "unrealisedGain",
+            "fees",
+            "income",
+            "incomeTax",
+            "averageUnitCost",
+            "total",
+            "cash",
+            "netWorth",
+            "date",
+        ];
+        match value {
+            Value::Array(items) => items.iter().for_each(|item| figures(item, found)),
+            Value::Object(fields) => {
+                for (key, value) in fields {
+                    if KNOWN.contains(&key.as_str()) && (value.is_string() || value.is_null()) {
+                        *found += &format!("{key} {value} ");
+                    } else {
+                        figures(value, found);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    let app = App::demo();
+    let mut found = String::new();
+    for kind in ["month", "year_to_date", "year", "five_years", "all"] {
+        for currency in ["EUR", "USD"] {
+            let choice = json!({ "period": { "kind": kind }, "currency": currency });
+            for command in ["overview", "evolution", "net_worth_evolution"] {
+                figures(&app.ok(command, choice.clone()), &mut found);
+            }
+        }
+    }
+    let digest = found.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |digest, byte| {
+        (digest ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+    });
+    assert_eq!((found.len(), digest), (494_159, 15_699_794_517_456_636_255));
+}
+
 #[test]
 fn an_evolution_ends_with_the_figures_of_the_overview() {
     let app = App::demo();

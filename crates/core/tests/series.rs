@@ -266,6 +266,35 @@ fn results_keep_every_digit() {
     assert_eq!((computed, digest), (3618, 18_274_462_211_759_873_300));
 }
 
+/// The digits of the net worth from before old prices and rates were told apart.
+#[test]
+fn net_worths_keep_every_digit() {
+    let mut digest = 0xcbf2_9ce4_8422_2325_u64;
+    let mut computed = 0;
+    for seed in 300..330 {
+        let mut sample = Sample::mixed(seed, 60);
+        sample.receive(60);
+        sample.hold_cash(60);
+        let period = sample.period(60);
+        for currency in [Currency::Eur, Currency::Usd] {
+            for &scope in &sample.scopes[..3] {
+                let input = sample.store.series_input(scope, period, period, currency);
+                let Ok(series) = input.unwrap().compute_net_worth() else {
+                    continue;
+                };
+                for (day, worth) in series.points {
+                    computed += usize::from(worth.is_some());
+                    let figures = worth.map(|w| (w.total, w.holdings, w.cash, w.estimated));
+                    for byte in format!("{day} {figures:?}").bytes() {
+                        digest = (digest ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!((computed, digest), (2288, 4_093_951_137_909_207_529));
+}
+
 /// Purchases, sales and fees added up one by one.
 #[test]
 fn amounts_in_any_currency_add_up() {
