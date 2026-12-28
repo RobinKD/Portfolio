@@ -12,6 +12,7 @@ use rust_decimal::Decimal;
 
 use crate::{
     Error, Result, Scope, Store,
+    cash::first_foreign_cash,
     dividend::{ReportedDividend, record_dividends},
     domain::{
         Amount, Asset, AssetId, Currency, ExchangeRate, Listing, Origin, PricePoint, Rate, Source,
@@ -20,7 +21,9 @@ use crate::{
     math::{add, div, mul},
     position::{Position, timeline},
     record::{Record, release, require_change, select, tombstone, upsert, upsert_fetched},
-    store::{check_holdings, read_dated, read_incomes, read_transactions, require_scope},
+    store::{
+        check_holdings, read_cash, read_dated, read_incomes, read_transactions, require_scope,
+    },
 };
 
 /// Days before the first transaction, so that there is a price even after several holidays.
@@ -462,7 +465,12 @@ fn rate_request(db: &Connection, displayed: Currency, today: Date) -> Result<Opt
     let incomes = read_incomes(db, Scope::Portfolio)?;
     let mut incomes = incomes.iter().filter(|income| income.currency != displayed);
     let first_income = incomes.next().map(|income| income.date);
-    let Some(first) = [first_trade, first_income].into_iter().flatten().min() else {
+    let first_cash = first_foreign_cash(&read_cash(db, Scope::Portfolio)?, displayed);
+    let Some(first) = [first_trade, first_income, first_cash]
+        .into_iter()
+        .flatten()
+        .min()
+    else {
         return Ok(None);
     };
     let needed = days_before(first.min(today), MARGIN).max(FIRST_RATE);

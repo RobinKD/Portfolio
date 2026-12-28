@@ -124,6 +124,22 @@ pub(crate) struct AssetData {
     pub(crate) closing_prices: Vec<Option<PricePoint>>,
 }
 
+impl AssetData {
+    /// Value of a position on a day, in the currency of the asset. Prices are adjusted for all
+    /// splits, so the units are too, with the later splits.
+    pub(crate) fn value(
+        &self,
+        mut position: Position,
+        point: PricePoint,
+        date: Date,
+    ) -> Result<Decimal> {
+        for split in self.splits.iter().filter(|split| split.date > date) {
+            position.split(split)?;
+        }
+        position.value(point.price)
+    }
+}
+
 /// One holding: an asset and its transactions in one account.
 #[derive(Debug)]
 pub(crate) struct Holding<'a> {
@@ -396,11 +412,10 @@ impl Calculation<'_> {
         Ok((position, cost))
     }
 
-    /// Value of a position on a day. Prices are adjusted for all splits, so the units are too, with
-    /// the later splits.
+    /// Value of a position on a day, in the reporting currency.
     fn value(
         &mut self,
-        mut position: Position,
+        position: Position,
         data: &AssetData,
         price: Option<PricePoint>,
         date: Date,
@@ -415,10 +430,7 @@ impl Calculation<'_> {
             // Report a missing rate of the same day in the same go.
             return self.convert(Decimal::ONE, data.asset.currency, date, ends);
         };
-        for split in data.splits.iter().filter(|split| split.date > date) {
-            position.split(split)?;
-        }
-        let value = position.value(point.price)?;
+        let value = data.value(position, point, date)?;
         self.convert(value, data.asset.currency, date, ends)
     }
 

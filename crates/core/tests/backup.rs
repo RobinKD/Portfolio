@@ -2,6 +2,8 @@
 #![cfg(test)]
 
 mod common;
+#[path = "common/cash.rs"]
+mod entries;
 #[path = "common/received.rs"]
 mod received;
 
@@ -13,6 +15,7 @@ use std::{
 };
 
 use common::{account, add_holding, asset, buy, clock, date, price, rate, sell, split};
+use entries::cash;
 use jiff::Timestamp;
 use portfolio_core::{
     AutomaticBackups, Backup, Clock, Error, Period, PriceHistory, Reason, ReceivedDividend,
@@ -53,6 +56,14 @@ impl Fixture {
             store.add_income(income).unwrap();
         }
         store.delete_income(deleted.id).unwrap();
+        let entries = [
+            ("balance", "2024-01-03", "-1.50 USD"),
+            ("deposit", "2024-02-06", "20 USD"),
+            ("withdrawal", "2024-02-07", "3 EUR"),
+        ];
+        let entries = entries.map(|(kind, day, amount)| cash(&broker, kind, day, amount));
+        store.add_cash(&entries).unwrap();
+        store.delete_cash(entries[2].id).unwrap();
         store.set_price(&price(&share, "2024-01-02", "3")).unwrap();
         store.set_exchange_rate(&rate("2024-01-02", "1.1")).unwrap();
         let listing = Listing {
@@ -139,6 +150,7 @@ fn dump(path: &Path) -> Vec<String> {
         ("market_link", "*"),
         ("reported_split", "*"),
         ("income", "*"),
+        ("cash_entry", "*"),
         ("reported_dividend", "*"),
         ("dividend_answer", "*"),
     ]);
@@ -460,6 +472,7 @@ fn a_round_trip_keeps_every_row() {
         assets: 1,
         transactions: 2,
         incomes: 2,
+        cash_entries: 2,
         last_change: fixture.store.summary().unwrap().last_change,
     };
     assert!(summary.last_change.is_some());
@@ -616,6 +629,12 @@ fn values_the_application_cannot_write_are_refused() {
         "UPDATE income SET currency = ''",
         // A dividend without an asset.
         "UPDATE income SET asset_id = NULL",
+        "UPDATE cash_entry SET kind = 'gift'",
+        "UPDATE cash_entry SET amount = '-20' WHERE kind = 'deposit'",
+        "UPDATE cash_entry SET amount = '0' WHERE kind = 'withdrawal'",
+        "UPDATE cash_entry SET amount = 'NaN' WHERE kind = 'balance'",
+        "UPDATE cash_entry SET currency = 'GBP'",
+        "UPDATE cash_entry SET date = '2024-1-3'",
         "UPDATE reported_dividend SET amount = '-1'",
         "UPDATE reported_dividend SET date = '' WHERE date = '2024-01-25'",
         "UPDATE dividend_answer SET income_id = 'x'",
@@ -637,9 +656,11 @@ fn values_the_application_cannot_write_are_refused() {
         "UPDATE asset SET deleted_at = updated_at",
         "DELETE FROM dividend_answer; DELETE FROM income; DELETE FROM \"transaction\";
          DELETE FROM price; DELETE FROM split; DELETE FROM reported_split; UPDATE asset SET deleted_at = updated_at",
-        "DELETE FROM \"transaction\"; UPDATE account SET deleted_at = updated_at",
+        "DELETE FROM cash_entry; DELETE FROM \"transaction\"; UPDATE account SET deleted_at = updated_at",
         "DELETE FROM \"transaction\"; DELETE FROM dividend_answer WHERE income_id IS NOT NULL;
-         DELETE FROM income; UPDATE account SET deleted_at = updated_at",
+         DELETE FROM income; DELETE FROM cash_entry; UPDATE account SET deleted_at = updated_at",
+        "DELETE FROM \"transaction\"; DELETE FROM dividend_answer; DELETE FROM income;
+         UPDATE account SET deleted_at = updated_at",
     ] {
         let error = fixture.refused(sql);
         assert!(matches!(error, Error::Corrupt { .. }), "{sql}: {error}");

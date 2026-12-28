@@ -39,13 +39,15 @@ pub enum Error {
     MissingData(Vec<Missing>),
     #[error("{0} not found")]
     NotFound(&'static str),
-    #[error("the {0} still has transactions, dividends or interest")]
+    #[error("the {0} still has transactions, dividends, interest or cash")]
     InUse(&'static str),
     /// Its prices come in the currency of its listing: unlink it first.
     #[error("the currency of an asset linked to a source cannot change")]
     CurrencyLinked,
     #[error("the asset already has another split on {0}")]
     DateTaken(Date),
+    #[error("the account already has another known balance in this currency on {0}")]
+    BalanceTaken(Date),
     #[error(
         "the file uses schema version {found}, but this version of the application only supports \
          up to {supported}; update the application to open it"

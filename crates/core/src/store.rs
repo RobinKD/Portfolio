@@ -12,19 +12,21 @@ use rusqlite::{Connection, ErrorCode, TransactionBehavior};
 use rust_decimal::Decimal;
 
 use crate::{
-    AutomaticBackups, Backup, Error, Performance, Period, Reason, Report, Result, Series, Summary,
-    Trade,
+    AutomaticBackups, Backup, Error, NetWorth, Performance, Period, Reason, Report, Result, Series,
+    Summary, Trade,
     backup::{replace_content, write_copy},
+    cash::{CashBalance, CashGap, Ledger},
     dividend::{DividendAnswer, ReportedDividend},
     domain::{
-        Account, AccountId, Amount, Asset, AssetId, Currency, ExchangeRate, Income, IncomeId,
-        Origin, PricePoint, Split, Transaction, TransactionId,
+        Account, AccountId, Amount, Asset, AssetId, CashEntry, CashEntryId, CashKind, Currency,
+        ExchangeRate, Income, IncomeId, Origin, PricePoint, Split, Transaction, TransactionId,
     },
     fault::checkpoint,
     file::{folder_of, remove_partials},
     market::{Link, ReportedSplit},
     migration::Migrations,
     position::{Position, check, timeline},
+    rates::Rates,
     record::{
         Record, delete_by_hand, insert, require_change, select, select_id, stamp, tombstone,
         update, upsert,
@@ -170,7 +172,7 @@ impl Store {
         self.write(|db, now| update(db, account, now))
     }
 
-    /// Deletes an account; refused with [`Error::InUse`] while it has transactions or income.
+    /// Deletes an account; refused with [`Error::InUse`] while it has transactions, income or cash.
     pub fn delete_account(&mut self, account: AccountId) -> Result<()> {
         self.write(|db, now| {
             if is_used(db, Scope::Account(account))? {
@@ -308,6 +310,90 @@ impl Store {
     /// Dividends and interest of the scope. Those without an asset are of their account only.
     pub fn incomes(&self, scope: Scope) -> Result<Vec<Income>> {
         read_incomes(&self.connection, scope)
+    }
+
+    /// Records known balances, deposits and withdrawals, all of them or none: a transfer has two. An
+    /// account has one known balance for each day and currency: another one is refused with
+    /// [`Error::BalanceTaken`].
+    pub fn add_cash(&mut self, entries: &[CashEntry]) -> Result<()> {
+        self.write(|db, now| {
+            for entry in entries {
+                require_free_balance(db, entry)?;
+                insert(db, entry, now)?;
+            }
+            Ok(())
+        })
+    }
+
+    pub fn update_cash(&mut self, entry: &CashEntry) -> Result<()> {
+        self.write(|db, now| {
+            require_free_balance(db, entry)?;
+            update(db, entry, now)
+        })
+    }
+
+    pub fn delete_cash(&mut self, entry: CashEntryId) -> Result<()> {
+        self.write(|db, now| {
+            let deleted = tombstone::<CashEntry>(db, "id = ?2", &[now, &entry.to_string()])?;
+            require_change::<CashEntry>(deleted)
+        })
+    }
+
+    pub fn cash_entry(&self, entry: CashEntryId) -> Result<CashEntry> {
+        select_id(&self.connection, &entry.to_string())
+    }
+
+    /// Known balances, deposits and withdrawals of the portfolio or an account, by date.
+    pub fn cash_entries(&self, scope: Scope) -> Result<Vec<CashEntry>> {
+        read_cash(&self.connection, scope)
+    }
+
+    /// Cash of each account at the close of the day, in each currency with a known balance so far.
+    ///
+    /// It is the latest known balance, and everything that happened after its day: deposits, sales
+    /// and income net of tax, minus withdrawals, purchases and fees. Each amount goes to the
+    /// balance of its own currency. If only the other currency of the account has one, the amount
+    /// goes there, converted with the rate of its day, and the balance is an estimate.
+    pub fn cash_balances(&self, day: Date) -> Result<Vec<CashBalance>> {
+        let db = self.connection.unchecked_transaction()?;
+        balances_on(
+            &db,
+            Scope::Portfolio,
+            &read_cash(&db, Scope::Portfolio)?,
+            day,
+        )
+    }
+
+    /// Compares a known balance, recorded or not, with the one computed without it. `None` for a
+    /// deposit or a withdrawal, for the first known balance, or without an exchange rate.
+    pub fn cash_gap(&self, entry: &CashEntry) -> Result<Option<CashGap>> {
+        let CashKind::Balance(known) = entry.kind else {
+            return Ok(None);
+        };
+        let db = self.connection.unchecked_transaction()?;
+        let account = Scope::Account(entry.account);
+        let mut others = read_cash(&db, account)?;
+        others.retain(|other| other.id != entry.id && !is_same_balance(other, entry));
+        let balances = balances_on(&db, account, &others, entry.date)?.into_iter();
+        let mut balances = balances.filter(|balance| balance.currency == entry.currency);
+        let gap = balances.next().and_then(|balance| {
+            let computed = balance.amount.ok()?;
+            Some(CashGap::new(known, computed, balance.estimated))
+        });
+        gap.transpose()
+    }
+
+    /// What the portfolio or an account is worth at the close of the day: its holdings and its cash.
+    /// `None` if it has nothing else than holdings, whose value the performance gives.
+    pub fn net_worth(
+        &self,
+        scope: Scope,
+        day: Date,
+        currency: Currency,
+    ) -> Result<Option<NetWorth>> {
+        let db = self.connection.unchecked_transaction()?;
+        require_scope(&db, scope)?;
+        Report::read(&db, scope, day, vec![day], currency)?.net_worth(scope)
     }
 
     /// Units held at the end of the day, as counted on that day. A sale of this quantity on that
@@ -622,9 +708,48 @@ fn scope_of(income: &Income) -> Scope {
     }
 }
 
+/// Refuses an unknown account, and a second known balance of the same day and currency.
+fn require_free_balance(db: &Connection, entry: &CashEntry) -> Result<()> {
+    let account = Scope::Account(entry.account);
+    require_scope(db, account)?;
+    let others = read_cash(db, account)?;
+    let mut others = others.iter().filter(|other| other.id != entry.id);
+    if others.any(|other| is_same_balance(other, entry)) {
+        return Err(Error::BalanceTaken(entry.date));
+    }
+    Ok(())
+}
+
+/// Whether both are the known balance of one account, day and currency.
+fn is_same_balance(a: &CashEntry, b: &CashEntry) -> bool {
+    a.is_balance()
+        && b.is_balance()
+        && (a.account, a.date, a.currency) == (b.account, b.date, b.currency)
+}
+
+fn balances_on(
+    db: &Connection,
+    scope: Scope,
+    entries: &[CashEntry],
+    day: Date,
+) -> Result<Vec<CashBalance>> {
+    if !entries.iter().any(CashEntry::is_balance) {
+        return Ok(Vec::new());
+    }
+    let transactions = read_transactions(db, scope)?;
+    let ledgers = Ledger::of_accounts(entries.iter(), &transactions, &read_incomes(db, scope)?)?;
+    let rates = Rates::read(db)?;
+    let balances = ledgers
+        .iter()
+        .map(|(&account, ledger)| ledger.balances(account, day, &rates));
+    Ok(balances.collect::<Result<Vec<_>>>()?.concat())
+}
+
 /// Whether something the user entered refers to the account or asset.
 fn is_used(db: &Connection, scope: Scope) -> Result<bool> {
-    Ok(!read_transactions(db, scope)?.is_empty() || !read_incomes(db, scope)?.is_empty())
+    Ok(!read_transactions(db, scope)?.is_empty()
+        || !read_incomes(db, scope)?.is_empty()
+        || !read_cash(db, scope)?.is_empty())
 }
 
 pub(crate) fn read_transactions(db: &Connection, scope: Scope) -> Result<Vec<Transaction>> {
@@ -633,6 +758,14 @@ pub(crate) fn read_transactions(db: &Connection, scope: Scope) -> Result<Vec<Tra
 
 pub(crate) fn read_incomes(db: &Connection, scope: Scope) -> Result<Vec<Income>> {
     read_scope(db, scope)
+}
+
+/// Known balances, deposits and withdrawals, by date. An asset has none.
+pub(crate) fn read_cash(db: &Connection, scope: Scope) -> Result<Vec<CashEntry>> {
+    match scope {
+        Scope::Portfolio | Scope::Account(_) => read_scope(db, scope),
+        Scope::Asset(_) | Scope::Holding(..) => Ok(Vec::new()),
+    }
 }
 
 /// What an account or asset did, by date.

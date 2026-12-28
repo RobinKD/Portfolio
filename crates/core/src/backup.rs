@@ -18,7 +18,7 @@ use tempfile::{NamedTempFile, TempDir};
 use crate::{
     Error, Result,
     dividend::{DividendAnswer, ReportedDividend},
-    domain::{Account, Asset, ExchangeRate, Income, PricePoint, Split, Transaction},
+    domain::{Account, Asset, CashEntry, ExchangeRate, Income, PricePoint, Split, Transaction},
     file::replace_file,
     market::{Link, ReportedSplit},
     migration::Migrations,
@@ -39,6 +39,8 @@ pub struct Summary {
     pub transactions: i64,
     /// Dividends and interest.
     pub incomes: i64,
+    /// Known balances, deposits and withdrawals.
+    pub cash_entries: i64,
     /// When the user last added, edited or deleted anything. Fetched values don't count.
     pub last_change: Option<Timestamp>,
 }
@@ -55,6 +57,7 @@ impl Summary {
                  UNION ALL SELECT updated_at FROM asset
                  UNION ALL SELECT updated_at FROM \"transaction\"
                  UNION ALL SELECT updated_at FROM income
+                 UNION ALL SELECT updated_at FROM cash_entry
                  UNION ALL SELECT updated_at FROM split
                  UNION ALL SELECT updated_at FROM price WHERE fetched = 0
                  UNION ALL SELECT updated_at FROM exchange_rate WHERE fetched = 0
@@ -70,6 +73,7 @@ impl Summary {
             assets: count(Asset::TABLE)?,
             transactions: count(Transaction::TABLE)?,
             incomes: count(Income::TABLE)?,
+            cash_entries: count(CashEntry::TABLE)?,
             last_change: last_change
                 .map(|text| {
                     parse_stamp(&text).ok_or(Error::Corrupt {
@@ -223,13 +227,14 @@ pub(crate) fn replace_content(from: &Connection, to: &Connection) -> Result<()> 
     // Rows go after those that refer to them, and come back in the opposite order.
     to.execute_batch(
         "DELETE FROM dividend_answer; DELETE FROM reported_dividend; DELETE FROM reported_split; DELETE FROM market_link; DELETE FROM exchange_rate;
-         DELETE FROM price; DELETE FROM split; DELETE FROM income; DELETE FROM \"transaction\";
+         DELETE FROM price; DELETE FROM split; DELETE FROM cash_entry; DELETE FROM income; DELETE FROM \"transaction\";
          DELETE FROM asset; DELETE FROM account;",
     )?;
     copy_rows::<Account>(from, to)?;
     copy_rows::<Asset>(from, to)?;
     copy_rows::<Transaction>(from, to)?;
     copy_rows::<Income>(from, to)?;
+    copy_rows::<CashEntry>(from, to)?;
     copy_rows::<Split>(from, to)?;
     copy_rows::<PricePoint>(from, to)?;
     copy_rows::<ExchangeRate>(from, to)?;
@@ -248,6 +253,7 @@ fn require_live_references(db: &Connection) -> Result<()> {
         (Transaction::TABLE, "asset_id", Asset::TABLE),
         (Income::TABLE, "account_id", Account::TABLE),
         (Income::TABLE, "asset_id", Asset::TABLE),
+        (CashEntry::TABLE, "account_id", Account::TABLE),
         (Split::TABLE, "asset_id", Asset::TABLE),
         (PricePoint::TABLE, "asset_id", Asset::TABLE),
         (Link::TABLE, "asset_id", Asset::TABLE),

@@ -60,6 +60,11 @@ id_type!(
     IncomeId
 );
 
+id_type!(
+    /// Identifies a [`CashEntry`].
+    CashEntryId
+);
+
 impl IncomeId {
     /// The same on every device, so that a dividend confirmed on two of them is one income.
     pub(crate) fn of_dividend(account: AccountId, asset: AssetId, ex_date: Date) -> Self {
@@ -188,6 +193,13 @@ decimal_type!(
     "a price or fee",
     |value| value < Decimal::ZERO,
     Error::Negative
+);
+decimal_type!(
+    /// Money that goes somewhere, greater than zero.
+    Sum,
+    "an amount of money",
+    |value| value <= Decimal::ZERO,
+    Error::NotPositive
 );
 decimal_type!(
     /// Exchange rate, greater than zero.
@@ -374,6 +386,67 @@ pub struct Income {
     /// Of the gross amount and the tax.
     pub currency: Currency,
     pub note: Option<String>,
+}
+
+/// What the user knows about the cash of an account.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CashKind {
+    /// What the account held at the close of the day, with everything of that day. It can be
+    /// negative, for example with a broker that lends money.
+    Balance(Decimal),
+    Deposit(Sum),
+    Withdrawal(Sum),
+}
+
+impl CashKind {
+    /// Stable text code of the kind.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Balance(_) => "balance",
+            Self::Deposit(_) => "deposit",
+            Self::Withdrawal(_) => "withdrawal",
+        }
+    }
+
+    /// `None` if the code is unknown. Only a balance can be zero or negative.
+    pub fn from_code(code: &str, amount: Decimal) -> Result<Option<Self>> {
+        Ok(Some(match code {
+            "balance" => Self::Balance(amount),
+            "deposit" => Self::Deposit(Sum::new(amount)?),
+            "withdrawal" => Self::Withdrawal(Sum::new(amount)?),
+            _ => return Ok(None),
+        }))
+    }
+
+    /// The amount as the user entered it: a withdrawal is above zero.
+    #[must_use]
+    pub const fn amount(self) -> Decimal {
+        match self {
+            Self::Balance(amount) => amount,
+            Self::Deposit(sum) | Self::Withdrawal(sum) => sum.get(),
+        }
+    }
+}
+
+/// A known balance, a deposit or a withdrawal of an account, exactly as the user entered it.
+///
+/// The cash of an account counts from its first known balance on, for each currency. A transfer or
+/// a currency exchange is a withdrawal and a deposit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CashEntry {
+    pub id: CashEntryId,
+    pub account: AccountId,
+    pub kind: CashKind,
+    pub date: Date,
+    pub currency: Currency,
+    pub note: Option<String>,
+}
+
+impl CashEntry {
+    pub(crate) const fn is_balance(&self) -> bool {
+        matches!(self.kind, CashKind::Balance(_))
+    }
 }
 
 /// Split of an asset: `denominator` units become `numerator` units. Identified by asset and date.

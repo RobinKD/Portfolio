@@ -10,9 +10,9 @@ use crate::{
     Error, Result,
     dividend::{DividendAnswer, DividendKey, ReportedDividend},
     domain::{
-        Account, Amount, Asset, AssetId, AssetKind, Currency, ExchangeRate, Income, IncomeKind,
-        Listing, Name, Origin, Payment, PricePoint, Quantity, Rate, Source, Split, Transaction,
-        TransactionKind,
+        Account, Amount, Asset, AssetId, AssetKind, CashEntry, CashKind, Currency, ExchangeRate,
+        Income, IncomeKind, Listing, Name, Origin, Payment, PricePoint, Quantity, Rate, Source,
+        Split, Transaction, TransactionKind,
     },
     market::{Link, ReportedSplit},
 };
@@ -469,6 +469,43 @@ impl Record for Income {
             payment: Payment::new(gross, tax).map_err(|_| fields.corrupt(5))?,
             currency: fields.get(7, Currency::from_code)?,
             note: fields.row.get(8)?,
+        })
+    }
+}
+
+impl Record for CashEntry {
+    const TABLE: &'static str = "cash_entry";
+    const COLUMNS: &'static [&'static str] = &[
+        "id",
+        "account_id",
+        "kind",
+        "date",
+        "amount",
+        "currency",
+        "note",
+    ];
+
+    fn values(&self) -> Vec<Value> {
+        vec![
+            text(self.id),
+            text(self.account),
+            text(self.kind.code()),
+            text(self.date),
+            text(self.kind.amount()),
+            text(self.currency.code()),
+            self.note.clone().into(),
+        ]
+    }
+
+    fn read(fields: &Fields<'_>) -> Result<Self> {
+        let amount = fields.decimal(4, Ok)?;
+        Ok(Self {
+            id: fields.id(0)?,
+            account: fields.id(1)?,
+            kind: fields.get(2, |code| CashKind::from_code(code, amount).ok()?)?,
+            date: fields.date(3)?,
+            currency: fields.get(5, Currency::from_code)?,
+            note: fields.row.get(6)?,
         })
     }
 }
