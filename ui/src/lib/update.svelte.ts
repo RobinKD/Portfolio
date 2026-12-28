@@ -27,16 +27,24 @@ export const update = $state({
   merged: 0,
   /** Number of checks of the core that had something new while the window was open. */
   checked: 0,
+  /** Number of changes entered in one of the sections that share a page. */
+  entered: 0,
   /** UTC time of the last one that fetched the prices the alerts need, or nothing. */
   pricesChecked: "",
 });
 
 /**
- * Makes what calls it run again after each update, each merge from another device and each check of
- * the core.
+ * Makes what calls it run again after each update, each merge from another device, each check of the
+ * core and each change entered in another section of the page.
  */
 export const afterUpdates = () =>
-  update.revision + update.merged + update.checked;
+  update.revision + update.merged + update.checked + update.entered;
+
+/** After something was entered in one section of a page: the others need it too. */
+export function refreshSections(): void {
+  update.entered += 1;
+  void checkAlerts();
+}
 
 const now = () => new Date(Date.now()).toISOString();
 

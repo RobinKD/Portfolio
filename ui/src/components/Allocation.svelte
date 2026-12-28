@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { checkAlerts } from "../lib/alerts.svelte";
   import {
     type Base,
     BASES,
@@ -33,7 +32,7 @@
     t,
     titleOf,
   } from "../lib/state.svelte";
-  import { afterUpdates } from "../lib/update.svelte";
+  import { afterUpdates, refreshSections } from "../lib/update.svelte";
   import AllocationHolding from "./AllocationHolding.svelte";
   import AllocationTotals from "./AllocationTotals.svelte";
   import Choice from "./Choice.svelte";
@@ -51,7 +50,7 @@
   let isWhole = $state(false);
   let opened = $state.raw<Group | null>(null);
 
-  let result = $derived(load());
+  const result = $derived(load());
   const loaded = latest(() => result);
   const found = $derived(loaded.value);
 
@@ -124,11 +123,6 @@
     return api.allocation(account ? { account } : {}, base, settings.currency);
   }
 
-  function refresh() {
-    result = load();
-    void checkAlerts();
-  }
-
   /** What a line leads to, if anything. */
   function openerOf(group: Group): (() => void) | null {
     const { kind, id } = group;
@@ -173,7 +167,7 @@
       options={BASES.map((value) => ({ value, label: texts.bases[value] }))}
     />
   </div>
-  <Missing {missing} onsaved={refresh} />
+  <Missing {missing} onsaved={refreshSections} />
   {#if loaded.failure}
     <p class="error" role="alert">{errorText(loaded.failure.error)}</p>
   {:else if !found}
@@ -237,7 +231,7 @@
   <AllocationHolding
     asset={opened.id}
     accounts={opened.accounts}
-    onchanged={refresh}
+    onchanged={refreshSections}
     onclose={() => (opened = null)}
   />
 {/if}

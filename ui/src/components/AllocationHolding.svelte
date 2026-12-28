@@ -12,7 +12,7 @@
   interface Props {
     asset: string;
     accounts: string[];
-    /** Called after something changed. */
+    /** Called after something changed, to refresh what is on screen, this included. */
     onchanged: () => void;
     onclose: () => void;
   }
@@ -26,7 +26,7 @@
   let sale = $state.raw<(Holding & { quantity: string; date: string }) | null>(
     null,
   );
-  let result = $derived(load());
+  const result = $derived(load());
   const loaded = latest(() => result);
   const current = $derived(
     loaded.value?.holdings.find(
@@ -64,10 +64,7 @@
     version={result}
     currency={settings.currency}
     onsell={sell}
-    oncorrected={() => {
-      result = load();
-      onchanged();
-    }}
+    oncorrected={onchanged}
     {onclose}
   />
 {:else}

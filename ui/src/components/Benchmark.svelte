@@ -28,6 +28,7 @@
   } from "../lib/state.svelte";
   import {
     afterUpdates,
+    refreshSections,
     update,
     updateAfterChange,
   } from "../lib/update.svelte";
@@ -60,7 +61,7 @@
     scope: account ? { account } : {},
     period: { kind: settings.period, start: settings.start, end: settings.end },
   });
-  let result = $derived(load());
+  const result = $derived(load());
   const loaded = latest(() => result);
   const zoom = zoomed({
     key: () => JSON.stringify(request),
@@ -176,7 +177,7 @@
   {/if}
   <Missing
     missing={canUpdate ? missing.filter((item) => !isOfIndex(item)) : missing}
-    onsaved={() => (result = load())}
+    onsaved={refreshSections}
   />
   <div class="chart-box">
     <Periods />
