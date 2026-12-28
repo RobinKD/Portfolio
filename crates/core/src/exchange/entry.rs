@@ -1,0 +1,130 @@
+//! One event as named texts, which is how files hold it.
+
+use std::collections::BTreeMap;
+
+use serde::{Serialize, Serializer};
+
+use crate::domain::code_enum;
+
+code_enum!(
+    /// What a text of an event means. The codes are the names in the files: they never change.
+    Field {
+        Date = "date",
+        /// Local time, `HH:MM`.
+        Time = "time",
+        /// An [`EventKind`].
+        Kind = "type",
+        Account = "account",
+        /// Name of the asset, or of the manual item of a value.
+        Asset = "asset",
+        Symbol = "symbol",
+        /// Only read: the portfolio has no field for it.
+        Isin = "isin",
+        Quantity = "quantity",
+        /// Of one unit.
+        Price = "price",
+        /// Gross amount of an income, amount of a cash entry, or value of a manual item. For a
+        /// trade, only read: the total its price comes from if there is none.
+        Amount = "amount",
+        /// Of the price or the amount.
+        Currency = "currency",
+        Fee = "fee",
+        FeeCurrency = "fee_currency",
+        Tax = "tax",
+        Note = "note",
+        /// Units before a split.
+        SplitFrom = "split_from",
+        /// Units after a split.
+        SplitTo = "split_to",
+        AccountCurrency = "account_currency",
+        /// Kind of the asset or of the manual item.
+        AssetKind = "asset_kind",
+        AssetCurrency = "asset_currency",
+        Id = "id",
+        AccountId = "account_id",
+        /// Of the asset or of the manual item.
+        AssetId = "asset_id",
+    }
+);
+
+impl Field {
+    /// In the order of the columns of a file.
+    pub const ALL: [Self; 23] = [
+        Self::Date,
+        Self::Time,
+        Self::Kind,
+        Self::Account,
+        Self::Asset,
+        Self::Symbol,
+        Self::Isin,
+        Self::Quantity,
+        Self::Price,
+        Self::Amount,
+        Self::Currency,
+        Self::Fee,
+        Self::FeeCurrency,
+        Self::Tax,
+        Self::Note,
+        Self::SplitFrom,
+        Self::SplitTo,
+        Self::AccountCurrency,
+        Self::AssetKind,
+        Self::AssetCurrency,
+        Self::Id,
+        Self::AccountId,
+        Self::AssetId,
+    ];
+
+    pub(super) const fn is_number(self) -> bool {
+        matches!(
+            self,
+            Self::Quantity | Self::Price | Self::Amount | Self::Fee | Self::Tax
+        )
+    }
+}
+
+code_enum!(
+    /// What happened, or what is known.
+    EventKind {
+        Buy = "buy",
+        Sell = "sell",
+        Dividend = "dividend",
+        Interest = "interest",
+        Deposit = "deposit",
+        Withdrawal = "withdrawal",
+        /// Known cash of an account.
+        Balance = "balance",
+        /// Value of a manual item.
+        Value = "value",
+        Split = "split",
+    }
+);
+
+/// The texts of one event. A field without text is absent.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) struct Entry(BTreeMap<Field, String>);
+
+impl Entry {
+    pub(super) fn get(&self, field: Field) -> Option<&str> {
+        self.0.get(&field).map(String::as_str)
+    }
+
+    /// An empty text leaves the field as it was.
+    pub(super) fn set(&mut self, field: Field, text: impl Into<String>) {
+        let text = text.into();
+        if !text.is_empty() {
+            self.0.insert(field, text);
+        }
+    }
+
+    pub(super) fn with(mut self, field: Field, text: impl ToString) -> Self {
+        self.set(field, text.to_string());
+        self
+    }
+}
+
+impl Serialize for Entry {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_map(self.0.iter().map(|(field, text)| (field.code(), text)))
+    }
+}

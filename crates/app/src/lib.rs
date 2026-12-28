@@ -9,6 +9,7 @@ mod data;
 mod demo;
 mod error;
 mod evolution;
+mod exchange_commands;
 mod files;
 mod manual_commands;
 mod market_commands;
@@ -126,6 +127,7 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         proposal::propose_price,
         update::update_steps,
         update::run_update_step,
+        exchange_commands::export_data,
         backup_commands::export_backup,
         backup_commands::import_backup,
         backup_commands::unlock_backup,

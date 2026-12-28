@@ -32,8 +32,9 @@ struct Chooser {
 
 impl FileChooser for Chooser {
     fn target(&self, _title: &str, name: &str) -> Option<FilePath> {
-        let name = name.strip_suffix(".age").unwrap_or(name);
-        assert_eq!(name, "portfolio-2025-03-31.portfolio-backup");
+        let extension = name.strip_prefix("portfolio-2025-03-31.").unwrap();
+        let known = ["portfolio-backup", "portfolio-backup.age", "csv", "json"];
+        assert!(known.contains(&extension), "{name}");
         self.source("")
     }
 

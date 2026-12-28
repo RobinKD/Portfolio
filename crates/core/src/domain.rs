@@ -112,6 +112,8 @@ macro_rules! code_enum {
     };
 }
 
+pub(crate) use code_enum;
+
 code_enum!(
     /// Supported currencies.
     Currency {
