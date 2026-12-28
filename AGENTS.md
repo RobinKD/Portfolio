@@ -152,7 +152,8 @@ crates/app/     portfolio-app: Tauri application; thin commands around portfolio
                 tauri.dev*.conf.json: name and identifier of the pre-releases, "Portfolio Dev", and the
                 installation they can copy data from
                 gen/android/: Android project, generated once by `tauri android init`, then edited; its job
-                checks the alerts through src/background.rs, without a window
+                checks the alerts through src/background.rs, without a window; on Linux, src/linux.rs does, as
+                `portfolio --check-alerts`, started by a systemd timer of the user
 .github/        checks (ci.yml), pre-release on every push to agent/dev (prerelease.yml), APK signing
 flake.nix       Nix package, checks and development shell; details in nix/
 ui/             interface (Svelte, TypeScript); no money arithmetic, amounts are decimal text
