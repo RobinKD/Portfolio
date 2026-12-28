@@ -15,6 +15,9 @@ const HUNDRED: Decimal = Decimal::ONE_HUNDRED;
 const MONTHS_PER_YEAR: Decimal = Decimal::from_parts(12, 0, 0, false, 0);
 /// Points of percentage between the return entered and the two others of a [`Simulation`].
 const SPREAD: Decimal = Decimal::TWO;
+/// Part of the target that may lack after a calculation: far more than its rounding, and far less
+/// than a cent. Otherwise a target reached exactly after some years would take a month more.
+const ROUNDING: Decimal = Decimal::from_parts(1, 0, 0, false, 18);
 
 /// Return or inflation of a year, in percent. Its limits are wider than any lasting one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -120,6 +123,7 @@ impl FirePlan {
     fn course(&self, annual_return: YearlyRate) -> Result<Course> {
         let real = div(annual_return.factor()?, self.inflation.factor()?)?;
         let factor = twelfth_root(real)?;
+        let nearly = sub(self.target, mul(self.target, ROUNDING)?)?;
         let mut wealth = self.start;
         let mut course = Course {
             annual_return,
@@ -127,7 +131,8 @@ impl FirePlan {
             wealth: vec![wealth],
         };
         for month in 0..=Self::MAX_MONTHS {
-            if wealth >= self.target {
+            // The start is not computed, so nothing may lack.
+            if wealth >= self.target || (month > 0 && wealth >= nearly) {
                 course.months = Some(month);
                 break;
             }

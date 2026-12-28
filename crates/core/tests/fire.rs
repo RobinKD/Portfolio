@@ -102,6 +102,25 @@ fn a_target_can_be_reached_already_or_never() {
     );
 }
 
+/// A yearly return of 10 % gives exactly 110,000 after a year, but the twelfth root is rounded.
+#[test]
+fn a_target_reached_exactly_takes_no_month_more() {
+    for (annual_return, inflation, target, expected) in [
+        ("10", "0", "110000", 12),
+        ("10", "0", "161051", 60),
+        ("3", "0", "103000", 12),
+        ("12.2", "2", "110000", 12),
+        // A cent more is not reached.
+        ("10", "0", "110000.01", 13),
+    ] {
+        let plan = FirePlan {
+            inflation: yearly(inflation),
+            ..plan("100000", "0", target, annual_return)
+        };
+        assert_eq!(months(plan), Some(expected), "{annual_return} {target}");
+    }
+}
+
 #[test]
 fn debts_earn_no_return() {
     let wealth = plan("-1000", "600", "300", "5").simulate().unwrap().entered;
