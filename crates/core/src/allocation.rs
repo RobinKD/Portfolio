@@ -12,7 +12,7 @@ use crate::{
     manual::ValuedItem,
     math::{add, div, mul, sub},
     performance::{Holding, held_at_cost},
-    position::timeline,
+    position::{Position, timeline},
     rates::Rates,
     report::is_old_price,
     worth::net_worths,
@@ -119,7 +119,8 @@ pub struct Group {
     pub assets: BTreeSet<AssetId>,
     /// Those it is in.
     pub accounts: BTreeSet<AccountId>,
-    /// What its units cost. `None` if it is unknown, or if there is something else than units.
+    /// What its units cost. `None` if it is unknown or too large, or if there is something else than
+    /// units.
     cost: Option<Decimal>,
 }
 
@@ -141,7 +142,7 @@ struct Part {
     account: Option<AccountId>,
     currency: Currency,
     value: Decimal,
-    /// For units, if the exchange rates of their purchases are known.
+    /// For units, if it can be computed: the exchange rate of a purchase can be missing.
     cost: Option<Decimal>,
 }
 
@@ -217,13 +218,15 @@ impl Allocation {
         group.accounts.extend(&other.accounts);
         let value = add(group.value, other.value)?;
         let cost = group.cost.zip(other.cost);
+        // Costs that are too large only hide the return.
+        let cost = cost.and_then(|(a, b)| a.checked_add(b));
         Ok(Group {
             key,
             value,
             share: self.share(value)?,
             assets: group.assets,
             accounts: group.accounts,
-            cost: cost.map(|(a, b)| add(a, b)).transpose()?,
+            cost,
         })
     }
 
@@ -356,9 +359,16 @@ impl Valuation<'_> {
         let events = timeline(holding.transactions.iter().copied(), &data.splits);
         let until = events.partition_point(|event| event.date() <= self.day);
         let (events, _) = events.split_at(until);
+        let mut position = Position::EMPTY;
+        for event in events {
+            position.apply(*event, Decimal::ZERO)?;
+        }
+        if position.is_empty() {
+            return Ok(None);
+        }
         let mut missing = BTreeSet::new();
         let mut cost_rates = OldRates::new();
-        let (position, cost) = held_at_cost(events, |trade| {
+        let cost = held_at_cost(events, |trade| {
             let amount = mul(trade.quantity.get(), trade.unit_price.get())?;
             let (from, date) = (trade.price_currency, trade.date);
             let converted =
@@ -368,10 +378,7 @@ impl Valuation<'_> {
                 missing.insert(Missing::ExchangeRate { date });
             }
             Ok(converted.unwrap_or_default())
-        })?;
-        if position.is_empty() {
-            return Ok(None);
-        }
+        });
         let mut old_rates = OldRates::new();
         let is_short = position.is_short();
         let Some(price) = data.closing_prices.last().copied().flatten() else {
@@ -396,7 +403,7 @@ impl Valuation<'_> {
             is_short,
             value,
             cost: if missing.is_empty() {
-                Ok(cost)
+                cost.map(|(_, cost)| cost)
             } else {
                 Err(Error::MissingData(missing.into_iter().collect()))
             },

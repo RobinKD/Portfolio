@@ -196,6 +196,45 @@ fn leaves_out_only_what_has_no_value() {
     assert_eq!(groups(&found, Grouping::Asset), three);
 }
 
+/// A purchase of which one number was mistyped.
+fn absurd(world: &mut World, asset: &Asset, day: &str, quantity: &str, paid: &str) {
+    let purchase = buy(&world.broker, asset, day, quantity, paid);
+    world.store.add_transaction(&purchase).unwrap();
+}
+
+#[test]
+fn a_cost_too_large_only_hides_the_return() {
+    let mut world = world();
+    let (one, two) = (asset("A", Currency::Eur), asset("B", Currency::Eur));
+    // Each cost of the first is possible, but not their sum. That of the second is not.
+    let huge = "50000000000000000000000000000";
+    for asset in [&one, &two] {
+        world.store.add_asset(asset).unwrap();
+        world.store.set_price(&price(asset, DAY, "40")).unwrap();
+    }
+    absurd(&mut world, &one, "2024-01-02", "1", huge);
+    absurd(&mut world, &two, "2024-01-02", "2", huge);
+
+    let report = world.report();
+    let found = report.allocation(Scope::Portfolio, Base::NetWorth).unwrap();
+    assert!(found.left_out.is_empty());
+    let worth = report.net_worth(Scope::Portfolio).unwrap().unwrap();
+    assert_eq!((found.overall, worth.total), (dec("1120"), dec("1120")));
+    let second = "Asset 80 7.14 -".to_owned();
+    assert!(groups(&found, Grouping::Asset).contains(&second));
+
+    let mut world = self::world();
+    let (one, two) = (asset("A", Currency::Eur), asset("B", Currency::Eur));
+    for asset in [&one, &two] {
+        world.store.add_asset(asset).unwrap();
+        world.store.set_price(&price(asset, DAY, "40")).unwrap();
+        absurd(&mut world, asset, "2024-01-02", "1", huge);
+    }
+    let found = world.report();
+    let found = found.allocation(Scope::Portfolio, Base::Holdings).unwrap();
+    assert_eq!(groups(&found, Grouping::Account), ["Account 1000 100 -"]);
+}
+
 #[test]
 fn has_no_shares_without_any_value() {
     let mut world = world();
