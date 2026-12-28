@@ -5,6 +5,7 @@ mod alerts;
 mod android;
 mod background;
 mod backup;
+mod benchmark;
 mod commands;
 mod common;
 mod exchange;

@@ -23,7 +23,7 @@ use crate::{
 };
 
 /// Closes of 2025-03-28 and today, at noon in UTC.
-fn chart(symbol: &str, currency: &str) -> Answer {
+pub fn chart(symbol: &str, currency: &str) -> Answer {
     ok(format!(
         r#"{{"chart":{{"result":[{{"meta":{{"currency":"{currency}","symbol":"{symbol}",
         "exchangeTimezoneName":"UTC","dataGranularity":"1d"}},
@@ -33,7 +33,7 @@ fn chart(symbol: &str, currency: &str) -> Answer {
 }
 
 /// The application with these assets, linked to these symbols.
-fn linked(assets: &[(Source, &str, Currency)], fake: &Fake) -> App {
+pub fn linked(assets: &[(Source, &str, Currency)], fake: &Fake) -> App {
     let mut store = Store::open_in_memory(Box::new(|| Timestamp::UNIX_EPOCH)).unwrap();
     for &(source, symbol, currency) in assets {
         let symbol = Name::new(symbol).unwrap();
@@ -78,7 +78,7 @@ fn update(app: &Window) -> Vec<Value> {
 }
 
 /// Identifier of an asset by its name.
-fn asset(app: &Window, name: &str) -> String {
+pub fn asset(app: &Window, name: &str) -> String {
     let assets = app.ok("assets", json!({}));
     let asset = assets
         .as_array()
