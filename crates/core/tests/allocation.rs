@@ -236,6 +236,40 @@ fn a_cost_too_large_only_hides_the_return() {
 }
 
 #[test]
+fn tells_every_old_rate_it_uses() {
+    let mut world = world();
+    let used = world.allocation(Base::Holdings).old_rates;
+    // That of the purchase in dollars is recent. The one of the last day is not.
+    assert_eq!(used.keys().collect::<Vec<_>>(), [&date(DAY)]);
+
+    // Everything is in euros now but the money of a short sale, which only the net worth converts.
+    for purchase in world.store.transactions(Scope::Portfolio).unwrap() {
+        world.store.delete_transaction(purchase.id).unwrap();
+    }
+    let owed = asset("Airlines", Currency::Eur);
+    world.store.add_asset(&owed).unwrap();
+    world.store.set_price(&price(&owed, DAY, "90")).unwrap();
+    let mut sale = short_sell(&world.broker, &owed, "2024-01-02", "1", "125");
+    sale.price_currency = Currency::Usd;
+    world.store.add_transaction(&sale).unwrap();
+    assert!(world.allocation(Base::Holdings).old_rates.is_empty());
+    let worth = world.report().net_worth(Scope::Portfolio).unwrap();
+    let found = world.allocation(Base::NetWorth);
+    assert_eq!(found.old_rates, worth.unwrap().old_rates);
+    assert_eq!(found.old_rates.len(), 1);
+
+    // The return of units held needs the rate of their purchase.
+    let bought = asset("Trains", Currency::Eur);
+    world.store.add_asset(&bought).unwrap();
+    world.store.set_price(&price(&bought, DAY, "90")).unwrap();
+    let mut purchase = buy(&world.broker, &bought, "2024-03-01", "1", "100");
+    purchase.price_currency = Currency::Usd;
+    world.store.add_transaction(&purchase).unwrap();
+    let used = world.allocation(Base::Holdings).old_rates;
+    assert_eq!(used.keys().collect::<Vec<_>>(), [&date("2024-03-01")]);
+}
+
+#[test]
 fn has_no_shares_without_any_value() {
     let mut world = world();
     let store = &mut world.store;

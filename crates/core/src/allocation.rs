@@ -67,6 +67,7 @@ pub struct Allocation {
     /// What has no known value. Every total is incomplete with one.
     pub left_out: Vec<LeftOut>,
     pub old_prices: OldPrices,
+    /// Those of the values and of the returns.
     pub old_rates: OldRates,
     /// Whether some of the cash is an [estimate](CashBalance::estimated).
     pub estimated: bool,
@@ -367,19 +368,18 @@ impl Valuation<'_> {
             return Ok(None);
         }
         let mut missing = BTreeSet::new();
-        let mut cost_rates = OldRates::new();
+        let mut old_rates = OldRates::new();
         let cost = held_at_cost(events, |trade| {
             let amount = mul(trade.quantity.get(), trade.unit_price.get())?;
             let (from, date) = (trade.price_currency, trade.date);
             let converted =
                 self.rates
-                    .convert_noting(amount, from, self.currency, date, &mut cost_rates)?;
+                    .convert_noting(amount, from, self.currency, date, &mut old_rates)?;
             if converted.is_none() {
                 missing.insert(Missing::ExchangeRate { date });
             }
             Ok(converted.unwrap_or_default())
         });
-        let mut old_rates = OldRates::new();
         let is_short = position.is_short();
         let Some(price) = data.closing_prices.last().copied().flatten() else {
             if !is_short {
@@ -396,9 +396,6 @@ impl Valuation<'_> {
         };
         let value = data.value(position, price, self.day)?;
         let value = self.convert(value, data.asset.currency, &mut old_rates)?;
-        if is_short {
-            old_rates.append(&mut cost_rates);
-        }
         Ok(Some(Valued {
             is_short,
             value,
@@ -463,6 +460,7 @@ impl Valuation<'_> {
         let what = Unvalued::Cash(account);
         match day {
             Ok(day) => {
+                found.old_rates.extend(day.old_rates);
                 found.apart.short_exchange = add(found.apart.short_exchange, day.short_exchange)?;
             }
             // For the same reason.
