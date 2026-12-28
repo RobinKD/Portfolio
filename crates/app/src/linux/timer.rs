@@ -99,11 +99,39 @@ impl Timer {
         folder.join(self.unit("timer"))
     }
 
+    /// First line of the files, which tells them from those of the user.
+    fn origin(&self) -> String {
+        let name = &self.application.name;
+        format!("# Written by {name}, which removes it when its checks are turned off.\n")
+    }
+
+    /// Whether the user has put something else there, such as the link of a masked unit.
+    fn is_foreign(&self, file: &Path) -> bool {
+        let Ok(found) = file.symlink_metadata() else {
+            return false;
+        };
+        let is_ours = || fs::read_to_string(file).is_ok_and(|is| is.starts_with(&self.origin()));
+        !found.is_file() || !is_ours()
+    }
+
+    /// The files that are there and that this application may remove.
+    fn own_files(&self) -> Vec<PathBuf> {
+        let (service, timer) = (self.file("service"), self.file("timer"));
+        let mut files = Vec::new();
+        if !self.is_foreign(&timer) {
+            files.extend([self.link(), timer]);
+        }
+        if !self.is_foreign(&service) {
+            files.push(service);
+        }
+        files.retain(|file| file.symlink_metadata().is_ok());
+        files
+    }
+
     /// `None` if systemd could not read the path of a file.
     fn units(&self) -> Option<[Unit; 2]> {
         let name = &self.application.name;
-        let origin =
-            format!("# Written by {name}, which removes it when its checks are turned off.\n");
+        let origin = self.origin();
         let program = self.program.as_ref()?;
         let (service, timer) = (self.file("service"), self.file("timer"));
         let mut command = format!("ExecStart=:/bin/sh -c '{SCRIPT}'");
@@ -160,11 +188,6 @@ impl Timer {
         remove(&link)?;
         symlink(self.file("timer"), link)
     }
-
-    fn remove(&self) -> io::Result<()> {
-        let files = [self.link(), self.file("timer"), self.file("service")];
-        files.iter().try_for_each(|file| remove(file))
-    }
 }
 
 impl Schedule for Timer {
@@ -178,6 +201,9 @@ impl Schedule for Timer {
         let units = self.units().ok_or(ApiError::ChecksNotScheduled)?;
         if self.is_set(&units) {
             return Ok(());
+        }
+        if units.iter().any(|(file, _)| self.is_foreign(file)) {
+            return Err(ApiError::ChecksNotScheduled);
         }
         let started = || -> Result<(), dbus::Error> {
             let bus = Bus::open(self.bus.as_deref())?;
@@ -197,18 +223,21 @@ impl Schedule for Timer {
     }
 
     fn stop(&self) -> Result<(), ApiError> {
-        let files = [self.link(), self.file("timer"), self.file("service")];
-        if files.iter().all(|file| file.symlink_metadata().is_err()) {
+        let files = self.own_files();
+        if files.is_empty() {
             return Ok(());
         }
         // Without systemd, nothing runs them.
         let bus = Bus::open(self.bus.as_deref()).ok();
         let bus = bus.filter(Bus::has_systemd);
-        if let Some(bus) = &bus {
+        if let Some(bus) = bus
+            .as_ref()
+            .filter(|_| !self.is_foreign(&self.file("timer")))
+        {
             // It can have ended already.
             let _ = bus.stop(&self.unit("timer"));
         }
-        let removed = self.remove();
+        let removed = files.iter().try_for_each(|file| remove(file));
         if let Some(bus) = &bus {
             let _ = bus.reload();
         }

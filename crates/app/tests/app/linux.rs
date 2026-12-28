@@ -7,7 +7,7 @@ use std::{
     ffi::OsString,
     fs,
     io::{BufRead as _, BufReader},
-    os::unix::fs::PermissionsExt,
+    os::unix::fs::{PermissionsExt, symlink},
     path::{Path, PathBuf},
     process::{Child, Command, Output, Stdio},
     sync::{
@@ -323,6 +323,37 @@ fn a_timer_is_created_repaired_and_removed_with_nothing_else() {
         bus.calls(),
         [format!("StopUnit {unit}|replace"), "Reload ".to_owned()]
     );
+}
+
+#[test]
+fn files_of_the_user_with_the_same_names_are_left_alone() {
+    let service = format!("{RELEASE}.alerts.service");
+    let unit = format!("{RELEASE}.alerts.timer");
+    let bus = Bus::new(&[SYSTEMD]);
+    for name in [&service, &unit] {
+        for is_link in [false, true] {
+            let home = tempfile::tempdir().unwrap();
+            let units = home.path().join("systemd/user");
+            fs::create_dir_all(&units).unwrap();
+            let own = home.path().join("own");
+            fs::write(&own, "of the user").unwrap();
+            if is_link {
+                // Like a unit that the user has masked, or that home-manager manages.
+                symlink(&own, units.join(name)).unwrap();
+            } else {
+                fs::rename(&own, units.join(name)).unwrap();
+            }
+            let before = files(home.path());
+            let timer = timer(home.path(), Some(&bus));
+            timer.stop().unwrap();
+            assert_eq!(timer.start(), Err(ApiError::ChecksNotScheduled));
+            assert_eq!(files(home.path()), before);
+            assert_eq!(units.join(name).is_symlink(), is_link);
+            let kept = fs::read_to_string(units.join(name)).unwrap();
+            assert_eq!(kept, "of the user");
+            assert_eq!(bus.calls(), [""; 0]);
+        }
+    }
 }
 
 #[test]
