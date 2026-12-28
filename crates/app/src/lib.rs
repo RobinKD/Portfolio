@@ -4,6 +4,7 @@
 //! them.
 
 mod alert_commands;
+pub mod background;
 mod backup_commands;
 mod commands;
 mod data;
@@ -16,6 +17,7 @@ mod import_commands;
 mod manual_commands;
 mod market_commands;
 mod merge_commands;
+mod notice;
 mod overview;
 mod password;
 mod portfolio;
@@ -38,6 +40,7 @@ use tauri::{
 
 pub use error::ApiError;
 pub use files::{FileChooser, Files};
+pub use notice::{Language, Notice, Notices};
 pub use portfolio::{OtherInstallation, Portfolio};
 pub use store_file::open as open_store;
 pub use sync::{Synchroniser, set_in_front, start as start_synchroniser};
@@ -144,6 +147,7 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         alert_commands::save_alert,
         alert_commands::delete_alert,
         alert_commands::dismiss_alert,
+        alert_commands::set_background_checks,
         evolution::evolution,
         evolution::net_worth_evolution,
         evolution::price_evolution,

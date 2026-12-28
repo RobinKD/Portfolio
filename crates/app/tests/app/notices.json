@@ -1,0 +1,210 @@
+[
+  {
+    "language": "fr",
+    "rule": {
+      "kind": "price",
+      "side": "above",
+      "threshold": "1200",
+      "currency": "EUR"
+    },
+    "adjusted": null,
+    "value": "1234567.505",
+    "title": "World : cours de 1 200,00 € ou plus",
+    "shown": "1 234 567,505 €"
+  },
+  {
+    "language": "en",
+    "rule": {
+      "kind": "price",
+      "side": "above",
+      "threshold": "1200",
+      "currency": "USD"
+    },
+    "adjusted": null,
+    "value": "1234567.505",
+    "title": "World: price at or above $1,200.00",
+    "shown": "$1,234,567.505"
+  },
+  {
+    "language": "en",
+    "rule": {
+      "kind": "price",
+      "side": "below",
+      "threshold": "90",
+      "currency": "EUR"
+    },
+    "adjusted": "30",
+    "value": "29.999",
+    "title": "World: price at or below €30.00",
+    "shown": "€29.999"
+  },
+  {
+    "language": "fr",
+    "rule": {
+      "kind": "price",
+      "side": "below",
+      "threshold": "0.0000125",
+      "currency": "USD"
+    },
+    "adjusted": null,
+    "value": "0.00001",
+    "title": "World : cours de 0,0000125 $ ou moins",
+    "shown": "0,00001 $"
+  },
+  {
+    "language": "fr",
+    "rule": {
+      "kind": "day_change",
+      "side": "above",
+      "threshold": "2.5",
+      "currency": null
+    },
+    "adjusted": null,
+    "value": "2.519999",
+    "title": "World : hausse du jour de 2,5 % ou plus",
+    "shown": "+2,51 %"
+  },
+  {
+    "language": "en",
+    "rule": {
+      "kind": "day_change",
+      "side": "below",
+      "threshold": "5",
+      "currency": null
+    },
+    "adjusted": null,
+    "value": "-5.019",
+    "title": "World: down 5% or more in a day",
+    "shown": "-5.01%"
+  },
+  {
+    "language": "fr",
+    "rule": {
+      "kind": "day_change",
+      "side": "below",
+      "threshold": "5",
+      "currency": null
+    },
+    "adjusted": null,
+    "value": "-5.019",
+    "title": "World : baisse du jour de 5 % ou plus",
+    "shown": "-5,01 %"
+  },
+  {
+    "language": "en",
+    "rule": {
+      "kind": "day_change",
+      "side": "above",
+      "threshold": "5",
+      "currency": null
+    },
+    "adjusted": null,
+    "value": "5",
+    "title": "World: up 5% or more in a day",
+    "shown": "+5.00%"
+  },
+  {
+    "language": "fr",
+    "rule": {
+      "kind": "gain",
+      "side": "above",
+      "threshold": "1000",
+      "currency": null
+    },
+    "adjusted": null,
+    "value": "1000.1239",
+    "title": "World : gain depuis l’achat de 1 000 % ou plus",
+    "shown": "+1 000,12 %"
+  },
+  {
+    "language": "en",
+    "rule": {
+      "kind": "gain",
+      "side": "above",
+      "threshold": "12.125",
+      "currency": null
+    },
+    "adjusted": null,
+    "value": "12.12599",
+    "title": "World: gain of 12.125% or more since purchase",
+    "shown": "+12.125%"
+  },
+  {
+    "language": "fr",
+    "rule": {
+      "kind": "gain",
+      "side": "below",
+      "threshold": "10",
+      "currency": null
+    },
+    "adjusted": null,
+    "value": "-10",
+    "title": "World : perte depuis l’achat de 10 % ou plus",
+    "shown": "-10,00 %"
+  },
+  {
+    "language": "en",
+    "rule": {
+      "kind": "gain",
+      "side": "below",
+      "threshold": "10",
+      "currency": null
+    },
+    "adjusted": null,
+    "value": "-10",
+    "title": "World: loss of 10% or more since purchase",
+    "shown": "-10.00%"
+  },
+  {
+    "language": "fr",
+    "rule": {
+      "kind": "value",
+      "side": "above",
+      "threshold": "50000",
+      "currency": "EUR"
+    },
+    "adjusted": null,
+    "value": "50000.999",
+    "title": "Portefeuille d’une valeur de 50 000,00 € ou plus",
+    "shown": "50 000,99 €"
+  },
+  {
+    "language": "en",
+    "rule": {
+      "kind": "value",
+      "side": "above",
+      "threshold": "50000",
+      "currency": "EUR"
+    },
+    "adjusted": null,
+    "value": "50000.999",
+    "title": "Portfolio worth €50,000.00 or more",
+    "shown": "€50,000.99"
+  },
+  {
+    "language": "fr",
+    "rule": {
+      "kind": "value",
+      "side": "below",
+      "threshold": "999.5",
+      "currency": "USD"
+    },
+    "adjusted": null,
+    "value": "999.4912",
+    "title": "Portefeuille d’une valeur de 999,50 $ ou moins",
+    "shown": "999,50 $"
+  },
+  {
+    "language": "en",
+    "rule": {
+      "kind": "value",
+      "side": "below",
+      "threshold": "999.5",
+      "currency": "USD"
+    },
+    "adjusted": null,
+    "value": "0",
+    "title": "Portfolio worth $999.50 or less",
+    "shown": "$0.00"
+  }
+]
