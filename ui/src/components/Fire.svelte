@@ -226,7 +226,10 @@
     {:else if own !== null}
       <p class="hint">{texts.startFrom(money(own))}</p>
       {#if known.value && isSome(known.value.debts)}
-        <p class="hint">{texts.debts(money(known.value.debts))}</p>
+        <p class="hint">
+          {texts.debts(money(known.value.debts))}
+          {!fire.goods && isSome(known.value.goods) ? texts.debtsAlone : ""}
+        </p>
       {/if}
       {#each startNotes as note (note)}<p class="hint">{note}</p>{/each}
     {/if}
@@ -236,7 +239,10 @@
       <input type="checkbox" bind:checked={fire.goods} onchange={saveFire} />
       <span>{texts.goods(money(known.value.goods))}</span>
     </label>
-    <p class="hint">{texts.goodsHint}</p>
+    <p class="hint">
+      {texts.goodsHint}
+      {fire.goods ? texts.goodsCounted : ""}
+    </p>
   {/if}
   <Missing {missing} onsaved={() => (worth = readWorth())} />
 

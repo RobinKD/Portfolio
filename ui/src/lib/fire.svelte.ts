@@ -11,12 +11,12 @@ const DEFAULTS = {
   annualReturn: "5",
   inflation: "2",
 };
-/** For the demo, whose debts are larger than what it holds without its home. */
+/** For the demo: round figures, easy to follow. */
 const EXAMPLE = { start: "50000", saving: "1000", expenses: "24000" };
 
 type Amounts = typeof NO_AMOUNTS;
 
-export const fire = $state(load());
+export const fire = $state(readFire());
 
 export function saveFire(): void {
   localStorage.setItem(KEY, JSON.stringify(fire));
@@ -28,7 +28,8 @@ export function showExample(): void {
   for (const currency of CURRENCIES) fire.amounts[currency] = { ...EXAMPLE };
 }
 
-function load() {
+/** Reads the stored entries, with the default for any that is missing or malformed. */
+export function readFire() {
   const stored = readStored(KEY);
   const amounts = Object(stored["amounts"]) as Record<string, unknown>;
   // An amount is not converted when another currency is displayed: each one has its own.
@@ -38,7 +39,7 @@ function load() {
     amounts: { EUR: amountsIn("EUR"), USD: amountsIn("USD") },
     rates: texts(Object(stored["rates"]) as object, DEFAULTS),
     /** Whether goods such as a home count in the starting wealth. */
-    goods: stored["goods"] === true,
+    goods: stored["goods"] !== false,
   };
 }
 

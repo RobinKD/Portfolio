@@ -5,7 +5,7 @@ import { beforeEach, expect, it } from "vitest";
 
 import App from "../src/App.svelte";
 import type { FireEntries } from "../src/lib/api";
-import { fire } from "../src/lib/fire.svelte";
+import { fire, readFire } from "../src/lib/fire.svelte";
 import { settings } from "../src/lib/settings.svelte";
 import { update } from "../src/lib/update.svelte";
 
@@ -56,7 +56,7 @@ beforeEach(() => {
   const some = { start: "", saving: "1000", expenses: "24000" };
   fire.amounts = { EUR: { ...some }, USD: { ...some } };
   fire.rates = { withdrawalRate: "4", annualReturn: "5", inflation: "2" };
-  fire.goods = false;
+  fire.goods = true;
   answers = {
     app_info: { name: "Test build", demo: false },
     fire_start: START,
@@ -78,7 +78,9 @@ const command = (name: string, args: unknown): unknown => {
       }
     );
   }
-  if (name === "overview") return new Promise(() => undefined);
+  // Shown elsewhere: they have tests of their own.
+  if (name === "overview" || name === "allocation")
+    return new Promise(() => undefined);
   return answers[name] ?? [];
 };
 
@@ -158,8 +160,8 @@ it("shows an example in the demo, with what the results do not say", async () =>
 it("guesses nothing outside the demo", async () => {
   fire.amounts.EUR = { start: "", saving: "", expenses: "" };
   await open();
-  screen.getByText(/Starting wealth: €50,000/);
-  screen.getByText(/includes your debts, -€300/);
+  screen.getByText(/Starting wealth: €250,000/);
+  screen.getByText("Your debts are taken into account, -€300.");
   screen.getByText(/Enter the expenses you would have/);
   screen.getByText(/Enter what you save per month/);
   expect(asked.at(-1)).toMatchObject({ saving: null, expenses: null });
@@ -188,19 +190,36 @@ it("updates at once, keeps the focus and remembers the entries", async () => {
   // The amounts of the other currency are its own.
   settings.currency = "USD";
   await waitFor(() => {
-    expect(asked.at(-1)).toMatchObject({ start: "49999.6", saving: "1000" });
+    expect(asked.at(-1)).toMatchObject({ start: "249999.6", saving: "1000" });
   });
 });
 
-it("counts the goods only when asked", async () => {
+it("starts with the whole net worth, or without the goods when asked", async () => {
   await open();
+  expect(asked.at(-1)?.start).toBe("249999.6");
+  screen.getByText(/can be too optimistic/);
   await userEvent.click(
-    screen.getByRole("checkbox", { name: "Also count property, €200,000" }),
+    screen.getByRole("checkbox", { name: "Count property, €200,000" }),
   );
   await waitFor(() => {
-    expect(asked.at(-1)?.start).toBe("249999.6");
+    expect(asked.at(-1)?.start).toBe("49999.6");
   });
+  expect(screen.queryByText(/can be too optimistic/)).toBeNull();
+  screen.getByText(/those for a property that does not count/);
 });
+
+it.each([
+  [null, true],
+  ["{}", true],
+  ['{"goods":"?"}', true],
+  ['{"goods":false}', false],
+])(
+  "counts the goods unless the device remembers otherwise: %s",
+  (stored, is) => {
+    if (stored !== null) localStorage.setItem("fire", stored);
+    expect(readFire().goods).toBe(is);
+  },
+);
 
 it("says which entry is wrong", async () => {
   await open();
@@ -263,15 +282,15 @@ it("says what makes the starting wealth uncertain", async () => {
     oldItems: ["h1", "l1"].map((item) => ({ item, date: "2020-01-02" })),
   };
   await open();
-  // The home does not count, so that its old value does not matter.
-  screen.getByText(/more than a year ago: Loan \(Jan 2, 2020\)/);
+  screen.getByText(/more than a year ago: Home .*, Loan/);
+  // Once the home does not count, its old value does not matter.
   await userEvent.click(screen.getByRole("checkbox"));
-  await screen.findByText(/more than a year ago: Home .*, Loan/);
+  await screen.findByText(/more than a year ago: Loan \(Jan 2, 2020\)/);
 });
 
 it("reads the wealth again after an update", async () => {
   await open();
-  answers["fire_start"] = { ...START, withoutGoods: "7" };
+  answers["fire_start"] = { ...START, withGoods: "7" };
   update.revision += 1;
   await waitFor(() => {
     expect(asked.at(-1)?.start).toBe("7");

@@ -852,18 +852,20 @@ export const fr: Messages = {
   fire: {
     title: "Indépendance financière (FIRE)",
     explained:
-      "Estime quand vos placements pourraient payer vos dépenses. Tout est en monnaie d’aujourd’hui : l’inflation est retirée du rendement.",
+      "Estime quand votre patrimoine pourrait payer vos dépenses. Tout est en monnaie d’aujourd’hui : l’inflation est retirée du rendement.",
     allAccounts: (name) =>
       `Ce simulateur porte sur tout votre patrimoine, pas seulement sur « ${name} » : les biens et les dettes n’appartiennent à aucun compte.`,
     typed:
       "Le patrimoine de départ est celui que vous avez saisi. Laissez-le vide pour partir de votre patrimoine net.",
     startFrom: (amount) =>
       `Patrimoine de départ : ${amount}, d’après votre patrimoine net d’aujourd’hui.`,
-    debts: (amount) =>
-      `Vos dettes y comptent, ${amount}, même celles d’un bien qui n’y compte pas.`,
-    goods: (amount) => `Compter aussi les biens, ${amount}`,
+    debts: (amount) => `Vos dettes y comptent, ${amount}.`,
+    debtsAlone: "Même celles d’un bien qui n’y compte pas.",
+    goods: (amount) => `Compter les biens, ${amount}`,
     goodsHint:
-      "Ce que vous avez saisi dans « Biens et dettes », épargne comprise. Le logement où vous vivez ne paie aucune dépense.",
+      "Ce que vous avez saisi dans « Biens et dettes », épargne comprise.",
+    goodsCounted:
+      "Tout est alors supposé rapporter le rendement saisi. Le logement où vous vivez ne rapporte rien à retirer : le résultat peut être trop optimiste.",
     incomplete:
       "Le patrimoine net est incomplet et ne peut pas servir de départ. Vous pouvez en saisir un à la place.",
     limits:

@@ -344,11 +344,11 @@ Avant sa première valeur, un élément ne compte pas : le graphique du patrimoi
 
 ### Indépendance financière (FIRE)
 
-*Analyse*, dans *Plus* sur téléphone, contient un simulateur : quand vos placements pourraient-ils payer vos dépenses, et combien pourriez-vous en retirer par mois aujourd'hui ? Le résultat change pendant la saisie.
+*Analyse*, dans *Plus* sur téléphone, contient un simulateur : quand votre patrimoine pourrait-il payer vos dépenses, et combien pourriez-vous en retirer par mois aujourd'hui ? Le résultat change pendant la saisie.
 
 | Entrée | Au départ |
 |---|---|
-| Patrimoine de départ | Le [patrimoine net](#espèces-et-patrimoine-net) sans les biens, moins toutes les dettes. Une case ajoute les biens, et un montant saisi le remplace. S'il manque un cours ou un taux, l'application le dit et ne devine rien. |
+| Patrimoine de départ | Le [patrimoine net](#espèces-et-patrimoine-net) entier : biens et épargne compris, moins toutes les dettes. Une case retire les biens, mais pas leurs dettes, et un montant saisi le remplace. Tout est supposé rapporter le rendement saisi, même le logement où vous vivez : le résultat peut alors être trop optimiste. S'il manque un cours ou un taux, l'application le dit et ne devine rien. |
 | Épargne par mois, dépenses par an | Vides : rien n'est deviné. Une épargne négative est un retrait. |
 | Taux de retrait, rendement et inflation par an | 4 %, 5 % et 2 % |
 

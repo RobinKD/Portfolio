@@ -864,18 +864,19 @@ export const en = {
   fire: {
     title: "Financial independence (FIRE)",
     explained:
-      "Estimates when your investments could pay for your expenses. Everything is in today’s money: inflation is taken off the return.",
+      "Estimates when your wealth could pay for your expenses. Everything is in today’s money: inflation is taken off the return.",
     allAccounts: (name: string) =>
       `This simulator is about your whole wealth, not only “${name}”: property and debts belong to no account.`,
     typed:
       "The starting wealth is the one you entered. Leave it empty to use your net worth.",
     startFrom: (amount: string) =>
       `Starting wealth: ${amount}, from your net worth of today.`,
-    debts: (amount: string) =>
-      `It includes your debts, ${amount}, even those for a property that does not count.`,
-    goods: (amount: string) => `Also count property, ${amount}`,
-    goodsHint:
-      "What you entered in “Property and debts”, savings included. A home you live in pays for no expenses.",
+    debts: (amount: string) => `Your debts are taken into account, ${amount}.`,
+    debtsAlone: "That includes those for a property that does not count.",
+    goods: (amount: string) => `Count property, ${amount}`,
+    goodsHint: "What you entered in “Property and debts”, savings included.",
+    goodsCounted:
+      "All of it is then assumed to earn the return entered. A home you live in earns nothing to withdraw, so the result can be too optimistic.",
     incomplete:
       "The net worth is incomplete, so it cannot be the starting wealth. You can enter one instead.",
     limits:
