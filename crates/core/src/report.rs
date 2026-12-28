@@ -7,9 +7,10 @@ use rusqlite::Connection;
 use rust_decimal::Decimal;
 
 use crate::{
-    Error, GainParts, OldRates, Performance, Result, Scope,
+    Allocation, Base, Error, GainParts, OldRates, Performance, Result, Scope,
+    allocation::{Content, Valuation},
     cash::Ledger,
-    domain::{AssetId, CashEntry, Currency, Income, PricePoint, Transaction},
+    domain::{AccountId, AssetId, CashEntry, Currency, Income, PricePoint, Transaction},
     gain::gain_parts,
     manual::{ValuedItem, read_manual},
     performance::{AssetData, Computed, Holding, compute, opening_day},
@@ -180,23 +181,50 @@ impl Report {
 
     /// What the scope is worth at each end.
     pub(crate) fn net_worths(&self, scope: Scope) -> Result<NetWorths> {
+        net_worths(
+            &self.holdings(scope),
+            &self.ledgers(scope)?,
+            self.items(scope),
+            &self.rates,
+            &self.ends,
+            self.currency,
+        )
+    }
+
+    /// What the portfolio or an account is made of at the last end.
+    pub fn allocation(&self, scope: Scope, base: Base) -> Result<Allocation> {
+        let valuation = Valuation {
+            rates: &self.rates,
+            // Every report has an end.
+            day: self.ends.last().copied().unwrap_or(self.start),
+            currency: self.currency,
+        };
+        let (ledgers, items) = match base {
+            Base::Holdings => (BTreeMap::new(), [].as_slice()),
+            Base::NetWorth => (self.ledgers(scope)?, self.items(scope)),
+        };
+        valuation.allocate(Content {
+            holdings: self.holdings(scope),
+            ledgers,
+            items,
+        })
+    }
+
+    fn ledgers(&self, scope: Scope) -> Result<BTreeMap<AccountId, Ledger>> {
         let entries = self.cash.iter();
         let entries = entries.filter(|entry| scope.covers(entry.account, None));
         let splits_of = |asset| {
             let data = self.assets.get(&asset);
             Ok(data.map(|data| data.splits.clone()).unwrap_or_default())
         };
-        net_worths(
-            &self.holdings(scope),
-            &Ledger::of_accounts(entries, &self.transactions, &self.incomes, splits_of)?,
-            match scope {
-                Scope::Portfolio => &self.items,
-                _ => &[],
-            },
-            &self.rates,
-            &self.ends,
-            self.currency,
-        )
+        Ledger::of_accounts(entries, &self.transactions, &self.incomes, splits_of)
+    }
+
+    fn items(&self, scope: Scope) -> &[ValuedItem] {
+        match scope {
+            Scope::Portfolio => &self.items,
+            _ => &[],
+        }
     }
 
     /// Market value of all holdings at the last end, without what else the net worth needs.

@@ -5,6 +5,7 @@
 //! [merge](Store::merge), and [`exchange`] reads and writes files for other applications.
 
 mod alert;
+mod allocation;
 mod automatic;
 mod background;
 mod backup;
@@ -34,6 +35,9 @@ mod store;
 mod worth;
 
 pub use alert::{AlertStatus, Fired, FiredAlert, Reading, Unchecked, WatchedAsset};
+pub use allocation::{
+    Allocation, Apart, Base, Group, GroupKey, Grouping, LeftOut, ShortPosition, Unvalued,
+};
 pub use automatic::{AutomaticBackup, AutomaticBackups, Reason};
 pub use background::{AlertNeeds, Answers};
 pub use backup::{Backup, Summary};
