@@ -290,6 +290,7 @@ describe("transactions", () => {
           { kind: "rates" },
           { kind: "prices", asset: "s1" },
           { kind: "prices", asset: "s2" },
+          { kind: "coins" },
         ],
         run_update_step: ({ step }) => (steps.push(step), []),
       });
@@ -307,17 +308,33 @@ describe("transactions", () => {
       });
       return steps;
     }
-    const earlier = () =>
-      fireEvent.input(screen.getByLabelText("Date"), {
+    const earlier = async () => {
+      await fireEvent.input(screen.getByLabelText("Date"), {
         target: { value: "2020-01-02" },
       });
+    };
 
     it("when the date changes", async () => {
       settings.automatic = "on";
-      expect(await stepsAfter(async () => void (await earlier()))).toEqual([
+      expect(await stepsAfter(earlier)).toEqual([
         { kind: "rates" },
         { kind: "prices", asset: "s1" },
       ]);
+    });
+
+    it("without saying that nothing is linked when another asset is", async () => {
+      settings.automatic = "on";
+      const steps: unknown[] = [];
+      await open({
+        update_steps: () => [{ kind: "prices", asset: "s2" }],
+        run_update_step: ({ step }) => (steps.push(step), []),
+      });
+      await waitFor(() => {
+        expect(update.running).toBe(false);
+      });
+      await startUpdate("s1");
+      expect(steps).toHaveLength(1);
+      expect(screen.queryByText(/Link an asset/)).toBeNull();
     });
 
     it("but not for a note", async () => {
@@ -328,7 +345,7 @@ describe("transactions", () => {
     });
 
     it("nor without automatic updates", async () => {
-      expect(await stepsAfter(async () => void (await earlier()))).toEqual([]);
+      expect(await stepsAfter(earlier)).toEqual([]);
     });
   });
 

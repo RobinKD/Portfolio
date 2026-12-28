@@ -43,10 +43,10 @@
     result = newAssets > 0 ? [imported(rows), linkHint] : [imported(rows)];
     try {
       await reload();
-      updateAfterChange();
     } catch (cause) {
       error = cause;
     }
+    updateAfterChange();
   }
 </script>
 

@@ -1,5 +1,5 @@
 /** Update of the prices and exchange rates from their sources, one step after the other. */
-import { api, type UpdateFailure } from "./api";
+import { api, type UpdateFailure, type UpdateStep } from "./api";
 import { isAppError } from "./errors";
 import { saveSettings, settings } from "./settings.svelte";
 import { reload } from "./state.svelte";
@@ -15,6 +15,8 @@ export const update = $state({
   running: false,
   done: 0,
   total: 0,
+  /** Whether the last update had nothing to ask for at all, even for other assets. */
+  nothing: false,
   failures: [] as UpdateFailure[],
   /** Number of updates since the application opened. */
   revision: 0,
@@ -63,10 +65,16 @@ async function run(assets: (string | null)[] | null): Promise<void> {
   let offline = 0;
   try {
     const all = await api.updateSteps(settings.currency);
-    const steps = all.filter(
-      (step) =>
-        step.kind !== "prices" || !assets || assets.includes(step.asset),
-    );
+    const isAsked = (step: UpdateStep) =>
+      step.kind === "prices" && assets?.includes(step.asset);
+    // The coins share one step. An asset with a step of its own is not one of them.
+    const mayBeCoins =
+      !assets || all.filter(isAsked).length < new Set(assets).size;
+    const steps = all.filter((step) => {
+      if (step.kind === "coins") return mayBeCoins;
+      return step.kind === "rates" || !assets || isAsked(step);
+    });
+    update.nothing = all.length === 0;
     update.total = steps.length;
     for (const step of steps) {
       const failed = await api.runUpdateStep(step, settings.currency);
