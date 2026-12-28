@@ -17,6 +17,8 @@
   let entered = $state("");
   let address = $state("");
   let failure = $state.raw<unknown>(null);
+  /** Why the code of the other device did not work. Gone once they are paired the other way. */
+  let refusal = $state.raw<unknown>(null);
   let connecting = $state(false);
 
   const texts = $derived(t().sync);
@@ -31,8 +33,6 @@
   const problem = $derived(
     failure ?? pairing?.error ?? sync.state?.unreachable ?? null,
   );
-
-  const isPaired = () => paired !== undefined;
 
   onMount(() => {
     void openPairing();
@@ -56,11 +56,11 @@
       return;
     }
     connecting = true;
+    refusal = null;
     try {
       await api.enterPairingCode(entered);
     } catch (error) {
-      // The other device may have used the code of this one at the same time.
-      if (!isPaired()) throw error;
+      refusal = error;
     } finally {
       connecting = false;
     }
@@ -116,6 +116,9 @@
         spellcheck="false"
       />
     </label>
+    {#if refusal !== null}
+      <p class="error" role="alert">{errorText(refusal)}</p>
+    {/if}
     {#if connecting}
       <p role="status">{texts.steps.connecting}</p>
     {/if}

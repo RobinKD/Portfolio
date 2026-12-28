@@ -151,6 +151,23 @@ describe("pairing", () => {
     expect(names()).toContain("close_pairing");
   });
 
+  it("forgets a wrong code once the other device has paired", async () => {
+    // As a command fails.
+    // eslint-disable-next-line @typescript-eslint/only-throw-error
+    answers["enter_pairing_code"] = () => {
+      throw { code: "code_incomplete" };
+    };
+    await open(IDLE);
+    await click("Settings");
+    await click("Pair a device");
+    tell({ ...IDLE, pairing: PAIRING });
+    await click("Pair");
+    expect(screen.getByRole("alert").textContent).toContain("not complete");
+    tell({ ...PAIRED, pairing: { ...PAIRING, codes: [] }, paired: "d1" });
+    await screen.findByRole("dialog", { name: "Paired with Phone" });
+    expect(screen.queryByText(/not complete/)).toBeNull();
+  });
+
   it("says why there is no code, and asks for a new one", async () => {
     await open(IDLE);
     await click("Settings");
