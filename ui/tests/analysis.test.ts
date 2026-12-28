@@ -1,0 +1,209 @@
+/** The sections of the analysis together: each one also has tests of its own. */
+import { mockIPC } from "@tauri-apps/api/mocks";
+import { render, screen, waitFor, within } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, it } from "vitest";
+
+import App from "../src/App.svelte";
+import { fire } from "../src/lib/fire.svelte";
+import { settings } from "../src/lib/settings.svelte";
+
+const SHARE = {
+  ...{ id: "s1", name: "Share", symbol: null, kind: "etf", currency: "EUR" },
+};
+const WORLD = { ...SHARE, id: "s2", name: "World" };
+const missing = [{ kind: "price", asset: "s1", date: "2025-03-31" }];
+const group = {
+  ...{ kind: "asset", id: "s1", value: "600", share: "100" },
+  ...{ returnPercent: "25", assets: ["s1"], accounts: ["a1"] },
+};
+const groups = { all: [group], others: null };
+const ALLOCATION = {
+  ...{ day: "2025-03-31", total: "600", overall: "600" },
+  ...{ asset: groups, kind: groups, account: groups, currency: groups },
+  ...{ shorts: [], debts: "0", negativeCash: "0", shortExchange: "0" },
+  ...{ leftOut: [], old: [], oldRates: [], oldItems: [] },
+  ...{ estimated: false, uncertain: false },
+};
+const side = { marketValue: "600", netGain: "1", returnPercent: "1" };
+const quiet = { uncertain: false, old: [], oldRates: [], oldOpening: [] };
+const COMPARISON = {
+  ...{ step: 1, ...quiet, failure: null, late: null, oldTrades: null },
+  points: ["2024-03-31", "2025-03-31"].map((date) => ({
+    ...{ date, value: { portfolio: "600", twin: "600" } },
+  })),
+  figures: { portfolio: side, twin: side, difference: side },
+  leftOut: { short: false, cash: false, items: false, interest: false },
+  isEmpty: false,
+};
+const START = {
+  ...{ withoutGoods: "600", withGoods: "600", goods: "0", debts: "0" },
+  ...{ estimated: false, uncertain: false, old: [], oldRates: [] },
+  oldItems: [],
+};
+const outcome = (annualReturn: string) => ({
+  ...{ annualReturn, months: 24, date: "2027-03-31" },
+});
+const SIMULATED = {
+  ...{ monthly: "2", target: "600000" },
+  outlook: {
+    ...{ lower: outcome("3"), entered: outcome("5"), higher: outcome("7") },
+    points: ["2025-03-31", "2027-03-31"].map((date) => ({
+      ...{ date, lower: "1", entered: "2", higher: "3" },
+    })),
+  },
+};
+
+const COMMANDS = ["allocation", "comparison", "fire_start"] as const;
+let answers: Record<string, unknown>;
+let refused: Record<string, object>;
+let calls: string[];
+
+const counts = () =>
+  COMMANDS.map((name) => calls.filter((command) => command === name).length);
+
+async function open() {
+  mockIPC((command) => {
+    calls.push(command);
+    if (command === "overview") return new Promise(() => undefined);
+    const refusal = refused[command];
+    if (refusal) throw Object.assign(new Error(), refusal);
+    return answers[command] ?? [];
+  });
+  render(App);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Analysis" }),
+  );
+}
+const isShown = {
+  allocation: () => document.querySelector(".shares") !== null,
+  comparison: () =>
+    screen.queryByRole("table", { name: "Comparison with an index" }) !== null,
+  fire_start: () => screen.queryByText(/^Starting wealth: €600/) !== null,
+};
+const shown = () => COMMANDS.filter((name) => isShown[name]());
+
+beforeEach(() => {
+  localStorage.clear();
+  Object.assign(settings, {
+    ...{ language: "en", currency: "EUR", automatic: "off" },
+    ...{ account: "", index: "s2", period: "all" },
+  });
+  fire.amounts.EUR = { start: "", saving: "1000", expenses: "24000" };
+  fire.goods = true;
+  calls = [];
+  refused = {};
+  answers = {
+    app_info: { name: "Test build", demo: false },
+    accounts: [{ id: "a1", name: "Broker", currency: "EUR" }],
+    assets: [SHARE, WORLD],
+    links: { s1: { source: "yahoo", symbol: "SHR" } },
+    allocation: ALLOCATION,
+    comparison: COMPARISON,
+    fire_start: START,
+    simulate_fire: SIMULATED,
+  };
+});
+
+it("shows the three sections, named apart, and asks for each once", async () => {
+  await open();
+  await waitFor(() => {
+    expect(shown()).toEqual(COMMANDS);
+  });
+  expect(counts()).toEqual([1, 1, 1]);
+  const headings = screen.getAllByRole("heading");
+  expect(headings.map(({ tagName }) => tagName).join(" ")).toMatch(
+    /^H1 H2( H3)* H2 H2( H3)*$/,
+  );
+  const ids = [...document.querySelectorAll("[id]")].map(({ id }) => id);
+  expect(new Set(ids).size).toBe(ids.length);
+  const tables = { name: "Show as table" };
+  await waitFor(() => {
+    expect(screen.getAllByRole("button", tables)).toHaveLength(2);
+  });
+  for (const button of screen.getAllByRole("button", tables))
+    await userEvent.click(button);
+  const names = screen
+    .getAllByRole("table")
+    .map((table) => table.getAttribute("aria-label"));
+  expect(names).toHaveLength(3);
+  expect(new Set(names).size).toBe(3);
+
+  // The period is the one of the comparison alone.
+  await userEvent.click(screen.getByRole("button", { name: "One month" }));
+  await waitFor(() => {
+    expect(counts()).toEqual([1, 2, 1]);
+  });
+  screen.getByText(/2025, whatever the chosen period/);
+});
+
+it.each(COMMANDS)("keeps the other sections if %s fails", async (failed) => {
+  refused[failed] = { code: "database" };
+  await open();
+  const others = COMMANDS.filter((name) => name !== failed);
+  await waitFor(() => {
+    expect(shown()).toEqual(others);
+  });
+});
+
+it("asks every section again once a price is entered in one of them", async () => {
+  for (const name of COMMANDS)
+    refused[name] = { code: "missing_data", missing };
+  answers["allocation"] = {
+    ...ALLOCATION,
+    ...{ asset: { all: [], others: null } },
+    leftOut: [{ kind: "asset", id: "s1", error: refused["allocation"] }],
+  };
+  delete refused["allocation"];
+  await open();
+  await waitFor(() => {
+    expect(
+      screen.getAllByRole("button", { name: /^Enter: Price of Share/ }),
+    ).toHaveLength(3);
+  });
+  for (const place of [0, 1, 2]) {
+    calls = [];
+    const buttons = screen.getAllByRole("button", { name: /^Enter: Price/ });
+    await userEvent.click(buttons[place] as HTMLElement);
+    const dialog = screen.getByRole("dialog");
+    await userEvent.type(within(dialog).getByLabelText(/^Price/), "60");
+    if (place === 2) {
+      refused = {};
+      answers["allocation"] = ALLOCATION;
+    }
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(counts()).toEqual([1, 1, 1]);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBe(null);
+    });
+  }
+  await waitFor(() => {
+    expect(shown()).toEqual(COMMANDS);
+  });
+});
+
+it("asks each section once after an update", async () => {
+  answers["update_steps"] = [{ kind: "prices", asset: "s1" }];
+  answers["comparison"] = { ...COMPARISON, late: "2024-06-27" };
+  answers["links"] = { s2: { source: "yahoo", symbol: "WRLD" } };
+  await open();
+  await waitFor(() => {
+    expect(shown()).toEqual(COMMANDS);
+  });
+  screen.getByText(/asks for earlier prices/);
+  calls = [];
+  await userEvent.click(screen.getByRole("button", { name: "Update prices" }));
+  await waitFor(() => {
+    expect(counts()).toEqual([1, 1, 1]);
+  });
+});
+
+it("offers no earlier prices where no update can ask for them", async () => {
+  answers["app_info"] = { name: "Test build", demo: true };
+  answers["comparison"] = { ...COMPARISON, late: "2024-06-27" };
+  await open();
+  await screen.findByText(/first known price of the index is of Jun 27, 2024/);
+  expect(screen.queryByText(/asks for earlier prices/)).toBe(null);
+});

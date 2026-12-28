@@ -135,6 +135,7 @@
     const parts = PARTS.filter((part) => leftOut[part]);
     return [
       late && texts.late(dateText(late)),
+      late && canUpdate && texts.earlier,
       oldTrades &&
         texts.oldTrades(
           oldTrades.count,
@@ -170,7 +171,7 @@
 {#snippet comparison(name: string)}
   {const found = $derived(loaded.value)}
   {#if canUpdate}
-    {#if lacksIndex}<p class="spaced">{texts.noPrices(name)}</p>{/if}
+    {#if lacksIndex}<p class="spaced named">{texts.noPrices(name)}</p>{/if}
     {#if settings.automatic === "off"}
       <p class="hint spaced">{texts.onDemand}</p>
     {/if}
@@ -180,7 +181,7 @@
     missing={canUpdate ? missing.filter((item) => !isOfIndex(item)) : missing}
     onsaved={refreshSections}
   />
-  <div class="chart-box">
+  <div class={["chart-box", { short: !!loaded.failure || found?.isEmpty }]}>
     <Periods />
     {#if loaded.failure}
       {#if missing.length === 0}
@@ -198,7 +199,7 @@
       ])}
       <Chart
         {zoom}
-        label={texts.title}
+        label={texts.chart}
         waiting={!loaded.isCurrent}
         dates={points.map(({ date }) => date)}
         remarks={dayRemarks(points, true)}
