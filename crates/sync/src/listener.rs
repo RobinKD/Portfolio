@@ -3,7 +3,7 @@
 use std::{
     collections::HashMap,
     fmt,
-    net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream},
+    net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream, UdpSocket},
     sync::{
         Arc, Mutex, MutexGuard, PoisonError,
         atomic::{AtomicBool, Ordering},
@@ -14,12 +14,14 @@ use std::{
 };
 
 use crate::{
-    Error, Paired, PairingCode, Result,
+    Error, Paired, PairingCode, Result, Session,
+    calls::admit,
     channel::{Channel, Guard, POLL, Wire},
     code::Secret,
     endpoint::Inner,
     message::Message,
     noise::{Announced, Handshake, Kind, OPENING, Proof},
+    session::Link,
 };
 
 /// Connections not yet authenticated, in all and from one address.
@@ -27,6 +29,8 @@ const MAX_GUESTS: usize = 8;
 const MAX_GUESTS_PER_ADDRESS: usize = 3;
 /// Wrong codes before the pairing is closed.
 const MAX_ATTEMPTS: u8 = 5;
+/// Searches answered at each turn, so that a flood costs little.
+const MAX_SEARCHES: usize = 8;
 /// How soon a new network is noticed.
 const REFRESH: Duration = Duration::from_secs(3);
 /// Events not yet taken by the application. More are dropped.
@@ -36,6 +40,8 @@ const MAX_EVENTS: usize = 16;
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum Event {
+    /// A paired device has connected and expects an exchange now.
+    Session(Session),
     /// The code was used. The device must still be trusted.
     Paired(Paired),
     /// The code is no longer accepted, and no device was paired.
@@ -53,7 +59,7 @@ pub enum PairingEnd {
     Interrupted,
 }
 
-/// Listens until dropped.
+/// Listens until dropped. Sessions already given to the application go on.
 pub struct Listener {
     shared: Arc<Shared>,
     thread: Option<JoinHandle<()>>,
@@ -75,9 +81,11 @@ struct Pairing {
     attempts_left: u8,
 }
 
+/// Both sockets of one address, on the same port.
 struct Bound {
     ip: Ipv4Addr,
     connections: TcpListener,
+    searches: UdpSocket,
 }
 
 impl Listener {
@@ -161,6 +169,7 @@ impl Shared {
                     };
                     self.welcome(stream, address);
                 }
+                self.answer_searches(&sockets.searches);
             }
             self.expire_pairing();
             if refreshed.elapsed() > REFRESH {
@@ -241,13 +250,14 @@ impl Shared {
         wire.read(&mut opening, &guard)?;
         match Kind::announced(&opening) {
             Announced::This(Kind::Pairing) => self.pair(wire, address, &opening, &guard),
+            Announced::This(Kind::Session) => self.receive_call(wire, address, &opening, &guard),
             Announced::OtherVersion => {
                 if !self.told_version.swap(true, Ordering::Relaxed) {
                     self.tell(Event::OtherVersion);
                 }
                 Ok(())
             }
-            Announced::This(_) | Announced::Other => Ok(()),
+            Announced::This(Kind::Search) | Announced::Other => Ok(()),
         }
     }
 
@@ -333,7 +343,60 @@ impl Shared {
         }
     }
 
-    /// An application that no longer takes events loses them.
+    fn receive_call(
+        &self,
+        mut wire: Wire,
+        address: SocketAddr,
+        opening: &[u8; OPENING],
+        guard: &Guard<'_>,
+    ) -> Result<()> {
+        let mut handshake = Handshake::answer(Kind::Session, &self.inner.identity, Proof::Later)?;
+        handshake.read_opening(opening)?;
+        let established = handshake.accept(&mut wire, guard)?;
+        let mut channel = Channel::new(wire, established.state);
+        if !self.inner.trusts(&established.peer) {
+            channel.finish(&Message::Unknown);
+            return Err(Error::Forgotten);
+        }
+        let link = Link {
+            channel,
+            peer: established.peer,
+            address,
+            starts: false,
+        };
+        if let Some(session) = admit(&self.inner, link, &|| self.check()) {
+            self.tell(Event::Session(session));
+        }
+        Ok(())
+    }
+
+    /// Answers the devices that know the key of this one. The answer is shorter than the question.
+    fn answer_searches(&self, socket: &UdpSocket) {
+        let mut question = [0; OPENING + 1];
+        for _ in 0..MAX_SEARCHES {
+            let Ok((length, from)) = socket.recv_from(&mut question) else {
+                return;
+            };
+            let Some(opening) = question.first_chunk().filter(|_| length == OPENING) else {
+                continue;
+            };
+            if !self.inner.settings.reach.includes(from.ip())
+                || Kind::announced(opening) != Announced::This(Kind::Search)
+            {
+                continue;
+            }
+            let answer = Handshake::answer(Kind::Search, &self.inner.identity, Proof::Later)
+                .and_then(|mut handshake| {
+                    handshake.read_opening(opening)?;
+                    handshake.search_answer()
+                });
+            if let Ok(answer) = answer {
+                let _ = socket.send_to(&answer, from);
+            }
+        }
+    }
+
+    /// An application that no longer takes events loses them: a session is then closed.
     fn tell(&self, event: Event) {
         let _ = self.events.try_send(event);
     }
@@ -368,8 +431,14 @@ impl Drop for Place {
 
 fn bind(ip: Ipv4Addr, port: u16) -> Option<Bound> {
     let connections = TcpListener::bind((ip, port)).ok()?;
+    let searches = UdpSocket::bind((ip, port)).ok()?;
     connections.set_nonblocking(true).ok()?;
-    Some(Bound { ip, connections })
+    searches.set_nonblocking(true).ok()?;
+    Some(Bound {
+        ip,
+        connections,
+        searches,
+    })
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {

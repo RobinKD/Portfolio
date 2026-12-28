@@ -13,16 +13,28 @@ use std::{
 };
 
 use crate::{
-    Cancel, DeviceKey, Error, Event, Identity, Listener, PairingCode, Result, Settings,
+    Cancel, DeviceKey, Error, Event, Identity, Listener, PairingCode, Result, Session, Settings,
+    calls::{Calls, Lease},
     channel::{Channel, Guard, POLL, Wire},
+    discovery,
     message::{self, Message},
     noise::{Handshake, Kind, Proof},
+    session::Link,
 };
 
 /// Addresses tried at once.
 const MAX_ADDRESSES: usize = 12;
 /// How long a connection stays good while another address is asked first: the other side gives up soon.
 const FRESH: Duration = Duration::from_millis(300);
+
+/// What a call does, to show.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stage {
+    /// Trying the addresses given.
+    Connecting,
+    /// Looking for the device on the local network.
+    Searching,
+}
 
 /// A device just paired. It can connect only after [`Endpoint::trust`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,6 +58,7 @@ pub(crate) struct Inner {
     name: String,
     pub settings: Settings,
     trusted: RwLock<HashSet<DeviceKey>>,
+    pub calls: Calls,
     /// Zero while not listening.
     port: AtomicU16,
 }
@@ -66,6 +79,7 @@ impl Endpoint {
                 name: message::name(name),
                 settings,
                 trusted: RwLock::new(trusted.into_iter().collect()),
+                calls: Calls::default(),
                 port: AtomicU16::new(0),
             }),
         }
@@ -139,9 +153,38 @@ impl Endpoint {
             })
         })
     }
+
+    /// Reaches a paired device at one of the addresses known, else searches the local network. If the
+    /// other device calls at the same time, both get the same session.
+    ///
+    /// # Errors
+    /// [`Error::NotFound`] if it is not listening, on another network or behind a firewall: starting
+    /// from the other device can then work.
+    pub fn connect(
+        &self,
+        peer: &DeviceKey,
+        known: &[SocketAddr],
+        cancel: &Cancel,
+        stage: &dyn Fn(Stage),
+    ) -> Result<Session> {
+        let inner = &self.inner;
+        if !inner.trusts(peer) {
+            return Err(Error::Forgotten);
+        }
+        inner.calls.begin(*peer)?;
+        let link = inner.calls.end(inner.call(peer, known, cancel, stage))?;
+        Ok(Session::new(link, Lease::new(Arc::clone(inner))))
+    }
 }
 
 impl Inner {
+    pub(crate) fn trusts(&self, key: &DeviceKey) -> bool {
+        self.trusted
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .contains(key)
+    }
+
     pub(crate) fn port(&self) -> u16 {
         self.port.load(Ordering::Relaxed)
     }
@@ -162,6 +205,62 @@ impl Inner {
     pub(crate) fn address_of(&self, ip: IpAddr, port: u16) -> SocketAddr {
         let usual = self.settings.ports.first().copied().unwrap_or(port);
         (ip, if port == 0 { usual } else { port }).into()
+    }
+
+    fn call(
+        &self,
+        peer: &DeviceKey,
+        known: &[SocketAddr],
+        cancel: &Cancel,
+        stage: &dyn Fn(Stage),
+    ) -> Result<Link> {
+        let checks = || self.calls.check(cancel);
+        let greet = |stream, address| self.greet(peer, stream, address, &checks);
+        stage(Stage::Connecting);
+        match self.dial(known, &checks, greet) {
+            Err(Error::NotFound) => {
+                stage(Stage::Searching);
+                let found = discovery::find(self, peer, &checks)?;
+                self.dial(&[found], &checks, greet)
+            }
+            other => other,
+        }
+    }
+
+    /// The handshake of a session. Anything wrong before the other side is authenticated means that the
+    /// device is not at this address.
+    fn greet(
+        &self,
+        peer: &DeviceKey,
+        stream: TcpStream,
+        address: SocketAddr,
+        checks: &dyn Fn() -> Result<()>,
+    ) -> Result<Link> {
+        let guard = Guard::new(checks, self.settings.handshake);
+        let mut wire = Wire::new(stream).map_err(|_| Error::NotFound)?;
+        let mut handshake = Handshake::start(Kind::Session, &self.identity, Proof::Key(peer))?;
+        match handshake.open(&mut wire, &guard) {
+            Err(Error::Closed | Error::TimedOut | Error::Damaged) => {
+                checks()?;
+                return Err(Error::NotFound);
+            }
+            other => other?,
+        }
+        let established = handshake.close(&mut wire, &guard)?;
+        let mut channel = Channel::new(wire, established.state);
+        // The other device can wait for its own call to fail first.
+        let guard = Guard::new(checks, self.settings.message);
+        match channel.receive(&guard)? {
+            Message::Accept => Ok(Link {
+                channel,
+                peer: *peer,
+                address,
+                starts: true,
+            }),
+            Message::Busy => Err(Error::PeerBusy),
+            Message::Unknown => Err(Error::Forgotten),
+            _ => Err(Error::Damaged),
+        }
     }
 
     /// Connects to all addresses at once and returns what the first that suits gives.

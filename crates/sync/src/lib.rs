@@ -3,20 +3,21 @@
 //! The design and its threat model are in `docs/sync.md`. This crate knows nothing of what it carries.
 //! Its calls block and can be cancelled from another thread with [`Cancel`].
 //!
-//! An [`Endpoint`] is this device. [`Endpoint::listen`] accepts the other one, and [`Endpoint::pair`]
-//! reads the code it shows.
+//! An [`Endpoint`] is this device. [`Endpoint::listen`] accepts the other one, [`Endpoint::pair`] reads
+//! the code it shows, [`Endpoint::connect`] reaches it once paired, and [`Session::exchange`] sends one
+//! stream of bytes each way.
 
 mod address;
-#[allow(dead_code, reason = "the next increment uses it")]
+mod calls;
 mod channel;
 mod code;
+mod discovery;
 mod endpoint;
 mod key;
 mod listener;
-#[allow(dead_code, reason = "the next increment uses it")]
 mod message;
-#[allow(dead_code, reason = "the next increment uses it")]
 mod noise;
+mod session;
 
 use std::{
     io,
@@ -29,9 +30,10 @@ use std::{
 
 pub use address::{DEFAULT_PORTS, Reach, parse_address};
 pub use code::{CodeError, PairingCode};
-pub use endpoint::{Endpoint, Paired};
+pub use endpoint::{Endpoint, Paired, Stage};
 pub use key::{DeviceKey, Identity, KEY_LENGTH};
 pub use listener::{Event, Listener, PairingEnd};
+pub use session::{Offer, Progress, Received, Session};
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
