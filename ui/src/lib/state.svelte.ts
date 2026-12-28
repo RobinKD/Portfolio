@@ -126,6 +126,10 @@ export function chosenAccount(): string {
     : "";
 }
 
+/** The index of the comparison, if the user chose one that still exists. Watching it no longer is not needed. */
+export const chosenIndex = () =>
+  entities.assets.find(({ id }) => id === settings.index);
+
 export function chooseAccount(id: string): void {
   settings.account = id;
   saveSettings();

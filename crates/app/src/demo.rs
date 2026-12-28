@@ -160,6 +160,26 @@ pub fn store(today: Date) -> Result<Store> {
         demo.store.watch_asset(asset, true)?;
     }
 
+    // The index of the comparison: it was already known at the first purchase.
+    let world = demo.asset(
+        "Imaginary World Index",
+        "IWI",
+        AssetKind::Etf,
+        Currency::Eur,
+    )?;
+    let prices = [
+        (37, 6000),
+        (30, 6420),
+        (24, 6150),
+        (18, 6890),
+        (12, 7480),
+        (6, 7310),
+        (1, 8120),
+        (0, 8240),
+    ];
+    demo.prices(world, &prices, &[])?;
+    demo.store.watch_asset(world, true)?;
+
     // In whole euros.
     let home = [(36, 210_000), (20, 218_000), (7, 224_000)];
     demo.item("Imaginary House", ItemKind::RealEstate, &home)?;

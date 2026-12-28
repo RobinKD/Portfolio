@@ -342,7 +342,7 @@ fn known_prices_stay_without_a_network_and_the_demo_asks_nothing() {
     let app = App::demo();
     let watched = app.ok("watched", json!({}));
     let watched = watched.as_array().unwrap();
-    assert_eq!(watched.len(), 2);
+    assert_eq!(watched.len(), 3);
     for asset in watched {
         assert_eq!(asset["price"]["date"], "2025-03-31");
         assert!(asset["dayChange"]["percent"].is_string(), "{asset}");

@@ -428,6 +428,42 @@ export const en = {
     dayChange: "Day’s change",
     noChange: (reason: string) => `No change of the day: ${reason}.`,
   },
+  benchmark: {
+    title: "Comparison with an index",
+    choice: "Index",
+    none: "None",
+    suggestion:
+      "What if the same money had been put into an index? Nothing is computed nor asked until you choose one. For example, watch an ETF that follows the MSCI World and reinvests its dividends (“accumulating” or “Acc”): in Assets, choose Add, then Watch next to a result.",
+    choose: "Choose one of your watched assets to see the comparison.",
+    firstUpdate:
+      "The first update after this choice asks its source for its prices since your first transaction.",
+    noPrices: (index: string) =>
+      `There are no figures yet: ${index} has no price early enough for this period.`,
+    onDemand:
+      "Automatic updates are off, so nothing is asked until you use this button:",
+    empty: "No holding to compare in this period.",
+    holdings: "Your holdings",
+    twin: "In the index",
+    difference: "Difference",
+    points: "The difference of the returns is in percentage points.",
+    how: "Each purchase and sale is repeated on the same day with the index, for the same amount without the fees. Your holdings count their fees, dividends and withheld tax; the index has none of them.",
+    distributing:
+      "An index that pays out its dividends is at a disadvantage, because they are not counted: prefer one that reinvests them.",
+    late: (day: string) =>
+      `The first known price of the index is of ${day}: both sides only count from the next day, not from the start of the period. An update asks for earlier prices, if there are any.`,
+    oldTrades: (count: number, day: string, price: string) =>
+      `Purchases or sales with an old price of the index: ${String(count)}. The first, of ${day}, uses the price of ${price}.`,
+    leftOut: (names: string) =>
+      `Not compared, on either side: ${names}. These figures can then differ from those of the overview.`,
+    parts: {
+      short: "short sales",
+      cash: "cash",
+      items: "property and debts",
+      interest: "interest of accounts",
+    },
+    advice:
+      "This only looks at the past, which says nothing about the future. This is not investment advice.",
+  },
   transactions: {
     empty: "No transaction yet.",
     needs: "Add an account and an asset first.",

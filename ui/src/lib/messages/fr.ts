@@ -419,6 +419,42 @@ export const fr: Messages = {
     dayChange: "Variation du jour",
     noChange: (reason) => `Pas de variation du jour : ${reason}.`,
   },
+  benchmark: {
+    title: "Comparaison avec un indice",
+    choice: "Indice",
+    none: "Aucun",
+    suggestion:
+      "Et si le même argent avait été placé dans un indice ? Rien n’est calculé ni demandé tant que vous n’en choisissez pas un. Par exemple, suivez un ETF qui réplique le MSCI World et réinvestit ses dividendes (« capitalisant » ou « Acc ») : dans Actifs, choisissez Ajouter, puis Suivre à côté d’un résultat.",
+    choose: "Choisissez un de vos actifs suivis pour voir la comparaison.",
+    firstUpdate:
+      "La première mise à jour après ce choix demande à sa source ses cours depuis votre première transaction.",
+    noPrices: (index) =>
+      `Il n’y a pas encore de chiffres : ${index} n’a pas de cours assez ancien pour cette période.`,
+    onDemand:
+      "Les mises à jour automatiques sont désactivées : rien n’est demandé tant que vous n’utilisez pas ce bouton :",
+    empty: "Aucune position à comparer sur cette période.",
+    holdings: "Vos positions",
+    twin: "Dans l’indice",
+    difference: "Écart",
+    points: "L’écart entre les rendements est en points de pourcentage.",
+    how: "Chaque achat et chaque vente sont refaits le même jour avec l’indice, pour le même montant hors frais. Vos positions comptent leurs frais, leurs dividendes et l’impôt retenu ; l’indice n’en a aucun.",
+    distributing:
+      "Un indice qui distribue ses dividendes est désavantagé, car ils ne sont pas comptés : préférez-en un qui les réinvestit.",
+    late: (day) =>
+      `Le premier cours connu de l’indice est du ${day} : les deux côtés ne comptent qu’à partir du lendemain, pas du début de la période. Une mise à jour demande les cours plus anciens, s’il y en a.`,
+    oldTrades: (count, day, price) =>
+      `Achats ou ventes avec un cours ancien de l’indice : ${String(count)}. Le premier, du ${day}, utilise le cours du ${price}.`,
+    leftOut: (names) =>
+      `Non comparés, d’aucun côté : ${names}. Ces chiffres peuvent donc différer de ceux de la vue d’ensemble.`,
+    parts: {
+      short: "ventes à découvert",
+      cash: "espèces",
+      items: "biens et dettes",
+      interest: "intérêts des comptes",
+    },
+    advice:
+      "Ceci ne regarde que le passé, qui ne dit rien de l’avenir. Ceci n’est pas un conseil en investissement.",
+  },
   transactions: {
     empty: "Aucune transaction pour l’instant.",
     needs: "Ajoutez d’abord un compte et un actif.",

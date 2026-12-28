@@ -451,6 +451,31 @@ export interface PriceEvolution {
   late: { needed: string; first: string } | null;
 }
 
+/** Figures of one side of a comparison. */
+export interface ComparedSide {
+  marketValue: string;
+  netGain: string;
+  /** In percentage points for a difference. */
+  returnPercent: string | null;
+}
+
+/** The holdings next to the same money in an index. */
+export interface IndexComparison extends Series<{
+  portfolio: string;
+  twin: string;
+}> {
+  /** On the last day. `null` without the data of `failure`. */
+  figures: Record<"portfolio" | "twin" | "difference", ComparedSide> | null;
+  failure: AppError | null;
+  /** Day of the first price of the index, if the comparison had to wait for it. */
+  late: string | null;
+  /** Trades with an old price of the index: the first one, and the day of its price. */
+  oldTrades: { count: number; date: string; price: string } | null;
+  /** What exists and neither side counts. */
+  leftOut: Record<"short" | "cash" | "items" | "interest", boolean>;
+  isEmpty: boolean;
+}
+
 /** The part of the period that a chart shows. */
 export interface Visible {
   start: string;
@@ -1032,10 +1057,11 @@ export const api = {
     at: string | null,
     currency: Currency,
   ) => invoke<Proposal>("propose_price", { asset, date, at, currency }),
-  updateSteps: (currency: Currency) =>
-    invoke<UpdateStep[]>("update_steps", { currency }),
-  runUpdateStep: (step: UpdateStep, currency: Currency) =>
-    invoke<UpdateFailure[]>("run_update_step", { step, currency }),
+  /** With `index`, also what the comparison with this asset needs. */
+  updateSteps: (currency: Currency, index?: string) =>
+    invoke<UpdateStep[]>("update_steps", { currency, index }),
+  runUpdateStep: (step: UpdateStep, currency: Currency, index?: string) =>
+    invoke<UpdateFailure[]>("run_update_step", { step, currency, index }),
   overview: (period: PeriodChoice, currency: Currency) =>
     invoke<Overview>("overview", { period, currency }),
   /** With `visible`, only for these days, whose figures still are those of the period. */
@@ -1047,6 +1073,21 @@ export const api = {
   ) =>
     invoke<Series<Result>>("evolution", {
       ...scope,
+      period,
+      currency,
+      visible,
+    }),
+  /** Like `evolution`, for the portfolio or an account next to an index. */
+  comparison: (
+    { account }: Scope,
+    index: string,
+    period: PeriodChoice,
+    currency: Currency,
+    visible?: Visible,
+  ) =>
+    invoke<IndexComparison>("comparison", {
+      account,
+      index,
       period,
       currency,
       visible,

@@ -173,3 +173,32 @@ fn a_comparison_has_both_sides_their_difference_and_what_to_know() {
     let part = compare(json!({ "start": "2025-03-29", "end": "2025-03-30" })).unwrap();
     assert_eq!(part["points"].as_array().unwrap()[..], points[26..28]);
 }
+
+/// Its index has prices since before the first purchase. It is compared as well once it is no longer
+/// followed. The property only counts out of the whole portfolio: it belongs to no account.
+#[test]
+fn the_demo_compares_every_period_with_its_index() {
+    let app = App::demo();
+    let index = asset(&app, "Imaginary World Index");
+    let compare = |account: Value, kind: &str| {
+        let arguments = json!({
+            "account": account, "index": index, "period": { "kind": kind }, "currency": "USD",
+        });
+        app.ok("comparison", arguments)
+    };
+    let all = compare(Value::Null, "all");
+    for kind in ["month", "year_to_date", "year", "five_years", "all"] {
+        let found = compare(Value::Null, kind);
+        assert!(found["figures"]["twin"].is_object(), "{found}");
+        let to_know = ["failure", "late"].map(|name| &found[name]);
+        assert_eq!(to_know, [&Value::Null; 2]);
+        assert_eq!(found["leftOut"]["items"], true);
+    }
+    let accounts = app.ok("accounts", json!({}));
+    let own = compare(json!(id_of(&accounts[0])), "all");
+    assert_eq!(own["leftOut"]["items"], false);
+
+    let watch = json!({ "asset": index, "watched": false });
+    app.ok("watch_asset", watch);
+    assert_eq!(compare(Value::Null, "all"), all);
+}
