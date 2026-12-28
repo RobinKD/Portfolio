@@ -425,6 +425,29 @@ fn what_comes_back_has_the_last_values_of_the_user() {
 }
 
 #[test]
+fn going_on_with_what_came_back_does_not_undo_a_change_elsewhere() {
+    let (mut a, mut b, account, asset) = pair();
+    let purchase = a.store.transactions(Scope::Portfolio).unwrap().remove(0);
+    a.at(START + 10).delete_transaction(purchase.id).unwrap();
+    a.store.delete_account(account.id).unwrap();
+    b.at(START + 5)
+        .add_transaction(&buy(&account, &asset, "2024-06-04", "1", "1"))
+        .unwrap();
+    exchange(&mut a, &mut b);
+    let renamed = Account {
+        name: Name::new("Renamed").unwrap(),
+        ..account
+    };
+    b.at(START + 20).update_account(&renamed).unwrap();
+    // Something else, later, on the device that knows nothing of it.
+    a.at(START + 30)
+        .set_exchange_rate(&rate("2024-06-04", "1.1"))
+        .unwrap();
+    exchange(&mut a, &mut b);
+    assert_eq!(a.store.accounts().unwrap(), [renamed]);
+}
+
+#[test]
 fn a_deleted_asset_does_not_come_back_for_its_fetched_prices() {
     let (mut a, mut b, _, asset) = pair();
     let purchase = a.store.transactions(Scope::Portfolio).unwrap().remove(0);

@@ -177,7 +177,7 @@ impl Store {
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let result = change(&transaction, &now)?;
-        keep_brought_back(&transaction, &now)?;
+        keep_brought_back(&transaction)?;
         transaction.commit()?;
         Ok(result)
     }
@@ -593,12 +593,13 @@ impl Store {
 }
 
 /// Once the user goes on with what a merge brought back, it stays even if the reason for it goes:
-/// an account does not vanish with the last of its transactions.
-fn keep_brought_back(db: &Connection, now: &str) -> Result<()> {
+/// an account does not vanish with the last of its transactions. Its time is just after the deletion:
+/// the user did not change it now, and this must not win over what they changed on another device.
+fn keep_brought_back(db: &Connection) -> Result<()> {
     for table in [Account::TABLE, Asset::TABLE, ManualItem::TABLE] {
-        let stamp = later("?1", "updated_at");
+        let stamp = later("updated_at", "updated_at");
         let sql = format!("UPDATE {table} SET updated_at = {stamp} WHERE {BROUGHT_BACK}");
-        db.execute(&sql, [now])?;
+        db.execute(&sql, [])?;
     }
     Ok(())
 }
