@@ -18,10 +18,10 @@ describe("describeError", () => {
       date,
     };
     expect(english(oversell)).toBe(
-      "On Jan 2, 2024, more World would be sold than “Broker” holds.",
+      "On Jan 2, 2024, more World would be sold than “Broker” holds. Add the purchase or split that is missing, or correct or delete a sale.",
     );
     expect(french(oversell)).toBe(
-      "Le 2 janv. 2024, la vente de World dépasserait la quantité détenue dans « Broker ».",
+      "Le 2 janv. 2024, la vente de World dépasserait la quantité détenue dans « Broker ». Ajoutez l’achat ou le fractionnement qui manque, ou corrigez ou supprimez une vente.",
     );
     expect(french({ code: "date_taken", date })).toContain("2 janv. 2024");
     expect(french({ code: "not_positive", field: "quantity" })).toBe(

@@ -6,7 +6,9 @@ use rusqlite::Connection;
 use crate::{
     Period, Result, Series, Store,
     domain::{Amount, Currency, ManualItem, ManualItemId, ManualValue},
-    record::{insert, require_change, select, select_id, tombstone, update, upsert},
+    record::{
+        insert, require_change, select, select_id, tombstone, tombstone_with_parent, update, upsert,
+    },
     series,
 };
 
@@ -57,7 +59,7 @@ impl Store {
     pub fn delete_manual_item(&mut self, item: ManualItemId) -> Result<()> {
         self.write(|db, now| {
             let values = [now, &item.to_string()];
-            tombstone::<ManualValue>(db, "item_id = ?2", &values)?;
+            tombstone_with_parent::<ManualValue>(db, "item_id = ?2", &values)?;
             require_change::<ManualItem>(tombstone::<ManualItem>(db, "id = ?2", &values)?)
         })
     }

@@ -19,7 +19,8 @@ use crate::{
     dividend::{DividendAnswer, ReportedDividend},
     domain::{
         Account, AccountId, Amount, Asset, AssetId, CashEntry, CashEntryId, CashKind, Currency,
-        ExchangeRate, Income, IncomeId, Origin, PricePoint, Split, Transaction, TransactionId,
+        ExchangeRate, Income, IncomeId, ManualItem, Origin, PricePoint, Split, Transaction,
+        TransactionId,
     },
     fault::checkpoint,
     file::{folder_of, remove_partials},
@@ -29,10 +30,11 @@ use crate::{
     rates::Rates,
     record::{
         Record, delete_by_hand, insert, require_change, select, select_id, stamp, tombstone,
-        update, upsert,
+        tombstone_with_parent, update, upsert,
     },
     report::latest_prices,
     series::{self, SeriesInput},
+    stamp::{BROUGHT_BACK, later},
 };
 
 /// Migration `n` (from 0) brings a file from schema version `n` to `n + 1`.
@@ -150,17 +152,22 @@ impl Store {
         Self::open(path, clock)
     }
 
+    pub(crate) fn now(&self) -> Timestamp {
+        (self.clock)()
+    }
+
     /// Runs a change in one database transaction, giving it the timestamp to store.
     pub(crate) fn write<T>(
         &mut self,
         change: impl FnOnce(&Connection, &str) -> Result<T>,
     ) -> Result<T> {
-        let now = stamp((self.clock)());
+        let now = stamp(self.now());
         // Immediate: the checks must see the state the change applies to.
         let transaction = self
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let result = change(&transaction, &now)?;
+        keep_brought_back(&transaction, &now)?;
         transaction.commit()?;
         Ok(result)
     }
@@ -180,7 +187,7 @@ impl Store {
                 return Err(Error::InUse("account"));
             }
             let values = [now, &account.to_string()];
-            tombstone::<DividendAnswer>(db, "account_id = ?2", &values)?;
+            tombstone_with_parent::<DividendAnswer>(db, "account_id = ?2", &values)?;
             let deleted = tombstone::<Account>(db, "id = ?2", &values)?;
             require_change::<Account>(deleted)
         })
@@ -226,12 +233,12 @@ impl Store {
                 return Err(Error::InUse("asset"));
             }
             let values = [now, &asset.to_string()];
-            tombstone::<Split>(db, "asset_id = ?2", &values)?;
-            tombstone::<PricePoint>(db, "asset_id = ?2", &values)?;
-            tombstone::<Link>(db, "asset_id = ?2", &values)?;
-            tombstone::<ReportedSplit>(db, "asset_id = ?2", &values)?;
-            tombstone::<ReportedDividend>(db, "asset_id = ?2", &values)?;
-            tombstone::<DividendAnswer>(db, "asset_id = ?2", &values)?;
+            tombstone_with_parent::<Split>(db, "asset_id = ?2", &values)?;
+            tombstone_with_parent::<PricePoint>(db, "asset_id = ?2", &values)?;
+            tombstone_with_parent::<Link>(db, "asset_id = ?2", &values)?;
+            tombstone_with_parent::<ReportedSplit>(db, "asset_id = ?2", &values)?;
+            tombstone_with_parent::<ReportedDividend>(db, "asset_id = ?2", &values)?;
+            tombstone_with_parent::<DividendAnswer>(db, "asset_id = ?2", &values)?;
             require_change::<Asset>(tombstone::<Asset>(db, "id = ?2", &values)?)
         })
     }
@@ -248,8 +255,7 @@ impl Store {
         let holding = Scope::Holding(transaction.account, transaction.asset);
         self.write(|db, now| {
             require_scope(db, holding)?;
-            insert(db, transaction, now)?;
-            check_holdings(db, holding)
+            keep_covered(db, &[holding], || insert(db, transaction, now))
         })
     }
 
@@ -258,9 +264,8 @@ impl Store {
         self.write(|db, now| {
             let old: Transaction = select_id(db, &transaction.id.to_string())?;
             require_scope(db, holding)?;
-            update(db, transaction, now)?;
-            check_holdings(db, Scope::Holding(old.account, old.asset))?;
-            check_holdings(db, holding)
+            let old = Scope::Holding(old.account, old.asset);
+            keep_covered(db, &[old, holding], || update(db, transaction, now))
         })
     }
 
@@ -268,8 +273,10 @@ impl Store {
         let id = transaction.to_string();
         self.write(|db, now| {
             let old: Transaction = select_id(db, &id)?;
-            tombstone::<Transaction>(db, "id = ?2", &[now, &id])?;
-            check_holdings(db, Scope::Holding(old.account, old.asset))
+            keep_covered(db, &[Scope::Holding(old.account, old.asset)], || {
+                tombstone::<Transaction>(db, "id = ?2", &[now, &id])?;
+                Ok(())
+            })
         })
     }
 
@@ -328,7 +335,11 @@ impl Store {
 
     pub fn update_cash(&mut self, entry: &CashEntry) -> Result<()> {
         self.write(|db, now| {
-            require_free_balance(db, entry)?;
+            let old: CashEntry = select_id(db, &entry.id.to_string())?;
+            // A merge can leave two for one day, and each can still be corrected.
+            if !is_same_balance(&old, entry) {
+                require_free_balance(db, entry)?;
+            }
             update(db, entry, now)
         })
     }
@@ -420,8 +431,7 @@ impl Store {
     pub fn set_split(&mut self, split: &Split) -> Result<()> {
         self.write(|db, now| {
             require_scope(db, Scope::Asset(split.asset))?;
-            upsert(db, split, now)?;
-            check_holdings(db, Scope::Asset(split.asset))
+            keep_covered(db, &[Scope::Asset(split.asset)], || upsert(db, split, now))
         })
     }
 
@@ -429,20 +439,22 @@ impl Store {
     /// with [`Error::DateTaken`] if the asset has another split on the new date.
     pub fn update_split(&mut self, old_date: Date, split: &Split) -> Result<()> {
         self.write(|db, now| {
-            delete_dated::<Split>(db, split.asset, old_date, now)?;
-            let others: Vec<Split> = read_dated(db, split.asset)?;
-            if others.iter().any(|other| other.date == split.date) {
-                return Err(Error::DateTaken(split.date));
-            }
-            upsert(db, split, now)?;
-            check_holdings(db, Scope::Asset(split.asset))
+            keep_covered(db, &[Scope::Asset(split.asset)], || {
+                delete_dated::<Split>(db, split.asset, old_date, now)?;
+                let others: Vec<Split> = read_dated(db, split.asset)?;
+                if others.iter().any(|other| other.date == split.date) {
+                    return Err(Error::DateTaken(split.date));
+                }
+                upsert(db, split, now)
+            })
         })
     }
 
     pub fn delete_split(&mut self, asset: AssetId, date: Date) -> Result<()> {
         self.write(|db, now| {
-            delete_dated::<Split>(db, asset, date, now)?;
-            check_holdings(db, Scope::Asset(asset))
+            keep_covered(db, &[Scope::Asset(asset)], || {
+                delete_dated::<Split>(db, asset, date, now)
+            })
         })
     }
 
@@ -568,6 +580,17 @@ impl Store {
     }
 }
 
+/// Once the user goes on with what a merge brought back, it stays even if the reason for it goes:
+/// an account does not vanish with the last of its transactions.
+fn keep_brought_back(db: &Connection, now: &str) -> Result<()> {
+    for table in [Account::TABLE, Asset::TABLE, ManualItem::TABLE] {
+        let stamp = later("?1", "updated_at");
+        let sql = format!("UPDATE {table} SET updated_at = {stamp} WHERE {BROUGHT_BACK}");
+        db.execute(&sql, [now])?;
+    }
+    Ok(())
+}
+
 fn open_upgraded(
     path: &Path,
     now: impl FnOnce() -> Timestamp,
@@ -662,8 +685,34 @@ pub(crate) fn require_scope(db: &Connection, scope: Scope) -> Result<()> {
     Ok(())
 }
 
-/// Checks that no sale of the scope exceeds the units held at that moment in its account.
-pub(crate) fn check_holdings(db: &Connection, scope: Scope) -> Result<()> {
+/// Makes a change, and refuses it if a holding of the scopes then sells more than it has. Only a
+/// [merge](Store::merge) leaves such a holding: every change of it is accepted, because correcting
+/// it can take several.
+pub(crate) fn keep_covered(
+    db: &Connection,
+    scopes: &[Scope],
+    change: impl FnOnce() -> Result<()>,
+) -> Result<()> {
+    let errors = || -> Result<BTreeMap<_, _>> {
+        let errors = scopes.iter().map(|&scope| holding_errors(db, scope));
+        Ok(errors
+            .collect::<Result<Vec<_>>>()?
+            .into_iter()
+            .flatten()
+            .collect())
+    };
+    let before = errors()?;
+    change()?;
+    let mut after = errors()?.into_iter();
+    match after.find(|(holding, _)| !before.contains_key(holding)) {
+        Some((_, error)) => Err(error),
+        None => Ok(()),
+    }
+}
+
+/// Holdings of the scope whose units cannot be counted, usually because a sale exceeds the units
+/// held at that moment in its account.
+fn holding_errors(db: &Connection, scope: Scope) -> Result<BTreeMap<(AssetId, AccountId), Error>> {
     let transactions = read_transactions(db, scope)?;
     let mut holdings: BTreeMap<_, Vec<_>> = BTreeMap::new();
     for transaction in &transactions {
@@ -672,10 +721,14 @@ pub(crate) fn check_holdings(db: &Connection, scope: Scope) -> Result<()> {
             .or_default()
             .push(transaction);
     }
-    for ((asset, _), transactions) in holdings {
-        check(&timeline(transactions, &read_dated(db, asset)?))?;
+    let mut errors = BTreeMap::new();
+    for (holding, transactions) in holdings {
+        let splits = read_dated(db, holding.0)?;
+        if let Err(error) = check(&timeline(transactions, &splits)) {
+            errors.insert(holding, error);
+        }
     }
-    Ok(())
+    Ok(errors)
 }
 
 fn delete_dated<T: Record>(db: &Connection, asset: AssetId, date: Date, now: &str) -> Result<()> {

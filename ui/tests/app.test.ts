@@ -331,6 +331,7 @@ describe("cash", () => {
     currency: "EUR",
     amount: "418.504",
     tooLarge: false,
+    disputed: null,
     negative: false,
     estimated: false,
     known: "2024-01-05",
@@ -538,6 +539,30 @@ describe("cash", () => {
     await screen.findByText(
       "Cash: EUR: an amount is too large to calculate with",
     );
+  });
+
+  it("says how to correct what a merge can leave", async () => {
+    const [row] = WITH_CASH.accounts;
+    const [holding] = WITH_CASH.holdings;
+    const day = "2024-01-05";
+    const cash = [{ ...BALANCE, amount: null, disputed: day }];
+    const netWorth = { error: { code: "two_balances", date: day } };
+    const error = { code: "oversell", asset: "s1", account: "a1", date: day };
+    await open({
+      overview: () => ({
+        ...WITH_CASH,
+        netWorth,
+        accounts: [{ ...row, cash, netWorth }],
+        holdings: [{ ...holding, quantity: null, outcome: { error } }],
+      }),
+    });
+    await screen.findByText(/Cash: EUR: two different balances are known/);
+    screen.getAllByText(/Two different cash balances are known on Jan 5, 2024/);
+    screen.getByText(/Add the purchase or split that is missing/);
+    await click("Details: World, Broker");
+    const dialog = within(screen.getByRole("dialog"));
+    dialog.getByText(/more World would be sold than “Broker” holds/);
+    expect(dialog.queryByRole("button", { name: "Sell all" })).toBeNull();
   });
 
   it("explains a second balance of the same day", async () => {

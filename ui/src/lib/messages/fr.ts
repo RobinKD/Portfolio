@@ -398,6 +398,8 @@ export const fr: Messages = {
       `${currency} : un taux de change manque, voir la vue d’ensemble`,
     tooLarge: (currency) =>
       `${currency} : un montant est trop grand pour le calcul`,
+    disputed: (currency, date) =>
+      `${currency} : deux soldes différents sont connus le ${date}. Corrigez ou supprimez l’un des deux.`,
   },
   worth: {
     title: "Patrimoine net",
@@ -542,7 +544,7 @@ export const fr: Messages = {
       negative: (field) => `${field} : saisissez zéro ou plus.`,
     },
     oversell: (asset, account, date) =>
-      `Le ${date}, la vente de ${asset} dépasserait la quantité détenue dans « ${account} ».`,
+      `Le ${date}, la vente de ${asset} dépasserait la quantité détenue dans « ${account} ». Ajoutez l’achat ou le fractionnement qui manque, ou corrigez ou supprimez une vente.`,
     missingData: "Il manque des cours ou des taux de change.",
     notFound: "Cet élément n’existe plus.",
     accountInUse:
@@ -552,6 +554,8 @@ export const fr: Messages = {
     dateTaken: (date) => `Il y a déjà un fractionnement le ${date}.`,
     balanceTaken: (date) =>
       `Ce compte a déjà un solde connu dans cette devise le ${date}. Modifiez-le plutôt.`,
+    twoBalances: (date) =>
+      `Deux soldes d’espèces différents sont connus le ${date}. Corrigez ou supprimez l’un des deux dans les comptes.`,
     listingCurrency: (currency: string) =>
       `Les cours de cette source sont en ${currency}, pas dans la devise de l’actif. Choisissez une autre cotation.`,
     simple: {

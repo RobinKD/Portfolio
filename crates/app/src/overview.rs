@@ -5,8 +5,9 @@ use std::collections::BTreeSet;
 use jiff::{ToSpan, civil::Date};
 use portfolio_core::{
     NetWorth, Performance, Period, Report, Scope, Store,
-    domain::{CashKind, Currency},
+    domain::{AccountId, AssetId, CashKind, Currency},
 };
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -84,8 +85,9 @@ struct AccountResult {
 struct HoldingResult {
     account: String,
     asset: String,
-    /// Units held at the end of the period. Known even if a price is missing.
-    quantity: String,
+    /// Units held at the end of the period. Known even if a price is missing. `None` if the holding
+    /// sells more than it has, which a merge can leave.
+    quantity: Option<String>,
     /// `None` without a price, or once everything is sold.
     price: Option<PriceDay>,
     outcome: Outcome,
@@ -243,16 +245,17 @@ pub fn overview_of(
             if !traded.contains(&holding) && !active.contains(&holding) {
                 continue;
             }
-            let quantity = store.held_quantity(account.id, asset.id, period.end())?;
-            if quantity.is_zero() && !active.contains(&holding) {
+            let quantity = known_quantity(store, holding, period.end())?;
+            let is_closed = quantity.is_some_and(|quantity| quantity.is_zero());
+            if is_closed && !active.contains(&holding) {
                 continue;
             }
             let price = report.closing_price(asset.id);
             holdings.push(HoldingResult {
                 account: account.id.to_string(),
                 asset: asset.id.to_string(),
-                quantity: decimal_text(quantity),
-                price: price.filter(|_| !quantity.is_zero()).map(|price| PriceDay {
+                quantity: quantity.map(decimal_text),
+                price: price.filter(|_| !is_closed).map(|price| PriceDay {
                     date: price.date.to_string(),
                     old: is_old(price.date, period),
                 }),
@@ -280,6 +283,18 @@ pub fn overview_of(
     })
 }
 
+/// Units held at the end of the day. `None` if the holding sells more than it has.
+pub fn known_quantity(
+    store: &Store,
+    (account, asset): (AccountId, AssetId),
+    day: Date,
+) -> Result<Option<Decimal>> {
+    match store.held_quantity(account, asset, day) {
+        Err(portfolio_core::Error::Oversell { .. }) => Ok(None),
+        quantity => Ok(Some(quantity?)),
+    }
+}
+
 /// Whether a price is too far from the end of the period to use it without a word.
 pub fn is_old(price: Date, period: Period) -> bool {
     price < period.end().saturating_sub(1.week())
@@ -302,7 +317,12 @@ fn worth(report: &Report, scope: Scope) -> Result<Option<Worth>> {
 /// Separates the errors that concern only one scope. Anything else fails the whole overview.
 fn of_scope<T>(result: portfolio_core::Result<T>) -> Result<Result<T>> {
     match result.map_err(ApiError::from) {
-        Err(error @ (ApiError::MissingData { .. } | ApiError::Overflow)) => Ok(Err(error)),
+        Err(
+            error @ (ApiError::MissingData { .. }
+            | ApiError::Overflow
+            | ApiError::Oversell { .. }
+            | ApiError::TwoBalances { .. }),
+        ) => Ok(Err(error)),
         Err(error) => Err(error),
         Ok(value) => Ok(Ok(value)),
     }

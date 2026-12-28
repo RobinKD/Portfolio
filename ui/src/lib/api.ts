@@ -84,9 +84,11 @@ export interface CashEntry {
 export interface CashBalance {
   account: string;
   currency: Currency;
-  /** `null` if an exchange rate is missing or an amount is too large. */
+  /** `null` if an exchange rate is missing, an amount is too large or two balances are known. */
   amount: string | null;
   tooLarge: boolean;
+  /** Day for which two different balances are known. */
+  disputed: string | null;
   negative: boolean;
   /** Whether amounts in the other currency were converted since the known balance. */
   estimated: boolean;
@@ -301,7 +303,8 @@ export type NetWorth =
 export interface Holding {
   account: string;
   asset: string;
-  quantity: string;
+  /** `null` if more is sold than was held. */
+  quantity: string | null;
   /** Last price of the period. `old` is more than a week before its end. */
   price: { date: string; old: boolean } | null;
   outcome: Outcome;

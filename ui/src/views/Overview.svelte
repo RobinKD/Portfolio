@@ -26,7 +26,9 @@
   import { afterUpdates } from "../lib/update.svelte";
 
   let opened = $state.raw<Holding | null>(null);
-  let sale = $state.raw<(Holding & { date: string }) | null>(null);
+  let sale = $state.raw<(Holding & { quantity: string; date: string }) | null>(
+    null,
+  );
   const texts = $derived(t().overview);
   // Computed again when a setting changes or an update ends, and assigned after a change of the data.
   let result = $derived(load());
@@ -133,7 +135,9 @@
   }
 
   function detail({ account, quantity }: Holding): string {
-    return `${accountName(account)}, ${formatHeld(quantity, language())}`;
+    const name = accountName(account);
+    if (quantity === null) return name;
+    return `${name}, ${formatHeld(quantity, language())}`;
   }
 </script>
 
@@ -270,8 +274,9 @@
     version={result}
     currency={settings.currency}
     onsell={() => {
-      if (current && loaded.value)
-        sale = { ...current, date: loaded.value.end };
+      const quantity = current?.quantity;
+      if (current && quantity && loaded.value)
+        sale = { ...current, quantity, date: loaded.value.end };
       opened = null;
     }}
     onclose={() => (opened = null)}

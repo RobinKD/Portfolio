@@ -403,6 +403,8 @@ export const en = {
       `${currency}: an exchange rate is missing, see the overview`,
     tooLarge: (currency: string) =>
       `${currency}: an amount is too large to calculate with`,
+    disputed: (currency: string, date: string) =>
+      `${currency}: two different balances are known on ${date}. Correct or delete one of them.`,
   },
   worth: {
     title: "Net worth",
@@ -545,7 +547,7 @@ export const en = {
       negative: (field: string) => `${field}: enter zero or more.`,
     },
     oversell: (asset: string, account: string, date: string) =>
-      `On ${date}, more ${asset} would be sold than “${account}” holds.`,
+      `On ${date}, more ${asset} would be sold than “${account}” holds. Add the purchase or split that is missing, or correct or delete a sale.`,
     missingData: "Prices or exchange rates are missing.",
     notFound: "This item no longer exists.",
     accountInUse:
@@ -555,6 +557,8 @@ export const en = {
     dateTaken: (date: string) => `There is already a split on ${date}.`,
     balanceTaken: (date: string) =>
       `This account already has a known balance in this currency on ${date}. Edit it instead.`,
+    twoBalances: (date: string) =>
+      `Two different cash balances are known on ${date}. Correct or delete one of them in the accounts.`,
     listingCurrency: (currency: string) =>
       `The prices of this source are in ${currency}, not in the currency of the asset. Choose another listing.`,
     simple: {

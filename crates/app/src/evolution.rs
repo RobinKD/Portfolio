@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use jiff::civil::Date;
 use portfolio_core::{
     NetWorth, Performance, Period, Scope, Series, SeriesInput, Store, Trade,
-    domain::{Amount, AssetId},
+    domain::{AccountId, Amount, AssetId},
 };
 use serde::{Deserialize, Serialize};
 use tauri::{State, command};
@@ -13,7 +13,7 @@ use tauri::{State, command};
 use crate::{
     ApiError, Portfolio,
     data::{currency as parse_currency, date as parse_date, decimal_text, parse, rounded},
-    overview::{PeriodChoice, first_day, first_worth, is_old, period_of},
+    overview::{PeriodChoice, first_day, first_worth, is_old, known_quantity, period_of},
 };
 
 type Result<T> = std::result::Result<T, ApiError>;
@@ -286,12 +286,18 @@ fn held(store: &Store, scope: Scope, day: Date) -> Result<BTreeSet<AssetId>> {
     let mut held = BTreeSet::new();
     let transactions = store.transactions(scope)?.into_iter();
     let holdings: BTreeSet<_> = transactions.map(|t| (t.account, t.asset)).collect();
-    for (account, asset) in holdings {
-        if !held.contains(&asset) && !store.held_quantity(account, asset, day)?.is_zero() {
-            held.insert(asset);
+    for holding in holdings {
+        if !held.contains(&holding.1) && is_open(store, holding, day)? {
+            held.insert(holding.1);
         }
     }
     Ok(held)
+}
+
+/// A holding that sells more than it has counts as open.
+fn is_open(store: &Store, holding: (AccountId, AssetId), day: Date) -> Result<bool> {
+    let quantity = known_quantity(store, holding, day)?;
+    Ok(quantity.is_none_or(|quantity| !quantity.is_zero()))
 }
 
 /// Those whose last price of the period is old, from the oldest price.
@@ -326,8 +332,8 @@ fn is_uncertain(store: &Store, scope: Scope, period: Period) -> Result<bool> {
         }
         older.insert((transaction.account, transaction.asset));
     }
-    for (account, asset) in older {
-        if !store.held_quantity(account, asset, period.end())?.is_zero() {
+    for holding in older {
+        if is_open(store, holding, period.end())? {
             return Ok(true);
         }
     }

@@ -21,6 +21,7 @@ mod rates;
 mod record;
 mod report;
 mod series;
+mod stamp;
 mod store;
 mod worth;
 
