@@ -1,6 +1,6 @@
 /** Texts about alerts. */
 import type { AlertRead, AlertRule, AlertStatus } from "./api";
-import { formatMoney, formatPercent, formatPrice, formatShare } from "./format";
+import { formatCompared, formatPrice, formatShare } from "./format";
 import { language, settings } from "./settings.svelte";
 import { assetName, dateText, t } from "./state.svelte";
 
@@ -20,15 +20,16 @@ export function currentRule({ alert, adjusted }: AlertStatus): AlertRule {
   return { ...alert, threshold: adjusted ?? alert.threshold };
 }
 
-export function valueText(
-  { kind, currency }: Pick<AlertRule, "kind" | "currency">,
-  value: string,
-): string {
-  if (kind === "price")
-    return formatPrice(value, currency ?? settings.currency, language());
-  if (kind === "value")
-    return formatMoney(value, currency ?? settings.currency, language());
-  return formatPercent(value, language());
+/** What an alert looks at. It never seems to be on the other side of the threshold. */
+export function valueText(rule: AlertRule, value: string): string {
+  const { kind, side, threshold } = rule;
+  const currency =
+    kind === "price" || kind === "value"
+      ? (rule.currency ?? settings.currency)
+      : null;
+  if (kind === "price" && currency)
+    return formatPrice(value, currency, language());
+  return formatCompared(value, { side, threshold, currency }, language());
 }
 
 export function uncheckedText({

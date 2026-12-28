@@ -191,7 +191,7 @@ it("lists each alert with its value and its state", async () => {
   expect(shown).toEqual([
     [
       "Portfolio worth $120.505 or less Sell",
-      "$90.12",
+      "$90.123",
       "Reached since Jun 28, 2024",
     ],
     [
@@ -214,6 +214,35 @@ it("lists each alert with its value and its state", async () => {
 
   settings.language = "fr";
   await screen.findByText(/^World : baisse du jour de 5\s% ou plus$/);
+});
+
+it("never shows a value on the other side of the threshold", async () => {
+  const value = { kind: "value", asset: null, threshold: "2500" } as const;
+  const gain = { kind: "gain", currency: null, threshold: "10" } as const;
+  list = [
+    status({ id: "a", ...value }, { now: reading("2499.996", false) }),
+    status(
+      { id: "b", ...value, side: "below" },
+      { now: reading("2500.004", false) },
+    ),
+    status({ id: "c", ...gain }, { now: reading("9.996", false) }),
+    status(
+      { id: "d", ...gain, side: "below" },
+      { now: reading("-9.996", false) },
+    ),
+    status(
+      { id: "e", ...gain, side: "below", threshold: "9.995" },
+      { now: reading("-9.996", true), reachedOn: "2024-06-28" },
+    ),
+  ];
+  await open();
+  const cells = screen.getAllByRole("row").slice(1);
+  const shown = cells.map((row) =>
+    row.querySelector("td[data-label=Now]")?.textContent.trim(),
+  );
+  expect(shown.toSorted()).toEqual(
+    ["$2,499.99", "$2,500.01", "+9.99%", "-9.99%", "-9.996%"].toSorted(),
+  );
 });
 
 it("pauses, edits and deletes the alert it names", async () => {
