@@ -6,7 +6,7 @@
   import { treemap } from "../lib/treemap";
 
   interface Props {
-    /** From the largest, and the others last: their names and what to say of them. */
+    /** From the largest, and the others last: their names, and what to say of them, which starts with the name. */
     items: { key: string; name: string; group: Group; text: string }[];
   }
 
@@ -76,10 +76,17 @@
         : width >= SIGN && height >= line
           ? sign
           : "";
+    // By character: some of them are two units long.
+    const all = Array.from(name);
     const isNamed =
-      letters >= Math.min(name.length, MIN_LETTERS) && rows >= (short ? 2 : 1);
+      letters >= Math.min(all.length, MIN_LETTERS) && rows >= (short ? 2 : 1);
     const cut =
-      name.length > letters ? `${name.slice(0, letters - 1).trim()}…` : name;
+      all.length > letters
+        ? `${all
+            .slice(0, letters - 1)
+            .join("")
+            .trim()}…`
+        : name;
     return [isNamed ? cut : "", short].filter((line) => line !== "");
   }
 
@@ -114,7 +121,10 @@
 </script>
 
 <p {id} class="hint">{texts.mapHint}</p>
-<p class="map-read" aria-hidden="true">{read?.text}</p>
+<!-- A name written from right to left must not turn the figures after it. -->
+<p class="map-read" aria-hidden="true">
+  {#if read}<bdi>{read.name}</bdi>{read.text.slice(read.name.length)}{/if}
+</p>
 <div
   class="map"
   role="slider"

@@ -275,6 +275,27 @@ describe("the map", () => {
     expect(read()).toBe("Cash: 8.00%, €80.00, no known return");
   });
 
+  it("keeps the figures apart from a name written the other way", async () => {
+    found.asset = few(group("asset", "s9", { assets: ["s9"] }));
+    await open(ASSETS.map((asset) => ({ ...asset, name: "\u202eFund" })));
+    await screen.findByRole("slider");
+    const read = document.querySelector(".map-read");
+    expect(read?.querySelector("bdi")?.textContent).toBe("\u202eFund");
+    expect(text(read)).toBe(
+      "\u202eFund: 60.00%, €600.00, +25.00% since the purchase",
+    );
+  });
+
+  it.each(["", "a"])(
+    "cuts a name between two characters, %#",
+    async (first) => {
+      const name = first + "😀".repeat(500);
+      await open(ASSETS.map((asset) => ({ ...asset, name })));
+      const map = await screen.findByRole("slider");
+      expect(text(map.querySelector("text"))).toMatch(/^a?(😀)+…$/u);
+    },
+  );
+
   it("is read by pointing at a rectangle", async () => {
     await open();
     const map = await screen.findByRole("slider");
