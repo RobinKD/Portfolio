@@ -30,12 +30,13 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M3.3 | Synchronisation chiffrée par wifi, avec un QR code ou un code écrit | Terminé |
 | M3.4 | Échange entre version stable et pre-release sur un même appareil, par la fusion | Terminé |
 | M2.8 | Rendement depuis l'achat, effet du change, graphiques sans cours récent | Terminé |
-| M2.9 | Calendrier des transactions ; modifier un achat avec les ventes qui en dépendent | Calendrier terminé |
-| M2.10 | Vente à découvert | Prévu |
+| M2.9 | Calendrier des transactions ; modifier un achat avec les ventes qui en dépendent | Terminé |
+| M2.10 | Vente à découvert | En cours |
+| M2.11 | Choix du compte affiché, ou de tous les comptes | Prévu |
 | M4.1 | Alertes, application ouverte | Terminé |
 | M4.2 | Liste de suivi | Prévu |
-| M4.3 | Alertes en arrière-plan sur Android | En cours |
-| M4.4 | Alertes sans fenêtre sur Linux | Prévu |
+| M4.3 | Alertes en arrière-plan sur Android | Terminé, à essayer sur un téléphone |
+| M4.4 | Alertes sans fenêtre sur Linux | Terminé |
 | M5 | Répartition, comparaison avec un indice, analyse des risques, simulateur FIRE | Prévu |
 
 ## Installation
@@ -325,7 +326,7 @@ Avant sa première valeur, un élément ne compte pas : le graphique du patrimoi
 | Gain depuis l'achat, gain ou perte d'au moins x % | Le dernier cours et le prix de revient moyen des unités détenues, tous comptes réunis, sans les frais |
 | Valeur du portefeuille, au moins ou au plus | La valeur de marché de toutes les positions, en euros ou en dollars, sans les espèces, les biens ni les dettes |
 
-- **Quand elles sont vérifiées** : à l'ouverture de l'application, après chaque mise à jour des cours et après chaque modification. Sous Android, elles peuvent aussi l'être [en arrière-plan](#alertes-en-arrière-plan). **Sous Linux, rien n'est vérifié quand l'application est fermée**, et il n'y a pas de notification du système. Une alerte atteinte s'affiche en haut de la vue d'ensemble jusqu'à ce que vous la marquiez comme vue.
+- **Quand elles sont vérifiées** : à l'ouverture de l'application, après chaque mise à jour des cours et après chaque modification. Elles peuvent aussi l'être [en arrière-plan](#alertes-en-arrière-plan) ; sous Linux, rien n'est vérifié quand l'application est fermée tant que vous ne l'avez pas activé. Une alerte atteinte s'affiche en haut de la vue d'ensemble jusqu'à ce que vous la marquiez comme vue.
 - **Une seule fois** : une alerte prévient quand sa condition devient vraie, puis se réarme dès qu'une vérification la trouve fausse. Elle prévient au plus une fois par jour, et une variation du jour au plus une fois par jour de cours.
 - **Déjà vraie** : une alerte nouvelle, modifiée ou reprise après une pause ne prévient qu'après avoir été fausse une fois. Le formulaire le dit avant d'enregistrer.
 - **Données insuffisantes** : s'il manque un cours ou un taux de change, si le dernier cours d'un actif concerné a plus d'une semaine, ou si un fractionnement attend votre réponse, l'alerte ne prévient pas et la liste dit pourquoi. Pour la valeur du portefeuille, un seul cours manquant ou ancien suffit.
@@ -336,13 +337,31 @@ Les cours peuvent avoir du retard ou contenir des erreurs. Une alerte peut donc 
 
 ### Alertes en arrière-plan
 
-Sous Android seulement, l'application peut vérifier les alertes environ toutes les heures quand elle est fermée, et vous prévenir par une notification.
+L'application peut vérifier les alertes environ toutes les heures quand elle est fermée, et vous prévenir par une notification.
 
-- **Activer** : l'application le propose à la création de la première alerte, puis Android demande d'autoriser les notifications. Si vous refusez, les alertes restent vérifiées quand l'application est ouverte. Le choix se change dans *Alertes* ou dans *Réglages > Alertes*.
+- **Activer** : sous Android, l'application le propose à la création de la première alerte, puis Android demande d'autoriser les notifications. Si vous refusez, les alertes restent vérifiées quand l'application est ouverte. Le choix se change dans *Alertes* ou dans *Réglages > Alertes*. Sous Linux, c'est désactivé par défaut et s'active aux mêmes endroits.
 - **Ce qui est contacté** : Yahoo Finance et CoinGecko, environ toutes les heures, pour les actifs surveillés par une alerte active. Une alerte sur la valeur du portefeuille demande les cours de tous les actifs détenus et, s'il le faut, le taux de change. Sans alerte active, il n'y a ni vérification ni demande.
-- **Quand** : Android choisit le moment. Il peut retarder une vérification, surtout avec l'économiseur de batterie ou si vous ouvrez rarement l'application, et il attend un réseau. Si l'utilisation de la batterie est *Restreinte* dans les réglages d'Android pour l'application, ou après un arrêt forcé, rien n'est vérifié. Depuis Android 12, le système met aussi en pause une application restée plusieurs mois sans être ouverte : ouvrez-la de temps en temps, ou désactivez cette pause dans ses réglages. Les vérifications reprennent après un redémarrage du téléphone.
-- **Écran verrouillé** : si vous masquez le contenu sensible dans Android, la notification dit seulement qu'une alerte est atteinte.
+- **Quand, sous Android** : le système choisit le moment. Il peut retarder une vérification, surtout avec l'économiseur de batterie ou si vous ouvrez rarement l'application, et il attend un réseau. Si l'utilisation de la batterie est *Restreinte* dans les réglages d'Android pour l'application, ou après un arrêt forcé, rien n'est vérifié. Depuis Android 12, le système met aussi en pause une application restée plusieurs mois sans être ouverte : ouvrez-la de temps en temps, ou désactivez cette pause dans ses réglages. Les vérifications reprennent après un redémarrage du téléphone.
+- **Écran verrouillé** : si vous masquez le contenu sensible dans Android, la notification dit seulement qu'une alerte est atteinte. Sous Linux, c'est le bureau qui décide de ce qu'il affiche sur un écran verrouillé.
 - **Désactiver** : *Réglages > Alertes > Vérifier les alertes en arrière-plan*. Désactiver la mise à jour des cours à l'ouverture les arrête aussi, sauf si vous les avez activées vous-même dans ce réglage.
+
+**Sous Linux**, il faut une session gérée par systemd, comme sur la plupart des distributions ; sinon, les réglages disent que ce n'est pas possible. Un minuteur de votre session lance l'application sans fenêtre, puis elle s'arrête : rien ne reste en mémoire entre deux vérifications.
+
+- **Quand** : seulement si votre session est ouverte, que l'ordinateur n'est pas en veille et que la fenêtre est fermée. Une fenêtre ouverte, même réduite, vérifie elle-même à l'ouverture, au retour dessus et après chaque modification, mais pas toutes les heures. Une vérification manquée pendant une veille se fait au réveil ; sans réseau à ce moment, les cours attendent la suivante.
+- **Notification** : une par alerte, 20 au plus à la fois. Cliquer dessus n'ouvre pas l'application. Si le bureau n'affiche pas de notifications, l'alerte vous attend dans la vue d'ensemble.
+- **Ce qui est créé**, dans `~/.config/systemd/user/` : `io.github.robinkd.portfolio.alerts.service`, `io.github.robinkd.portfolio.alerts.timer` et un lien vers ce dernier dans `timers.target.wants/`. Pour Portfolio Dev, les noms commencent par `io.github.robinkd.portfolio.dev`. Le choix est noté dans `background.json`, à côté des données. Désactiver supprime ces fichiers.
+- **Application déplacée, mise à jour ou supprimée** : ouvrez l'application une fois après avoir déplacé ou remplacé l'AppImage, et le minuteur suit. S'il ne trouve plus l'application, il se supprime lui-même à la vérification suivante. Sur un disque externe débranché à ce moment, les vérifications s'arrêtent donc aussi, sans message, jusqu'à la prochaine ouverture de l'application. Installée dans un profil Nix ou avec NixOS, elle est retrouvée après une mise à jour ; lancée avec `nix run`, elle ne l'est que jusqu'au prochain nettoyage de Nix.
+
+Pour tout retirer à la main si l'application n'est plus là, ici pour Portfolio Dev (sans `.dev` pour la version stable) ; tant que le réglage est activé, elle recrée ces fichiers à son ouverture :
+
+```bash
+nom=io.github.robinkd.portfolio.dev.alerts
+systemctl --user disable --now "$nom.timer"
+rm ~/.config/systemd/user/"$nom".{service,timer}
+systemctl --user daemon-reload
+```
+
+`systemctl --user list-timers` montre la prochaine vérification, et `journalctl --user -u "$nom"` les précédentes.
 
 ### Calendrier des transactions
 
@@ -414,7 +433,7 @@ Les gains réalisé et latent, moins les frais, plus les dividendes et intérêt
 
 - Les données sont dans un fichier SQLite local, **non chiffré**, que seul votre utilisateur peut lire : protégez l'accès à votre appareil.
 - Avec un appareil associé, la clé qui l'authentifie est dans le fichier `devices.json`, à côté des données, avec la même protection.
-- Sur Internet, l'application ne contacte que Yahoo Finance et CoinGecko. Ils reçoivent le texte de vos recherches, les symboles des actifs associés, les dates et heures demandées et votre adresse IP, jamais les quantités, les montants, les comptes ni les notes. Sous Android, une [vérification des alertes en arrière-plan](#alertes-en-arrière-plan) les contacte environ toutes les heures, seulement si vous l'avez acceptée. Les mises à jour à l'ouverture et ces vérifications se désactivent dans *Réglages* : seuls la recherche, l'association d'un actif et les boutons de mise à jour, de proposition d'un prix et de retour au cours automatique contactent alors ces services. Sinon, une nouvelle transaction demande aussi le prix de l'actif au moment choisi, et un changement de la devise affichée demande les taux de change. Le mode démo n'en contacte aucun.
+- Sur Internet, l'application ne contacte que Yahoo Finance et CoinGecko. Ils reçoivent le texte de vos recherches, les symboles des actifs associés, les dates et heures demandées et votre adresse IP, jamais les quantités, les montants, les comptes ni les notes. Une [vérification des alertes en arrière-plan](#alertes-en-arrière-plan) les contacte environ toutes les heures, seulement si vous l'avez activée. Les mises à jour à l'ouverture et ces vérifications se désactivent dans *Réglages* : seuls la recherche, l'association d'un actif et les boutons de mise à jour, de proposition d'un prix et de retour au cours automatique contactent alors ces services. Sinon, une nouvelle transaction demande aussi le prix de l'actif au moment choisi, et un changement de la devise affichée demande les taux de change. Le mode démo n'en contacte aucun.
 
 ## Développement
 

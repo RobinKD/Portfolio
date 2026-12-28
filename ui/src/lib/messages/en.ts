@@ -596,6 +596,8 @@ export const en = {
     states: {
       none: "Alerts are only checked while the application is open.",
       off: "Alerts are only checked while the application is open.",
+      impossible:
+        "Alerts are only checked while the application is open: checking them while it is closed needs a session managed by systemd, which this system does not have.",
       forbidden:
         "Android does not allow the notifications of the application: alerts are only checked while it is open. You can change your mind here or in the settings of Android.",
       idle: "Without an active alert, nothing is checked in the background.",
@@ -613,6 +615,8 @@ export const en = {
       "Otherwise, your alerts are still checked while the application is open. You can change your mind in the settings of the application.",
     delays:
       "Android chooses the moment and can delay a check, above all with the battery saver, or prevent them all if its settings restrict the battery use of the application.",
+    session:
+      "A timer of your session (systemd) starts each check, only while you are logged in, the computer is awake and the window is closed, not just minimised. The notification comes from your desktop, which can show it on a locked screen. Turning the checks off removes this timer.",
     accept: "Check in the background",
     decline: "Not now",
   },
@@ -1236,6 +1240,8 @@ export const en = {
       no_date_column: "Choose the column of the date.",
       other_interrupted:
         "The other application was stopped in the middle of a change. Open it once so that it repairs its data, then try again.",
+      checks_not_scheduled:
+        "The system did not accept the change: the checks while the application is closed are not set up. Alerts are still checked while it is open.",
       file_not_written:
         "The file could not be saved. Choose another folder, or check the free space.",
       no_network:

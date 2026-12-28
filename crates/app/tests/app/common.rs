@@ -9,8 +9,8 @@ use std::{
 
 use jiff::{Timestamp, ZonedDateTime, tz::TimeZone};
 use portfolio_app::{
-    ApiError, FileChooser, Files, OtherInstallation, Portfolio, Synchroniser, set_in_front,
-    start_synchroniser, with_commands,
+    ApiError, FileChooser, Files, OtherInstallation, Portfolio, Synchroniser,
+    background::Scheduler, set_in_front, start_synchroniser, with_commands,
 };
 use portfolio_core::{Store, domain::AccountId};
 use portfolio_market::Client;
@@ -119,6 +119,17 @@ impl App {
         portfolio: Portfolio,
         file: Option<PathBuf>,
     ) -> Self {
+        Self::scheduling(None, ports, client, portfolio, file)
+    }
+
+    /// Starts and stops the checks without a window itself, as on Linux.
+    pub fn scheduling(
+        scheduler: Option<Scheduler>,
+        ports: &[u16],
+        client: Client,
+        portfolio: Portfolio,
+        file: Option<PathBuf>,
+    ) -> Self {
         let settings = Settings {
             reach: Reach::Loopback,
             ports: ports.to_vec(),
@@ -128,7 +139,11 @@ impl App {
         let last = Arc::clone(&told);
         let mut context = mock_context(noop_assets());
         context.package_info_mut().name = "Test build".to_owned();
-        let app = with_commands(mock_builder())
+        let mut builder = with_commands(mock_builder());
+        if let Some(scheduler) = scheduler {
+            builder = builder.manage(scheduler);
+        }
+        let app = builder
             .manage(portfolio)
             .manage(client)
             .manage(Synchroniser::new(settings))

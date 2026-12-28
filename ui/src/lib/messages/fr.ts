@@ -586,6 +586,8 @@ export const fr: Messages = {
     states: {
       none: "Les alertes ne sont vérifiées que lorsque l’application est ouverte.",
       off: "Les alertes ne sont vérifiées que lorsque l’application est ouverte.",
+      impossible:
+        "Les alertes ne sont vérifiées que lorsque l’application est ouverte : les vérifier quand elle est fermée demande une session gérée par systemd, que ce système n’a pas.",
       forbidden:
         "Android n’autorise pas les notifications de l’application : les alertes ne sont vérifiées que lorsqu’elle est ouverte. Vous pouvez changer d’avis ici ou dans les réglages d’Android.",
       idle: "Sans alerte active, rien n’est vérifié en arrière-plan.",
@@ -604,6 +606,8 @@ export const fr: Messages = {
       "Sinon, vos alertes restent vérifiées quand l’application est ouverte. Vous pouvez changer d’avis dans les réglages de l’application.",
     delays:
       "Android choisit le moment et peut retarder une vérification, surtout avec l’économiseur de batterie, ou les empêcher toutes si l’utilisation de la batterie par l’application est restreinte dans ses réglages.",
+    session:
+      "Un minuteur de votre session (systemd) lance chaque vérification, seulement quand votre session est ouverte, que l’ordinateur n’est pas en veille et que la fenêtre est fermée, et non réduite. La notification vient de votre bureau, qui peut l’afficher sur un écran verrouillé. Désactiver les vérifications supprime ce minuteur.",
     accept: "Vérifier en arrière-plan",
     decline: "Pas maintenant",
   },
@@ -1239,6 +1243,8 @@ export const fr: Messages = {
       no_date_column: "Choisissez la colonne de la date.",
       other_interrupted:
         "L’autre application a été arrêtée au milieu d’une modification. Ouvrez-la une fois pour qu’elle répare ses données, puis réessayez.",
+      checks_not_scheduled:
+        "Le système n’a pas accepté le changement : les vérifications quand l’application est fermée ne sont pas en place. Les alertes restent vérifiées quand elle est ouverte.",
       file_not_written:
         "Le fichier n’a pas pu être enregistré. Choisissez un autre dossier, ou vérifiez l’espace libre.",
       no_network:

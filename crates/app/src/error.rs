@@ -128,6 +128,8 @@ pub enum ApiError {
     /// The other installation was killed during a change. Only it may repair its file.
     OtherInterrupted,
     FileNotWritten,
+    /// The system did not accept or remove what starts the checks of the alerts.
+    ChecksNotScheduled,
 
     // Pairing and synchronising.
     /// Not on a wifi or wired network with IPv4.

@@ -9,10 +9,11 @@ use portfolio_core::{
 };
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
-use tauri::{State, command};
+use tauri::{AppHandle, Manager, Runtime, State, command};
 
 use crate::{
-    ApiError, Language, Portfolio, background,
+    ApiError, Language, Portfolio,
+    background::{self, Scheduler},
     commands::was_added,
     data::{currency as parse_currency, date as parse_date, decimal_text, filled, number, parse},
 };
@@ -262,12 +263,35 @@ pub fn dismiss_alert(portfolio: State<'_, Portfolio>, id: &str, fired_on: &str) 
     portfolio.with(|store| Ok(store.dismiss_alert(id, fired_on)?))
 }
 
-/// Tells the checks in the background what they cannot read from the page.
+/// Whether the application can start checks without a window by itself on this computer.
 #[command(async)]
-pub fn set_background_checks(
+pub fn can_schedule_checks<R: Runtime>(app: AppHandle<R>) -> bool {
+    let scheduler = app.try_state::<Scheduler>();
+    scheduler.is_some_and(|scheduler| scheduler.0.is_possible())
+}
+
+/// Tells the checks in the background what they cannot read from the page, and starts or stops them
+/// where that is up to the application.
+#[command(async)]
+pub fn set_background_checks<R: Runtime>(
+    app: AppHandle<R>,
     portfolio: State<'_, Portfolio>,
     on: bool,
     language: Language,
 ) -> Result<()> {
-    background::Settings { on, language }.save(portfolio.folder()?)
+    let folder = portfolio.folder()?;
+    let settings = background::Settings { on, language };
+    let Some(scheduler) = app.try_state::<Scheduler>() else {
+        return settings.save(folder);
+    };
+    if !on {
+        background::Settings::remove(folder)?;
+        return scheduler.0.stop();
+    }
+    settings.save(folder)?;
+    let started = scheduler.0.start();
+    if started.is_err() {
+        background::Settings::remove(folder)?;
+    }
+    started
 }
