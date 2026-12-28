@@ -111,6 +111,8 @@ async function show(section: string, answers: Record<string, unknown> = {}) {
     assets: [ASSET],
     transactions: [TRANSACTION],
     incomes: [INCOME],
+    cash_entries: [],
+    cash_balances: [],
     overview: OVERVIEW,
     evolution: SERIES,
     automatic_backups: [],
