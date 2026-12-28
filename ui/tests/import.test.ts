@@ -144,7 +144,7 @@ async function open() {
   mockIPC((command, args) => {
     if (/^(run|forget|read)_/.test(command)) calls.push([command, args]);
     const answer = answers[command]?.(args as unknown as Arguments);
-    const lists = /^(transactions|incomes|cash|manual|automatic|update)/;
+    const lists = /^(alerts|transactions|incomes|cash|manual|automatic|update)/;
     return answer ?? (lists.test(command) ? [] : null);
   });
   render(App);

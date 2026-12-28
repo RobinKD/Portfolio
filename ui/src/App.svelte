@@ -4,6 +4,7 @@
   import Backups from "./components/Backups.svelte";
   import SyncNotice from "./components/SyncNotice.svelte";
   import Tabs from "./components/Tabs.svelte";
+  import { checkAlerts } from "./lib/alerts.svelte";
   import { showSystemBars } from "./lib/android";
   import { api } from "./lib/api";
   import { onBack } from "./lib/back";
@@ -14,6 +15,7 @@
   import { dismissSync, followSync } from "./lib/sync.svelte";
   import { update, updateOnOpening } from "./lib/update.svelte";
   import Accounts from "./views/Accounts.svelte";
+  import Alerts from "./views/Alerts.svelte";
   import Assets from "./views/Assets.svelte";
   import Overview from "./views/Overview.svelte";
   import Property from "./views/Property.svelte";
@@ -26,6 +28,7 @@
     transactions: Transactions,
     assets: Assets,
     accounts: Accounts,
+    alerts: Alerts,
     property: Property,
     rates: Rates,
   };
@@ -78,7 +81,10 @@
 
   /** Android keeps the application in the background for days: coming back opens it again. */
   function onvisibilitychange() {
-    if (!document.hidden && !update.running) updateOnOpening();
+    if (document.hidden || update.running) return;
+    // It can be another day since the last check.
+    void checkAlerts();
+    updateOnOpening();
   }
 
   /** The keyboard of a phone takes half of the screen: what is typed stays above it. */

@@ -17,6 +17,7 @@ export type AppError =
       code: "not_found" | "in_use";
       entity:
         | "account"
+        | "alert"
         | "asset"
         | "backup"
         | "income"

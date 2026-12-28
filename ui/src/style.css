@@ -585,7 +585,7 @@ video {
 
 .error + *,
 .filters + *,
-.missing + .hint {
+.missing + :is(.hint, .update) {
   margin-top: 0.75rem;
 }
 

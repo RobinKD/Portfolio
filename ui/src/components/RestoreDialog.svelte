@@ -16,9 +16,9 @@
     { title: t().backup.replacement, summary: comparison.backup },
   ]);
 
-  const hasItems = $derived(
-    contents.some(({ summary }) => summary && summary.manualItems > 0),
-  );
+  /** What few use is only counted if there is some. */
+  const has = (key: "manualItems" | "alerts" | "watched") =>
+    contents.some(({ summary }) => summary && summary[key] > 0);
 
   const figures = (summary: Summary) => [
     { label: t().nav.accounts, value: summary.accounts },
@@ -26,8 +26,14 @@
     { label: t().nav.transactions, value: summary.transactions },
     { label: t().income.title, value: summary.incomes },
     { label: t().cash.title, value: summary.cashEntries },
-    ...(hasItems
+    ...(has("manualItems")
       ? [{ label: t().nav.property, value: summary.manualItems }]
+      : []),
+    ...(has("alerts")
+      ? [{ label: t().nav.alerts, value: summary.alerts }]
+      : []),
+    ...(has("watched")
+      ? [{ label: t().merge.counts.watched, value: summary.watched }]
       : []),
     {
       label: t().backup.lastChange,

@@ -1,6 +1,7 @@
 /** Texts about what a merge changes. */
 import type { MergeChange } from "./api";
 import { formatMoney, formatPrice, formatQuantity } from "./format";
+import { ruleText } from "./rules";
 import { language } from "./settings.svelte";
 import {
   accountName,
@@ -25,6 +26,8 @@ type Field = [label: string, text: string | null];
 export function changeTitle(change: MergeChange): string {
   const entity = change.new ?? change.old;
   const names = [...change.names];
+  if (change.kind === "alert" && entity && "side" in entity)
+    names.push(t().alerts.kinds[entity.kind]);
   if (entity && "name" in entity) names.push(entity.name);
   if (entity && "date" in entity) names.push(dateText(entity.date));
   return t().actions.of(t().merge.kinds[change.kind], names.join(", "));
@@ -156,6 +159,19 @@ function fields(change: MergeChange, side: "old" | "new"): Field[] {
       if (!rate) return [];
       const text = formatQuantity(rate.usdPerEur, language());
       return [[labels.rate, originText(text, rate.fetched)]];
+    }
+    case "alert": {
+      const alert = change[side];
+      if (!alert) return [];
+      const name = alert.asset && owner(alert.asset, "asset", assetName);
+      return [
+        [labels.condition, ruleText(alert, name ?? undefined)],
+        [
+          texts.alerts.state,
+          alert.paused ? texts.alerts.paused : texts.alerts.active,
+        ],
+        [labels.note, alert.note],
+      ];
     }
     case "link": {
       const listing = change[side];

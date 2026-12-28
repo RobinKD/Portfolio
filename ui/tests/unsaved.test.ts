@@ -8,6 +8,22 @@ import { settings } from "../src/lib/settings.svelte";
 import { startUpdate, update } from "../src/lib/update.svelte";
 
 const ACCOUNT = { id: "a1", name: "Broker", currency: "EUR" };
+const ALERT = {
+  alert: {
+    id: "w1",
+    kind: "price",
+    side: "above",
+    asset: "s1",
+    threshold: "120",
+    currency: "EUR",
+    paused: false,
+    note: null,
+  },
+  adjusted: null,
+  now: { reading: { value: "110", reached: false } },
+  reachedOn: null,
+  unseen: null,
+};
 const ASSET = {
   id: "s1",
   name: "World",
@@ -128,6 +144,7 @@ async function show(section: string, answers: Record<string, unknown> = {}) {
   const all: Record<string, unknown> = {
     app_info: { name: "Test build", demo: false },
     accounts: [ACCOUNT],
+    alerts: [ALERT],
     assets: [ASSET],
     transactions: [TRANSACTION],
     incomes: [INCOME],
@@ -140,6 +157,7 @@ async function show(section: string, answers: Record<string, unknown> = {}) {
     exchange_rates: [{ date: "2024-01-02", usdPerEur: "1.1" }],
     links: { s1: { source: "yahoo", symbol: "WRLD" } },
     propose_price: PROPOSAL,
+    read_alert: ALERT.now,
     search_listings: [],
     ...answers,
   };
@@ -199,6 +217,8 @@ describe.each(Object.entries(WAYS))("leaving with %s", (_, leave) => {
     ["Overview", "Confirm all (2)"],
     ["Accounts", "Add cash"],
     ["Accounts", "Edit: Known balance, €398.00, Broker, Jan 5, 2024"],
+    ["Alerts", "Add"],
+    ["Alerts", "Edit: World: price at or above €120.00"],
     ["Property and debts", "Add"],
     ["Property and debts", "Update: Home"],
     ["Assets", "Add"],
@@ -269,6 +289,12 @@ const FORMS: [string, string, string, () => Promise<void>][] = [
     "Edit: Known balance, €398.00, Broker, Jan 5, 2024",
     "Balance",
     () => user.type(field("Balance"), "0"),
+  ],
+  [
+    "Alerts",
+    "Edit: World: price at or above €120.00",
+    "Price (EUR)",
+    () => user.type(field("Price (EUR)"), "0"),
   ],
   [
     "Property and debts",

@@ -40,6 +40,7 @@ it("shows every section on a wide screen", async () => {
     "Transactions",
     "Assets",
     "Accounts",
+    "Alerts",
     "Property and debts",
     "Exchange rates",
     "Settings",
@@ -61,6 +62,7 @@ it("shows at most five entries on a phone, and the others one step further", asy
   await userEvent.click(more);
   const dialog = screen.getByRole("dialog");
   expect(names(dialog)).toEqual([
+    "Alerts",
     "Property and debts",
     "Exchange rates",
     "Settings",

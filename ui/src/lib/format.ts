@@ -109,6 +109,15 @@ export function formatPercent(value: string, language: Language): string {
   });
 }
 
+/** Percentage without a sign, with every digit entered. */
+export function formatShare(value: string, language: Language): string {
+  return format(value, language, {
+    style: "unit",
+    unit: "percent",
+    maximumFractionDigits: ALL_DIGITS,
+  });
+}
+
 /** Price of one unit, with every digit entered. */
 export function formatPrice(
   value: string,

@@ -1,6 +1,7 @@
 <script lang="ts">
   import DatedList from "../components/DatedList.svelte";
   import ValueForm from "../components/ValueForm.svelte";
+  import { checkAlerts } from "../lib/alerts.svelte";
   import { api, type ExchangeRate } from "../lib/api";
   import { formatQuantity } from "../lib/format";
   import { language } from "../lib/settings.svelte";
@@ -17,6 +18,11 @@
 
   async function load() {
     rates = await api.exchangeRates();
+  }
+
+  async function reloadRates() {
+    void checkAlerts();
+    await load();
   }
 </script>
 
@@ -35,7 +41,7 @@
     onedit={(rate: ExchangeRate) => (editing = { rate })}
     remove={async ({ date }: ExchangeRate) => {
       await api.deleteExchangeRate(date);
-      await load();
+      await reloadRates();
     }}
   />
 {:catch error}
@@ -52,7 +58,7 @@
     {...rate && { date: rate.date, value: rate.usdPerEur }}
     save={async (date: string, value: string) => {
       await api.setExchangeRate({ date, usdPerEur: value });
-      await load();
+      await reloadRates();
     }}
     onclose={() => (editing = null)}
   />

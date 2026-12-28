@@ -6,6 +6,7 @@ export const en = {
     transactions: "Transactions",
     assets: "Assets",
     accounts: "Accounts",
+    alerts: "Alerts",
     property: "Property and debts",
     rates: "Exchange rates",
     settings: "Settings",
@@ -42,6 +43,7 @@ export const en = {
     account: "Account",
     asset: "Asset",
     amount: "Amount",
+    condition: "Condition",
     currency: "Currency",
     date: "Date",
     denominator: "Units before",
@@ -54,6 +56,7 @@ export const en = {
     owed: "Still owed",
     password: "Password",
     password_repeated: "Repeat the password",
+    percent: "Percentage",
     price: "Price",
     quantity: "Quantity",
     rate: "Dollars for one euro",
@@ -318,7 +321,7 @@ export const en = {
     edit: "Edit asset",
     delete: "Delete asset?",
     deleteText: (name: string) =>
-      `“${name}” will be deleted with its splits and prices.`,
+      `“${name}” will be deleted with its splits, prices and alerts.`,
     currency: "Change the currency?",
     currencyText: (from: string, to: string) =>
       `Prices entered by hand will not be converted: 100 ${from} will become 100 ${to}. Automatic prices, which are in ${from}, will be deleted. Transactions keep their amounts and their currency: correct those entered in the wrong one.`,
@@ -416,6 +419,89 @@ export const en = {
     hint: (day: string) =>
       `On ${day}. The net gain and the return are only about the holdings.`,
     of: (total: string) => `Net worth: ${total}`,
+  },
+  alerts: {
+    explained:
+      "An alert tells you when its condition becomes true, then again each time it becomes true anew, at most once a day. For now, alerts are only checked while the application is open. Prices can be late, and an alert is no investment advice.",
+    empty: "No alert yet.",
+    add: "New alert",
+    create: "Create an alert",
+    added: "The alert is added. Alerts lists them all.",
+    edit: "Edit the alert",
+    delete: "Delete this alert?",
+    now: "Now",
+    state: "State",
+    kinds: {
+      price: "Price of an asset",
+      day_change: "Change of the day",
+      gain: "Gain since purchase",
+      value: "Value of the portfolio",
+    },
+    sides: {
+      price: { above: "At or above", below: "At or below" },
+      day_change: { above: "Rise of at least", below: "Fall of at least" },
+      gain: { above: "Gain of at least", below: "Loss of at least" },
+      value: { above: "At or above", below: "At or below" },
+    },
+    rules: {
+      price: {
+        above: (price: string) => `price at or above ${price}`,
+        below: (price: string) => `price at or below ${price}`,
+      },
+      day_change: {
+        above: (percent: string) => `up ${percent} or more in a day`,
+        below: (percent: string) => `down ${percent} or more in a day`,
+      },
+      gain: {
+        above: (percent: string) => `gain of ${percent} or more since purchase`,
+        below: (percent: string) => `loss of ${percent} or more since purchase`,
+      },
+      value: {
+        above: (value: string) => `Portfolio worth ${value} or more`,
+        below: (value: string) => `Portfolio worth ${value} or less`,
+      },
+    },
+    hints: {
+      price:
+        "In the currency of the asset. Later splits adjust this price by themselves.",
+      day_change:
+        "The latest price compared with the one of the previous day that has a price.",
+      gain: "The latest price compared with the average cost of the units you hold, in all accounts together and without fees.",
+      value:
+        "The market value of all holdings, without cash, property or debts.",
+    },
+    already:
+      "The condition is already true: this alert will only tell you after it was false once.",
+    adjusted: (price: string) => `Adjusted for splits, entered as ${price}`,
+    paused: "Paused",
+    active: "Active",
+    pause: "Pause",
+    resume: "Resume",
+    armed: "Not reached: you will be told",
+    reached: (date: string) => `Reached since ${date}`,
+    reachedNow: "Reached",
+    notChecked: (reason: string) => `Cannot be checked: ${reason}`,
+    unchecked: {
+      nothing_held: () => "nothing is held",
+      no_cost: () => "the units held cost nothing",
+      no_price: (asset: string) => `${asset} has no price`,
+      no_earlier_price: () => "there is no price of the week before the latest",
+      old_price: (asset: string, date: string) =>
+        `the latest price of ${asset}, of ${date}, is more than a week old`,
+      no_rate: () => "an exchange rate is missing",
+      pending_split: (asset: string) =>
+        `a split of ${asset} waits for your answer in the overview`,
+      split: (asset: string, date: string) =>
+        `a price from after the split of ${asset} on ${date} is needed`,
+      other_currency: () =>
+        "the currency of the asset has changed, enter the price again",
+      oversold: (asset: string) => `more ${asset} is sold than was held`,
+      overflow: () => "the numbers are too large",
+    },
+    fired: "Alerts reached",
+    told: (date: string, value: string) => `Reached on ${date}: ${value}.`,
+    dismiss: "Seen",
+    others: (count: number) => `And ${String(count)} more.`,
   },
   /** Things without a market price, and debts. */
   property: {
@@ -629,6 +715,7 @@ export const en = {
       invalid: (field: string) => `${field}: this cannot be used.`,
       ambiguous: (field: string) => `${field}: this can be read in two ways.`,
       sign: (field: string) => `${field}: the sign does not fit the type.`,
+      above_hundred: "A fall or a loss cannot be more than 100%.",
       tax_above_gross: () => "The tax is more than the amount.",
       too_large: () => "The numbers are too large.",
       too_many_cells: () => "This row has more cells than there are columns.",
@@ -791,6 +878,8 @@ export const en = {
       rate: "Exchange rates entered by hand",
       link: "Links to a source",
       answer: "Ignored splits, answers about dividends",
+      alert: "Alerts",
+      watched: "Assets followed",
       fetched: "Automatic prices, rates and events",
     },
     counted: {
@@ -813,6 +902,7 @@ export const en = {
       price: "Price",
       rate: "Exchange rate",
       link: "Link to a source",
+      alert: "Alert",
     },
     effects: {
       added: "Added",
