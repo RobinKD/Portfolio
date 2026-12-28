@@ -1,5 +1,6 @@
 //! Prepares an import, then records exactly what was shown to the user.
 
+use jiff::{ToSpan, tz::TimeZone};
 use rusqlite::{Connection, TransactionBehavior};
 
 use super::{
@@ -19,7 +20,11 @@ use crate::{
 impl Store {
     /// What importing the file with these choices would do. Changes nothing.
     pub fn plan_import(&self, file: &ImportFile, choices: &Choices) -> Result<Plan> {
-        Plan::of(file, choices, &*self.connection.unchecked_transaction()?)
+        // Tomorrow: the day has already changed somewhere east of here.
+        let last_day = self.now().to_zoned_datetime(TimeZone::UTC).date();
+        let last_day = last_day.saturating_add(1.day());
+        let db = self.connection.unchecked_transaction()?;
+        Plan::of(file, choices, &db, last_day)
     }
 
     /// Records what the plan adds, all of it or nothing. Refused with [`Error::Outdated`] if the

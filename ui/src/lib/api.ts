@@ -488,6 +488,8 @@ export interface ImportChoices {
   assets: Record<string, string>;
   assetKinds: Record<string, AssetKind>;
   defaultAssetKind: AssetKind | null;
+  /** Whether to add the doubtful rows. */
+  doubtful: boolean;
   /** Rows to add or to leave out, by number. */
   rows: Record<number, boolean>;
 }
@@ -522,6 +524,7 @@ export interface ImportParty {
 
 export const ROW_STATUSES = [
   "add",
+  "doubtful",
   "refused",
   "duplicate",
   "present",
@@ -556,7 +559,11 @@ export interface Refusal {
     | "too_many_cells"
     | "repeated_id"
     | "day_taken"
-    | "oversell";
+    | "oversell"
+    | "mismatch"
+    | "unused"
+    | "future"
+    | "similar";
   field: ImportField | null;
 }
 
@@ -564,6 +571,7 @@ export interface ImportRow {
   /** Line in the file, or rank in an export in JSON. */
   number: number;
   status: RowStatus;
+  /** Also of a doubtful row. */
   refusal: Refusal | null;
   /** Whether the texts are dates, decimals and codes, or else those of the file. */
   isRead: boolean;

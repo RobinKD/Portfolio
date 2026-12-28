@@ -605,6 +605,7 @@ export const fr: Messages = {
     all: (rows) => `Toutes (${String(rows)})`,
     statuses: {
       add: "À ajouter",
+      doubtful: "À vérifier",
       refused: "Refusées",
       duplicate: "Sans doute déjà là",
       present: "Déjà là",
@@ -616,6 +617,7 @@ export const fr: Messages = {
       duplicate: "La même opération est déjà dans le portefeuille.",
       different: "Le portefeuille garde sa version.",
     },
+    addDoubtful: "Ajouter aussi les lignes à vérifier",
     line: "Ligne",
     addLine: (number) => `Ajouter la ligne ${String(number)}`,
     content: "Contenu",
@@ -633,6 +635,13 @@ export const fr: Messages = {
       day_taken: () => "Il y en a déjà un autre ce jour-là.",
       oversell: () =>
         "Plus d’unités seraient vendues que le compte n’en détient, ce jour-là ou après.",
+      mismatch: () =>
+        "Le montant n’est pas la quantité multipliée par le prix. Vérifiez les colonnes, la devise et les nombres.",
+      unused: (field) =>
+        `${field} : ce type d’opération ne peut pas l’enregistrer.`,
+      future: () => "La date est dans le futur.",
+      similar: () =>
+        "Le portefeuille a déjà une opération très proche, à une autre date ou un autre prix.",
     },
     creates: (accounts, assets) =>
       `Nouveaux comptes : ${String(accounts)}. Nouveaux actifs : ${String(assets)}.`,

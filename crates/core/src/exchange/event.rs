@@ -25,7 +25,7 @@ const MAX_AMOUNT: i64 = 1_000_000_000_000_000;
 const PRICE_DIGITS: u32 = 15;
 
 code_enum!(
-    /// Why a row cannot be added.
+    /// Why a row cannot be added, or is not without the word of the user.
     Cause {
         Missing = "missing",
         Invalid = "invalid",
@@ -42,6 +42,14 @@ code_enum!(
         DayTaken = "day_taken",
         /// More units sold than held, on that day or later.
         Oversell = "oversell",
+        /// The amount is not the quantity times the price: one of them, or their currency, can have
+        /// been misread.
+        Mismatch = "mismatch",
+        /// A fee or a tax that this kind of event cannot record.
+        Unused = "unused",
+        Future = "future",
+        /// The portfolio has almost the same, a few days apart or at another price.
+        Similar = "similar",
     }
 );
 
@@ -51,6 +59,13 @@ pub struct Refusal {
     pub cause: Cause,
     pub field: Option<Field>,
 }
+
+/// Enough decimals to compare two totals.
+const TOTAL_DIGITS: u32 = 8;
+/// 2% of a total.
+const SMALL_COSTS: Decimal = Decimal::from_parts(2, 0, 0, false, 2);
+/// 0.05.
+const ROUNDING: Decimal = Decimal::from_parts(5, 0, 0, false, 2);
 
 type Result<T> = std::result::Result<T, Refusal>;
 
@@ -90,6 +105,8 @@ pub(super) struct Reader {
     pub(super) numbers: Option<DecimalSign>,
     pub(super) currency: Option<Currency>,
     pub(super) total_with_fee: bool,
+    /// The last day that can be today for the user.
+    pub(super) last_day: Date,
 }
 
 impl Reader {
@@ -97,12 +114,14 @@ impl Reader {
         choices: &Choices,
         dates: Option<DateOrder>,
         numbers: Option<DecimalSign>,
+        last_day: Date,
     ) -> Self {
         Self {
             dates,
             numbers,
             currency: choices.currency,
             total_with_fee: choices.total_with_fee,
+            last_day,
         }
     }
 
@@ -145,6 +164,54 @@ impl Reader {
                 denominator: units(entry, Field::SplitFrom)?,
             })),
         }
+    }
+
+    /// Why an event that could be recorded is perhaps not what the file means.
+    pub(super) fn doubt(self, entry: &Entry, event: &Event) -> Option<Refusal> {
+        // What this application exported was entered like that.
+        let is_ours = [Field::AccountId, Field::AssetId]
+            .iter()
+            .any(|field| entry.get(*field).is_some());
+        let (date, unused) = match event {
+            Event::Trade(trade) => {
+                if self.differs_from_total(entry, trade) {
+                    return Some(Refusal::of(Cause::Mismatch, Field::Amount));
+                }
+                (trade.date, Field::Tax)
+            }
+            Event::Income(income) => (income.date, Field::Fee),
+            Event::Cash(entry) => (entry.date, Field::Fee),
+            Event::Value(value) => (value.date, Field::Fee),
+            Event::Split(split) => (split.date, Field::Fee),
+        };
+        let is_nothing = match self.number(entry, unused) {
+            Ok(number) => number.is_none_or(|number| number.is_zero()),
+            Err(refusal) => refusal.cause == Cause::Invalid,
+        };
+        if !is_nothing {
+            return Some(Refusal::of(Cause::Unused, unused));
+        }
+        (date > self.last_day && !is_ours).then_some(Refusal::of(Cause::Future, Field::Date))
+    }
+
+    /// Whether the total of a trade in the same currency is not the one of its price, give or take
+    /// what brokers count in it: the fee, the tax, and small ones they do not detail.
+    fn differs_from_total(self, entry: &Entry, trade: &Transaction) -> bool {
+        let is_other = |currency| currency != trade.price_currency;
+        if entry.get(Field::Price).is_none() || beside(entry, Field::Amount).is_some_and(is_other) {
+            return false;
+        }
+        let number = |field| self.number(entry, field).ok().flatten();
+        let Some(total) = number(Field::Amount).filter(|total| !total.is_zero()) else {
+            return false;
+        };
+        let priced = trade.quantity.get().checked_mul(trade.unit_price.get());
+        let Some(priced) = priced.map(|priced| priced.round_dp(TOTAL_DIGITS)) else {
+            return true;
+        };
+        let known = trade.fee.get() + number(Field::Tax).unwrap_or_default().abs();
+        let allowed = known + priced * SMALL_COSTS + ROUNDING;
+        (total.abs() - priced).abs() > allowed
     }
 
     fn trade(

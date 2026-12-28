@@ -605,6 +605,7 @@ export const en = {
     all: (rows: number) => `All (${String(rows)})`,
     statuses: {
       add: "To add",
+      doubtful: "To check",
       refused: "Refused",
       duplicate: "Probably already there",
       present: "Already there",
@@ -616,6 +617,7 @@ export const en = {
       duplicate: "The same entry is already in the portfolio.",
       different: "The portfolio keeps its own version.",
     },
+    addDoubtful: "Also add the rows to check",
     line: "Row",
     addLine: (number: number) => `Add row ${String(number)}`,
     content: "Content",
@@ -632,6 +634,13 @@ export const en = {
       day_taken: () => "There is already another one on this day.",
       oversell: () =>
         "More units would be sold than the account holds on that day or later.",
+      mismatch: () =>
+        "The amount is not the quantity times the price. Check the columns, the currency and the numbers.",
+      unused: (field: string) =>
+        `${field}: this type of entry cannot record it.`,
+      future: () => "The date is in the future.",
+      similar: () =>
+        "The portfolio already has a very similar entry, with another date or price.",
     },
     creates: (accounts: number, assets: number) =>
       `New accounts: ${String(accounts)}. New assets: ${String(assets)}.`,

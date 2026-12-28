@@ -26,7 +26,7 @@ const CENTS: u32 = 2;
 /// apart. Those of a fund that pays every week are further apart.
 const SAME_DIVIDEND: i32 = 3;
 /// Most dividends are paid within this number of days.
-const PAID_WITHIN: i32 = 60;
+pub(crate) const PAID_WITHIN: i32 = 60;
 
 /// A dividend the source reports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

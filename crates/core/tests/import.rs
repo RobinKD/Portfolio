@@ -11,11 +11,13 @@ mod received;
 
 use std::time::Instant;
 
+use jiff::ToSpan;
+
 use common::{account, add_holding, asset, buy, clock, date, dec, price, rate, sell, split};
 use entries::cash;
 use items::{add_item, item};
 use portfolio_core::{
-    AutomaticBackups, Error, Period, Reason, Scope, Store,
+    AutomaticBackups, Clock, Error, Period, Reason, Scope, Store,
     domain::{AccountId, Amount, AssetKind, Currency, ItemKind, Name, Transaction},
     exchange::{
         Choices, DateOrder, DecimalSign, Detected, EventKind, Field, Format, ImportFile, Layout,
@@ -24,8 +26,14 @@ use portfolio_core::{
 };
 use received::{dividend, interest};
 
+/// Two years later than [`clock`]: after the dates of the files below.
+fn later() -> Clock {
+    let clock = clock();
+    Box::new(move || clock().checked_add((24 * 731).hours()).unwrap())
+}
+
 fn empty() -> Store {
-    Store::open_in_memory(clock()).unwrap()
+    Store::open_in_memory(later()).unwrap()
 }
 
 fn read(text: &str) -> ImportFile {
@@ -478,6 +486,99 @@ fn each_amount_keeps_the_currency_the_file_gives_it() {
 }
 
 #[test]
+fn what_is_perhaps_misread_waits_for_the_user() {
+    let text = "Date;Type;Titre;Quantit\u{e9};Cours;Montant;Frais;Tax
+15/01/2024;Achat;S;10;100;-1 001,99;1,99;
+15/01/2024;Achat;S;10;100;1 003,00;;3
+15/01/2024;Achat;S;10;100;915,00;1,99;
+15/01/2024;Achat;S;10;100 \u{20ac};915 $;1,99;
+15/01/2024;Achat;S;10;100;10,00;;
+15/01/2024;Achat;S;0,3;0,1;0,03;0;0
+15/01/2024;Achat;S;1;1;;;2
+15/01/2024;Dividende;S;;;10;1;2
+15/01/2024;Achat;S;1;1;;n/a;
+02/01/2026;Achat;S;1;1;;;
+03/01/2026;Achat;S;1;1;;;
+";
+    let file = read(text);
+    let store = empty();
+    let mut choices = choices(&file);
+    let found = store.plan_import(&file, &choices).unwrap();
+    let expected = [
+        "add",
+        "unused tax",
+        "mismatch amount",
+        "add",
+        "mismatch amount",
+        "add",
+        "unused tax",
+        "unused fee",
+        "invalid fee",
+        "add",
+        "future date",
+    ];
+    assert_eq!(statuses(&found), expected);
+    assert_eq!(found.counts()["doubtful"], 6);
+    assert!(found.rows(Some("doubtful"), 0, 9)[0].is_optional);
+
+    choices.rows = [(4, true), (6, false)].into();
+    let some = store.plan_import(&file, &choices).unwrap();
+    assert_eq!(some.counts()["doubtful"], 4);
+    choices.doubtful = true;
+    let all = store.plan_import(&file, &choices).unwrap();
+    let expected = [("add", 9), ("left_out", 1), ("refused", 1)];
+    assert_eq!(all.counts(), expected.into());
+}
+
+#[test]
+fn what_was_entered_with_another_date_or_price_waits_for_the_user() {
+    let mut store = empty();
+    let (broker, share) = add_holding(&mut store, Currency::Eur);
+    for (day, price) in [("2024-01-10", "5"), ("2024-02-10", "5")] {
+        let trade = buy(&broker, &share, day, "7", price);
+        store.add_transaction(&trade).unwrap();
+    }
+    let paid = dividend(&broker, &share, "2024-03-01", "10", "0");
+    store.add_income(&paid).unwrap();
+    store
+        .add_cash(&[cash(&broker, "deposit", "2024-01-01", "100 EUR")])
+        .unwrap();
+    store
+        .set_split(&split(&share, "2024-06-10", 10, 1))
+        .unwrap();
+    let text = "date;type;account;symbol;quantity;price;amount;split_from;split_to
+2024-01-08;buy;Broker;TEST;7;5;;;
+2024-01-11;buy;Broker;TEST;7;5.02;;;
+2024-01-10;buy;Broker;TEST;8;5;;;
+2024-01-10;buy;Other;TEST;7;5;;;
+2024-02-10;buy;Broker;TEST;7;5;;;
+2024-02-11;buy;Broker;TEST;7;5;;;
+2024-03-15;dividend;Broker;TEST;;;8.5;;
+2024-04-15;dividend;Broker;TEST;;;8.5;;
+2024-01-02;deposit;Broker;;;;100;;
+2024-01-05;deposit;Broker;;;;100;;
+2024-06-07;split;;TEST;;;;1;10
+2024-06-08;split;;TEST;;;;1;2
+";
+    let expected = [
+        // Only the nearest one can be the one that is there.
+        "add",
+        "similar date",
+        "add",
+        "add",
+        "duplicate",
+        "add",
+        "similar date",
+        "add",
+        "similar date",
+        "add",
+        "similar date",
+        "add",
+    ];
+    assert_eq!(statuses(&plan(&store, text)), expected);
+}
+
+#[test]
 fn says_what_the_file_does_not_tell() {
     let store = empty();
     let file = read("When,Security,Number,Price\n2024-01-02,Share,-2,5\n2024-01-01,Share,3,5\n");
@@ -741,7 +842,7 @@ fn the_price_of_a_total_is_exact_or_has_fifteen_digits() {
 fn an_import_makes_a_backup_and_refuses_an_outdated_plan() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("portfolio.db");
-    let mut store = Store::open(&path, clock()).unwrap();
+    let mut store = Store::open(&path, later()).unwrap();
     let text = "date;type;asset;quantity;price\n2024-01-02;buy;Share;1;5\n";
     let outdated = plan(&store, text);
     store.add_account(&account("Meanwhile")).unwrap();
@@ -850,6 +951,7 @@ fn whatever_a_table_says_what_is_planned_can_be_recorded() {
         choices.numbers = Some(DecimalSign::Point);
         choices.kinds = [("trade".to_owned(), Meaning::Trade)].into();
         choices.columns.remove(&Field::Id);
+        choices.doubtful = true;
         let plan = store.plan_import(&file, &choices).unwrap();
         store.import(&plan).unwrap();
         added += plan.counts().get("add").copied().unwrap_or_default();

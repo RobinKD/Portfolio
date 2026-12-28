@@ -120,6 +120,8 @@ pub struct Choices {
     pub asset_kinds: BTreeMap<String, AssetKind>,
     /// For the other new assets, unless the file tells.
     pub default_asset_kind: Option<AssetKind>,
+    /// Whether to add the rows that the import finds [doubtful](super::Status::Doubtful).
+    pub doubtful: bool,
     /// Rows to add or to leave out, whatever the import proposes, by number.
     pub rows: BTreeMap<u32, bool>,
 }

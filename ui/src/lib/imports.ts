@@ -26,7 +26,10 @@ export function remember(table: ImportTable, choices: ImportChoices): void {
   const header = headerOf(table);
   if (header === null) return;
   // Rows are those of this file only.
-  const latest: Remembered = { header, choices: { ...choices, rows: {} } };
+  const latest: Remembered = {
+    header,
+    choices: { ...choices, doubtful: false, rows: {} },
+  };
   const others = load().filter((other) => other.header !== header);
   const all = [latest, ...others].slice(0, MAX);
   try {

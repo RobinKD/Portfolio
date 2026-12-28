@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use jiff::civil::Date;
 use rusqlite::Connection;
 use serde::Serialize;
 
@@ -37,6 +38,9 @@ pub enum Status {
     LeftOut,
     /// One that looks the same is already there. The user can still add it.
     Duplicate,
+    /// It could be added, but may not be what the file means, or be there already. The user can
+    /// still add it.
+    Doubtful(Refusal),
     /// It is already there.
     Present,
     /// It is already there, but not like this. The portfolio keeps its own.
@@ -51,6 +55,7 @@ impl Status {
             Self::Add => "add",
             Self::LeftOut => "left_out",
             Self::Duplicate => "duplicate",
+            Self::Doubtful(_) => "doubtful",
             Self::Present => "present",
             Self::Different => "different",
             Self::Refused(_) => "refused",
@@ -68,6 +73,7 @@ pub(super) struct Row {
     account: Option<usize>,
     asset: Option<usize>,
     pub(super) event: Option<Event>,
+    pub(super) doubt: Option<Refusal>,
     pub(super) status: Status,
 }
 
@@ -79,6 +85,7 @@ pub struct ShownRow {
     pub number: u32,
     /// The code of its [`Status`].
     pub status: &'static str,
+    /// Also the reason of a doubt.
     pub refusal: Option<Refusal>,
     /// Whether the texts are dates, decimals and codes. Otherwise, they are those of the file.
     pub is_read: bool,
@@ -134,7 +141,12 @@ pub struct Plan {
 
 impl Plan {
     /// `db` is in a transaction, so that everything belongs together.
-    pub(super) fn of(file: &ImportFile, choices: &Choices, db: &Connection) -> Result<Self> {
+    pub(super) fn of(
+        file: &ImportFile,
+        choices: &Choices,
+        db: &Connection,
+        last_day: Date,
+    ) -> Result<Self> {
         let known = Known::read(db)?;
         let texts = Texts::of(file, choices);
         // What the file shows wins: a choice remembered from another one can be wrong here.
@@ -142,6 +154,7 @@ impl Plan {
             choices,
             texts.dates.sure().or(choices.dates),
             texts.numbers.sure().or(choices.numbers),
+            last_day,
         );
         let mut rows = texts.rows;
         let mut kinds = Kinds::default();
@@ -222,7 +235,10 @@ impl Plan {
                 _ => read,
             };
             match read {
-                Ok(event) => row.event = Some(event),
+                Ok(event) => {
+                    row.doubt = reader.doubt(&row.entry, &event);
+                    row.event = Some(event);
+                }
                 Err(status) => row.status = status,
             }
         }
@@ -307,14 +323,14 @@ impl Plan {
             number: row.number,
             status: row.status.code(),
             refusal: match row.status {
-                Status::Refused(refusal) => Some(refusal),
+                Status::Refused(cause) | Status::Doubtful(cause) => Some(cause),
                 _ => None,
             },
             is_read: read.is_some(),
             is_optional: row.event.is_some()
                 && matches!(
                     row.status,
-                    Status::Add | Status::LeftOut | Status::Duplicate
+                    Status::Add | Status::LeftOut | Status::Duplicate | Status::Doubtful(_)
                 ),
             texts: read.unwrap_or_else(|| row.entry.clone()),
         }
@@ -330,6 +346,7 @@ impl Row {
             account: None,
             asset: None,
             event: None,
+            doubt: None,
             status: Status::Add,
         }
     }
@@ -407,6 +424,12 @@ fn choose_rows(rows: &mut [Row], known: &Known, choices: &Choices) {
     {
         if choices.rows.get(&row.number) == Some(&true) {
             row.status = Status::Add;
+        }
+    }
+    let is_accepted = |row: &Row| choices.doubtful || choices.rows.get(&row.number) == Some(&true);
+    for row in rows.iter_mut().filter(|row| row.status == Status::Add) {
+        if let Some(doubt) = row.doubt.filter(|_| !is_accepted(row)) {
+            row.status = Status::Doubtful(doubt);
         }
     }
 }

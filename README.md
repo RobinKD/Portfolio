@@ -107,6 +107,8 @@ Le fichier [`docs/exemples/courtier.csv`](docs/exemples/courtier.csv), fictif, p
 | Les ventes ont une quantité négative | C'est accepté. Si le fichier n'a pas de colonne de type, choisir « Achat, ou vente si la quantité est négative ». |
 | Comment les actifs sont-ils reconnus ? | Par identifiant, ISIN, symbole, puis nom, si un seul actif correspond. Sinon, un actif est créé. La liste *Actifs dans le fichier* permet d'en décider autrement, et la source des cours se choisit ensuite dans *Actifs*. |
 | Importer deux fois le même fichier | N'ajoute rien : les lignes identiques à une opération déjà là (compte, actif, type, date, quantité, prix) sont laissées de côté. Elles peuvent être ajoutées une par une. |
+| Des lignes sont « à vérifier » | Elles ne sont ajoutées que si vous le demandez, une par une ou toutes : le montant ne correspond pas à la quantité multipliée par le prix (à 2 % près, plus les frais), la date est dans le futur, un impôt ou des frais ne peuvent pas être enregistrés pour ce type, ou une opération très proche est déjà là (à 3 jours près ; jusqu'à 60 jours après pour un dividende). |
+| Dans quelle devise ? | Celle qui est à côté du nombre, dans le nom de sa colonne, comme « Frais (EUR) », ou dans la colonne *Devise*. Des frais sans devise sont dans celle du prix. |
 | Une ligne est refusée | Son numéro et la raison sont affichés, par exemple une vente de plus d'unités que le compte n'en détient. Les autres lignes restent possibles. |
 | Limites | 20 Mo, 50 000 lignes, 200 colonnes |
 

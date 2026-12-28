@@ -21,6 +21,7 @@ const SUGGESTED: ImportChoices = {
   assets: {},
   assetKinds: {},
   defaultAssetKind: null,
+  doubtful: false,
   rows: {},
 };
 const column = (name: string, ...examples: string[]) => ({ name, examples });
@@ -212,6 +213,34 @@ it("shows the rows by page and by status, with the reason of a refusal", async (
   await waitFor(() => {
     expect(screen.queryByText(/× Fund/)).toBeNull();
   });
+});
+
+it("leaves out the doubtful rows until the user accepts them", async () => {
+  answers["plan_import"] = ({ choices }) => ({
+    ...planned(plans.push(choices), { ...choices, dates: "day_first" }),
+    counts: choices.doubtful ? { add: 3 } : { add: 1, doubtful: 2 },
+  });
+  answers["import_rows"] = () => [
+    {
+      ...ROW,
+      status: "doubtful",
+      refusal: { cause: "similar", field: "date" },
+      texts: { ...ROW.texts, fee: "1.99", fee_currency: "USD", tax: "0.00" },
+    },
+  ];
+  await open();
+  await click("Import data");
+  await click("Continue");
+  expect(await screen.findByText("To add (1) · To check (2)")).toBeTruthy();
+  expect(await screen.findByText(/a very similar entry/)).toBeTruthy();
+  expect(screen.getByText(/€6\.25 · Fee \$1\.99 · Broker$/)).toBeTruthy();
+  await userEvent.click(screen.getByLabelText("Also add the rows to check"));
+  await click("Add 3 rows");
+  await screen.findByText("3 rows were added.");
+  await click("Import data");
+  await click("Continue");
+  // It was a decision about that file.
+  await screen.findByRole("button", { name: "Add 1 row" });
 });
 
 it("remembers the choices for the next file with the same columns", async () => {

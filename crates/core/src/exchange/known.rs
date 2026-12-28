@@ -2,23 +2,24 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use jiff::civil::Date;
+use jiff::{ToSpan, civil::Date};
 use rusqlite::Connection;
 use rust_decimal::Decimal;
 
 use super::{
-    entry::Field,
+    entry::{EventKind, Field},
     event::{Cause, Event, Refusal},
     plan::{Row, Status},
 };
 use crate::{
     Result, Scope,
+    dividend::PAID_WITHIN,
     domain::{
         Account, AccountId, Asset, AssetId, CashKind, Currency, ManualItem, ManualItemId, Split,
         Transaction,
     },
     manual::read_manual,
-    market::Link,
+    market::{Link, is_same},
     record::select,
     store::{read_cash, read_dated, read_incomes, read_transactions},
 };
@@ -47,6 +48,14 @@ type Look = (
 
 /// How many events of the portfolio look the same.
 type Looks = BTreeMap<Look, usize>;
+
+/// What stays the same in an event with another date or price: account, kind, asset, and quantity or
+/// amount. That of a dividend can be before or after tax.
+type Likeness = (AccountId, &'static str, Option<AssetId>, Option<Decimal>);
+
+const SIMILAR: Refusal = Refusal::of(Cause::Similar, Field::Date);
+/// Between the days that two sources give to one event.
+const SAME_DAYS: i32 = 3;
 
 /// The day of what there is one of a day.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -138,6 +147,55 @@ impl Known {
                 row.status = events.compare(event, &mut looks, &mut ids, &mut days);
             }
         }
+        self.doubt_similar(rows, &looks);
+    }
+
+    /// Points out the row that each event left in `looks` can be, such as one entered by hand on
+    /// the next day. No other row stands for these events.
+    fn doubt_similar(&self, rows: &mut [Row], looks: &Looks) {
+        let mut candidates = BTreeMap::<Likeness, BTreeMap<Date, Vec<usize>>>::new();
+        for (index, row) in rows.iter_mut().enumerate() {
+            // One left out by the user can be the one, too.
+            let Some(event) = row
+                .event
+                .as_ref()
+                .filter(|_| matches!(row.status, Status::Add | Status::LeftOut))
+            else {
+                continue;
+            };
+            if let Event::Split(split) = event {
+                let known = self.splits.get(&split.asset);
+                if known.is_some_and(|known| known.iter().any(|known| is_same(known, split))) {
+                    row.doubt = Some(SIMILAR);
+                }
+            } else if let Some(look) = look(event) {
+                let (likeness, date) = likeness(&look);
+                let days = candidates.entry(likeness).or_default();
+                days.entry(date).or_default().push(index);
+            }
+        }
+        for (look, count) in looks {
+            let (likeness, date) = likeness(look);
+            let Some(days) = candidates.get_mut(&likeness) else {
+                continue;
+            };
+            let after = if look.1 == EventKind::Dividend.code() {
+                PAID_WITHIN
+            } else {
+                SAME_DAYS
+            };
+            let first = date.saturating_sub(SAME_DAYS.days());
+            let last = date.saturating_add(after.days());
+            for _ in 0..*count {
+                let near = days.range_mut(first..=last);
+                let near = near.filter(|(_, rows)| !rows.is_empty());
+                let nearest = near.min_by_key(|(day, _)| date.duration_until(**day).abs());
+                let index = nearest.and_then(|(_, rows)| rows.pop());
+                if let Some(row) = index.and_then(|index| rows.get_mut(index)) {
+                    row.doubt = Some(SIMILAR);
+                }
+            }
+        }
     }
 }
 
@@ -199,6 +257,11 @@ fn take(looks: &mut Looks, look: &Look) -> bool {
         }
         _ => false,
     }
+}
+
+fn likeness(&(account, kind, asset, date, [amount, _], _): &Look) -> (Likeness, Date) {
+    let amount = (kind != EventKind::Dividend.code()).then_some(amount);
+    ((account, kind, asset, amount), date)
 }
 
 /// Whether both say the same of their day, whatever their identifiers and notes.

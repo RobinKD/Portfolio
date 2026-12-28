@@ -49,6 +49,7 @@
   const texts = $derived(t().exchange);
   const now = $derived(planned.value);
   const added = $derived(now?.counts.add ?? 0);
+  const doubtful = $derived(now?.counts.doubtful ?? 0);
   const created = $derived(now ? now.newAccounts + now.newAssets : 0);
   const total = $derived(
     Object.values(now?.counts ?? {}).reduce((sum, count) => sum + count, 0),
@@ -306,11 +307,26 @@
 
     <h3>{texts.rows}</h3>
     <div role="status">
+      {#if total > 0}
+        <p>
+          {ROW_STATUSES.filter((status) => now.counts[status])
+            .map((status) =>
+              texts.status(texts.statuses[status], now.counts[status] ?? 0),
+            )
+            .join(" · ")}
+        </p>
+      {/if}
       <p>{texts.creates(now.newAccounts, now.newAssets)}</p>
       <p class="hint">
         {submitLabel === null ? texts.nothing : texts.allOrNothing}
       </p>
     </div>
+    {#if doubtful > 0 || choices.doubtful}
+      <label class="check">
+        <input type="checkbox" bind:checked={choices.doubtful} />
+        {texts.addDoubtful}
+      </label>
+    {/if}
     {#if total > 0}
       <Choice
         label={texts.show}

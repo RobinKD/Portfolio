@@ -44,6 +44,13 @@
       : formatQuantity(amount, language());
   }
 
+  /** What is taken off, unless it is zero. */
+  function charge(field: "fee" | "tax", amount = "", currency = ""): string {
+    return /[1-9]/.test(amount)
+      ? `${texts.fields[field]} ${money(amount, currency)}`
+      : "";
+  }
+
   function describe({ isRead, texts: row }: ImportRow): string[] {
     if (!isRead) {
       const all = Object.values(row).join(" · ");
@@ -63,6 +70,8 @@
       row.date ? dateText(row.date) : "",
       what.filter(Boolean).join(" "),
       paid ? money(paid, row.currency) : "",
+      charge("fee", row.fee, row.fee_currency),
+      charge("tax", row.tax, row.currency),
       account ?? "",
     ].filter((text) => text !== "");
   }
