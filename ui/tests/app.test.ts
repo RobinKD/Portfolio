@@ -138,7 +138,11 @@ async function open(handlers: Record<string, Handler> = {}) {
     ...handlers,
   };
   mockIPC((command, args) => {
-    if (/^(save|delete|set|restore|forget|confirm|ignore)_/.test(command))
+    if (
+      /^((save|delete|set|restore|forget|confirm|ignore)_|merge_backup)/.test(
+        command,
+      )
+    )
       calls.push([command, args]);
     return answers[command]?.(args as Record<string, unknown>) ?? null;
   });
@@ -331,6 +335,7 @@ describe("cash", () => {
     currency: "EUR",
     amount: "418.504",
     tooLarge: false,
+    disputed: null,
     negative: false,
     estimated: false,
     known: "2024-01-05",
@@ -538,6 +543,30 @@ describe("cash", () => {
     await screen.findByText(
       "Cash: EUR: an amount is too large to calculate with",
     );
+  });
+
+  it("says how to correct what a merge can leave", async () => {
+    const [row] = WITH_CASH.accounts;
+    const [holding] = WITH_CASH.holdings;
+    const day = "2024-01-05";
+    const cash = [{ ...BALANCE, amount: null, disputed: day }];
+    const netWorth = { error: { code: "two_balances", date: day } };
+    const error = { code: "oversell", asset: "s1", account: "a1", date: day };
+    await open({
+      overview: () => ({
+        ...WITH_CASH,
+        netWorth,
+        accounts: [{ ...row, cash, netWorth }],
+        holdings: [{ ...holding, quantity: null, outcome: { error } }],
+      }),
+    });
+    await screen.findByText(/Cash: EUR: two different balances are known/);
+    screen.getAllByText(/Two different cash balances are known on Jan 5, 2024/);
+    screen.getByText(/Add the purchase or split that is missing/);
+    await click("Details: World, Broker");
+    const dialog = within(screen.getByRole("dialog"));
+    dialog.getByText(/more World would be sold than “Broker” holds/);
+    expect(dialog.queryByRole("button", { name: "Sell all" })).toBeNull();
   });
 
   it("explains a second balance of the same day", async () => {
@@ -1292,6 +1321,26 @@ describe("market data", () => {
   });
 });
 
+describe("files for other applications", () => {
+  it("exports in the chosen format, unless the user cancels", async () => {
+    let chosen = false;
+    const formats: unknown[] = [];
+    await open({
+      export_data: ({ format }) => (formats.push(format), chosen),
+    });
+    await click("Settings");
+    await click("Export the data");
+    await click("Choose the file");
+    expect(screen.getByText(/No file was chosen/)).toBeTruthy();
+    chosen = true;
+    await userEvent.selectOptions(screen.getByLabelText("Format"), "JSON");
+    await click("Choose the file");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText("The file is saved.")).toBeTruthy();
+    expect(formats).toEqual(["csv", "json"]);
+  });
+});
+
 describe("backups", () => {
   it("exports, unless the user cancels", async () => {
     let chosen = false;
@@ -1436,6 +1485,151 @@ describe("backups", () => {
     expect(screen.getByRole("alert").textContent).toContain("free disk space");
   });
 
+  const MERGE = {
+    counts: [
+      { kind: "account", effect: "added", count: 1 },
+      { kind: "transaction", effect: "added", count: 12 },
+      { kind: "transaction", effect: "replaced", count: 21 },
+      { kind: "asset", effect: "brought_back", count: 1 },
+    ],
+    changes: 22,
+    page: 20,
+    problems: [],
+    lookalikes: [],
+    ahead: null,
+  };
+  const CHANGE = {
+    kind: "transaction",
+    effect: "replaced",
+    old: TRANSACTION,
+    new: { ...TRANSACTION, account: "new", quantity: "2", note: "Checked" },
+    names: ["Savings", "World"],
+    currency: null,
+  };
+
+  it("merges after a preview, then shows the result", async () => {
+    let merged = false;
+    const starts: unknown[] = [];
+    await open({
+      import_backup: () => COMPARISON,
+      preview_merge: () => MERGE,
+      merge_changes: ({ start }) => (
+        starts.push(start),
+        [
+          { ...CHANGE, new: { ...CHANGE.new, note: `From ${String(start)}` } },
+          {
+            kind: "asset",
+            effect: "brought_back",
+            old: null,
+            new: ASSET,
+            names: [],
+            currency: null,
+          },
+        ]
+      ),
+      merge_backup: () => ((merged = true), { ...MERGE }),
+      accounts: () => (merged ? [{ ...ACCOUNT, name: "Merged" }] : [ACCOUNT]),
+    });
+    await click("Settings");
+    await click("Merge a backup");
+    await screen.findByText("12 added, 21 replaced");
+    const dialog = within(screen.getByRole("dialog"));
+    dialog.getByText("Transaction: Savings, World, Jan 2, 2024");
+    dialog.getByText("Account: Savings instead of Broker");
+    dialog.getByText("Quantity: 2 instead of 1.5");
+    dialog.getByText("Note: From 0 instead of nothing");
+    // What did not change is left out.
+    expect(dialog.queryByText(/^Unit price/)).toBeNull();
+    dialog.getByText("Asset: World");
+    dialog.getByText("Symbol: WRLD");
+    await click("Next");
+    await dialog.findByText("Note: From 20 instead of nothing");
+    expect(starts).toEqual([0, 20]);
+    expect(calls).toEqual([]);
+
+    await click("Merge", screen.getByRole("dialog"));
+    await screen.findByText("The backup is merged");
+    expect(document.activeElement?.textContent).toMatch(/This is what changed/);
+    // The list starts again.
+    await screen.findByText("Note: From 0 instead of nothing");
+    expect(calls).toEqual([["merge_backup", { id: 3 }]]);
+    await click("Close");
+    await screen.findByRole("heading", { name: "Overview" });
+    await click("Accounts");
+    screen.getByRole("rowheader", { name: "Merged" });
+  });
+
+  it("warns before a merge, and says what to correct", async () => {
+    const problems = [
+      { kind: "oversell", account: "A", asset: "B", date: "2024-01-05" },
+      {
+        kind: "two_balances",
+        account: "A",
+        date: "2024-01-05",
+        currency: "EUR",
+      },
+      { kind: "two_splits", asset: "B", dates: ["2024-01-05", "2024-01-06"] },
+    ];
+    const lookalikes = Array.from({ length: 7 }, (_, index) => ({
+      kind: "account",
+      name: `Twin ${String(index)}`,
+    }));
+    const ahead = "2030-06-30T12:00:00Z";
+    await open({
+      other_installation: () => "Portfolio",
+      open_other_installation: () => COMPARISON,
+      preview_merge: () => ({
+        ...MERGE,
+        changes: 0,
+        problems,
+        lookalikes,
+        ahead,
+      }),
+      merge_backup: fail({ code: "store_unavailable" }),
+    });
+    await click("Settings");
+    await userEvent.click(
+      await screen.findByText("Merge the data of Portfolio"),
+    );
+    await screen.findByText(/dated Jun 30, 2030/);
+    screen.getByText(/Twin 0, .*Twin 4 and 2 more/);
+    screen.getByText(/more B would be sold than “A” holds.*Add the purchase/);
+    screen.getByText(/two different known balances in EUR on Jan 5, 2024/);
+    screen.getByText(/the same split on Jan 5, 2024 and on Jan 6, 2024/);
+    // A failure keeps the dialog open, and closing it gives the backup up.
+    await click("Merge", screen.getByRole("dialog"));
+    expect(screen.getByRole("alert").textContent).toContain("free disk space");
+    await click("Cancel");
+    expect(calls.at(-1)).toEqual(["forget_backup", {}]);
+  });
+
+  it("does not merge what is already there", async () => {
+    await open({
+      import_backup: () => COMPARISON,
+      preview_merge: () => ({ ...MERGE, counts: [], changes: 0 }),
+    });
+    await click("Settings");
+    await click("Merge a backup");
+    await screen.findByText(/already has everything/);
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("merges an encrypted backup, and explains one that cannot be compared", async () => {
+    await open({
+      import_backup: fail({ code: "password_needed" }),
+      unlock_backup: () => COMPARISON,
+      preview_merge: fail({ code: "backup_damaged" }),
+    });
+    await click("Settings");
+    await click("Merge a backup");
+    await type("Password", "right");
+    await click("Open");
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("damaged");
+    expect(screen.queryByText("Replace the portfolio?")).toBeNull();
+  });
+
   it("are not available in the demo", async () => {
     await open({ app_info: () => ({ name: "Test build", demo: true }) });
     await click("Settings");
@@ -1463,6 +1657,8 @@ describe("application", () => {
     expect(screen.getByRole("alert").textContent).toContain("newer version");
     expect(screen.queryByRole("navigation")).toBeNull();
     expect(screen.queryByText("Export a backup")).toBeNull();
+    // There is nothing to merge into.
+    expect(screen.queryByText("Merge a backup")).toBeNull();
     await click("Import a backup");
     expect(screen.getByText(/It can’t be read/)).toBeTruthy();
     await click("Replace");

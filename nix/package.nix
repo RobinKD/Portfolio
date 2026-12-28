@@ -54,6 +54,7 @@ rustPlatform.buildRustPackage {
       ../Cargo.lock
       ../clippy.toml
       ../crates
+      ../docs/exemples
     ];
   };
   cargoLock.lockFile = ../Cargo.lock;

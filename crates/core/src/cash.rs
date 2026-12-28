@@ -33,6 +33,9 @@ pub enum NoBalance {
     Missing(Vec<Missing>),
     /// An amount is too large.
     Overflow,
+    /// Two different balances are known for this day, one from each side of a
+    /// [merge](crate::Store::merge).
+    Two(Date),
 }
 
 /// How far a known balance is from the one computed without it.
@@ -51,6 +54,8 @@ pub(crate) struct Balance {
     known: Date,
     /// `None` if it is too large.
     amount: Option<Decimal>,
+    /// Whether another balance is known for the same day.
+    disputed: bool,
     pub(crate) estimated: bool,
     /// Rates it lacks since the known balance.
     pub(crate) missing: BTreeSet<Missing>,
@@ -59,6 +64,9 @@ pub(crate) struct Balance {
 impl Balance {
     /// Without what the rates it lacks would change.
     pub(crate) fn amount(&self) -> Result<Decimal> {
+        if self.disputed {
+            return Err(Error::TwoBalances(self.known));
+        }
         self.amount.ok_or(Error::Overflow)
     }
 }
@@ -69,6 +77,7 @@ pub(crate) type Balances = BTreeMap<Currency, Balance>;
 #[derive(Debug, Default)]
 struct Day {
     known: BTreeMap<Currency, Decimal>,
+    disputed: BTreeSet<Currency>,
     /// What came in, and what went out below zero. `None` if it is too large.
     flows: Vec<(Currency, Option<Decimal>)>,
 }
@@ -123,14 +132,15 @@ impl Ledger {
         match entry.kind {
             CashKind::Deposit(sum) => self.flow(date, currency, Some(sum.get())),
             CashKind::Withdrawal(sum) => self.flow(date, currency, Some(-sum.get())),
-            // Two devices can each have recorded one for the same day: the entries come in the
-            // same order everywhere, and the last one counts.
             CashKind::Balance(amount) => {
-                self.0
-                    .entry(date)
-                    .or_default()
+                let day = self.0.entry(date).or_default();
+                if day
                     .known
-                    .insert(currency, amount);
+                    .insert(currency, amount)
+                    .is_some_and(|other| other != amount)
+                {
+                    day.disputed.insert(currency);
+                }
             }
         }
     }
@@ -174,6 +184,7 @@ impl Ledger {
                 currency,
                 known: balance.known,
                 amount: match balance.amount {
+                    _ if balance.disputed => Err(NoBalance::Two(balance.known)),
                     None => Err(NoBalance::Overflow),
                     Some(amount) if balance.missing.is_empty() => Ok(amount),
                     Some(_) => Err(NoBalance::Missing(
@@ -231,6 +242,7 @@ fn run_day(balances: &mut Balances, date: Date, day: &Day, rates: &Rates) {
         let balance = Balance {
             known: date,
             amount: Some(amount),
+            disputed: day.disputed.contains(&currency),
             estimated: false,
             missing: BTreeSet::new(),
         };

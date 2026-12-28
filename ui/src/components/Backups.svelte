@@ -5,13 +5,14 @@
   import { isAppError } from "../lib/errors";
   import { errorText, t, timeText } from "../lib/state.svelte";
   import ExportDialog from "./ExportDialog.svelte";
+  import MergeDialog from "./MergeDialog.svelte";
   import PasswordDialog from "./PasswordDialog.svelte";
   import RestoreDialog from "./RestoreDialog.svelte";
 
   interface Props {
     /** Whether there is an open portfolio to export. */
     canExport: boolean;
-    /** Called once the portfolio was replaced. */
+    /** Called once the portfolio was replaced or merged. */
     onrestored: () => void;
   }
 
@@ -21,6 +22,8 @@
   let other = $state.raw<string | null>(null);
   let exporting = $state(false);
   let locked = $state(false);
+  /** What to do with the backup that is read. */
+  let merging = $state(false);
   let comparison = $state.raw<Comparison | null>(null);
   let error = $state.raw<unknown>(null);
   let result = $state<"exported" | "notChosen" | null>(null);
@@ -50,7 +53,8 @@
 
   async function importFile() {
     try {
-      comparison = await api.importBackup(t().backup.import);
+      const title = merging ? t().merge.file : t().backup.import;
+      comparison = await api.importBackup(title);
       if (comparison === null) result = "notChosen";
     } catch (cause) {
       if (!isAppError(cause) || cause.code !== "password_needed") throw cause;
@@ -62,6 +66,13 @@
   const open = async (name: string) =>
     (comparison = await api.openAutomaticBackup(name));
 
+  function read(action: () => Promise<unknown>, merge = false) {
+    return run(() => {
+      merging = merge;
+      return action();
+    });
+  }
+
   function forget() {
     locked = false;
     comparison = null;
@@ -72,6 +83,9 @@
 <section aria-labelledby="backup-title">
   <h2 id="backup-title">{t().backup.title}</h2>
   <p>{t().backup.importHint}</p>
+  {#if canExport}
+    <p>{t().merge.hint}</p>
+  {/if}
   <div class="actions start">
     {#if canExport}
       <button
@@ -85,13 +99,23 @@
         {t().backup.export}
       </button>
     {/if}
-    <button disabled={busy} onclick={() => run(importFile)}>
+    <button disabled={busy} onclick={() => read(importFile)}>
       {t().backup.import}
     </button>
+    {#if canExport}
+      <button disabled={busy} onclick={() => read(importFile, true)}>
+        {t().merge.file}
+      </button>
+    {/if}
     {#if other !== null}
-      <button disabled={busy} onclick={() => run(copyOther)}>
+      <button disabled={busy} onclick={() => read(copyOther)}>
         {t().backup.copy(other)}
       </button>
+      {#if canExport}
+        <button disabled={busy} onclick={() => read(copyOther, true)}>
+          {t().merge.other(other)}
+        </button>
+      {/if}
     {/if}
   </div>
   <div role="status">
@@ -123,7 +147,7 @@
               <button
                 aria-label={t().actions.of(t().backup.restore, timeText(time))}
                 disabled={busy}
-                onclick={() => run(() => open(name))}
+                onclick={() => read(() => open(name))}
               >
                 {t().backup.restore}
               </button>
@@ -144,7 +168,16 @@
     onclose={() => (exporting = false)}
   />
 {/if}
-{#if comparison}
+{#if comparison && merging}
+  <MergeDialog
+    id={comparison.id}
+    onmerged={() => {
+      forget();
+      onrestored();
+    }}
+    onclose={forget}
+  />
+{:else if comparison}
   <RestoreDialog {comparison} {onrestored} onclose={forget} />
 {:else if locked}
   <PasswordDialog

@@ -398,6 +398,8 @@ export const fr: Messages = {
       `${currency} : un taux de change manque, voir la vue d’ensemble`,
     tooLarge: (currency) =>
       `${currency} : un montant est trop grand pour le calcul`,
+    disputed: (currency, date) =>
+      `${currency} : deux soldes différents sont connus le ${date}. Corrigez ou supprimez l’un des deux.`,
   },
   worth: {
     title: "Patrimoine net",
@@ -489,6 +491,170 @@ export const fr: Messages = {
     light: "Clair",
     dark: "Sombre",
   },
+  exchange: {
+    title: "Autres applications",
+    explained:
+      "Un fichier pour un tableur ou une autre application, avec vos transactions, fractionnements, dividendes, intérêts, espèces, biens et dettes. Il ne contient ni cours ni taux de change : il ne remplace pas une sauvegarde.",
+    export: "Exporter les données",
+    format: "Format",
+    formats: {
+      csv: "CSV, point décimal",
+      csv_fr: "CSV, virgule décimale (tableur français)",
+      json: "JSON",
+    },
+    exportHint:
+      "Toute personne qui a le fichier peut le lire. Le format est décrit dans le README du projet.",
+    exported: "Le fichier est enregistré.",
+    import: "Importer des données",
+    importHint:
+      "Un tableau CSV d’un courtier ou d’une banque, ou un fichier exporté ici. Vous voyez ce qu’il contient avant tout ajout.",
+    imported: (rows) =>
+      rows === 0
+        ? "Les comptes et les actifs ont été ajoutés."
+        : rows === 1
+          ? "1 ligne a été ajoutée."
+          : `${String(rows)} lignes ont été ajoutées.`,
+    linkHint:
+      "Pour suivre les cours des nouveaux actifs, choisissez leur source dans Actifs.",
+    columns: "Que contient chaque colonne ?",
+    columnsHint:
+      "Sans le prix d’une unité, choisissez le total dans « Montant » : le prix est alors le total divisé par la quantité. Pour un dividende, c’est le montant avant impôt.",
+    moreColumns: "Autres colonnes",
+    noColumn: "Aucune",
+    column: (number) => `Colonne ${String(number)}`,
+    examples: (name, examples) => `${name} (${examples})`,
+    table: (rows) =>
+      rows === 1
+        ? "Le tableau a 1 ligne."
+        : `Le tableau a ${String(rows)} lignes.`,
+    separator: "Séparateur",
+    separators: {
+      ";": "Point-virgule",
+      ",": "Virgule",
+      "\t": "Tabulation",
+      "|": "Barre",
+    },
+    header: "Noms des colonnes",
+    headers: { yes: "Dans le fichier", no: "Aucun" },
+    next: "Continuer",
+    fields: {
+      date: "Date",
+      time: "Heure",
+      type: "Type",
+      account: "Compte",
+      asset: "Nom de l’actif",
+      symbol: "Symbole",
+      isin: "ISIN",
+      quantity: "Quantité",
+      price: "Prix d’une unité",
+      amount: "Montant",
+      currency: "Devise",
+      fee: "Frais",
+      fee_currency: "Devise des frais",
+      tax: "Impôt retenu",
+      note: "Note",
+      split_from: "Unités avant un fractionnement",
+      split_to: "Unités après un fractionnement",
+      account_currency: "Devise du compte",
+      asset_kind: "Type de l’actif",
+      asset_currency: "Devise de l’actif",
+      id: "Identifiant",
+      account_id: "Identifiant du compte",
+      asset_id: "Identifiant de l’actif",
+    },
+    choose: "À choisir",
+    dates: "Dates comme 03/04/2024",
+    dateOrders: {
+      day_first: "Jour d’abord (3 avril)",
+      month_first: "Mois d’abord (4 mars)",
+    },
+    numbers: "Nombres comme 1,234",
+    decimalSigns: {
+      comma: "Virgule décimale : un peu plus de un",
+      point: "Point décimal : plus de mille",
+    },
+    defaultKind: "Lignes sans type",
+    intoAccount: "Compte des lignes qui n’en ont pas",
+    newAccount: "Nouveau compte",
+    accountName: "Nom du nouveau compte",
+    defaultCurrency: "Montants sans devise",
+    totalWithFee: "Le montant d’un achat ou d’une vente",
+    totals: { without: "Ne compte pas les frais", with: "Compte les frais" },
+    assetKind: "Type des nouveaux actifs",
+    kinds: "Types dans le fichier",
+    accounts: "Comptes dans le fichier",
+    assets: "Actifs dans le fichier",
+    found: (name, rows) =>
+      rows === 1 ? `${name} (1 ligne)` : `${name} (${String(rows)} lignes)`,
+    kindOf: (name) => `Type de ${name}`,
+    targets: { new: "Créer", leave_out: "Laisser de côté" },
+    meanings: {
+      buy: "Achat",
+      sell: "Vente",
+      trade: "Achat, ou vente si la quantité est négative",
+      dividend: "Dividende",
+      interest: "Intérêts",
+      deposit: "Dépôt",
+      withdrawal: "Retrait",
+      transfer: "Dépôt, ou retrait si le montant est négatif",
+      balance: "Solde connu",
+      value: "Valeur d’un bien ou d’une dette",
+      split: "Fractionnement",
+      leave_out: "Laisser de côté",
+    },
+    rows: "Lignes",
+    show: "Afficher",
+    all: (rows) => `Toutes (${String(rows)})`,
+    statuses: {
+      add: "À ajouter",
+      doubtful: "À vérifier",
+      refused: "Refusées",
+      duplicate: "Sans doute déjà là",
+      present: "Déjà là",
+      different: "Déjà là, différentes",
+      left_out: "Laissées de côté",
+    },
+    status: (name, rows) => `${name} (${String(rows)})`,
+    explanations: {
+      duplicate: "La même opération est déjà dans le portefeuille.",
+      different: "Le portefeuille garde sa version.",
+    },
+    addDoubtful: "Ajouter aussi les lignes à vérifier",
+    line: "Ligne",
+    addLine: (number) => `Ajouter la ligne ${String(number)}`,
+    content: "Contenu",
+    result: "Résultat",
+    causes: {
+      missing: (field) => `${field} : il n’y a rien.`,
+      invalid: (field) => `${field} : ce texte n’est pas utilisable.`,
+      ambiguous: (field) => `${field} : il y a deux lectures possibles.`,
+      sign: (field) => `${field} : le signe ne va pas avec le type.`,
+      tax_above_gross: () => "L’impôt dépasse le montant.",
+      too_large: () => "Les nombres sont trop grands.",
+      too_many_cells: () =>
+        "Cette ligne a plus de cellules que le tableau n’a de colonnes.",
+      repeated_id: () => "Une ligne précédente a le même identifiant.",
+      day_taken: () => "Il y en a déjà un autre ce jour-là.",
+      oversell: () =>
+        "Plus d’unités seraient vendues que le compte n’en détient, ce jour-là ou après.",
+      mismatch: () =>
+        "Le montant n’est pas la quantité multipliée par le prix. Vérifiez les colonnes, la devise et les nombres.",
+      unused: (field) =>
+        `${field} : ce type d’opération ne peut pas l’enregistrer.`,
+      future: () => "La date est dans le futur.",
+      similar: () =>
+        "Le portefeuille a déjà une opération très proche, à une autre date ou un autre prix.",
+    },
+    creates: (accounts, assets) =>
+      `Nouveaux comptes : ${String(accounts)}. Nouveaux actifs : ${String(assets)}.`,
+    run: (rows) =>
+      rows === 1 ? "Ajouter 1 ligne" : `Ajouter ${String(rows)} lignes`,
+    runNew: "Ajouter les comptes et les actifs",
+    nothing: "Il n’y a rien à ajouter.",
+    deletedReturns:
+      "Ce que vous avez supprimé depuis l’export revient, sauf si vous décochez sa ligne.",
+    allOrNothing: "En cas d’échec, rien n’est ajouté.",
+  },
   backup: {
     title: "Sauvegarde",
     export: "Exporter une sauvegarde",
@@ -501,7 +667,7 @@ export const fr: Messages = {
     notChosen: "Aucun fichier n’a été choisi. Rien n’a été modifié.",
     automatic: "Sauvegardes automatiques",
     automaticHint:
-      "Créées sur cet appareil avant chaque import, et avant qu’une mise à jour change le format des données. Les 10 dernières sont gardées. Elles disparaissent avec les données de l’application : exportez aussi une sauvegarde et gardez-la ailleurs.",
+      "Créées sur cet appareil avant chaque import, fusion ou restauration, et avant qu’une mise à jour change le format des données. Les 10 dernières sont gardées. Elles disparaissent avec les données de l’application : exportez aussi une sauvegarde et gardez-la ailleurs.",
     reason: "Raison",
     restore: "Restaurer",
     confirm: "Remplacer le portefeuille ?",
@@ -526,9 +692,82 @@ export const fr: Messages = {
     open: "Ouvrir",
     copy: (name) => `Copier les données de ${name}`,
     reasons: {
-      "before-restore": "Avant un import",
+      "before-restore": "Avant une restauration",
       "before-update": "Avant une mise à jour",
+      "before-merge": "Avant une fusion",
+      "before-import": "Avant un import de données",
     },
+  },
+  merge: {
+    file: "Fusionner une sauvegarde",
+    other: (name) => `Fusionner les données de ${name}`,
+    hint: "Fusionner une sauvegarde garde ce portefeuille et y ajoute ce que l’autre appareil ou l’autre application contient. Si le même élément a été modifié des deux côtés, la modification la plus récente gagne. Vous voyez d’abord ce qui change.",
+    title: "Fusionner cette sauvegarde ?",
+    confirm: "Fusionner",
+    comparing: "Comparaison…",
+    text: "Pour chaque élément, la modification la plus récente gagne, suppressions comprises. Le portefeuille actuel est d’abord ajouté aux sauvegardes automatiques. La sauvegarde elle-même ne change pas : pour avoir la même chose des deux côtés, fusionnez aussi dans l’autre sens.",
+    nothing: "Rien à fusionner : ce portefeuille contient déjà tout.",
+    done: "La sauvegarde est fusionnée",
+    doneText:
+      "Voici ce qui a changé. Pour revenir en arrière, restaurez la dernière sauvegarde automatique.",
+    ahead: (time) =>
+      `La dernière modification de cette sauvegarde est datée du ${time}, un moment encore à venir sur cet appareil. L’une des deux horloges est fausse : la modification qui gagne n’est donc pas forcément la plus récente. Vérifiez la date et l’heure des deux appareils.`,
+    lookalikes: (names) =>
+      `Ces éléments existent séparément des deux côtés, sans doute parce que les deux portefeuilles ont été commencés chacun de leur côté : ${names}. Ils resteront séparés et peuvent compter deux fois. Si vous voulez un seul portefeuille, annulez, puis importez plutôt la sauvegarde d’un appareil sur l’autre.`,
+    counts: {
+      account: "Comptes",
+      asset: "Actifs",
+      transaction: "Transactions",
+      income: "Dividendes et intérêts",
+      cash: "Espèces",
+      item: "Biens et dettes",
+      item_value: "Valeurs des biens et dettes",
+      split: "Fractionnements",
+      price: "Cours saisis à la main",
+      rate: "Taux de change saisis à la main",
+      link: "Liens avec une source",
+      answer: "Fractionnements ignorés, réponses sur les dividendes",
+      fetched: "Cours, taux et événements automatiques",
+    },
+    counted: {
+      added: (count) => `${String(count)} ${count > 1 ? "ajouts" : "ajout"}`,
+      replaced: (count) =>
+        `${String(count)} ${count > 1 ? "remplacements" : "remplacement"}`,
+      deleted: (count) =>
+        `${String(count)} ${count > 1 ? "suppressions" : "suppression"}`,
+      brought_back: (count) =>
+        `${String(count)} ${count > 1 ? "supprimés d’un côté mais gardés" : "supprimé d’un côté mais gardé"}`,
+    },
+    changes: "Remplacés, supprimés ou gardés",
+    kinds: {
+      account: "Compte",
+      asset: "Actif",
+      transaction: "Transaction",
+      income: "Revenu",
+      cash: "Espèces",
+      item: "Bien ou dette",
+      item_value: "Valeur",
+      split: "Fractionnement",
+      price: "Cours",
+      rate: "Taux de change",
+      link: "Lien avec une source",
+    },
+    effects: {
+      added: "Ajouté",
+      replaced: "Remplacé",
+      deleted: "Supprimé de l’autre côté",
+      brought_back:
+        "Supprimé d’un côté, mais modifié plus tard ou encore utilisé de l’autre : il reste",
+    },
+    instead: (now, before) => `${now} au lieu de ${before}`,
+    none: "rien",
+    source: "Source",
+    problems: "À corriger",
+    problemsAfter: "À corriger après la fusion",
+    twoBalances: (account, currency, date) =>
+      `« ${account} » a deux soldes connus différents en ${currency} le ${date}. Corrigez ou supprimez l’un des deux dans Comptes.`,
+    twoSplits: (asset, first, second) =>
+      `${asset} a le même fractionnement le ${first} et le ${second}. Si c’est un seul fractionnement saisi deux fois, supprimez l’un des deux.`,
   },
   errors: {
     title: "Impossible d’ouvrir le portefeuille",
@@ -542,7 +781,7 @@ export const fr: Messages = {
       negative: (field) => `${field} : saisissez zéro ou plus.`,
     },
     oversell: (asset, account, date) =>
-      `Le ${date}, la vente de ${asset} dépasserait la quantité détenue dans « ${account} ».`,
+      `Le ${date}, la vente de ${asset} dépasserait la quantité détenue dans « ${account} ». Ajoutez l’achat ou le fractionnement qui manque, ou corrigez ou supprimez une vente.`,
     missingData: "Il manque des cours ou des taux de change.",
     notFound: "Cet élément n’existe plus.",
     accountInUse:
@@ -552,6 +791,10 @@ export const fr: Messages = {
     dateTaken: (date) => `Il y a déjà un fractionnement le ${date}.`,
     balanceTaken: (date) =>
       `Ce compte a déjà un solde connu dans cette devise le ${date}. Modifiez-le plutôt.`,
+    twoBalances: (date) =>
+      `Deux soldes d’espèces différents sont connus le ${date}. Corrigez ou supprimez l’un des deux dans les comptes.`,
+    malformedTable: (line) =>
+      `Ce fichier ne se lit pas comme un tableau à partir de la ligne ${line} : il manque peut-être la fin d’un guillemet ou d’une ligne.`,
     listingCurrency: (currency: string) =>
       `Les cours de cette source sont en ${currency}, pas dans la devise de l’actif. Choisissez une autre cotation.`,
     simple: {
@@ -606,10 +849,19 @@ export const fr: Messages = {
       passwords_differ: "Les deux mots de passe sont différents.",
       file_unreadable:
         "Le fichier ne peut pas être lu. Vérifiez qu’il existe encore et qu’il reste de la place sur l’appareil.",
+      not_a_table:
+        "Ce fichier n’est ni un tableau en texte (CSV), ni un export de cette application. Enregistrez d’abord une feuille de calcul en CSV.",
+      table_too_large:
+        "Ce fichier est trop grand. Il peut avoir au plus 50 000 lignes, 2 millions de cellules et 20 Mo.",
+      export_newer:
+        "Ce fichier vient d’une version plus récente de l’application. Mettez l’application à jour pour l’importer.",
+      outdated:
+        "Le portefeuille ou les choix ont changé entre-temps. Vérifiez à nouveau les lignes.",
+      no_date_column: "Choisissez la colonne de la date.",
       other_interrupted:
         "L’autre application a été arrêtée au milieu d’une modification. Ouvrez-la une fois pour qu’elle répare ses données, puis réessayez.",
       file_not_written:
-        "La sauvegarde n’a pas pu être enregistrée. Choisissez un autre dossier, ou vérifiez l’espace libre.",
+        "Le fichier n’a pas pu être enregistré. Choisissez un autre dossier, ou vérifiez l’espace libre.",
     },
   },
 };

@@ -12,6 +12,9 @@ export type AssetKind = (typeof ASSET_KINDS)[number];
 export const TRANSACTION_KINDS = ["buy", "sell"] as const;
 export type TransactionKind = (typeof TRANSACTION_KINDS)[number];
 
+export const EXPORT_FORMATS = ["csv", "csv_fr", "json"] as const;
+export type ExportFormat = (typeof EXPORT_FORMATS)[number];
+
 /** Identifier of a new entry. Chosen here, so that saving it again can't create a second one. */
 export const newId = () => crypto.randomUUID();
 
@@ -84,9 +87,11 @@ export interface CashEntry {
 export interface CashBalance {
   account: string;
   currency: Currency;
-  /** `null` if an exchange rate is missing or an amount is too large. */
+  /** `null` if an exchange rate is missing, an amount is too large or two balances are known. */
   amount: string | null;
   tooLarge: boolean;
+  /** Day for which two different balances are known. */
+  disputed: string | null;
   negative: boolean;
   /** Whether amounts in the other currency were converted since the known balance. */
   estimated: boolean;
@@ -301,7 +306,8 @@ export type NetWorth =
 export interface Holding {
   account: string;
   asset: string;
-  quantity: string;
+  /** `null` if more is sold than was held. */
+  quantity: string | null;
   /** Last price of the period. `old` is more than a week before its end. */
   price: { date: string; old: boolean } | null;
   outcome: Outcome;
@@ -411,12 +417,233 @@ export interface Comparison {
   current: Summary | null;
 }
 
+export const MERGE_KINDS = [
+  "account",
+  "asset",
+  "transaction",
+  "income",
+  "cash",
+  "item",
+  "item_value",
+  "split",
+  "price",
+  "rate",
+  "link",
+  "answer",
+  "fetched",
+] as const;
+export type MergeKind = (typeof MERGE_KINDS)[number];
+export type MergeEffect = "added" | "replaced" | "deleted" | "brought_back";
+
+/** What the user must correct after a merge. */
+export type MergeProblem =
+  | { kind: "oversell"; account: string; asset: string; date: string }
+  | { kind: "two_balances"; account: string; date: string; currency: Currency }
+  | { kind: "two_splits"; asset: string; dates: [string, string] };
+
+/** What merging a backup would change, or changed. */
+export interface Merge {
+  counts: { kind: MergeKind; effect: MergeEffect; count: number }[];
+  /** Number of changes to list, and how many are read at once. */
+  changes: number;
+  page: number;
+  problems: MergeProblem[];
+  /** What both sides have under the same name or listing, as different entries. */
+  lookalikes: { kind: MergeKind; name: string }[];
+  /** Last change of the backup, if it is still to come here. */
+  ahead: string | null;
+}
+
+interface Changed<Kind extends MergeKind, Entity, Unit = null> {
+  kind: Kind;
+  effect: MergeEffect;
+  old: Entity | null;
+  new: Entity | null;
+  /** The account, asset or item it belongs to. */
+  names: string[];
+  currency: Unit;
+}
+
+/** One entry that a merge replaces, deletes or brings back. */
+export type MergeChange =
+  | Changed<"account", Account>
+  | Changed<"asset", Asset>
+  | Changed<"transaction", Transaction>
+  | Changed<"income", Income>
+  | Changed<"cash", CashEntry>
+  | Changed<"item", ManualItem>
+  | Changed<"item_value", ManualValue, Currency>
+  | Changed<"split", Split, Currency>
+  | Changed<"price", Price, Currency>
+  | Changed<"rate", ExchangeRate>
+  | Changed<"link", Listing, Currency>;
+
 export interface AutomaticBackup {
   /** File name, unique. */
   name: string;
   /** UTC time. */
   time: string;
-  reason: "before-restore" | "before-update";
+  reason: "before-restore" | "before-update" | "before-merge" | "before-import";
+}
+
+/** What a column of a file can hold, from the most to the least common. */
+export const IMPORT_FIELDS = [
+  "date",
+  "type",
+  "asset",
+  "symbol",
+  "isin",
+  "quantity",
+  "price",
+  "amount",
+  "currency",
+  "fee",
+  "tax",
+  "account",
+  "note",
+  "time",
+  "fee_currency",
+  "split_from",
+  "split_to",
+  "account_currency",
+  "asset_kind",
+  "asset_currency",
+  "id",
+  "account_id",
+  "asset_id",
+] as const;
+export type ImportField = (typeof IMPORT_FIELDS)[number];
+
+export const MEANINGS = [
+  "buy",
+  "sell",
+  "trade",
+  "dividend",
+  "interest",
+  "deposit",
+  "withdrawal",
+  "transfer",
+  "balance",
+  "value",
+  "split",
+  "leave_out",
+] as const;
+/** What the rows of a kind are. A `trade` or a `transfer` is told by its sign. */
+export type Meaning = (typeof MEANINGS)[number];
+
+/** How to understand a file. */
+export interface ImportChoices {
+  /** Position of the column of each field. */
+  columns: Partial<Record<ImportField, number>>;
+  dates: "day_first" | "month_first" | null;
+  numbers: "point" | "comma" | null;
+  /** By the key of the kind in the file. */
+  kinds: Record<string, Meaning>;
+  /** The next ones are for the rows without one. */
+  defaultKind: Meaning | null;
+  account: string | null;
+  /** For a new account. */
+  accountName: string | null;
+  currency: Currency | null;
+  /** Whether a total includes the fee. */
+  totalWithFee: boolean;
+  /** By key in the file: an identifier, `new` or `leave_out`. */
+  accounts: Record<string, string>;
+  assets: Record<string, string>;
+  assetKinds: Record<string, AssetKind>;
+  defaultAssetKind: AssetKind | null;
+  /** Whether to add the doubtful rows. */
+  doubtful: boolean;
+  /** Rows to add or to leave out, by number. */
+  rows: Record<number, boolean>;
+}
+
+export interface ImportTable {
+  separator: string;
+  hasHeader: boolean;
+  encoding: string;
+  rows: number;
+  columns: { name: string; examples: string[] }[];
+}
+
+export interface ImportFile {
+  /** `null` for an export of this application in JSON. */
+  table: ImportTable | null;
+  /** What the file suggests. */
+  choices: ImportChoices;
+}
+
+/** An account or asset of a file. */
+export interface ImportParty {
+  key: string;
+  name: string;
+  symbol: string | null;
+  isin: string | null;
+  rows: number;
+  /** An identifier, `new` or `leave_out`. */
+  target: string;
+  /** The identifier it gets if it is created. */
+  created: string | null;
+  /** Of a new asset. */
+  kind: AssetKind | null;
+}
+
+export const ROW_STATUSES = [
+  "add",
+  "doubtful",
+  "refused",
+  "duplicate",
+  "present",
+  "different",
+  "left_out",
+] as const;
+export type RowStatus = (typeof ROW_STATUSES)[number];
+
+export interface ImportPlan {
+  /** Number of the plan, to import this one and no other. */
+  id: number;
+  counts: Partial<Record<RowStatus, number>>;
+  dates: "sure" | "ambiguous" | "irrelevant";
+  numbers: "sure" | "ambiguous" | "irrelevant";
+  /** What the choices have to tell for some rows. */
+  untold: ImportField[];
+  kinds: { key: string; text: string; rows: number; meaning: Meaning | null }[];
+  accounts: ImportParty[];
+  assets: ImportParty[];
+  newAccounts: number;
+  newAssets: number;
+}
+
+export interface Refusal {
+  cause:
+    | "missing"
+    | "invalid"
+    | "ambiguous"
+    | "sign"
+    | "tax_above_gross"
+    | "too_large"
+    | "too_many_cells"
+    | "repeated_id"
+    | "day_taken"
+    | "oversell"
+    | "mismatch"
+    | "unused"
+    | "future"
+    | "similar";
+  field: ImportField | null;
+}
+
+export interface ImportRow {
+  /** Line in the file, or rank in an export in JSON. */
+  number: number;
+  status: RowStatus;
+  /** Also of a doubtful row. */
+  refusal: Refusal | null;
+  /** Whether the texts are dates, decimals and codes, or else those of the file. */
+  isRead: boolean;
+  /** Whether the user can add it or leave it out. */
+  isOptional: boolean;
+  texts: Partial<Record<ImportField, string>>;
 }
 
 export const api = {
@@ -548,6 +775,28 @@ export const api = {
   priceEvolution: (asset: string, period: PeriodChoice, visible?: Visible) =>
     invoke<PriceEvolution>("price_evolution", { asset, period, visible }),
   /** Asks where to write the file. `false` if the user cancelled. */
+  exportData: (title: string, format: ExportFormat) =>
+    invoke<boolean>("export_data", { title, format }),
+  /** Asks for a file and reads it. `null` if the user cancelled. */
+  openImport: (title: string) =>
+    invoke<ImportFile | null>("open_import", { title }),
+  /** Reads the same file again. */
+  readImport: (separator: string, hasHeader: boolean) =>
+    invoke<ImportFile>("read_import", { separator, hasHeader }),
+  /** What the import would do. Replaces the plan before. */
+  planImport: (choices: ImportChoices) =>
+    invoke<ImportPlan>("plan_import", { choices }),
+  /** At most 200 rows of a plan, of one status or of all. */
+  importRows: (
+    id: number,
+    status: RowStatus | null,
+    start: number,
+    count: number,
+  ) => invoke<ImportRow[]>("import_rows", { id, status, start, count }),
+  /** Records what the plan with this number adds, all of it or nothing. */
+  runImport: (id: number) => invoke<null>("run_import", { id }),
+  forgetImport: () => invoke<null>("forget_import"),
+  /** Asks where to write the file. `false` if the user cancelled. */
   exportBackup: (title: string, password: string | null) =>
     invoke<boolean>("export_backup", { title, password }),
   /**
@@ -566,6 +815,13 @@ export const api = {
     invoke<Comparison>("open_automatic_backup", { name }),
   /** Replaces the portfolio by the backup of the comparison with this number. */
   restoreBackup: (id: number) => invoke<null>("restore_backup", { id }),
+  /** What merging the backup of the comparison with this number would change. */
+  previewMerge: (id: number) => invoke<Merge>("preview_merge", { id }),
+  /** Some of the changes of the preview or of the merge, from this one. */
+  mergeChanges: (id: number, start: number) =>
+    invoke<MergeChange[]>("merge_changes", { id, start }),
+  /** Merges the backup of the preview. */
+  mergeBackup: (id: number) => invoke<Merge>("merge_backup", { id }),
   /** Gives up the backup read last. */
   forgetBackup: () => invoke<null>("forget_backup"),
 };

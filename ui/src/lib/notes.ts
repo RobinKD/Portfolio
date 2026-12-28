@@ -22,7 +22,8 @@ export function seriesNotes(
 }
 
 export function balanceText(balance: CashBalance): string {
-  const { amount, currency, tooLarge } = balance;
+  const { amount, currency, tooLarge, disputed } = balance;
+  if (disputed !== null) return t().cash.disputed(currency, dateText(disputed));
   if (tooLarge) return t().cash.tooLarge(currency);
   return amount === null
     ? t().cash.missingRate(currency)

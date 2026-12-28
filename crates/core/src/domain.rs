@@ -14,6 +14,30 @@ use crate::{
     math::{div, mul, sub},
 };
 
+/// Exchanges a type with the interface as its text. `$read` gives `None` for an unknown one.
+macro_rules! serde_as_text {
+    ($name:ty, $write:expr, $read:expr) => {
+        impl serde::Serialize for $name {
+            fn serialize<S: serde::Serializer>(
+                &self,
+                to: S,
+            ) -> std::result::Result<S::Ok, S::Error> {
+                to.collect_str(&$write(self))
+            }
+        }
+
+        impl<'de> serde::Deserialize<'de> for $name {
+            fn deserialize<D: serde::Deserializer<'de>>(
+                from: D,
+            ) -> std::result::Result<Self, D::Error> {
+                let text = <String as serde::Deserialize>::deserialize(from)?;
+                $read(&text).ok_or_else(|| serde::de::Error::custom("unknown value"))
+            }
+        }
+    };
+}
+pub(crate) use serde_as_text;
+
 macro_rules! id_type {
     ($(#[$doc:meta])* $name:ident) => {
         $(#[$doc])*
@@ -40,6 +64,8 @@ macro_rules! id_type {
                 text.parse().map(Self)
             }
         }
+
+        serde_as_text!($name, |id: &$name| id.0, |text: &str| text.parse().ok());
     };
 }
 
@@ -109,8 +135,11 @@ macro_rules! code_enum {
                 }
             }
         }
+
+        $crate::domain::serde_as_text!($name, |value: &$name| value.code(), $name::from_code);
     };
 }
+pub(crate) use code_enum;
 
 code_enum!(
     /// Supported currencies.
@@ -167,7 +196,7 @@ impl ItemKind {
 }
 
 /// Trimmed text that is not empty: a name or a symbol.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Name(String);
 
 impl Name {

@@ -15,8 +15,8 @@ use crate::{
     },
     market::{ReportedSplit, is_same, pending_splits},
     math::{div, mul},
-    position::{Position, timeline},
-    record::{Record, insert, select, select_id, tombstone, upsert},
+    position::{Position, check, timeline},
+    record::{Record, select, select_id, tombstone, upsert},
     store::{read_dated, read_incomes, read_transactions},
 };
 
@@ -26,7 +26,7 @@ const CENTS: u32 = 2;
 /// apart. Those of a fund that pays every week are further apart.
 const SAME_DIVIDEND: i32 = 3;
 /// Most dividends are paid within this number of days.
-const PAID_WITHIN: i32 = 60;
+pub(crate) const PAID_WITHIN: i32 = 60;
 
 /// A dividend the source reports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -108,7 +108,8 @@ impl Store {
     /// reports.
     ///
     /// None is proposed for an asset with a [pending split](Self::pending_splits): the number of
-    /// units is uncertain until the user has decided about it.
+    /// units is uncertain until the user has decided about it. It is the same for a holding that
+    /// sells more units than it has, which a [merge](Self::merge) can leave.
     pub fn proposed_dividends(&self) -> Result<Vec<ProposedDividend>> {
         // One read transaction, so that all queries see the same state.
         let db = self.connection.unchecked_transaction()?;
@@ -127,7 +128,8 @@ impl Store {
             for dividend in dividends {
                 let income = dividend.income();
                 if proposed.iter().any(|proposed| proposed.key == dividend.key) {
-                    insert(db, &income, now)?;
+                    // It can be there as deleted, if it was imported.
+                    upsert(db, &income, now)?;
                     let answer = DividendAnswer {
                         dividend: dividend.key,
                         income: Some(income.id),
@@ -242,14 +244,22 @@ fn propose(
             income.account == account && matches!(income.kind, IncomeKind::Dividend(_))
         });
         let dividends: Vec<_> = dividends.collect();
-        let mut events = timeline(&transactions, &splits).into_iter().peekable();
+        let events = timeline(&transactions, &splits);
+        // The units are uncertain until the user corrects what a merge left. This holding shows why.
+        if check(&events).is_err() {
+            continue;
+        }
+        let mut events = events.into_iter().peekable();
         let mut position = Position::EMPTY;
         for dividend in reported {
             let ex_date = dividend.ex_date;
             while let Some(event) = events.next_if(|event| event.date() < ex_date) {
                 position.apply(event, Decimal::ZERO)?;
             }
-            if position.is_empty() || is_answered(ex_date, &answers, reported) {
+            // A file can bring a confirmed dividend, but not the answer.
+            let confirmed = IncomeId::of_dividend(account, asset, ex_date);
+            let is_known = dividends.iter().any(|income| income.id == confirmed);
+            if position.is_empty() || is_known || is_answered(ex_date, &answers, reported) {
                 continue;
             }
             let paid = match paid(position, dividend, &adjusting, &dividends) {

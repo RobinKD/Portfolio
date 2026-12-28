@@ -26,7 +26,7 @@ use crate::{
     market::{Link, ReportedSplit},
     migration::Migrations,
     record::{Record, copy_rows, parse_stamp},
-    store::{MIGRATIONS, Scope, check_holdings},
+    store::MIGRATIONS,
 };
 
 /// Start of every SQLite file.
@@ -253,8 +253,9 @@ pub(crate) fn replace_content(from: &Connection, to: &Connection) -> Result<()> 
     copy_rows::<ReportedSplit>(from, to)?;
     copy_rows::<ReportedDividend>(from, to)?;
     copy_rows::<DividendAnswer>(from, to)?;
-    require_live_references(to)?;
-    check_holdings(to, Scope::Portfolio)
+    // Nothing else: a merged portfolio can sell more than it holds until the user corrects it, and
+    // its backups must stay readable.
+    require_live_references(to)
 }
 
 /// An account or asset in use can't be deleted, and an asset is deleted with all that describes it,

@@ -48,6 +48,9 @@ pub enum Error {
     DateTaken(Date),
     #[error("the account already has another known balance in this currency on {0}")]
     BalanceTaken(Date),
+    /// Only a [merge](crate::Store::merge) leaves them.
+    #[error("an account has two different known balances in one currency on {0}")]
+    TwoBalances(Date),
     #[error(
         "the file uses schema version {found}, but this version of the application only supports \
          up to {supported}; update the application to open it"
@@ -62,6 +65,16 @@ pub enum Error {
     NotAPortfolio,
     #[error("the file is larger than any portfolio")]
     TooLarge,
+    #[error("the file is neither a text table nor an export of this application")]
+    NotATable,
+    #[error("the file was exported by a newer version of the application")]
+    NewerExport,
+    /// A quote that never ends, or a row or cell without end.
+    #[error("the file cannot be read as a table from line {0}")]
+    MalformedTable(u32),
+    /// What was shown to the user no longer is what would happen.
+    #[error("the portfolio changed since the import was prepared")]
+    Outdated,
     #[error("file error: {0}")]
     Io(#[from] std::io::Error),
     #[error("database error: {0}")]

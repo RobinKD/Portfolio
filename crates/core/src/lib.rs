@@ -1,7 +1,8 @@
 //! Core of the portfolio tracker: domain types, performance calculations and SQLite storage.
 //!
 //! No interface or network code lives here. Start with [`Store`], which records the entities of
-//! [`domain`] and computes a [`Performance`]. A [`Backup`] is a checked copy of it to restore.
+//! [`domain`] and computes a [`Performance`]. A [`Backup`] is a checked copy of it to restore or to
+//! [merge](Store::merge), and [`exchange`] reads and writes files for other applications.
 
 mod automatic;
 mod backup;
@@ -9,11 +10,13 @@ mod cash;
 mod dividend;
 pub mod domain;
 mod error;
+pub mod exchange;
 mod fault;
 mod file;
 mod manual;
 mod market;
 mod math;
+mod merge;
 mod migration;
 mod performance;
 mod position;
@@ -21,6 +24,7 @@ mod rates;
 mod record;
 mod report;
 mod series;
+mod stamp;
 mod store;
 mod worth;
 
@@ -31,6 +35,7 @@ pub use dividend::{DividendKey, ProposedDividend, ReceivedDividend};
 pub use error::{Error, Missing, Result};
 pub use file::replace_file;
 pub use market::{PendingSplit, PriceHistory, PriceRequest, RateRequest, Recorded};
+pub use merge::{Change, Effect, Entity, Kind, Lookalike, Merge, Problem};
 pub use performance::{Performance, Period};
 pub use report::Report;
 pub use series::{Series, SeriesInput, Trade};

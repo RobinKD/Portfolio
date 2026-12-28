@@ -1,0 +1,94 @@
+//! Prepares an import, then records exactly what was shown to the user.
+
+use jiff::{ToSpan, tz::TimeZone};
+use rusqlite::{Connection, TransactionBehavior};
+
+use super::{
+    choices::Choices,
+    event::Event,
+    known::Known,
+    plan::{Plan, Status},
+    source::ImportFile,
+};
+use crate::{
+    AutomaticBackups, Error, Reason, Result, Scope, Store,
+    fault::checkpoint,
+    record::{stamp, upsert},
+    store::keep_covered,
+};
+
+impl Store {
+    /// What importing the file with these choices would do. Changes nothing.
+    pub fn plan_import(&self, file: &ImportFile, choices: &Choices) -> Result<Plan> {
+        // Tomorrow: the day has already changed somewhere east of here.
+        let last_day = self.now().to_zoned_datetime(TimeZone::UTC).date();
+        let last_day = last_day.saturating_add(1.day());
+        let db = self.connection.unchecked_transaction()?;
+        Plan::of(file, choices, &db, last_day)
+    }
+
+    /// Records what the plan adds, all of it or nothing. Refused with [`Error::Outdated`] if the
+    /// portfolio is not the one the plan was made for any more.
+    ///
+    /// For a portfolio in a file, it first makes an [automatic backup](AutomaticBackups), and does
+    /// nothing without.
+    pub fn import(&mut self, plan: &Plan) -> Result<()> {
+        let now = self.now();
+        let path = self.path.clone();
+        // Immediate: the backup must be of the state that changes.
+        let transaction = self
+            .connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if Known::read(&transaction)? != plan.known {
+            return Err(Error::Outdated);
+        }
+        let backups = path.as_deref().map(AutomaticBackups::of);
+        let made = match path.as_deref().zip(backups.as_ref()) {
+            Some((path, backups)) => Some((backups, backups.make(path, Reason::Import, now)?)),
+            None => None,
+        };
+        checkpoint("import backed up")
+            .and_then(|()| {
+                keep_covered(&transaction, &[Scope::Portfolio], || {
+                    plan.write(&transaction, &stamp(now))
+                })
+            })
+            .and_then(|()| checkpoint("import written"))
+            .inspect_err(|_| {
+                if let Some((backups, backup)) = made {
+                    backups.discard(backup);
+                }
+            })?;
+        transaction.commit()?;
+        if let Some((backups, backup)) = made {
+            backups.prune(backup);
+        }
+        Ok(())
+    }
+}
+
+impl Plan {
+    /// What was deleted in the portfolio and is in the file comes back.
+    fn write(&self, db: &Connection, now: &str) -> Result<()> {
+        for account in &self.new_accounts {
+            upsert(db, account, now)?;
+        }
+        for asset in &self.new_assets {
+            upsert(db, asset, now)?;
+        }
+        for item in &self.new_items {
+            upsert(db, item, now)?;
+        }
+        for row in self.rows.iter().filter(|row| row.status == Status::Add) {
+            match &row.event {
+                Some(Event::Trade(trade)) => upsert(db, trade, now)?,
+                Some(Event::Income(income)) => upsert(db, income, now)?,
+                Some(Event::Cash(entry)) => upsert(db, entry, now)?,
+                Some(Event::Value(value)) => upsert(db, value, now)?,
+                Some(Event::Split(split)) => upsert(db, split, now)?,
+                None => {}
+            }
+        }
+        Ok(())
+    }
+}

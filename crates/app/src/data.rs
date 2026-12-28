@@ -248,9 +248,11 @@ impl TryFrom<CashEntryData> for CashEntry {
 pub struct CashBalanceData {
     pub account: String,
     currency: &'static str,
-    /// `None` if an exchange rate is missing or an amount is too large.
+    /// `None` if an exchange rate is missing, an amount is too large or two balances are known.
     amount: Option<String>,
     too_large: bool,
+    /// Day for which two different balances are known.
+    disputed: Option<String>,
     /// Below zero once rounded to cents, unlike what a calculation leaves behind.
     negative: bool,
     /// Amounts in the other currency were converted since the known balance.
@@ -262,9 +264,14 @@ pub struct CashBalanceData {
 impl From<CashBalance> for CashBalanceData {
     fn from(balance: CashBalance) -> Self {
         let too_large = balance.amount == Err(NoBalance::Overflow);
+        let disputed = match balance.amount {
+            Err(NoBalance::Two(date)) => Some(date.to_string()),
+            _ => None,
+        };
         let amount = balance.amount.ok();
         Self {
             too_large,
+            disputed,
             account: balance.account.to_string(),
             currency: balance.currency.code(),
             negative: amount.is_some_and(|amount| amount.round_dp(2) < Decimal::ZERO),

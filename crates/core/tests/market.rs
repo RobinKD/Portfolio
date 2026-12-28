@@ -6,6 +6,7 @@ mod common;
 use std::collections::BTreeMap;
 
 use common::{add_holding, asset, buy, clock, date, dec, price, rate, sell, split};
+use jiff::ToSpan;
 use portfolio_core::{
     Error, Period, PriceHistory, PriceRequest, Recorded, Scope, Store,
     domain::{
@@ -480,12 +481,17 @@ fn rates_are_fetched_only_when_an_amount_is_converted() {
     store.delete_exchange_rate(date("2024-06-25")).unwrap();
     let request = store.rate_request(Currency::Eur, today).unwrap().unwrap();
     let one = Rate::new(dec("1.07")).unwrap();
-    let days = ["2003-12-01", "2024-06-25", "2024-06-26", "2024-06-27"];
-    let rates: BTreeMap<_, _> = days.iter().map(|day| (date(day), one)).collect();
+    // The source has no gap longer than a few holidays.
+    let days = date("2003-12-01").series(7.days());
+    let days = days.take_while(|&day| day < date("2024-06-25"));
+    let last = ["2024-06-25", "2024-06-26", "2024-06-27"].map(date);
+    let rates: BTreeMap<_, _> = days.chain(last).map(|day| (day, one)).collect();
     let recorded = store.record_rates(request, &rates).unwrap();
     assert_eq!(recorded, Recorded::Saved);
     let saved = store.exchange_rates().unwrap();
-    let saved: Vec<_> = saved
+    assert_eq!(saved.len(), rates.len() - 1);
+    let known = [&saved[..1], &saved[saved.len() - 2..]].concat();
+    let saved: Vec<_> = known
         .iter()
         .map(|r| format!("{} {}", r.date, r.usd_per_eur.get()))
         .collect();

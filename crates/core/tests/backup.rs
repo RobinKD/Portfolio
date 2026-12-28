@@ -413,6 +413,11 @@ fn a_file_of_the_second_schema_keeps_its_rows_and_results() {
     results(&Store::restore(&restored, &old, clock()).unwrap());
     assert_eq!(dump_columns(&restored, &columns), rows);
     assert_eq!(currencies(&restored), expected);
+    let merged = folder.path().join("merged.db");
+    let mut store = Store::open(&merged, clock()).unwrap();
+    store.merge(&merged, &old).unwrap();
+    results(&store);
+    assert_eq!(store.preview_merge(&old).unwrap().counts.len(), 0);
 }
 
 /// Files with transactions in the other currency, with a time, and an asset no longer linked.
@@ -769,8 +774,22 @@ fn values_the_application_cannot_write_are_refused() {
         let error = fixture.refused(sql);
         assert!(matches!(error, Error::Sqlite(_)), "{sql}: {error}");
     }
-    let error = fixture.refused("UPDATE \"transaction\" SET quantity = '22' WHERE kind = 'sell'");
-    assert!(matches!(error, Error::Oversell { .. }), "{error}");
+}
+
+/// A merge can leave such a portfolio, and its backups must not be lost.
+#[test]
+fn a_backup_that_sells_more_than_it_holds_is_accepted() {
+    let fixture = Fixture::new();
+    let path = fixture.back_up();
+    let connection = Connection::open(&path).unwrap();
+    let sql = "UPDATE \"transaction\" SET quantity = '22' WHERE kind = 'sell'";
+    connection.execute(sql, []).unwrap();
+    drop(connection);
+    let backup = fixture.read(File::open(&path).unwrap()).unwrap();
+    let store = Store::restore(&fixture.path("portfolio.db"), &backup, clock()).unwrap();
+    let period = Period::new(date("2024-01-01"), date("2024-03-01")).unwrap();
+    let result = store.performance(Scope::Portfolio, period, Currency::Usd);
+    assert!(matches!(result, Err(Error::Oversell { .. })));
 }
 
 #[test]

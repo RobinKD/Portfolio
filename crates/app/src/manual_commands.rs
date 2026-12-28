@@ -41,7 +41,7 @@ pub struct ManualValueData {
 }
 
 #[derive(Debug, Serialize)]
-struct CurrentValue {
+pub struct CurrentValue {
     #[serde(flatten)]
     value: ManualValueData,
     /// Zero: sold or repaid.
@@ -62,6 +62,20 @@ impl From<ManualValue> for ManualValueData {
         Self {
             date: value.date.to_string(),
             amount: decimal_text(value.amount.get()),
+        }
+    }
+}
+
+impl ManualItemData {
+    pub fn new(item: ManualItem, current: Option<CurrentValue>) -> Self {
+        Self {
+            id: item.id.to_string(),
+            name: item.name.as_str().to_owned(),
+            kind: item.kind.code().to_owned(),
+            debt: item.kind.is_debt(),
+            currency: item.currency.code().to_owned(),
+            note: item.note,
+            current,
         }
     }
 }
@@ -127,19 +141,12 @@ pub fn manual_items(portfolio: State<'_, Portfolio>) -> Result<Vec<ManualItemDat
     portfolio.with(|store| {
         let items = store.manual_items()?.into_iter().map(|item| {
             let current = store.manual_value_on(item.id, today)?;
-            Ok(ManualItemData {
-                id: item.id.to_string(),
-                name: item.name.as_str().to_owned(),
-                kind: item.kind.code().to_owned(),
-                debt: item.kind.is_debt(),
-                currency: item.currency.code().to_owned(),
-                note: item.note,
-                current: current.map(|value| CurrentValue {
-                    ended: value.amount.get().is_zero(),
-                    old: is_old(&value, today),
-                    value: value.into(),
-                }),
-            })
+            let current = current.map(|value| CurrentValue {
+                ended: value.amount.get().is_zero(),
+                old: is_old(&value, today),
+                value: value.into(),
+            });
+            Ok(ManualItemData::new(item, current))
         });
         items.collect()
     })

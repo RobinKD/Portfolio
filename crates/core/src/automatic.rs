@@ -1,4 +1,4 @@
-//! Backups the application makes by itself before it replaces or upgrades the portfolio.
+//! Backups the application makes by itself before it replaces, upgrades or merges the portfolio.
 
 use std::{
     fs::{self, DirBuilder, File, Permissions},
@@ -34,10 +34,14 @@ pub enum Reason {
     Restore,
     /// A new version of the application was about to upgrade the schema.
     Update,
+    /// Another portfolio was about to be merged into it.
+    Merge,
+    /// Events of a file were about to be added.
+    Import,
 }
 
 impl Reason {
-    const ALL: [Self; 2] = [Self::Restore, Self::Update];
+    const ALL: [Self; 4] = [Self::Restore, Self::Update, Self::Merge, Self::Import];
 
     /// Stable text code, used in the file names.
     #[must_use]
@@ -45,6 +49,8 @@ impl Reason {
         match self {
             Self::Restore => "before-restore",
             Self::Update => "before-update",
+            Self::Merge => "before-merge",
+            Self::Import => "before-import",
         }
     }
 }
