@@ -172,7 +172,9 @@ impl Store {
         };
         let (step, days) = sample(Period::new(start, end)?, window);
         let mut assets = BTreeMap::new();
-        for &(_, asset) in transactions.keys() {
+        // Once each, even if several accounts hold it.
+        let held: BTreeSet<_> = transactions.keys().map(|&(_, asset)| asset).collect();
+        for asset in held {
             assets.insert(asset, read_asset_data(&db, asset, start, &days)?);
         }
         let mut incomes = read_incomes(&db, scope)?;
