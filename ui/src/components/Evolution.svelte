@@ -11,10 +11,16 @@
   import { formatGain, formatMoney, formatPercent } from "../lib/format";
   import { latest } from "../lib/latest.svelte";
   import { language, settings } from "../lib/settings.svelte";
-  import { accountName, entities, errorText, t } from "../lib/state.svelte";
+  import {
+    accountName,
+    dateText,
+    entities,
+    errorText,
+    t,
+  } from "../lib/state.svelte";
   import Chart from "./Chart.svelte";
   import Choice from "./Choice.svelte";
-  import { seriesNotes } from "../lib/notes";
+  import { netGainName, returnName, seriesNotes } from "../lib/notes";
   import { zoomed } from "../lib/zoom.svelte";
   import Periods from "./Periods.svelte";
 
@@ -64,6 +70,11 @@
     return chosen === "worth" && !hasWorth ? "value" : chosen;
   });
   const isWorth = $derived(measure === "worth");
+  const names = $derived<Record<Measure, string>>({
+    ...texts.measures,
+    gain: netGainName(),
+    return: returnName(),
+  });
   const request = $derived({
     version,
     scope: holding ?? (account ? { account } : {}),
@@ -95,7 +106,7 @@
       options={[...MEASURES, ...(hasWorth ? ["worth" as const] : [])].map(
         (value) => ({
           value,
-          label: texts.measures[value],
+          label: names[value],
         }),
       )}
     />
@@ -121,6 +132,7 @@
     <p class="empty">{t().loading}</p>
   {:else}
     {const { points } = $derived(zoom)}
+    {const start = $derived(loaded.value.points[0]?.date ?? "")}
     {const worthNotes = $derived([
       ...(entities.items.length === 0 ||
       entities.cash.some(({ kind }) => kind === "balance")
@@ -135,12 +147,15 @@
     ])}
     {const common = $derived({
       zoom,
-      label: `${texts.title}: ${texts.measures[measure]}`,
+      label: `${texts.title}: ${names[measure]}`,
       waiting: !loaded.isCurrent,
       dates: points.map((point) => point.date),
       notes: [
         ...seriesNotes(zoom.visible, holding === undefined),
         ...(isWorth ? worthNotes : []),
+        ...(measure === "gain" || measure === "return"
+          ? [texts.sinceStart(dateText(start))]
+          : []),
         ...(zoom.failure ? [errorText(zoom.failure.error)] : []),
       ],
     })}
@@ -187,7 +202,7 @@
         empty={texts.nothing}
         lines={[
           {
-            name: texts.netGain,
+            name: names.gain,
             values: values.map((value) => value?.netGain ?? null),
             stepped: false,
           },
@@ -202,7 +217,7 @@
         empty={values.some((value) => value) ? texts.noReturn : texts.nothing}
         lines={[
           {
-            name: texts.returnPercent,
+            name: names.return,
             values: values.map((value) => value?.returnPercent ?? null),
             stepped: false,
           },

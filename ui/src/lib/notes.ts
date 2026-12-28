@@ -1,4 +1,4 @@
-import type { CashBalance, NetWorth, Overview, Series } from "./api";
+import type { CashBalance, NetWorth, OldRate, Overview, Series } from "./api";
 import { formatMoney } from "./format";
 import { language, settings } from "./settings.svelte";
 import { assetName, dateText, entities, errorText, t } from "./state.svelte";
@@ -6,9 +6,15 @@ import { assetName, dateText, entities, errorText, t } from "./state.svelte";
 /** More names than this are only counted. */
 const MAX_NAMES = 3;
 
+/** The name of an amount that counts over the chosen period, which it tells. */
+export const netGainName = () =>
+  t().overview.netGain(t().overview.ofPeriod[settings.period]);
+export const returnName = () =>
+  t().overview.returnPercent(t().overview.ofPeriod[settings.period]);
+
 /** What to know about the values of a chart. With several assets, those with an old price are named. */
 export function seriesNotes(
-  { step, points, uncertain, old }: Series<unknown>,
+  { step, points, uncertain, old, oldRates }: Series<unknown>,
   several: boolean,
 ): string[] {
   const { chart, overview } = t();
@@ -16,6 +22,7 @@ export function seriesNotes(
   return [
     uncertain && overview.uncertain,
     oldText(old, several),
+    ...oldRateNotes(oldRates),
     missing > 0 && missing < points.length && chart.gaps,
     step > 1 && chart.step(step),
   ].filter((note) => typeof note === "string");
@@ -79,14 +86,24 @@ export function oldItemNotes(old: Overview["oldItems"]): string[] {
   return [t().property.oldValues(namesOf(values))];
 }
 
+/** Old exchange rates a result uses, from the last day. */
+export function oldRateNotes(old: OldRate[]): string[] {
+  if (old.length === 0) return [];
+  const { overview } = t();
+  const texts = old
+    .toReversed()
+    .map(({ on, rate }) => overview.oldRate(dateText(rate), dateText(on)));
+  return [overview.oldRates(firstOf(texts))];
+}
+
 /** The first names with their dates, and the number of the others. */
-function namesOf(values: { name: string; date: string }[]): string {
-  const names = values
-    .slice(0, MAX_NAMES)
-    .map(({ name, date }) => t().withUnit(name, dateText(date)))
-    .join(", ");
-  const others = values.length - MAX_NAMES;
-  return others > 0 ? t().overview.andOthers(names, others) : names;
+const namesOf = (values: { name: string; date: string }[]) =>
+  firstOf(values.map(({ name, date }) => t().withUnit(name, dateText(date))));
+
+function firstOf(texts: string[]): string {
+  const first = texts.slice(0, MAX_NAMES).join(", ");
+  const others = texts.length - MAX_NAMES;
+  return others > 0 ? t().overview.andOthers(first, others) : first;
 }
 
 function oldText(

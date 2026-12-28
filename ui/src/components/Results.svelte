@@ -7,6 +7,7 @@
     isSome,
   } from "../lib/format";
   import { language } from "../lib/settings.svelte";
+  import { netGainName, returnName } from "../lib/notes";
   import { errorText, t } from "../lib/state.svelte";
   import Gain from "./Gain.svelte";
 
@@ -32,6 +33,8 @@
   const openable = $derived(rows.some((row) => row.onopen));
   const money = (value: string) => formatMoney(value, currency, language());
   const gain = (value: string) => formatGain(value, currency, language());
+  const percent = (value: string | null) =>
+    value === null ? "–" : formatPercent(value, language());
 
   /** Without any, the column would only take space. */
   const withIncome = $derived(
@@ -45,10 +48,11 @@
   const columns = $derived([
     texts.marketValue,
     texts.investedCapital,
-    texts.netGain,
-    texts.returnPercent,
-    texts.realisedGain,
     texts.unrealisedGain,
+    texts.unrealisedPercent,
+    netGainName(),
+    returnName(),
+    texts.realisedGain,
     texts.fees,
     ...(withIncome ? [texts.income] : []),
   ]);
@@ -59,12 +63,11 @@
     return [
       money(p.marketValue),
       money(p.investedCapital),
-      gain(p.netGain),
-      p.returnPercent === null
-        ? "–"
-        : formatPercent(p.returnPercent, language()),
-      gain(p.realisedGain),
       gain(p.unrealisedGain),
+      percent(p.unrealisedPercent),
+      gain(p.netGain),
+      percent(p.returnPercent),
+      gain(p.realisedGain),
       money(p.fees),
       ...(withIncome ? [money(p.income)] : []),
     ];

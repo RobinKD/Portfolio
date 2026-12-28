@@ -76,6 +76,8 @@ const PERFORMANCE = {
   income: "0",
   incomeTax: "0",
   averageUnitCost: "1200",
+  unrealisedPercent: "25",
+  oldRates: [],
 };
 const OVERVIEW = {
   start: "2024-01-02",
@@ -88,6 +90,7 @@ const OVERVIEW = {
       asset: "s1",
       quantity: "1.5",
       price: { date: "2024-06-28", old: false },
+      parts: null,
       outcome: { performance: PERFORMANCE },
     },
   ],
@@ -116,6 +119,7 @@ const SERIES = {
   points: [{ date: "2024-06-30", value: PERFORMANCE }],
   uncertain: false,
   old: [],
+  oldRates: [],
 };
 const PROPOSAL = {
   price: "95.5",

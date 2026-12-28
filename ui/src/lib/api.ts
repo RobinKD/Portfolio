@@ -270,6 +270,13 @@ export interface PeriodChoice {
   end: string;
 }
 
+/** An exchange rate from more than a week before the day `on` that it converts. */
+export interface OldRate {
+  on: string;
+  /** Day of the rate. */
+  rate: string;
+}
+
 /** Amounts in the currency of the request, not rounded. */
 export interface Performance {
   marketValue: string;
@@ -278,11 +285,14 @@ export interface Performance {
   returnPercent: string | null;
   realisedGain: string;
   unrealisedGain: string;
+  /** Since the purchase, whatever the period. */
+  unrealisedPercent: string | null;
   fees: string;
   /** Dividends and interest net of tax, part of the net gain. */
   income: string;
   incomeTax: string;
   averageUnitCost: string | null;
+  oldRates: OldRate[];
 }
 
 export type Outcome = { performance: Performance } | { error: AppError };
@@ -299,6 +309,7 @@ export type NetWorth =
         manualAssets: string;
         /** Zero or below: the parts add up to the total. */
         debts: string;
+        oldRates: OldRate[];
       };
     }
   | { error: AppError };
@@ -311,7 +322,14 @@ export interface Holding {
   /** Last price of the period. `old` is more than a week before its end. */
   price: { date: string; old: boolean } | null;
   outcome: Outcome;
+  /** `null` without a result, without units, or for an asset in the displayed currency. */
+  parts: GainParts | null;
 }
+
+/** The unrealised gain in two parts, in cents, or why they cannot be told apart. */
+export type GainParts =
+  | { parts: { asset: string; exchangeRate: string; oldRates: OldRate[] } }
+  | { error: AppError };
 
 export interface AccountResult {
   account: string;
@@ -358,6 +376,8 @@ export interface Series<T> {
   uncertain: boolean;
   /** Assets whose last value uses a price of more than a week before, from the oldest. */
   old: { asset: string; date: string }[];
+  /** Used for the last day. */
+  oldRates: OldRate[];
 }
 
 /** A purchase or sale counted in the units of today, like the prices. */

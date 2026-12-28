@@ -9,6 +9,7 @@
     isSome,
   } from "../lib/format";
   import { language } from "../lib/settings.svelte";
+  import { netGainName, returnName } from "../lib/notes";
   import { t } from "../lib/state.svelte";
   import Gain from "./Gain.svelte";
 
@@ -24,6 +25,8 @@
   const texts = $derived(t().overview);
   const money = (value: string) => formatMoney(value, currency, language());
   const gain = (value: string) => formatGain(value, currency, language());
+  const percent = (value: string | null) =>
+    value === null ? "–" : formatPercent(value, language());
 </script>
 
 {#snippet figure(label: string, text: string)}
@@ -45,15 +48,14 @@
   {/if}
   {@render figure(texts.marketValue, money(performance.marketValue))}
   {@render figure(texts.investedCapital, money(performance.investedCapital))}
-  {@render figure(texts.netGain, gain(performance.netGain))}
-  {@render figure(
-    texts.returnPercent,
-    performance.returnPercent === null
-      ? "–"
-      : formatPercent(performance.returnPercent, language()),
-  )}
-  {@render figure(texts.realisedGain, gain(performance.realisedGain))}
   {@render figure(texts.unrealisedGain, gain(performance.unrealisedGain))}
+  {@render figure(
+    texts.unrealisedPercent,
+    percent(performance.unrealisedPercent),
+  )}
+  {@render figure(netGainName(), gain(performance.netGain))}
+  {@render figure(returnName(), percent(performance.returnPercent))}
+  {@render figure(texts.realisedGain, gain(performance.realisedGain))}
   {@render figure(texts.fees, money(performance.fees))}
   {#if isSome(performance.income) || isSome(performance.incomeTax)}
     {@render figure(texts.income, money(performance.income))}

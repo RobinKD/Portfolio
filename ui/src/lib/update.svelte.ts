@@ -30,8 +30,11 @@ export const afterUpdates = () => update.revision + update.merged;
 
 const now = () => new Date(Date.now()).toISOString();
 
-/** Asked for during an update, which may be past it: assets just linked, or `null` for everything. */
-const waiting: (string | null)[] = [];
+/**
+ * Asked for during an update, which may be past it: some assets and the exchange rates, or `null`
+ * for everything.
+ */
+const waiting: (string[] | null)[] = [];
 
 /** Updates everything when the application opens, if the user wants it and it is time. */
 export function updateOnOpening(): void {
@@ -49,18 +52,27 @@ export function updateAfterChange(asset: string | null = null): void {
   if (settings.automatic === "on") void startUpdate(asset);
 }
 
+/** Fetches the exchange rates that another displayed currency needs, and no price. */
+export function updateRates(): void {
+  if (settings.automatic === "on") void ask([]);
+}
+
 /** Updates everything, or what this asset needs. A failure is shown, never thrown. */
-export async function startUpdate(asset: string | null = null): Promise<void> {
+export const startUpdate = (asset: string | null = null) =>
+  ask(asset === null ? null : [asset]);
+
+async function ask(assets: string[] | null): Promise<void> {
   if (!update.available) return;
-  waiting.push(asset);
+  waiting.push(assets);
   if (update.running) return;
   while (waiting.length > 0) {
-    const assets = waiting.splice(0);
-    await run(assets.includes(null) ? null : assets);
+    const asked = waiting.splice(0);
+    const isAll = asked.includes(null);
+    await run(isAll ? null : asked.flatMap((assets) => assets ?? []));
   }
 }
 
-async function run(assets: (string | null)[] | null): Promise<void> {
+async function run(assets: string[] | null): Promise<void> {
   Object.assign(update, { running: true, done: 0, total: 0, failures: [] });
   const failures: UpdateFailure[] = [];
   let offline = 0;
@@ -76,7 +88,8 @@ async function run(assets: (string | null)[] | null): Promise<void> {
       if (step.kind === "coins") return mayBeCoins;
       return step.kind === "rates" || !assets || isAsked(step);
     });
-    update.nothing = all.length === 0;
+    // Without any asset, only the rates were asked for.
+    update.nothing = all.length === 0 && assets?.length !== 0;
     update.total = steps.length;
     for (const step of steps) {
       const failed = await api.runUpdateStep(step, settings.currency);

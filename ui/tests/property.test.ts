@@ -47,6 +47,8 @@ const PERFORMANCE = {
   income: "0",
   incomeTax: "0",
   averageUnitCost: null,
+  unrealisedPercent: "25",
+  oldRates: [],
 };
 const OVERVIEW = {
   start: "2020-05-01",
@@ -60,6 +62,7 @@ const OVERVIEW = {
       estimated: false,
       manualAssets: "200000",
       debts: "-140",
+      oldRates: [],
     },
   },
   accounts: [],
@@ -76,6 +79,7 @@ const series = (value: unknown) => ({
   ],
   uncertain: false,
   old: [],
+  oldRates: [],
 });
 const ID: unknown = expect.stringMatching(/^[0-9a-f-]{36}$/);
 

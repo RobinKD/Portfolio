@@ -105,10 +105,26 @@ export const en = {
     empty: "Nothing was held during this period.",
     marketValue: "Market value",
     investedCapital: "Invested capital",
-    netGain: "Net gain (period)",
-    returnPercent: "Return (period)",
+    /** After the name of what is counted over the period. */
+    ofPeriod: {
+      month: "over 1 month",
+      year_to_date: "since January 1",
+      year: "over 1 year",
+      five_years: "over 5 years",
+      all: "over the whole history",
+      custom: "over the period",
+    },
+    netGain: (period: string) => `Net gain ${period}`,
+    returnPercent: (period: string) => `Return ${period}`,
     realisedGain: "Realised gain",
     unrealisedGain: "Unrealised gain (since purchase)",
+    unrealisedPercent: "Return since purchase",
+    assetPart: "Change of the asset",
+    ratePart: "Effect of the exchange rate",
+    parts: (currency: string) =>
+      `The unrealised gain is what the asset gained in ${currency}, converted at the rate of the last day, plus what the exchange rate changed since the purchases.`,
+    partsMissing: (dates: string) =>
+      `The effect of the exchange rate cannot be told apart from the change of the asset: there is no rate for ${dates}, nor before.`,
     fees: "Fees",
     income: "Dividends and interest, net",
     incomeTax: "Tax withheld on income",
@@ -121,6 +137,8 @@ export const en = {
     priceOf: (date: string) => `Price of ${date}`,
     oldPrice: (date: string) => `Old price: ${date}`,
     oldPrices: (assets: string) => `Old prices: ${assets}`,
+    oldRates: (rates: string) => `Old exchange rate used: ${rates}`,
+    oldRate: (rate: string, day: string) => `the one of ${rate} for ${day}`,
     andOthers: (names: string, count: number) =>
       `${names} and ${String(count)} more`,
     uncertain: "Uncertain result: a split waits for your answer",
@@ -136,8 +154,6 @@ export const en = {
     none: "Nothing to draw for this period.",
     measures: {
       value: "Value",
-      gain: "Net gain",
-      return: "Return",
       worth: "Net worth",
     },
     shown: "Shown",
@@ -145,8 +161,8 @@ export const en = {
     price: "Price",
     marketValue: "Market value",
     investedCapital: "Invested capital",
-    netGain: "Net gain since the start of the period",
-    returnPercent: "Return since the start of the period",
+    sinceStart: (date: string) =>
+      `Each day counts from the start of the period, ${date}.`,
     netWorth: "Net worth",
     worthHint:
       "The cash of an account counts only from its first known balance on.",

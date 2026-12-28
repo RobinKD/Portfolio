@@ -59,12 +59,15 @@ const PERFORMANCE = {
   income: "0",
   incomeTax: "0",
   averageUnitCost: "1234.5",
+  unrealisedPercent: "25",
+  oldRates: [],
 };
 const HOLDING = {
   account: "a1",
   asset: "s1",
   quantity: "3.3333333333333333333333333333",
   price: { date: "2024-06-28", old: false },
+  parts: null,
   outcome: { performance: PERFORMANCE },
 };
 const OVERVIEW = {
@@ -86,6 +89,7 @@ const SERIES = {
   points: [{ date: "2024-06-30", value: PERFORMANCE }],
   uncertain: false,
   old: [],
+  oldRates: [],
 };
 
 const SUMMARY = {
@@ -417,6 +421,7 @@ describe("cash", () => {
       total: "1918.504",
       holdings: "1500",
       cash: "418.504",
+      oldRates: [],
       estimated: false,
     },
   };
@@ -928,11 +933,11 @@ describe("overview", () => {
     expect(cells.slice(0, 7).map((cell) => cell.textContent.trim())).toEqual([
       "€1,500.00",
       "€1,200.00",
+      "+€300.00",
+      "+25.00%",
       "-€12.50",
       "+24.26%",
       "€0.00",
-      "+€300.00",
-      "€2.50",
     ]);
     const periods = screen.getByRole("group", { name: "Period" });
     const buttons = within(periods).getAllByRole("button");
