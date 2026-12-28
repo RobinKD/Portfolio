@@ -396,17 +396,25 @@ impl<'a> Twins<'a> {
         (amount, currency): (Decimal, Currency),
     ) -> Result<()> {
         let index = &self.input.index.asset;
-        let (rates, old) = (&self.input.rates, &mut self.old_rates);
-        let converted = rates.convert_noting(amount, currency, index.currency, date, old)?;
+        let mut old = OldRates::new();
+        let rates = &self.input.rates;
+        let converted = rates.convert_noting(amount, currency, index.currency, date, &mut old)?;
+        // What is told about the data concerns the figures of the last day, which can be earlier.
+        let is_visible = self.input.days.last().is_some_and(|&last| date <= last);
+        if is_visible {
+            self.old_rates.append(&mut old);
+        }
         // Nothing can be bought at a price of zero.
         let price = latest(&self.input.index_prices, date).filter(|p| !p.price.get().is_zero());
         let asset = index.id;
         let (Some(converted), Some(price)) = (converted, price) else {
-            let rate = converted
-                .is_none()
-                .then_some(Missing::ExchangeRate { date });
-            let price = price.is_none().then_some(Missing::Price { asset, date });
-            self.missing.extend(rate.into_iter().chain(price));
+            if is_visible {
+                let rate = converted
+                    .is_none()
+                    .then_some(Missing::ExchangeRate { date });
+                let price = price.is_none().then_some(Missing::Price { asset, date });
+                self.missing.extend(rate.into_iter().chain(price));
+            }
             self.unknown_from = Some(self.unknown_from.map_or(date, |day| day.min(date)));
             return Ok(());
         };

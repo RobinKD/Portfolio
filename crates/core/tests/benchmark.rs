@@ -244,6 +244,37 @@ fn what_the_twin_lacks_leaves_a_gap() {
     assert!(matches!(compared(&store), Err(Error::NotFound(_))));
 }
 
+/// The figures are those of the last visible day: what a later purchase lacks does not concern them.
+#[test]
+fn what_a_purchase_after_the_visible_days_lacks_is_not_told() {
+    let (mut store, broker, [first, _], _) = store(&[]);
+    let index = asset("Dollars", Currency::Usd);
+    store.add_asset(&index).unwrap();
+    store.set_exchange_rate(&rate("2024-01-01", "1")).unwrap();
+    // Nothing can be bought at the second price.
+    for (day, value) in [("2024-01-01", "10"), ("2024-01-20", "0")] {
+        store.set_price(&price(&index, day, value)).unwrap();
+    }
+    for day in ["2024-01-02", "2024-01-20"] {
+        let trade = buy(&broker, &first, day, "1", "50");
+        store.add_transaction(&trade).unwrap();
+    }
+    let period = Period::new(date("2024-01-01"), date("2024-01-31")).unwrap();
+    let compared = |end: &str| {
+        let window = Period::new(period.start(), date(end)).unwrap();
+        let input = store.comparison_input(Scope::Portfolio, index.id, period, window, EUR);
+        input.unwrap().compute().unwrap()
+    };
+    let part = compared("2024-01-05");
+    assert_eq!(twin(&part)[0], "50.00");
+    assert_eq!((part.missing, part.series.old_rates), (vec![], [].into()));
+
+    let (asset, on) = (index.id, date("2024-01-20"));
+    let whole = compared("2024-01-31");
+    assert_eq!(whole.missing, [Missing::Price { asset, date: on }]);
+    assert!(whole.series.old_rates.contains_key(&on));
+}
+
 /// Numbers that look random and are the same in every run (xorshift).
 #[cfg(test)]
 fn below(state: &mut u64, limit: u64) -> u32 {
