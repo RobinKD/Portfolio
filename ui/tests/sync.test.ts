@@ -52,7 +52,6 @@ const ended = (merge: number | null, isIncoming = false) => ({
   id: "d1",
   device: "Phone",
   isIncoming,
-  time: "2024-06-30T12:00:00Z",
   merge,
   error: null,
 });

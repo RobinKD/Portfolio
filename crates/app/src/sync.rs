@@ -105,8 +105,6 @@ struct LastSync {
     id: String,
     device: String,
     is_incoming: bool,
-    /// UTC.
-    time: String,
     /// Number of the merge, if it succeeded.
     merge: Option<u32>,
     error: Option<ApiError>,
