@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     ApiError,
     data::{CashBalanceData, ProposedDividendData, SplitData, date, decimal_text},
+    manual_commands::{OldItem, first_value, old_items},
 };
 
 type Result<T> = std::result::Result<T, ApiError>;
@@ -25,7 +26,8 @@ pub enum PeriodChoice {
     YearToDate,
     Year,
     FiveYears,
-    /// Since the first transaction, dividend, interest or known balance.
+    /// Since the first transaction, dividend, interest or known balance, or without any, since the
+    /// first value of a manual item.
     All,
     Custom {
         start: String,
@@ -43,6 +45,8 @@ pub struct Overview {
     net_worth: Option<Worth>,
     accounts: Vec<AccountResult>,
     holdings: Vec<HoldingResult>,
+    /// Manual items that count with an old value in the net worth.
+    old_items: Vec<OldItem>,
     /// Splits to apply or ignore. The results of their assets are uncertain until then.
     splits: Vec<PendingSplitData>,
     /// Reported dividends to confirm or ignore, of any date. No result counts them.
@@ -105,12 +109,16 @@ enum Worth {
 
 /// At the end of the period.
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct NetWorthData {
     total: String,
     holdings: String,
     cash: String,
     /// Some of the cash is an estimate.
     estimated: bool,
+    manual_assets: String,
+    /// Zero or below, so that the parts add up to the total.
+    debts: String,
 }
 
 impl From<NetWorth> for NetWorthData {
@@ -120,6 +128,8 @@ impl From<NetWorth> for NetWorthData {
             holdings: decimal_text(worth.holdings),
             cash: decimal_text(worth.cash),
             estimated: worth.estimated,
+            manual_assets: decimal_text(worth.manual_assets),
+            debts: decimal_text(worth.debts),
         }
     }
 }
@@ -157,7 +167,8 @@ impl From<Performance> for PerformanceData {
     }
 }
 
-/// The first day something happened in the portfolio.
+/// The first day something happened in the portfolio. An old home does not lengthen the charts of
+/// its holdings: it only counts here if there is nothing else.
 pub fn first_day(store: &Store) -> Result<Option<Date>> {
     let transactions = store.transactions(Scope::Portfolio)?;
     let incomes = store.incomes(Scope::Portfolio)?;
@@ -169,6 +180,15 @@ pub fn first_day(store: &Store) -> Result<Option<Date>> {
         incomes.first().map(|income| income.date),
         known.next().map(|entry| entry.date),
     ];
+    match first.into_iter().flatten().min() {
+        None => first_value(store),
+        first => Ok(first),
+    }
+}
+
+/// The first day the portfolio was worth something, manual items included.
+pub fn first_worth(store: &Store) -> Result<Option<Date>> {
+    let first = [first_day(store)?, first_value(store)?];
     Ok(first.into_iter().flatten().min())
 }
 
@@ -254,6 +274,7 @@ pub fn overview_of(
         net_worth: worth(&report, Scope::Portfolio)?,
         accounts,
         holdings,
+        old_items: old_items(store, period.end())?,
         splits: splits.collect(),
         dividends: dividends.map(Into::into).collect(),
     })

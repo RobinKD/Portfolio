@@ -10,6 +10,7 @@ mod demo;
 mod error;
 mod evolution;
 mod files;
+mod manual_commands;
 mod market_commands;
 mod overview;
 mod password;
@@ -91,6 +92,14 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::delete_cash,
         commands::cash_balances,
         commands::cash_gap,
+        manual_commands::manual_items,
+        manual_commands::add_manual_item,
+        manual_commands::update_manual_item,
+        manual_commands::delete_manual_item,
+        manual_commands::manual_values,
+        manual_commands::set_manual_value,
+        manual_commands::delete_manual_value,
+        manual_commands::manual_evolution,
         commands::confirm_dividends,
         commands::ignore_dividends,
         commands::held_quantity,

@@ -490,6 +490,7 @@ pub struct SummaryData {
     transactions: i64,
     incomes: i64,
     cash_entries: i64,
+    manual_items: i64,
     /// UTC time, such as `2024-01-31T12:00:00Z`.
     last_change: Option<String>,
 }
@@ -502,6 +503,7 @@ impl From<Summary> for SummaryData {
             transactions: summary.transactions,
             incomes: summary.incomes,
             cash_entries: summary.cash_entries,
+            manual_items: summary.manual_items,
             last_change: summary.last_change.map(|time| time.to_string()),
         }
     }
@@ -594,7 +596,7 @@ pub fn number<T>(
 }
 
 /// Trimmed text, or `None` if nothing was entered.
-fn filled(text: Option<String>) -> Option<String> {
+pub fn filled(text: Option<String>) -> Option<String> {
     text.map(|text| text.trim().to_owned())
         .filter(|text| !text.is_empty())
 }
