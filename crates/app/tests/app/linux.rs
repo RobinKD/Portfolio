@@ -738,7 +738,12 @@ fn the_program_checks_without_a_display() {
 
     // The program has the clock of this computer. Midnight can pass meanwhile.
     let today = ZonedDateTime::now().date();
-    let folder = home.path().join(".local/share").join(RELEASE);
+    // Nix also tests Portfolio Dev, built with the variable `tauri build --config` sets.
+    let identifier = match option_env!("TAURI_CONFIG") {
+        Some(_) => format!("{RELEASE}.dev"),
+        None => RELEASE.to_owned(),
+    };
+    let folder = home.path().join(".local/share").join(identifier);
     let mut data = Data::new(&folder, today);
     data.price("130");
     let output = run(home.path(), Some(&bus));
