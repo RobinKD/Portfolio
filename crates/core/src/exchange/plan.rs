@@ -116,6 +116,8 @@ pub struct PartyFound {
     pub rows: usize,
     /// `new`, `leave_out` or the identifier of the one of the portfolio.
     pub target: String,
+    /// The identifier it gets if it is created, so that the next file finds it by any name.
+    pub created: Option<String>,
     /// Of a new asset.
     pub kind: Option<AssetKind>,
 }

@@ -699,6 +699,28 @@ fn what_looks_the_same_is_left_out_as_many_times_as_it_is_there() {
 }
 
 #[test]
+fn what_an_import_created_is_found_again_under_another_name() {
+    let text = "date;type;symbol;quantity;price\n2024-01-02;buy;ABC;1;5\n";
+    let mut store = empty();
+    let first = plan(&store, text);
+    store.import(&first).unwrap();
+    let mut asset = store.assets().unwrap().remove(0);
+    let created = asset.id.to_string();
+    assert_eq!(first.assets[0].created.as_deref(), Some(created.as_str()));
+    // As when a source is chosen for it.
+    asset.symbol = Some(Name::new("ABC.PA").unwrap());
+    store.update_asset(&asset).unwrap();
+    assert_eq!(statuses(&plan(&store, text)), ["add"]);
+    let file = read(text);
+    let mut choices = choices(&file);
+    let key = first.assets[0].key.clone();
+    choices.assets.insert(key, Target::Existing(asset.id));
+    let again = store.plan_import(&file, &choices).unwrap();
+    assert_eq!(statuses(&again), ["duplicate"]);
+    assert_eq!(again.assets[0].created, None);
+}
+
+#[test]
 fn one_balance_split_or_value_a_day() {
     let mut store = empty();
     let text =

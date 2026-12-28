@@ -245,6 +245,10 @@ impl Parties {
                     Destination::New(..) => Target::<AccountId>::New.text(),
                     Destination::Existing(id) => id_text(id),
                 },
+                created: match to {
+                    Destination::New(id, _) => Some(id_text(id)),
+                    _ => None,
+                },
                 kind: match to {
                     Destination::New(_, Ok(new)) => kind(new),
                     _ => None,

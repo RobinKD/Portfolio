@@ -518,6 +518,8 @@ export interface ImportParty {
   rows: number;
   /** An identifier, `new` or `leave_out`. */
   target: string;
+  /** The identifier it gets if it is created. */
+  created: string | null;
   /** Of a new asset. */
   kind: AssetKind | null;
 }

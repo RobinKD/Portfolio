@@ -88,6 +88,7 @@ function planned(id: number, choices: ImportChoices): ImportPlan {
         isin: "FR0000000000",
         rows: 119,
         target: choices.assets["asset:fund"] ?? "new",
+        created: "s2",
         kind: "etf",
       },
     ],
@@ -249,6 +250,8 @@ it("remembers the choices for the next file with the same columns", async () => 
   await click("Continue");
   await choose(/^Dates such as/, "Month first (4 March)");
   await choose("Account of the rows without one", "Broker");
+  await choose("Fund, FR0000000000 (119 rows)", "Leave out");
+  await choose("Fund, FR0000000000 (119 rows)", "Create");
   await userEvent.click(await screen.findByLabelText("Add row 2"));
   await click("Add 118 rows");
   await screen.findByText("118 rows were added.");
@@ -256,6 +259,8 @@ it("remembers the choices for the next file with the same columns", async () => 
   await click("Continue");
   await screen.findByRole("button", { name: "Add 119 rows" });
   expect(last()).toMatchObject({ dates: "month_first", account: "a1" });
+  // Creating it again would add its rows twice.
+  expect(last()?.assets).toEqual({ "asset:fund": "s2" });
   // Rows are those of one file.
   expect(last()?.rows).toEqual({});
 });

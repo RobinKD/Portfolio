@@ -117,7 +117,7 @@
       }
       throw error;
     }
-    if (table) remember(table, $state.snapshot(choices));
+    if (table) remember(table, $state.snapshot(choices), now);
     await onimported(added, now.newAssets);
   }
 </script>
