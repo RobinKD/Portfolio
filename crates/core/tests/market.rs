@@ -11,6 +11,7 @@ use portfolio_core::{
     Error, Period, PriceHistory, PriceRequest, Recorded, Scope, Store,
     domain::{
         Account, Amount, Asset, AssetId, Currency, Listing, Name, Origin, Rate, Source, Split,
+        Transaction, TransactionKind,
     },
 };
 use rusqlite::Connection;
@@ -131,6 +132,45 @@ fn a_followed_asset_that_is_held_needs_the_oldest_of_both() {
     let older = buy(&account, &asset, "2023-01-20", "1", "5");
     store.add_transaction(&older).unwrap();
     assert_eq!(request(&store, asset.id).from(), date("2023-01-10"));
+}
+
+#[test]
+fn a_year_never_replaces_the_history_of_a_position() {
+    for kind in [TransactionKind::Buy, TransactionKind::ShortSell] {
+        let mut store = Store::open_in_memory(clock()).unwrap();
+        let (account, asset) = add_holding(&mut store, Currency::Eur);
+        store.link_asset(asset.id, &listing("SHR")).unwrap();
+        store.watch_asset(asset.id, true).unwrap();
+        save(&mut store, &asset, &[("2024-06-27", "10")], &[]);
+
+        // An older date than the year that was fetched, and nothing is held since long ago.
+        let open = Transaction {
+            kind,
+            ..buy(&account, &asset, "2020-03-02", "5", "4")
+        };
+        let end = Transaction {
+            kind: match kind {
+                TransactionKind::Buy => TransactionKind::Sell,
+                _ => TransactionKind::BuyBack,
+            },
+            ..buy(&account, &asset, "2021-03-02", "5", "4")
+        };
+        store.add_transaction(&open).unwrap();
+        store.add_transaction(&end).unwrap();
+        assert_eq!(request(&store, asset.id).from(), date("2020-02-21"));
+        let closes = [("2020-03-02", "4"), ("2024-06-27", "10")];
+        save(&mut store, &asset, &closes, &[]);
+
+        // A split asks for everything again, still from the first transaction.
+        for watched in [true, false, true] {
+            store.watch_asset(asset.id, watched).unwrap();
+            let whole = request(&store, asset.id).whole();
+            assert_eq!(whole.from(), date("2020-02-21"));
+            let recorded = store.record_prices(&whole, &history(&closes, &[]));
+            assert_eq!(recorded.unwrap(), Recorded::Saved);
+            assert_eq!(prices(&store, &asset).len(), 2);
+        }
+    }
 }
 
 #[test]
