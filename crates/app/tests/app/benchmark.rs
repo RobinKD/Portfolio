@@ -1,22 +1,29 @@
 //! Comparison with an index: what it asks the sources for, and its command. Today is 2025-03-31.
 
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
+
 use jiff::Timestamp;
 use portfolio_core::domain::{Currency, Source};
 use serde_json::{Value, json};
 
 use crate::{
     common::{App, id_of},
-    fake::Fake,
+    fake::{Answer, Fake, status},
     update::{asset, chart, linked},
 };
 
 /// Closes of 2025-03-28 and today for everything.
 fn source() -> Fake {
-    Fake::new(|path| {
-        let known = [("HELD", "EUR"), ("WORLD", "USD"), ("EURUSD%3DX", "USD")];
-        let (symbol, currency) = known.into_iter().find(|(s, _)| path.contains(s)).unwrap();
-        chart(&symbol.replace("%3D", "="), currency)
-    })
+    Fake::new(answer)
+}
+
+fn answer(path: &str) -> Answer {
+    let known = [("HELD", "EUR"), ("WORLD", "USD"), ("EURUSD%3DX", "USD")];
+    let (symbol, currency) = known.into_iter().find(|(s, _)| path.contains(s)).unwrap();
+    chart(&symbol.replace("%3D", "="), currency)
 }
 
 /// An asset in euros bought on 2023-01-10, and one in dollars that is only followed.
@@ -107,6 +114,46 @@ fn an_index_asks_once_for_its_prices_since_the_first_purchase() {
     // A deleted index asks for nothing.
     app.ok("delete_asset", json!({ "id": index["index"] }));
     assert_eq!(asked(&app, &fake, &index), ["HELD 2025-03-23"]);
+}
+
+/// The setting of the device can hold anything: the prices are still updated.
+#[test]
+fn an_unreadable_index_does_not_stop_an_update() {
+    let fake = source();
+    let app = portfolio(&fake);
+    let first = asked(&app, &fake, &json!({ "index": "not an id" }));
+    assert_eq!(first, ["HELD 2022-12-30", "WORLD 2024-03-20"]);
+}
+
+/// A failure is not taken for the long history, and leaves the prices known so far.
+#[test]
+fn an_index_that_failed_asks_again_for_its_whole_history() {
+    let is_down = Arc::new(AtomicBool::new(false));
+    let down = is_down.clone();
+    let fake = Fake::new(move |path| {
+        if path.contains("WORLD") && down.load(Ordering::SeqCst) {
+            return status(404);
+        }
+        answer(path)
+    });
+    let app = portfolio(&fake);
+    asked(&app, &fake, &json!({}));
+    let world = asset(&app, "WORLD");
+    let update = json!({
+        "step": { "kind": "prices", "asset": world }, "currency": "EUR", "index": world,
+    });
+    is_down.store(true, Ordering::SeqCst);
+    let known = fake.requests().len();
+    let failures = app.ok("run_update_step", update.clone());
+    assert_eq!(failures[0]["asset"], json!(world));
+    is_down.store(false, Ordering::SeqCst);
+    for _ in 0..2 {
+        assert_eq!(app.ok("run_update_step", update.clone()), json!([]));
+    }
+    let requests = fake.requests().split_off(known);
+    let requests: Vec<_> = requests.iter().map(|request| about(request)).collect();
+    let whole = "WORLD 2022-12-30";
+    assert_eq!(requests, [whole, whole, "WORLD 2025-03-23"]);
 }
 
 #[test]
