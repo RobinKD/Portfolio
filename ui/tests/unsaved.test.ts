@@ -1,5 +1,5 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
-import { render, screen, waitFor } from "@testing-library/svelte";
+import { render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -277,6 +277,36 @@ it("answers the back button after it was pressed twice in a row", async () => {
     );
   });
   expect(field("Name").value).toBe("Bank");
+});
+
+it("stays open during a restoration, whatever closes it", async () => {
+  let fail: (cause: unknown) => void = () => undefined;
+  const summary = { accounts: 1, assets: 1, transactions: 1, lastChange: null };
+  await show("Settings", {
+    import_backup: { id: 1, current: summary, backup: summary },
+    get restore_backup() {
+      return new Promise((_, reject) => (fail = reject));
+    },
+  });
+  await click("Import a backup");
+  await click("Replace");
+  await WAYS["the back button"]?.();
+  const dialog = dialogs()[0] as HTMLDialogElement;
+  dialog.close();
+  dialog.dispatchEvent(new Event("close"));
+  await waitFor(() => {
+    expect(history.state).toBe(2);
+  });
+  expect(dialog.open).toBe(true);
+
+  // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+  fail({ code: "database" });
+  await within(dialog).findByRole("alert");
+  await WAYS["the back button"]?.();
+  await closed();
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+    "Settings",
+  );
 });
 
 it("asks nothing once a change is undone", async () => {

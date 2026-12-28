@@ -14,6 +14,8 @@
     danger?: boolean;
     /** What its fields choose applies at once: closing it loses nothing. */
     informative?: boolean;
+    /** Too late to leave once it is sent: closing it would suggest that nothing was done. */
+    committed?: boolean;
     /** Saves the form. A failure is shown and keeps the dialog open. */
     submit: () => Promise<void> | void;
     onclose: () => void;
@@ -26,6 +28,7 @@
     cancelLabel,
     danger,
     informative = false,
+    committed = false,
     submit,
     onclose,
     children,
@@ -41,6 +44,7 @@
 
   /** Closes the dialog, unless that loses input: then it asks first. Returns `false` if it stays open. */
   function leave(): boolean {
+    if (committed && busy) return false;
     if (informative || !input?.isChanged()) {
       onclose();
       return true;
