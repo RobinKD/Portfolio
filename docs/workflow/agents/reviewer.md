@@ -25,4 +25,5 @@ Report back with a table: area (security/performance), severity or before/after 
 ## Lessons learned
 One-line rules added after a finding this role should have caught.
 
-- <none yet>
+- For a calculation or a merge, write an independent model and compare it on hundreds of random cases: reading alone missed what it found.
+- Run a new test on the old code once: it must fail there.

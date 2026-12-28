@@ -42,3 +42,8 @@ One-line rules added after a finding this role should have caught. Keep them sho
 - A mark such as "uncertain" also belongs on every total that includes the marked value.
 - Before hiding what overflows (`overflow: hidden`), look for content that only scrolling showed, such as long amounts on a phone.
 - Stop timers, retries and requests when their component closes, and test that nothing is asked afterwards.
+- Never keep a wrong amount silently: when a file or a source can be read in two ways, ask, or mark the row as doubtful.
+- One absurd or malformed record hides only its own figure, never a whole page.
+- An automatic action (download, update, merge) never counts as a change by the user.
+- After a successful save, a refresh that fails must not invite a second save or lose a correction.
+- Test the network between two namespaces with a real link: the loopback hides full buffers, silent addresses and slowness.
