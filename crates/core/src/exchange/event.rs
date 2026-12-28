@@ -160,7 +160,11 @@ impl Reader {
         }
         let quantity = Quantity::new(quantity.abs())
             .map_err(|_| Refusal::of(Cause::Invalid, Field::Quantity))?;
-        let price_currency = self.required_currency(entry)?;
+        let trade_kind = match kind {
+            TransactionKind::Buy => EventKind::Buy,
+            TransactionKind::Sell => EventKind::Sell,
+        };
+        let price_currency = self.required_currency(entry, trade_kind)?;
         // Many brokers write a fee as money that leaves.
         let fee = self.number(entry, Field::Fee)?.unwrap_or_default().abs();
         let fee_currency = self.currency_of(entry, Field::FeeCurrency, &[Field::Fee])?;
@@ -215,13 +219,17 @@ impl Reader {
             crate::Error::TaxAboveGross => Refusal::new(Cause::TaxAboveGross),
             _ => Refusal::of(Cause::Invalid, Field::Amount),
         })?;
+        let income = match kind {
+            IncomeKind::Dividend(_) => EventKind::Dividend,
+            IncomeKind::Interest(_) => EventKind::Interest,
+        };
         Ok(Event::Income(Income {
             id: id(entry).unwrap_or_else(IncomeId::random),
             account: found(place.account, Field::Account)?,
             kind,
             date,
             payment,
-            currency: self.required_currency(entry)?,
+            currency: self.required_currency(entry, income)?,
             note: note(entry),
         }))
     }
@@ -244,7 +252,7 @@ impl Reader {
             account: found(place.account, Field::Account)?,
             kind,
             date,
-            currency: self.required_currency(entry)?,
+            currency: self.required_currency(entry, EventKind::Balance)?,
             note: note(entry),
         }))
     }
@@ -301,14 +309,26 @@ impl Reader {
         Ok(Some(value))
     }
 
-    fn required_currency(self, entry: &Entry) -> Result<Currency> {
-        let currency = self.stated_currency(entry)?.or(self.currency);
+    fn required_currency(self, entry: &Entry, kind: EventKind) -> Result<Currency> {
+        let currency = self.stated_currency(entry, kind)?.or(self.currency);
         currency.ok_or(Refusal::of(Cause::Missing, Field::Currency))
     }
 
-    /// The currency the row gives for its price or amount.
-    pub(super) fn stated_currency(self, entry: &Entry) -> Result<Option<Currency>> {
-        self.currency_of(entry, Field::Currency, &[Field::Price, Field::Amount])
+    /// The currency the row gives for what this kind records. The total of a trade can be in the
+    /// currency of the account, so it tells the one of the price only if nothing else does.
+    pub(super) fn stated_currency(
+        self,
+        entry: &Entry,
+        kind: EventKind,
+    ) -> Result<Option<Currency>> {
+        let of = |numbers| self.currency_of(entry, Field::Currency, numbers);
+        match kind {
+            EventKind::Buy | EventKind::Sell if entry.get(Field::Price).is_some() => {
+                Ok(of(&[Field::Price])?.or(beside(entry, Field::Amount)))
+            }
+            EventKind::Dividend | EventKind::Interest => of(&[Field::Amount, Field::Tax]),
+            _ => of(&[Field::Amount]),
+        }
     }
 
     /// The currency in its own text, or next to one of the numbers. They must agree.
@@ -319,16 +339,18 @@ impl Reader {
         numbers: &[Field],
     ) -> Result<Option<Currency>> {
         let mut currency = entry_currency(entry, field)?;
-        for text in numbers.iter().filter_map(|number| entry.get(*number)) {
-            let Some(beside) = WrittenNumber::new(text).and_then(|number| number.currency) else {
-                continue;
-            };
+        for beside in numbers.iter().filter_map(|number| beside(entry, *number)) {
             if *currency.get_or_insert(beside) != beside {
                 return Err(Refusal::of(Cause::Invalid, field));
             }
         }
         Ok(currency)
     }
+}
+
+/// The currency next to a number.
+fn beside(entry: &Entry, number: Field) -> Option<Currency> {
+    WrittenNumber::new(entry.get(number)?)?.currency
 }
 
 pub(super) fn entry_currency(entry: &Entry, field: Field) -> Result<Option<Currency>> {

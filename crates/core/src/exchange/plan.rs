@@ -14,7 +14,7 @@ use super::{
     holdings::refuse_uncovered,
     known::Known,
     moment::DateOrder,
-    number::DecimalSign,
+    number::{DecimalSign, WrittenNumber},
     party::{Destination, Entity, Parties},
     sheet::Sheet,
     source::{Content, ImportFile},
@@ -164,7 +164,7 @@ impl Plan {
                 Err(refusal) => row.status = Status::Refused(refusal),
             }
             let Some(kind) = row.kind else { continue };
-            let currency = reader.stated_currency(&row.entry).ok().flatten();
+            let currency = reader.stated_currency(&row.entry, kind).ok().flatten();
             if currency.is_none() && kind != EventKind::Split && kind != EventKind::Value {
                 untold.insert(Field::Currency);
             }
@@ -204,10 +204,13 @@ impl Plan {
                 event.map_err(Status::Refused)
             });
             // The values of an item have no currency of their own.
-            let stated = row.entry.get(Field::Currency).map(words::currency);
+            let stated = reader.stated_currency(&row.entry, kind);
             let item = item_at(&items_to, row.asset, &known.items);
             let read = match (&read, stated) {
-                (Ok(Event::Value(_)), Some(stated)) if stated != item.map(|item| item.currency) => {
+                (Ok(Event::Value(_)), stated)
+                    if !matches!(stated, Ok(None))
+                        && stated != Ok(item.map(|item| item.currency)) =>
+                {
                     let refusal = Refusal::of(Cause::Invalid, Field::Currency);
                     Err(Status::Refused(refusal))
                 }
@@ -488,11 +491,27 @@ impl<'a> Texts<'a> {
         };
         let dates = || DateOrder::detect(cells(columns(|field| field == Field::Date)));
         let dates = choices.dates.map_or_else(dates, Detected::Sure);
+        // "Fee (EUR)" says it once for all its cells.
+        let header = sheet.header.as_deref().unwrap_or_default();
+        let columns = choices.columns.iter().map(|(field, column)| {
+            let name = header.get(*column).filter(|_| field.is_number());
+            (
+                *field,
+                *column,
+                name.and_then(|name| words::currency_in(name)),
+            )
+        });
+        let columns: Vec<_> = columns.collect();
         let rows = sheet.rows.iter().map(|line| {
             let mut entry = Entry::default();
-            for (field, column) in &choices.columns {
-                if let Some(text) = line.cells.get(*column) {
-                    entry.set(*field, text.as_str());
+            for (field, column, currency) in &columns {
+                let Some(text) = line.cells.get(*column) else {
+                    continue;
+                };
+                let number = currency.zip(WrittenNumber::new(text));
+                match number.filter(|(_, number)| number.currency.is_none()) {
+                    Some((currency, _)) => entry.set(*field, format!("{text} {}", currency.code())),
+                    None => entry.set(*field, text.as_str()),
                 }
             }
             let mut row = Row::new((entry, line.number));

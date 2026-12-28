@@ -432,6 +432,40 @@ fn what_can_be_read_in_two_ways_is_asked() {
     assert_eq!(trades[0].quantity.get(), dec("1234"));
 }
 
+/// Numbers and their currencies, as they are recorded.
+fn money(trade: &Transaction) -> String {
+    let (price, fee) = (trade.unit_price.get(), trade.fee.get());
+    let (of_price, of_fee) = (trade.price_currency.code(), trade.fee_currency.code());
+    format!("{price} {of_price} {fee} {of_fee}")
+}
+
+#[test]
+fn each_amount_keeps_the_currency_the_file_gives_it() {
+    // The default currency is the euro.
+    for (text, expected) in [
+        (
+            "Date;Type;ISIN;Quantit\u{e9};Cours (USD);Frais (EUR)\n15/01/2024;Achat;US0;10;100,50;1,99",
+            "100.50 USD 1.99 EUR",
+        ),
+        // The total is what the account paid.
+        (
+            "Date;Type;ISIN;Quantit\u{e9};Cours;Devise;Montant;Frais\n15/01/2024;Achat;US0;10;100,50;USD;-920 \u{20ac};1,99 \u{20ac}",
+            "100.50 USD 1.99 EUR",
+        ),
+        (
+            "Date;Type;ISIN;Quantit\u{e9};Total $;Frais\n15/01/2024;Achat;US0;10;1005;0",
+            "100.5 USD 0 USD",
+        ),
+    ] {
+        assert_eq!(money(&import(text)[0]), expected, "{text}");
+    }
+    let refused = "date;type;asset;amount;tax;asset_kind;asset_currency
+2024-01-15;dividend;Share;10 \u{20ac};1 $;;
+2024-01-15;value;Home;10 $;;real_estate;EUR
+";
+    assert_eq!(statuses(&plan(&empty(), refused)), ["invalid currency"; 2]);
+}
+
 #[test]
 fn says_what_the_file_does_not_tell() {
     let store = empty();

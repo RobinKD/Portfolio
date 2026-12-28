@@ -302,6 +302,14 @@ pub(super) fn currency(text: &str) -> Option<Currency> {
     }
 }
 
+/// The currency that the name of a column gives, unless it has two.
+pub(super) fn currency_in(name: &str) -> Option<Currency> {
+    let words = name.split(|c: char| !(c.is_alphanumeric() || "\u{20ac}$".contains(c)));
+    let mut found = words.filter_map(currency);
+    let first = found.next()?;
+    found.all(|other| other == first).then_some(first)
+}
+
 fn find<T: Copy>(words: &[(T, &[&str])], text: &str) -> Option<T> {
     let found = words.iter().find(|(_, words)| words.contains(&text));
     found.map(|(value, _)| *value)
@@ -361,5 +369,13 @@ mod tests {
         assert_eq!(asset_kind("Actions"), Some(AssetKind::Stock));
         assert_eq!(currency(" € "), Some(Currency::Eur));
         assert_eq!(currency("GBP"), None);
+        for (name, currency) in [
+            ("Frais (EUR)", Some(Currency::Eur)),
+            ("Prix en $", Some(Currency::Usd)),
+            ("Rate EUR/USD", None),
+            ("Montant", None),
+        ] {
+            assert_eq!(currency_in(name), currency, "{name}");
+        }
     }
 }
