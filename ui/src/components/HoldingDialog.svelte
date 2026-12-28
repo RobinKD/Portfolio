@@ -30,7 +30,7 @@
 
   interface Props {
     /** What the user opened. */
-    holding: Holding;
+    holding: Pick<Holding, "account" | "asset">;
     /** The same with the results of the chosen period, or `null` if it was not held then. */
     current: Holding | null;
     /** The overview these results come from. */
@@ -58,7 +58,8 @@
   // An error is about the chosen period: the user can choose another one here.
   const instead = $derived.by(() => {
     if (loaded.failure) return errorText(loaded.failure.error);
-    return current ? null : t().overview.empty;
+    if (current) return null;
+    return loaded.value ? t().overview.empty : t().loading;
   });
 
   const texts = $derived(t().overview);

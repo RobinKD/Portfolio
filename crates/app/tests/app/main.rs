@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod alerts;
+mod allocation;
 mod android;
 mod background;
 mod backup;

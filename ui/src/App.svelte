@@ -18,6 +18,7 @@
   } from "./lib/background.svelte";
   import { isUnopened } from "./lib/errors";
   import { type Section, SECTIONS } from "./lib/sections";
+  import { followSections } from "./lib/navigation";
   import { followHourly } from "./lib/hourly";
   import { language, settings } from "./lib/settings.svelte";
   import {
@@ -103,6 +104,8 @@
     section = chosen;
     scrollTo(0, 0);
   }
+
+  followSections(show);
 
   /** What fired is at the top of the overview. It waits there if the user is typing something. */
   function showAlerts() {

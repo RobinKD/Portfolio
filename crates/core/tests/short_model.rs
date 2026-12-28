@@ -11,6 +11,9 @@ mod costs;
 #[path = "common/cash.rs"]
 mod entries;
 #[cfg(test)]
+#[path = "common/items.rs"]
+mod items;
+#[cfg(test)]
 #[path = "common/short.rs"]
 mod short;
 
@@ -19,12 +22,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use common::{account, add_holding, asset, buy, clock, dec, price, rate, sell, split};
 use costs::paid;
 use entries::cash;
+use items::{add_item, item};
 use jiff::{ToSpan, civil::Date};
 use portfolio_core::{
-    Performance, Period, Scope, Store,
+    Base, GroupKey, Grouping, Performance, Period, Scope, Store,
     domain::{
         Account, AccountId, Amount, Asset, AssetId, CashKind, Currency, Income, IncomeKind,
-        Transaction, TransactionKind,
+        ItemKind, Transaction, TransactionKind,
     },
 };
 use rust_decimal::Decimal;
@@ -616,6 +620,93 @@ fn random_histories_match_an_independent_model() {
         }
     }
     assert!(short > 500 && turned > 30, "{short} {turned}");
+}
+
+/// The parts of what an allocation counts, by a key, and the gains of what is sold short, against the
+/// model.
+#[cfg(test)]
+fn compare_allocation(world: &World, scope: Scope, end: usize, currency: Currency, what: &str) {
+    let period = Period::new(FIRST_DAY, day(end)).unwrap();
+    let report = world.store.report(period, currency).unwrap();
+    let performance = report.performance(scope).unwrap();
+    let found = report.allocation(scope, Base::Holdings).unwrap();
+    assert!(found.left_out.is_empty(), "{what}");
+    is_close(found.overall, performance.market_value, what);
+    let mut expected: [BTreeMap<GroupKey, (Decimal, Decimal)>; 3] = Default::default();
+    let mut owed = Decimal::ZERO;
+    for account in &world.accounts {
+        if scope != Scope::Portfolio && scope != Scope::Account(account.id) {
+            continue;
+        }
+        for asset in &world.assets {
+            let holding = Scope::Holding(account.id, asset.id);
+            let figures = world.figures(holding, (end, end), currency);
+            if figures.sold > Decimal::ZERO {
+                owed += figures.value;
+            } else if figures.value > Decimal::ZERO {
+                let keys = [
+                    GroupKey::Asset(asset.id),
+                    GroupKey::Account(account.id),
+                    GroupKey::Currency(asset.currency),
+                ];
+                for (groups, key) in expected.iter_mut().zip(keys) {
+                    let (value, cost) = groups.entry(key).or_default();
+                    *value += figures.value;
+                    *cost += figures.invested;
+                }
+            }
+        }
+    }
+    let gains = found.apart.shorts.iter().map(|short| short.gain);
+    is_close(gains.sum(), owed, what);
+    let groupings = [Grouping::Asset, Grouping::Account, Grouping::Currency];
+    for (by, mut expected) in groupings.into_iter().zip(expected) {
+        let groups = found.groups(by).unwrap();
+        let mut shares = Decimal::ZERO;
+        for group in &groups {
+            let (value, cost) = expected.remove(&group.key).unwrap();
+            is_close(group.value, value, what);
+            let percent = (value - cost) * Decimal::ONE_HUNDRED / cost;
+            is_close(group.unrealised_percent().unwrap(), percent, what);
+            let share = group.share.unwrap();
+            assert!(share >= Decimal::ZERO && share.round_dp(20) <= Decimal::ONE_HUNDRED);
+            shares += share;
+        }
+        assert!(expected.is_empty(), "{what}: {expected:?}");
+        assert!(groups.is_empty() || shares.round_dp(20) == Decimal::ONE_HUNDRED);
+    }
+
+    let worth = report.net_worth(scope).unwrap();
+    let found = report.allocation(scope, Base::NetWorth).unwrap();
+    let total = worth.map_or(performance.market_value, |worth| worth.total);
+    is_close(found.overall, total, &format!("{what} net worth"));
+}
+
+#[test]
+fn an_allocation_adds_up_to_the_overview_and_matches_the_model() {
+    for seed in 0..60 {
+        let mut world = World::new(200 + seed);
+        let mut numbers = Numbers(seed + 7);
+        let home = item("Home", ItemKind::RealEstate, Currency::Usd);
+        let loan = item("Loan", ItemKind::Mortgage, Currency::Eur);
+        for item in [&home, &loan] {
+            let on = day(numbers.below(DAYS)).to_string();
+            let amount = numbers.amount(900_000).to_string();
+            add_item(&mut world.store, item, &[(&on, &amount)]);
+        }
+        let accounts = world.accounts.iter();
+        let mut scopes: Vec<_> = accounts.map(|account| Scope::Account(account.id)).collect();
+        scopes.push(Scope::Portfolio);
+        for _ in 0..3 {
+            let end = numbers.below(DAYS);
+            for currency in CURRENCIES {
+                for &scope in &scopes {
+                    let what = format!("seed {seed}, day {end}, {currency:?}, {scope:?}");
+                    compare_allocation(&world, scope, end, currency, &what);
+                }
+            }
+        }
+    }
 }
 
 #[test]

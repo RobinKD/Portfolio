@@ -98,14 +98,18 @@ export function formatGain(
   });
 }
 
-/** Percentage with its sign: "12.5" is 12.5 %. */
-export function formatPercent(value: string, language: Language): string {
+/** Percentage with its sign, unless it never has one: "12.5" is 12.5 %. */
+export function formatPercent(
+  value: string,
+  language: Language,
+  signDisplay: "exceptZero" | "never" = "exceptZero",
+): string {
   return format(value, language, {
     style: "unit",
     unit: "percent",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-    signDisplay: "exceptZero",
+    signDisplay,
   });
 }
 

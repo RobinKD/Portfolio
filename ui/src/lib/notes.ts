@@ -73,6 +73,10 @@ export function dayRemarks(
   });
 }
 
+/** The old prices of what a total counts now. */
+export const oldPriceNotes = (old: Series<unknown>["old"]) =>
+  [oldText(old, true)].filter((note) => note !== false);
+
 /** The old prices that the gains and returns of a period count from. */
 export function openingNotes(
   old: Series<unknown>["oldOpening"],
@@ -168,7 +172,7 @@ export function oldRateNotes(old: OldRate[]): string[] {
 const namesOf = (values: { name: string; date: string }[]) =>
   firstOf(values.map(({ name, date }) => t().withUnit(name, dateText(date))));
 
-function firstOf(texts: string[]): string {
+export function firstOf(texts: string[]): string {
   const first = texts.slice(0, MAX_NAMES).join(", ");
   const others = texts.length - MAX_NAMES;
   return others > 0 ? t().overview.andOthers(first, others) : first;
