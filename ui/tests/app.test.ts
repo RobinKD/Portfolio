@@ -1502,8 +1502,11 @@ describe("backups", () => {
     expect(calls).toEqual([["forget_backup", {}]]);
 
     await click("Import a backup");
+    update.pricesChecked = "2025-03-31T12:00:00Z";
     await click("Replace");
     expect(calls.slice(1)).toEqual([["restore_backup", { id: 3 }]]);
+    // Those were the prices of the other portfolio.
+    expect(update.pricesChecked).toBe("");
     await screen.findByRole("heading", { name: "Overview" });
     await click("Accounts");
     expect(screen.getByRole("rowheader", { name: "Restored" })).toBeTruthy();
@@ -1535,6 +1538,25 @@ describe("backups", () => {
     answer(COMPARISON);
     await new Promise((resolve) => setTimeout(resolve));
     expect(screen.queryByRole("dialog")).toBeNull();
+    // Nor does the core keep it: the checks of the alerts would wait for it.
+    expect(calls).toEqual([
+      ["forget_backup", {}],
+      ["forget_backup", {}],
+    ]);
+  });
+
+  it("does not keep a backup chosen after the settings were left", async () => {
+    let answer: (comparison: unknown) => void = () => undefined;
+    await open({
+      import_backup: () => new Promise((resolve) => (answer = resolve)),
+    });
+    await click("Settings");
+    await click("Import a backup");
+    await click("Overview");
+    answer(COMPARISON);
+    await waitFor(() => {
+      expect(calls).toEqual([["forget_backup", {}]]);
+    });
   });
 
   it("cannot be cancelled while the portfolio is being replaced", async () => {

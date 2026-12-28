@@ -295,6 +295,9 @@ export const fr: Messages = {
       "Rien à mettre à jour. Associez un actif à une source pour obtenir ses cours.",
     last: (time: string) => `Dernière mise à jour : ${time}`,
     incomplete: (time: string) => `Dernière mise à jour : ${time}, incomplète`,
+    checked: (time: string) => `Cours pour les alertes : ${time}`,
+    hourly:
+      "Tant que la fenêtre est ouverte, même réduite, l’application leur demande aussi, environ toutes les heures, les cours dont vos alertes actives ont besoin, si la mise à jour ci-dessus est activée ou si les alertes sont vérifiées en arrière-plan.",
     automatic:
       "Mettre à jour à l’ouverture de l’application, au plus toutes les 15 minutes, et proposer le prix d’une nouvelle transaction",
     choices: {
@@ -646,7 +649,7 @@ export const fr: Messages = {
     delays:
       "Android choisit le moment et peut retarder une vérification, surtout avec l’économiseur de batterie, ou les empêcher toutes si l’utilisation de la batterie par l’application est restreinte dans ses réglages.",
     session:
-      "Un minuteur de votre session (systemd) lance chaque vérification, seulement quand votre session est ouverte, que l’ordinateur n’est pas en veille et que la fenêtre est fermée, et non réduite. La notification vient de votre bureau, qui peut l’afficher sur un écran verrouillé. Désactiver les vérifications supprime ce minuteur.",
+      "Un minuteur de votre session (systemd) lance chaque vérification, seulement quand votre session est ouverte, que l’ordinateur n’est pas en veille et que la fenêtre est fermée. Tant que la fenêtre est ouverte, même réduite, l’application vérifie elle-même environ toutes les heures, et ne vous notifie que si vous utilisez une autre fenêtre : sinon, la vue d’ensemble vous prévient. La notification vient de votre bureau, qui peut l’afficher sur un écran verrouillé. Désactiver les vérifications supprime ce minuteur.",
     accept: "Vérifier en arrière-plan",
     decline: "Pas maintenant",
   },

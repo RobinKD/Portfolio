@@ -36,7 +36,7 @@ use crate::{
 const LIMIT: Duration = Duration::from_secs(30);
 
 /// Closes of 2025-03-28 and today, at noon in UTC.
-fn chart(symbol: &str, currency: &str, close: &str) -> Answer {
+pub fn chart(symbol: &str, currency: &str, close: &str) -> Answer {
     ok(format!(
         r#"{{"chart":{{"result":[{{"meta":{{"currency":"{currency}","symbol":"{symbol}",
         "exchangeTimezoneName":"UTC","dataGranularity":"1d"}},
@@ -50,15 +50,15 @@ fn dec(text: &str) -> Decimal {
 }
 
 /// A portfolio in a folder, as the application left it.
-struct Data {
+pub struct Data {
     folder: TempDir,
-    store: Store,
+    pub store: Store,
     account: Account,
 }
 
 impl Data {
     /// Checks are on, and there is no alert yet.
-    fn new() -> Self {
+    pub fn new() -> Self {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("portfolio.db");
         let mut store = Store::open(path, Box::new(Timestamp::now)).unwrap();
@@ -77,17 +77,17 @@ impl Data {
         data
     }
 
-    fn settings(&self, on: bool) {
+    pub fn settings(&self, on: bool) {
         let language = Language::Fr;
         Settings { on, language }.save(self.path()).unwrap();
     }
 
-    fn path(&self) -> &Path {
+    pub fn path(&self) -> &Path {
         self.folder.path()
     }
 
     /// An asset at 100, linked to a listing with its name.
-    fn asset(&mut self, name: &str, source: Source, currency: Currency) -> AssetId {
+    pub fn asset(&mut self, name: &str, source: Source, currency: Currency) -> AssetId {
         let name = Name::new(name).unwrap();
         let asset = Asset {
             id: AssetId::random(),
@@ -142,7 +142,7 @@ impl Data {
     }
 
     /// Above 120 euros, which the prices recorded so far do not reach.
-    fn price_alert(&mut self, asset: AssetId) -> Alert {
+    pub fn price_alert(&mut self, asset: AssetId) -> Alert {
         self.alert(AlertRule::Price {
             asset,
             side: Side::Above,
@@ -163,7 +163,7 @@ impl Data {
     }
 
     /// As the application does each time it is open.
-    fn arm(&mut self) {
+    pub fn arm(&mut self) {
         assert_eq!(self.store.check_alerts(now().date()).unwrap(), []);
     }
 
@@ -180,7 +180,7 @@ impl Data {
     }
 }
 
-fn client(fake: &Fake) -> Client {
+pub fn client(fake: &Fake) -> Client {
     Client::with_servers(&fake.address, &fake.address, Duration::from_secs(5))
 }
 

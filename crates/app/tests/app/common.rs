@@ -164,6 +164,10 @@ impl App {
         Self { window, told, app }
     }
 
+    pub fn handle(&self) -> &tauri::AppHandle<MockRuntime> {
+        self.app.handle()
+    }
+
     pub fn in_memory() -> Self {
         Self::new(Ok(Store::open_in_memory(Box::new(|| {
             Timestamp::UNIX_EPOCH

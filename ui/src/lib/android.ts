@@ -5,6 +5,9 @@ declare global {
   }
 }
 
+/** `alertChecks` is described with the checks in the background. */
+export const isAndroid = () => window.alertChecks !== undefined;
+
 /** Gives the bars of Android the theme of the page, which can differ from the system's. */
 export function showSystemBars(isDark: boolean): void {
   window.systemBars?.show(isDark);

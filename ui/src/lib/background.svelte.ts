@@ -4,6 +4,7 @@
  * `crates/app/src/background.rs`.
  */
 import { alerts, leaveHiddenAlerts } from "./alerts.svelte";
+import { isAndroid } from "./android";
 import { api } from "./api";
 import { type Language } from "./format";
 import { language, saveSettings, settings } from "./settings.svelte";
@@ -52,8 +53,6 @@ export const background: Background = $state({
 /** Not in the demo, which contacts nobody. */
 export const hasBackground = () =>
   update.available && (isAndroid() || background.schedulable === true);
-
-const isAndroid = () => window.alertChecks !== undefined;
 
 /** Whether this computer cannot start the checks. */
 export const lacksBackground = () =>
@@ -128,7 +127,7 @@ async function apply(on: boolean, spoken: Language, name: string) {
   try {
     await api.setBackgroundChecks(on, spoken);
     if (on) window.alertChecks?.start(name);
-    // On Linux, no check runs as long as the window is open, even hidden.
+    // On Linux, the core only notifies of what it finds itself: the rest stays in the overview.
     leaveHiddenAlerts(on && isAndroid());
     background.failure = null;
   } catch (error) {

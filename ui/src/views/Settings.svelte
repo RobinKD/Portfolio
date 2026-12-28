@@ -73,6 +73,9 @@
   {#each t().update.privacy as text (text)}
     <p>{text}</p>
   {/each}
+  {#if background.schedulable !== null && !demo}
+    <p>{t().update.hourly}</p>
+  {/if}
 </section>
 {#if hasBackground()}
   <section aria-labelledby="background-title">

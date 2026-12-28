@@ -62,7 +62,7 @@ impl Settings {
     }
 
     /// Without a file that can be read, the user has asked for nothing.
-    fn load(folder: &Path) -> Option<Self> {
+    pub(crate) fn load(folder: &Path) -> Option<Self> {
         let content = fs::read(folder.join(SETTINGS)).ok()?;
         serde_json::from_slice(&content).ok()
     }
@@ -108,11 +108,7 @@ pub fn check(
     let Some(settings) = Settings::load(folder).filter(|settings| settings.on) else {
         return Checked::Useless;
     };
-    let limits = Limits {
-        started: Instant::now(),
-        limit,
-        is_stopped,
-    };
+    let limits = Limits::new(limit, is_stopped);
     match check_file(folder, client, now, &limits, settings.language) {
         Ok(None) => Checked::Useless,
         Ok(Some(notices)) => Checked::Done(Notices::new(notices, settings.language)),
@@ -121,13 +117,21 @@ pub fn check(
 }
 
 /// When to stop asking.
-struct Limits<'a> {
+pub(crate) struct Limits<'a> {
     started: Instant,
     limit: Duration,
     is_stopped: &'a dyn Fn() -> bool,
 }
 
-impl Limits<'_> {
+impl<'a> Limits<'a> {
+    pub(crate) fn new(limit: Duration, is_stopped: &'a dyn Fn() -> bool) -> Self {
+        Self {
+            started: Instant::now(),
+            limit,
+            is_stopped,
+        }
+    }
+
     fn are_reached(&self) -> bool {
         self.started.elapsed() >= self.limit || (self.is_stopped)()
     }
@@ -146,6 +150,22 @@ fn check_file(
         // The application upgrades its file when it is opened.
         return Ok(Some(Vec::new()));
     };
+    let Some((mut store, answers)) = collect(store, client, now, limits)? else {
+        return Ok(None);
+    };
+    if (limits.is_stopped)() {
+        return Ok(Some(Vec::new()));
+    }
+    record(&mut store, &answers, now().date(), language).map(Some)
+}
+
+/// Asks for what the alerts look at, and records nothing. `None` without any alert to check.
+pub(crate) fn collect(
+    store: Store,
+    client: &Client,
+    now: fn() -> ZonedDateTime,
+    limits: &Limits<'_>,
+) -> Result<Option<(Store, Answers)>> {
     let Some(needs) = store.alert_needs(now().date())? else {
         return Ok(None);
     };
@@ -157,15 +177,19 @@ fn check_file(
         answers: RefCell::default(),
     };
     collected.ask(client, &needs.currencies)?;
-    let Collected {
-        mut store, answers, ..
-    } = collected;
-    if (limits.is_stopped)() {
-        return Ok(Some(Vec::new()));
-    }
-    let today = now().date();
-    let fired = store.record_and_check(&answers.into_inner(), today)?;
-    Ok(Some(notices(&store, fired, today, language)))
+    let Collected { store, answers, .. } = collected;
+    Ok(Some((store, answers.into_inner())))
+}
+
+/// Records the answers, checks the alerts in the same step, and returns what to tell.
+pub(crate) fn record(
+    store: &mut Store,
+    answers: &Answers,
+    today: Date,
+    language: Language,
+) -> Result<Vec<Notice>> {
+    let fired = store.record_and_check(answers, today)?;
+    Ok(notices(store, fired, today, language))
 }
 
 /// From now on, no other check tells them: whatever cannot be read is left out of the text.

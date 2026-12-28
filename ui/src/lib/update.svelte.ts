@@ -25,10 +25,18 @@ export const update = $state({
   revision: 0,
   /** Number of merges received from another device. */
   merged: 0,
+  /** Number of checks of the core that had something new while the window was open. */
+  checked: 0,
+  /** UTC time of the last one that fetched the prices the alerts need, or nothing. */
+  pricesChecked: "",
 });
 
-/** Makes what calls it run again after each update, and after each merge from another device. */
-export const afterUpdates = () => update.revision + update.merged;
+/**
+ * Makes what calls it run again after each update, each merge from another device and each check of
+ * the core.
+ */
+export const afterUpdates = () =>
+  update.revision + update.merged + update.checked;
 
 const now = () => new Date(Date.now()).toISOString();
 
@@ -119,7 +127,7 @@ async function run(assets: string[] | null): Promise<void> {
   });
   if (!onlyRates) update.onlyCurrent = [];
   let offline = 0;
-  holdAlerts(true);
+  await holdAlerts(true);
   try {
     const all = await api.updateSteps(settings.currency);
     const isAsked = (step: UpdateStep) =>
@@ -142,15 +150,16 @@ async function run(assets: string[] | null): Promise<void> {
       update.done += 1;
       if (offline === MAX_OFFLINE) break;
     }
-    if (!assets && offline === 0 && steps.length > 0) {
+    const isWhole = !assets && offline === 0 && steps.length > 0;
+    if (isWhole) {
       settings.updated = now();
       settings.incomplete = failures.length > 0;
     }
     saveSettings();
-    holdAlerts(false);
+    await holdAlerts(false, isWhole);
     await reload();
   } catch (error) {
-    holdAlerts(false);
+    await holdAlerts(false);
     await checkAlerts();
     const known = isAppError(error) ? error : { code: "database" as const };
     failures.push({ asset: null, error: known });

@@ -165,7 +165,8 @@ crates/app/     portfolio-app: Tauri application; thin commands around portfolio
                 installation they can copy data from
                 gen/android/: Android project, generated once by `tauri android init`, then edited; its job
                 checks the alerts through src/background.rs, without a window; on Linux, src/linux.rs does, as
-                `portfolio --check-alerts`, started by a systemd timer of the user
+                `portfolio --check-alerts`, started by a systemd timer of the user,
+                and src/linux/open.rs while the window is open
 .github/        checks (ci.yml), pre-release on every push to agent/dev (prerelease.yml), APK signing
 flake.nix       Nix package, checks and development shell; details in nix/
 ui/             interface (Svelte, TypeScript); no money arithmetic, amounts are decimal text
