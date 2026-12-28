@@ -92,6 +92,48 @@ fn asks_for_everything_once_then_for_the_last_days() {
 }
 
 #[test]
+fn a_followed_asset_needs_a_year_once() {
+    let mut store = Store::open_in_memory(clock()).unwrap();
+    let asset = asset("Followed", Currency::Eur);
+    store.add_asset(&asset).unwrap();
+    store.link_asset(asset.id, &listing("FOL")).unwrap();
+    save(&mut store, &asset, &[("2024-06-27", "10")], &[]);
+    assert_eq!(request(&store, asset.id).from(), date("2024-06-20"));
+
+    // An answer to what was asked before the mark is not enough.
+    let before = request(&store, asset.id);
+    store.watch_asset(asset.id, true).unwrap();
+    let outdated = store.record_prices(&before, &history(&[], &[])).unwrap();
+    assert_eq!(outdated, Recorded::Outdated);
+    assert_eq!(request(&store, asset.id).from(), date("2023-06-18"));
+    let closes = [("2023-06-19", "8"), ("2024-06-27", "10")];
+    save(&mut store, &asset, &closes, &[]);
+    assert_eq!(request(&store, asset.id).from(), date("2024-06-20"));
+    let later = store.price_request(asset.id, date("2024-07-05")).unwrap();
+    assert_eq!(later.unwrap().from(), date("2024-06-20"));
+
+    // Neither the end of it nor a new mark asks again for what is known.
+    for watched in [false, true] {
+        store.watch_asset(asset.id, watched).unwrap();
+        assert_eq!(request(&store, asset.id).from(), date("2024-06-20"));
+    }
+    assert_eq!(prices(&store, &asset).len(), 2);
+    // No amount is converted for it.
+    let rates = store.rate_request(Currency::Usd, date(TODAY)).unwrap();
+    assert_eq!(rates, None);
+}
+
+#[test]
+fn a_followed_asset_that_is_held_needs_the_oldest_of_both() {
+    let (mut store, account, asset) = linked(Currency::Eur);
+    store.watch_asset(asset.id, true).unwrap();
+    assert_eq!(request(&store, asset.id).from(), date("2023-06-18"));
+    let older = buy(&account, &asset, "2023-01-20", "1", "5");
+    store.add_transaction(&older).unwrap();
+    assert_eq!(request(&store, asset.id).from(), date("2023-01-10"));
+}
+
+#[test]
 fn what_the_user_entered_or_deleted_stays() {
     let (mut store, _, asset) = linked(Currency::Eur);
     store.set_price(&price(&asset, "2024-06-04", "1")).unwrap();

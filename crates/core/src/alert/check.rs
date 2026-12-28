@@ -82,6 +82,15 @@ impl<'a> Market<'a> {
         Ok(price.ok().map(|price| price.date))
     }
 
+    /// What an alert on the change of the day looks at, without a threshold.
+    pub(super) fn change_of_day(
+        &mut self,
+        asset: AssetId,
+    ) -> Result<std::result::Result<Decimal, Unchecked>> {
+        let reading = self.day_change(asset, Side::Above, Decimal::ZERO);
+        separate(reading.map(|reading| reading.value))
+    }
+
     /// What the alert looks at, or why it cannot be checked.
     pub(super) fn read(
         &mut self,

@@ -5,6 +5,7 @@
 
 mod check;
 mod state;
+mod watched;
 
 use jiff::civil::Date;
 use rusqlite::{Connection, TransactionBehavior};
@@ -13,16 +14,14 @@ use rust_decimal::Decimal;
 use crate::{
     Result, Scope, Store,
     domain::{Alert, AlertId, AlertRule, AssetId, Sum},
-    record::{insert, require_change, select, select_id, tombstone, update, upsert},
+    record::{insert, require_change, select, select_id, tombstone, update},
     store::require_scope,
 };
 use check::Market;
 use state::{State, read_state};
 pub(crate) use state::{read_states, write_state};
-
-/// Mark of an asset the user follows, held or not.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Watched(pub(crate) AssetId);
+pub use watched::WatchedAsset;
+pub(crate) use watched::{Watched, is_watched};
 
 /// What an alert looks at, now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -194,28 +193,6 @@ impl Store {
             .execute(sql, [alert.to_string(), fired_on.to_string()])?;
         Ok(())
     }
-
-    /// Marks an asset as followed by the user, or not any more.
-    pub fn watch_asset(&mut self, asset: AssetId, watched: bool) -> Result<()> {
-        let id = asset.to_string();
-        self.write(|db, now| {
-            require_scope(db, Scope::Asset(asset))?;
-            if watched == is_watched(db, &id)? {
-                return Ok(());
-            }
-            if watched {
-                return upsert(db, &Watched(asset), now);
-            }
-            tombstone::<Watched>(db, "asset_id = ?2", &[now, &id])?;
-            Ok(())
-        })
-    }
-
-    /// Assets the user follows.
-    pub fn watched_assets(&self) -> Result<Vec<AssetId>> {
-        let watched: Vec<Watched> = select(&self.connection, "TRUE ORDER BY asset_id", &[])?;
-        Ok(watched.into_iter().map(|watched| watched.0).collect())
-    }
 }
 
 /// See [`Store::check_alerts`]. `db` is in a transaction.
@@ -241,10 +218,6 @@ pub(crate) fn check(db: &Connection, today: Date) -> Result<Vec<FiredAlert>> {
         }
     }
     Ok(fired)
-}
-
-fn is_watched(db: &Connection, asset: &str) -> Result<bool> {
-    Ok(!select::<Watched>(db, "asset_id = ?1", &[asset])?.is_empty())
 }
 
 pub(crate) fn read_alerts(db: &Connection) -> Result<Vec<Alert>> {

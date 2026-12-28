@@ -320,6 +320,26 @@ fn the_latest_change_of_an_alert_wins() {
 }
 
 #[test]
+fn the_latest_of_following_an_asset_and_no_longer_wins() {
+    for (last_here, watched) in [(10, true), (30, false)] {
+        let (mut a, _, _, asset) = pair();
+        a.store.watch_asset(asset.id, true).unwrap();
+        let mut b = a.copy();
+        a.at(START + last_here)
+            .watch_asset(asset.id, false)
+            .unwrap();
+        b.at(START + 5).watch_asset(asset.id, false).unwrap();
+        b.at(START + 20).watch_asset(asset.id, true).unwrap();
+        exchange(&mut a, &mut b);
+        for device in [&a, &b] {
+            let expected = if watched { vec![asset.id] } else { Vec::new() };
+            assert_eq!(device.store.watched_assets().unwrap(), expected);
+            assert_eq!(device.store.assets().unwrap().len(), 1);
+        }
+    }
+}
+
+#[test]
 fn an_alert_goes_and_comes_back_with_its_asset() {
     let mut a = Device::new();
     let (account, asset) = add_holding(&mut a.store, Currency::Eur);
