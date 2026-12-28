@@ -47,6 +47,8 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 | Currencies | Euro and US dollar |
 | Return calculation | Net gain divided by the average invested capital over the days with an open position; weighted average cost (default chosen by the agent and announced to the owner) |
 | Return since the purchase | Shown next to the unrealised gain whatever the period; the return of the period is named after its period. Both stay in the displayed currency, and a holding tells the effect of the exchange rate apart; in M2.8 |
+| Days without a recent price | When the last known price is more than a week old, the charts of one asset or holding leave a gap; those of the portfolio or an account go on with a dashed line that names the assets concerned; in M2.8 |
+| Listing without a history | Said when linking an asset, and for the assets already linked, with a way to choose another one; in M2.8 |
 | Invested capital | Always the purchase cost of the units held, never the value at the start of the period; no second capital amount is shown |
 | Signing key | The owner created it and keeps it; the workflow reads it from four repository secrets |
 | Back from a form with unsaved input | Ask for confirmation, in M3 |
@@ -112,7 +114,7 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 - M2.5: dividends and interest, cash balances
 - M2.6: manual assets and debts
 - M2.7: CSV/JSON import and export
-- M2.8: clearer returns: return since the purchase, return named after its period, effect of the exchange rate, rates updated when the displayed currency changes, warning about an old rate
+- M2.8: clearer returns: return since the purchase, return named after its period, effect of the exchange rate, rates updated when the displayed currency changes, warning about an old rate, listings without a history, gaps in the charts
 
 ### M3: Android and sync
 - M3.1: Android interface polish, confirmation before leaving a form with unsaved input
