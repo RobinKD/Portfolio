@@ -2,12 +2,16 @@
 #![cfg(test)]
 
 mod common;
+#[path = "common/costs.rs"]
+mod costs;
 #[path = "common/cash.rs"]
 mod entries;
 #[path = "common/items.rs"]
 mod items;
 #[path = "common/received.rs"]
 mod received;
+#[path = "common/short.rs"]
+mod short;
 
 use std::time::Instant;
 
@@ -18,13 +22,14 @@ use entries::cash;
 use items::{add_item, item};
 use portfolio_core::{
     AutomaticBackups, Clock, Error, Period, Reason, Scope, Store,
-    domain::{AccountId, Amount, AssetKind, Currency, ItemKind, Name, Transaction},
+    domain::{AccountId, Amount, AssetKind, Currency, IncomeKind, ItemKind, Name, Transaction},
     exchange::{
         Choices, DateOrder, DecimalSign, Detected, EventKind, Field, Format, ImportFile, Layout,
         Meaning, Plan, ShownRow, Target,
     },
 };
 use received::{dividend, interest};
+use short::{buy_back, short_sell};
 
 /// Two years later than [`clock`]: after the dates of the files below.
 fn later() -> Clock {
@@ -163,7 +168,8 @@ fn random_portfolio(seed: u64) -> Store {
         let (account, asset) = (dice.one_of(&accounts), dice.one_of(&assets));
         let mut trade = buy(account, asset, &dice.day(), &dice.amount(), &dice.amount());
         if dice.roll(3) == 0 {
-            trade = sell(account, asset, &dice.day(), "0.5", &dice.amount());
+            let make = dice.one_of(&[sell, short_sell, buy_back]);
+            trade = make(account, asset, &dice.day(), "0.5", &dice.amount());
         }
         trade.fee = Amount::new(dec(&dice.amount())).unwrap();
         trade.fee_currency = *dice.one_of(&[Currency::Eur, Currency::Usd]);
@@ -179,6 +185,13 @@ fn random_portfolio(seed: u64) -> Store {
         let mut paid = dividend(account, dice.one_of(&assets), &dice.day(), &gross, "0.10");
         if dice.roll(2) == 0 {
             paid = interest(account, &dice.day(), &gross, "0");
+        } else if dice.roll(3) == 0 {
+            let asset = dice.one_of(&assets).id;
+            let kinds = [
+                IncomeKind::BorrowFee(asset),
+                IncomeKind::OwedDividend(asset),
+            ];
+            paid = costs::paid(account, *dice.one_of(&kinds), &dice.day(), &gross);
         }
         paid.note = Some((*dice.one_of(&TEXTS)).to_owned());
         store.add_income(&paid).unwrap();
@@ -1024,4 +1037,58 @@ fn a_file_adds_no_uncovered_sale_to_a_portfolio_that_has_one() {
             .unwrap(),
         dec("0")
     );
+}
+
+#[test]
+fn short_sales_have_words_and_need_what_they_close() {
+    // A broker writes what leaves below zero.
+    let text = "Date;Op\u{e9}ration;Titre;Quantit\u{e9};Cours;Montant;Frais\n\
+        2024-01-10;Vente \u{e0} d\u{e9}couvert;S;-10;100;;2\n\
+        2024-01-20;Rachat \u{e0} d\u{e9}couvert;S;4;;-322;2\n\
+        2024-01-25;Frais d'emprunt;S;;;-3,50;\n\
+        2024-01-26;Dividende d\u{fb};S;;;-5;\n";
+    let file = read(text);
+    let mut choices = choices(&file);
+    choices.total_with_fee = true;
+    let mut store = empty();
+    let plan = store.plan_import(&file, &choices).unwrap();
+    assert_eq!(statuses(&plan), ["add"; 4]);
+    store.import(&plan).unwrap();
+    let trades = store.transactions(Scope::Portfolio).unwrap();
+    let trades = trades.iter().map(|trade| {
+        let numbers = [trade.quantity.get(), trade.unit_price.get()];
+        (trade.kind.code(), numbers.map(|number| number.normalize()))
+    });
+    let expected = [
+        ("short_sell", ["10", "100"].map(dec)),
+        ("buy_back", ["4", "80"].map(dec)),
+    ];
+    assert_eq!(trades.collect::<Vec<_>>(), expected);
+    let costs = store.incomes(Scope::Portfolio).unwrap();
+    let costs = costs
+        .iter()
+        .map(|cost| (cost.kind.code(), cost.payment.gross().get()));
+    let expected = [("borrow_fee", dec("3.5")), ("owed_dividend", dec("5"))];
+    assert_eq!(costs.collect::<Vec<_>>(), expected);
+
+    // Six are still owed. The second row of each is refused for its reason.
+    let header = "date;type;account;asset;currency;quantity;price\n";
+    let planned = |rows: &str| {
+        let file = read(&format!("{header}{rows}"));
+        let choices = file.proposed_choices();
+        statuses(&store.plan_import(&file, &choices).unwrap())
+    };
+    let first = "2024-02-01;buy to cover;Broker;S;EUR;2;80\n";
+    for (row, status) in [
+        ("2024-02-02;buy back;Broker;S;EUR;5;80\n", "over_buy_back"),
+        ("2024-02-02;buy;Broker;S;EUR;1;80\n", "held_and_short"),
+        ("2024-02-02;sell;Broker;S;EUR;1;80\n", "oversell"),
+        ("2024-02-02;buy back;Broker;S;EUR;4;80\n", "add"),
+        ("2024-02-02;sell short;Broker;S;EUR;1;80\n", "add"),
+    ] {
+        assert_eq!(planned(&format!("{first}{row}")), ["add", status], "{row}");
+    }
+    // Bought before the short sale of the portfolio: it is the purchase that cannot be.
+    let early = "2024-01-05;buy;Broker;S;EUR;1;80\n";
+    assert_eq!(planned(early), ["held_and_short"]);
 }

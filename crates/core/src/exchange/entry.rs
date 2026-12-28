@@ -120,6 +120,14 @@ impl EventKind {
         }
     }
 
+    /// Whether only a version of the application that knows units sold short understands it.
+    pub(super) const fn is_short(self) -> bool {
+        matches!(
+            self,
+            Self::ShortSell | Self::BuyBack | Self::BorrowFee | Self::OwedDividend
+        )
+    }
+
     pub(super) const fn has_account(self) -> bool {
         !matches!(self, Self::Value | Self::Split)
     }

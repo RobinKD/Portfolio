@@ -169,7 +169,7 @@ const COLUMNS: [(Field, &[&str]); 15] = [
     ),
 ];
 
-const KINDS: [(EventKind, &[&str]); 9] = [
+const KINDS: [(EventKind, &[&str]); 13] = [
     (
         EventKind::Buy,
         &[
@@ -195,6 +195,59 @@ const KINDS: [(EventKind, &[&str]); 9] = [
             "vente au comptant",
             "market sell",
             "limit sell",
+        ],
+    ),
+    (
+        EventKind::ShortSell,
+        &[
+            "short sell",
+            "sell short",
+            "short sale",
+            "short selling",
+            "sold short",
+            "short",
+            "vente a decouvert",
+            "vad",
+            "vente vad",
+        ],
+    ),
+    // Not "rachat" alone, which is also the sale of units of a fund.
+    (
+        EventKind::BuyBack,
+        &[
+            "buy back",
+            "buyback",
+            "buy to cover",
+            "bought to cover",
+            "cover",
+            "short cover",
+            "rachat a decouvert",
+            "rachat de vente a decouvert",
+            "rachat vad",
+        ],
+    ),
+    (
+        EventKind::BorrowFee,
+        &[
+            "borrow fee",
+            "borrowing fee",
+            "stock borrow fee",
+            "short borrow fee",
+            "stock loan fee",
+            "frais d emprunt",
+            "frais d emprunt de titres",
+        ],
+    ),
+    (
+        EventKind::OwedDividend,
+        &[
+            "owed dividend",
+            "dividend owed",
+            "short dividend",
+            "dividend on short",
+            "dividende du",
+            "dividende du au preteur",
+            "dividende sur vente a decouvert",
         ],
     ),
     (
@@ -381,6 +434,11 @@ mod tests {
         assert_eq!(kind(" Vente au comptant "), Some(EventKind::Sell));
         assert_eq!(kind("Intérêts"), Some(EventKind::Interest));
         assert_eq!(kind("Achat annulé"), None);
+        assert_eq!(kind("Vente à découvert"), Some(EventKind::ShortSell));
+        assert_eq!(kind("Buy to cover"), Some(EventKind::BuyBack));
+        assert_eq!(kind("Frais d'emprunt"), Some(EventKind::BorrowFee));
+        assert_eq!(kind("Dividende dû"), Some(EventKind::OwedDividend));
+        assert_eq!(kind("Rachat"), None);
         assert_eq!(asset_kind("Actions"), Some(AssetKind::Stock));
         assert_eq!(currency(" € "), Some(Currency::Eur));
         assert_eq!(currency("GBP"), None);
