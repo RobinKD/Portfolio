@@ -3,18 +3,22 @@
 #[cfg(test)]
 mod common;
 #[cfg(test)]
+#[path = "common/cash.rs"]
+mod entries;
+#[cfg(test)]
 #[path = "common/received.rs"]
 mod received;
 
 use std::ops::Range;
 
 use common::{account, add_holding, asset, buy, clock, date, dec, price, rate, sell, split};
+use entries::cash;
 use jiff::{ToSpan, civil::Date};
 use portfolio_core::{
     Error, Performance, Period, Scope, Series, Store, Trade,
     domain::{
-        Account, Amount, Asset, Currency, ExchangeRate, Income, IncomeKind, Transaction,
-        TransactionKind,
+        Account, AccountId, Amount, Asset, CashEntry, CashKind, Currency, ExchangeRate, Income,
+        IncomeKind, Transaction, TransactionKind,
     },
 };
 use received::{dividend, interest};
@@ -195,6 +199,32 @@ impl Sample {
                 .unwrap();
             new.currency = [Currency::Eur, Currency::Usd][usize::from(numbers.one_in(2))];
             self.store.add_income(&new).unwrap();
+        }
+    }
+
+    /// Adds known balances, deposits and withdrawals in any currency.
+    fn hold_cash(&mut self, days: u64) {
+        let mut numbers = Numbers(self.numbers.0 ^ 0x7777);
+        let accounts = self.store.accounts().unwrap();
+        for number in 0..5 + numbers.below(20) {
+            let account = &accounts[usize::from(numbers.one_in(3))];
+            let kind = ["balance", "deposit", "withdrawal"]
+                [usize::from(numbers.one_in(2)) + usize::from(numbers.one_in(3))];
+            let sign = if kind == "balance" && numbers.one_in(3) {
+                "-"
+            } else {
+                ""
+            };
+            let currency = ["EUR", "USD"][usize::from(numbers.one_in(2))];
+            let amount = format!("{sign}{} {currency}", numbers.amount(1..900_000));
+            let mut new = cash(account, kind, &numbers.day(days).to_string(), &amount);
+            new.id = format!("00000000-0000-4004-8000-{number:012}")
+                .parse()
+                .unwrap();
+            match self.store.add_cash(&[new]) {
+                Ok(()) | Err(Error::BalanceTaken(_)) => {}
+                Err(error) => panic!("{error}"),
+            }
         }
     }
 
@@ -427,6 +457,199 @@ fn every_point_is_the_performance_of_the_period_until_then() {
     assert!(
         gaps > 1000 && computed - gaps > 5000,
         "{gaps} of {computed}"
+    );
+}
+
+/// Converts one amount. `None` without a rate it needs.
+#[cfg(test)]
+fn exchange(
+    rates: &[ExchangeRate],
+    amount: Decimal,
+    from: Currency,
+    to: Currency,
+    day: Date,
+) -> Option<Decimal> {
+    if from == to || amount.is_zero() {
+        return Some(amount);
+    }
+    let rate = rates.iter().rfind(|rate| rate.date <= day)?;
+    Some(match to {
+        Currency::Eur => amount / rate.usd_per_eur.get(),
+        Currency::Usd => amount * rate.usd_per_eur.get(),
+    })
+}
+
+/// Every amount that enters (above zero) or leaves the cash of an account.
+#[cfg(test)]
+fn flows_of(store: &Store, account: AccountId) -> Vec<(Date, Currency, Decimal)> {
+    let scope = Scope::Account(account);
+    let mut flows = Vec::new();
+    for t in store.transactions(scope).unwrap() {
+        let amount = t.quantity.get() * t.unit_price.get();
+        let sign = match t.kind {
+            TransactionKind::Buy => Decimal::NEGATIVE_ONE,
+            TransactionKind::Sell => Decimal::ONE,
+        };
+        flows.push((t.date, t.price_currency, sign * amount));
+        flows.push((t.date, t.fee_currency, -t.fee.get()));
+    }
+    for income in store.incomes(scope).unwrap() {
+        let net = income.payment.gross().get() - income.payment.tax().get();
+        flows.push((income.date, income.currency, net));
+    }
+    for entry in store.cash_entries(scope).unwrap() {
+        match entry.kind {
+            CashKind::Balance(_) => {}
+            CashKind::Deposit(sum) => flows.push((entry.date, entry.currency, sum.get())),
+            CashKind::Withdrawal(sum) => flows.push((entry.date, entry.currency, -sum.get())),
+        }
+    }
+    flows
+}
+
+/// The balance of a day, looking at each amount alone: `None` if it is not followed, and
+/// `Some(None)` without a rate it needs.
+#[cfg(test)]
+fn balance_of(
+    known: &[CashEntry],
+    flows: &[(Date, Currency, Decimal)],
+    rates: &[ExchangeRate],
+    currency: Currency,
+    day: Date,
+) -> Option<Option<Decimal>> {
+    let latest = |currency, day| {
+        let mut known = known.iter();
+        known.rfind(|entry| entry.currency == currency && entry.date <= day)
+    };
+    let start = latest(currency, day)?;
+    let mut balance = Some(start.kind.amount());
+    for &(date, own, amount) in flows {
+        let counts = own == currency || latest(own, date).is_none();
+        if counts && date > start.date && date <= day {
+            let amount = exchange(rates, amount, own, currency, date);
+            balance = balance
+                .zip(amount)
+                .map(|(balance, amount)| balance + amount);
+        }
+    }
+    Some(balance)
+}
+
+/// The value of the holdings, one by one.
+#[cfg(test)]
+fn holdings_of(
+    store: &Store,
+    rates: &[ExchangeRate],
+    account: AccountId,
+    currency: Currency,
+    day: Date,
+) -> Option<Decimal> {
+    let mut sum = Decimal::ZERO;
+    for asset in store.assets().unwrap() {
+        let mut units = store.held_quantity(account, asset.id, day).unwrap();
+        if units.is_zero() {
+            continue;
+        }
+        for split in store.splits(asset.id).unwrap() {
+            if split.date > day {
+                let (after, before) = (split.numerator.get(), split.denominator.get());
+                units = units * Decimal::from(after) / Decimal::from(before);
+            }
+        }
+        let price = store.price_on(asset.id, day).unwrap()?.price.get();
+        sum += exchange(rates, units * price, asset.currency, currency, day)?;
+    }
+    Some(sum)
+}
+
+/// Balances and net worth of each day of a series, and the results of the holdings as they were.
+#[test]
+fn cash_adds_up_and_changes_no_result() {
+    let round = |amount: Decimal| amount.round_dp(9);
+    let (mut computed, mut gaps, mut estimates) = (0, 0, 0);
+    for seed in 300..316 {
+        let mut sample = Sample::mixed(seed, 60);
+        sample.receive(60);
+        let period = sample.period(60);
+        let results = |sample: &Sample| -> Vec<String> {
+            let cases = sample.scopes.iter();
+            let cases = cases.flat_map(|&s| [(s, Currency::Eur), (s, Currency::Usd)]);
+            cases
+                .map(|(scope, currency)| {
+                    let series = sample.store.series(scope, period, currency).unwrap();
+                    let result = sample.store.performance(scope, period, currency);
+                    format!("{series:?} {result:?}")
+                })
+                .collect()
+        };
+        let before = results(&sample);
+        sample.hold_cash(60);
+        assert_eq!(results(&sample), before, "{seed}");
+
+        let store = &sample.store;
+        let rates = store.exchange_rates().unwrap();
+        let accounts: Vec<_> = store.accounts().unwrap().iter().map(|a| a.id).collect();
+        for scope in [Scope::Portfolio, sample.scopes[1]] {
+            let accounts = match scope {
+                Scope::Portfolio => &accounts[..],
+                _ => &accounts[..1],
+            };
+            for currency in [Currency::Eur, Currency::Usd] {
+                let input = store.series_input(scope, period, period, currency).unwrap();
+                for (day, worth) in input.compute_net_worth().unwrap().points {
+                    let balances = store.cash_balances(day).unwrap();
+                    let (mut cash, mut holdings) = (Some(Decimal::ZERO), Some(Decimal::ZERO));
+                    let mut followed = false;
+                    for &account in accounts {
+                        let mut known = store.cash_entries(Scope::Account(account)).unwrap();
+                        known.retain(|entry| matches!(entry.kind, CashKind::Balance(_)));
+                        let flows = flows_of(store, account);
+                        for own in [Currency::Eur, Currency::Usd] {
+                            let mut found = balances.iter();
+                            let found = found.find(|b| b.account == account && b.currency == own);
+                            let expected = balance_of(&known, &flows, &rates, own, day);
+                            assert_eq!(
+                                found.map(|b| b.amount.clone().ok().map(round)),
+                                expected.map(|b| b.map(round)),
+                                "{seed} {day}"
+                            );
+                            let Some(balance) = expected else { continue };
+                            followed = true;
+                            estimates += usize::from(found.unwrap().estimated);
+                            let value = balance
+                                .and_then(|balance| exchange(&rates, balance, own, currency, day));
+                            cash = cash.zip(value).map(|(sum, value)| sum + value);
+                        }
+                        let value = holdings_of(store, &rates, account, currency, day);
+                        holdings = holdings.zip(value).map(|(sum, value)| sum + value);
+                    }
+                    let expected = cash.zip(holdings).map(|(c, h)| [c, h, c + h].map(round));
+                    let found = worth
+                        .as_ref()
+                        .map(|w| [w.cash, w.holdings, w.total].map(round));
+                    assert_eq!(found, expected, "{seed} {scope:?} {day}");
+                    match store.net_worth(scope, day, currency) {
+                        Ok(alone) => assert_eq!(alone, worth.clone().filter(|_| followed)),
+                        Err(Error::MissingData(missing)) => {
+                            assert!(worth.is_none() && !missing.is_empty());
+                        }
+                        Err(error) => panic!("{error}"),
+                    }
+                    let until = Period::new(period.start(), day).unwrap();
+                    if let (Some(worth), Ok(result)) =
+                        (&worth, store.performance(scope, until, currency))
+                    {
+                        assert_eq!(worth.holdings, result.market_value);
+                    }
+                    computed += usize::from(worth.is_some() && followed);
+                    gaps += usize::from(worth.is_none());
+                }
+            }
+        }
+    }
+    assert!(
+        computed > 300 && gaps > 300 && estimates > 100,
+        "{computed} {gaps} {estimates}"
     );
 }
 
@@ -743,6 +966,10 @@ fn time_of_a_large_portfolio() {
             let purchase = buy(account, asset, day, &quantity, &value);
             store.add_transaction(&purchase).unwrap();
         }
+        for account in &accounts {
+            let balance = cash(account, "balance", &days[1], "1000 EUR");
+            store.add_cash(&[balance]).unwrap();
+        }
         let period = period(&days[0], &days[days.len() - 1]);
         let start = std::time::Instant::now();
         let series = store
@@ -754,5 +981,10 @@ fn time_of_a_large_portfolio() {
             "{transactions} transactions, {} points: {elapsed:?}",
             series.points.len()
         );
+        let start = std::time::Instant::now();
+        let input = store.series_input(Scope::Portfolio, period, period, Currency::Eur);
+        let worths = input.unwrap().compute_net_worth().unwrap();
+        println!("net worth: {:?}", start.elapsed());
+        assert!(worths.points.iter().all(|(_, point)| point.is_some()));
     }
 }
