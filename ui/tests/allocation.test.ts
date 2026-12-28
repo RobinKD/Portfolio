@@ -187,6 +187,7 @@ describe("the list", () => {
   it("opens the transactions of an account", async () => {
     await open();
     await choose("Group by", "Account");
+    expect(screen.getByText(/the account shown everywhere/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /^Broker 60/ }));
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
       "Transactions",

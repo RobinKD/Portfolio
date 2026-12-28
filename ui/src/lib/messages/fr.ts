@@ -43,6 +43,8 @@ export const fr: Messages = {
     currencies: { EUR: "Euro", USD: "Dollar américain" },
     currencyHint:
       "La devise est celle du cours, pas de ce qu’un fonds contient : un ETF monde coté en euros compte en euros.",
+    accountHint:
+      "Ouvrir un compte montre ses transactions, et en fait le compte affiché partout.",
     others: (count) => `Autres (${String(count)})`,
     showAll: (count) => `Afficher les ${String(count)}`,
     showLess: "Afficher moins",

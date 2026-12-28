@@ -42,6 +42,8 @@ export const en = {
     currencies: { EUR: "Euro", USD: "US dollar" },
     currencyHint:
       "The currency is that of the price, not of what a fund holds: a world ETF listed in euros counts as euros.",
+    accountHint:
+      "Opening an account shows its transactions, and makes it the account shown everywhere.",
     others: (count: number) => `Others (${String(count)})`,
     showAll: (count: number) => `Show all ${String(count)}`,
     showLess: "Show fewer",

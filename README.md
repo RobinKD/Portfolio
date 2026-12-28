@@ -39,7 +39,7 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M4.4 | Alertes sans fenêtre sur Linux | Terminé |
 | M4.5 | Alertes vérifiées chaque heure quand la fenêtre reste ouverte sur Linux | Terminé |
 | M5.1 | Répartition par actif, type, compte et devise, avec une carte | Terminé |
-| M5 | Répartition, comparaison avec un indice, analyse des risques, simulateur FIRE | Prévu |
+| M5 | Suite : comparaison avec un indice, analyse des risques, simulateur FIRE | Prévu |
 
 ## Installation
 
@@ -401,7 +401,7 @@ Tant que la fenêtre est ouverte, même réduite, l'application vérifie elle-m�
 
 ### Répartition
 
-*Analyse* montre de quoi le portefeuille est fait aujourd'hui, regroupé par actif, type, compte ou devise. Une liste donne la part et le montant de chaque groupe, du plus grand au plus petit ; au-delà de dix, les plus petits sont réunis dans *Autres*, et un bouton les affiche tous. Une ligne ouvre la position, ou les transactions du compte.
+*Analyse* montre de quoi le portefeuille est fait aujourd'hui, regroupé par actif, type, compte ou devise. Une liste donne la part et le montant de chaque groupe, du plus grand au plus petit ; au-delà de dix, les plus petits sont réunis dans *Autres*, et un bouton les affiche tous. Une ligne ouvre la position, ou les transactions du compte, qui devient alors le [compte affiché](#choisir-le-compte-affiché) partout.
 
 | | |
 |---|---|

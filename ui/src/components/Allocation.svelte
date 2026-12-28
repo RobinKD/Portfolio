@@ -112,6 +112,9 @@
             ? [t().worth.withoutItems]
             : []),
           ...(grouping === "currency" ? [texts.currencyHint] : []),
+          ...(grouping === "account" && rows.length > 0
+            ? [texts.accountHint]
+            : []),
         ]
       : [],
   );
