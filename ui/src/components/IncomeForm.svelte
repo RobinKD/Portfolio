@@ -101,12 +101,15 @@
       : entities.assets,
   );
 
-  /** The asset and the account of the last short sale, unless those chosen have one. */
+  /**
+   * The asset of the last short sale of the account, unless the chosen one has one. Without any in
+   * the account, a new entry goes to the account of the last one; an earlier entry stays in its own.
+   */
   function chooseShort() {
-    const isChosen = ({ account, asset }: Transaction) =>
-      account === draft.account && asset === draft.asset;
-    if (shortSales.some(isChosen)) return;
-    const last = shortSales.reduce<Transaction | null>(
+    const own = shortSales.filter(({ account }) => account === draft.account);
+    if (own.some(({ asset }) => asset === draft.asset)) return;
+    const choices = own.length > 0 || income ? own : shortSales;
+    const last = choices.reduce<Transaction | null>(
       (latest, sale) => (latest && latest.date >= sale.date ? latest : sale),
       null,
     );

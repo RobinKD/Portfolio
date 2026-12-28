@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "../src/App.svelte";
+import type { Income } from "../src/lib/api";
 import { settings } from "../src/lib/settings.svelte";
 import { reload } from "../src/lib/state.svelte";
 import { NO_SHORT } from "./short";
@@ -136,7 +137,7 @@ const trade = (id: string, account: string, date: string) => ({
   feeCurrency: "EUR",
   note: null,
 });
-const income = (id: string, account: string, date: string) => ({
+const income = (id: string, account: string, date: string): Income => ({
   id,
   account,
   asset: null,
@@ -148,7 +149,7 @@ const income = (id: string, account: string, date: string) => ({
   note: null,
 });
 
-type Entry = ReturnType<typeof trade> | ReturnType<typeof income>;
+type Entry = ReturnType<typeof trade> | Income;
 let accounts: (typeof PEA)[];
 let trades: Entry[];
 let incomes: Entry[];
@@ -536,5 +537,45 @@ describe("the transactions", () => {
       expect(dates()).toHaveLength(3);
     });
     expect(screen.queryByText(/^Saved in/)).toBeNull();
+  });
+
+  describe("with a cost of a short sale", () => {
+    const short = (id: string, account: string, asset: string, date: string) =>
+      ({ ...trade(id, account, date), asset, kind: "short_sell" }) as const;
+    const field = (label: string) =>
+      screen.getByLabelText<HTMLSelectElement>(label, {
+        selector: "dialog *",
+      });
+    const chooseCost = () => user.selectOptions(field("Type"), "Borrowing fee");
+
+    it("proposes one of the account shown", async () => {
+      trades = [
+        short("t1", "a1", "s2", "2024-01-02"),
+        short("t2", "a2", "s2", "2024-02-05"),
+      ];
+      settings.account = "a1";
+      await open();
+      await goTo("Transactions");
+      await click("Add income or a cost");
+      await chooseCost();
+      expect(field("Account").value).toBe("a1");
+      expect(field("Asset").value).toBe("s2");
+    });
+
+    it("leaves an entry in its account", async () => {
+      trades = [short("t2", "a2", "s2", "2024-02-05")];
+      const entry: Income = {
+        ...income("i1", "a1", "2024-01-09"),
+        asset: "s1",
+        kind: "dividend",
+      };
+      incomes = [entry];
+      await open();
+      await goTo("Transactions");
+      await click(/^Edit: .*World/);
+      await chooseCost();
+      expect(field("Account").value).toBe("a1");
+      expect(field("Asset").value).toBe("s1");
+    });
   });
 });
