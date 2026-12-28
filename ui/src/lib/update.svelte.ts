@@ -106,9 +106,18 @@ async function ask(assets: string[] | null): Promise<void> {
 }
 
 async function run(assets: string[] | null): Promise<void> {
-  Object.assign(update, { running: true, done: 0, total: 0, failures: [] });
-  update.onlyCurrent = [];
-  const failures: UpdateFailure[] = [];
+  // The rates alone say nothing new about the prices.
+  const onlyRates = assets?.length === 0;
+  const failures = onlyRates
+    ? update.failures.filter(({ asset }) => asset !== null)
+    : [];
+  Object.assign(update, {
+    running: true,
+    done: 0,
+    total: 0,
+    failures: [...failures],
+  });
+  if (!onlyRates) update.onlyCurrent = [];
   let offline = 0;
   holdAlerts(true);
   try {
@@ -122,8 +131,7 @@ async function run(assets: string[] | null): Promise<void> {
       if (step.kind === "coins") return mayBeCoins;
       return step.kind === "rates" || !assets || isAsked(step);
     });
-    // Without any asset, only the rates were asked for.
-    update.nothing = all.length === 0 && assets?.length !== 0;
+    update.nothing = all.length === 0 && !onlyRates;
     update.total = steps.length;
     for (const step of steps) {
       const answer = await api.runUpdateStep(step, settings.currency);

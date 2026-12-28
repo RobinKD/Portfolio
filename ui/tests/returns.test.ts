@@ -218,6 +218,25 @@ it("asks for the rates alone when the displayed currency changes", async () => {
   });
 });
 
+it("keeps what the last update could not get when only the rates are asked", async () => {
+  settings.automatic = "on";
+  await open();
+  const ofPrice = { asset: COIN.id, error: { code: "no_prices" as const } };
+  const ofRates = { asset: null, error: { code: "source_changed" as const } };
+  Object.assign(update, {
+    failures: [ofPrice, ofRates],
+    onlyCurrent: [COIN.id],
+  });
+  await userEvent.selectOptions(screen.getByLabelText("Currency"), "EUR");
+  await waitFor(() => {
+    expect(steps).toHaveLength(1);
+    expect(update.running).toBe(false);
+  });
+  expect(update.failures).toEqual([ofPrice]);
+  expect(update.onlyCurrent).toEqual([COIN.id]);
+  Object.assign(update, { failures: [], onlyCurrent: [] });
+});
+
 it.each([
   ["without automatic updates", "off", false],
   ["in the demo", "on", true],
