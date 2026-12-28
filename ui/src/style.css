@@ -137,6 +137,17 @@ main > header {
   margin-bottom: 1rem;
 }
 
+/* Every section fits on one line from the narrowest window with this navigation on. */
+@media (width < 68rem) {
+  nav {
+    margin-left: -0.375rem;
+  }
+
+  nav button {
+    padding-inline: 0.375rem;
+  }
+}
+
 .failure {
   max-width: 40rem;
 }
