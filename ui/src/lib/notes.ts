@@ -3,10 +3,11 @@ import type {
   NetWorth,
   OldRate,
   Overview,
+  Performance,
   Point,
   Series,
 } from "./api";
-import { formatMoney } from "./format";
+import { formatMoney, isSome } from "./format";
 import { language, settings } from "./settings.svelte";
 import { assetName, dateText, entities, errorText, t } from "./state.svelte";
 
@@ -18,6 +19,23 @@ export const netGainName = () =>
   t().overview.netGain(t().overview.ofPeriod[settings.period]);
 export const returnName = () =>
   t().overview.returnPercent(t().overview.ofPeriod[settings.period]);
+
+/** The names of the unrealised gain and of its return, which count since a purchase, a short sale or both. */
+export function sinceNames(results: Performance[]): {
+  gain: string;
+  percent: string;
+} {
+  const texts = t().overview;
+  const isShort = results.some(({ short }) => isSome(short.sold));
+  if (!isShort)
+    return { gain: texts.unrealisedGain, percent: texts.unrealisedPercent };
+  return results.every(
+    ({ investedCapital, short }) =>
+      isSome(short.sold) && !isSome(investedCapital),
+  )
+    ? { gain: texts.shortGain, percent: texts.shortPercent }
+    : { gain: texts.mixedGain, percent: texts.mixedPercent };
+}
 
 /** What to know about the values of a chart. With several assets, those with an old price are named. */
 export function seriesNotes(

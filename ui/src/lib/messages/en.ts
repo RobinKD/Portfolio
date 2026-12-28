@@ -142,6 +142,9 @@ export const en = {
       `Sold short: ${sold}, cost to buy back: ${cost}`,
     shortGain: "Unrealised gain (since the short sale)",
     shortPercent: "Return since the short sale",
+    /** For purchases and short sales together. */
+    mixedGain: "Unrealised gain (since purchase or short sale)",
+    mixedPercent: "Return since purchase or short sale",
     shortCosts: "Borrowing fees and dividends owed",
     shortParts: (currency: string) =>
       `The unrealised gain is what the short sale gained in ${currency}, converted at the rate of the last day, plus what the exchange rate changed since the sales.`,

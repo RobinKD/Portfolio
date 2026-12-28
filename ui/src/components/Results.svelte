@@ -7,7 +7,7 @@
     isSome,
   } from "../lib/format";
   import { language } from "../lib/settings.svelte";
-  import { netGainName, returnName } from "../lib/notes";
+  import { netGainName, returnName, sinceNames } from "../lib/notes";
   import { errorText, t } from "../lib/state.svelte";
   import Gain from "./Gain.svelte";
 
@@ -46,18 +46,24 @@
     ),
   );
 
-  /** Columns after the name, in the order of the header. */
-  const columns = $derived([
+  const resultsOf = (some: Row[]) =>
+    some.flatMap(({ outcome }) =>
+      "performance" in outcome ? [outcome.performance] : [],
+    );
+
+  /** Columns after the name of these rows, in the order of the header. */
+  const columnsOf = (some: Row[]) => [
     texts.marketValue,
     texts.investedCapital,
-    texts.unrealisedGain,
-    texts.unrealisedPercent,
+    sinceNames(resultsOf(some)).gain,
+    sinceNames(resultsOf(some)).percent,
     netGainName(),
     returnName(),
     texts.realisedGain,
     texts.fees,
     ...(withIncome ? [texts.income] : []),
-  ]);
+  ];
+  const columns = $derived(columnsOf(rows));
 
   function cells(outcome: Outcome): string[] | null {
     if ("error" in outcome) return null;
@@ -96,6 +102,7 @@
   <tbody>
     {#each rows as row (row.key)}
       {const values = $derived(cells(row.outcome))}
+      {const labels = $derived(columnsOf([row]))}
       <tr>
         <th scope="row">
           {row.name}
@@ -105,7 +112,7 @@
         </th>
         {#if values}
           {#each values as text, index (index)}
-            <td class="number" data-label={columns[index]}><Gain {text} /></td>
+            <td class="number" data-label={labels[index]}><Gain {text} /></td>
           {/each}
         {:else}
           <td colspan={columns.length}>{problem(row.outcome)}</td>

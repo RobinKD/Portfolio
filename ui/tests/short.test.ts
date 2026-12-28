@@ -252,6 +252,48 @@ describe("a position sold short", () => {
     ]);
   });
 
+  it("names its gain and its return after the short sale, not a purchase", async () => {
+    const held = {
+      ...HOLDING,
+      account: "a2",
+      short: false,
+      outcome: {
+        performance: {
+          ...PERFORMANCE,
+          investedCapital: "500",
+          short: NO_SHORT,
+        },
+      },
+    };
+    const both = {
+      performance: { ...PERFORMANCE, investedCapital: "500" },
+    };
+    answers["overview"] = () => ({
+      ...overview(),
+      portfolio: both,
+      holdings: [HOLDING, held],
+    });
+    await open();
+    const table = await screen.findByRole("table", { name: "Holdings" });
+    const labels = within(table)
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) =>
+        within(row)
+          .getAllByRole("cell")
+          .map((cell) => cell.dataset["label"])
+          .slice(2, 4),
+      );
+    // On a phone, each value has its own name.
+    expect(labels).toEqual([
+      ["Unrealised gain (since the short sale)", "Return since the short sale"],
+      ["Unrealised gain (since purchase)", "Return since purchase"],
+    ]);
+    const mixed = "Return since purchase or short sale";
+    within(table).getByRole("columnheader", { name: mixed });
+    screen.getByText(mixed, { selector: "dt" });
+  });
+
   it("tells how to correct units both held and sold short", async () => {
     const error = {
       code: "buy_while_short",

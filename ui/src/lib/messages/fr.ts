@@ -141,6 +141,8 @@ export const fr: Messages = {
       `Vendu à découvert : ${sold}, coût du rachat : ${cost}`,
     shortGain: "Gain latent (depuis la vente à découvert)",
     shortPercent: "Rendement depuis la vente à découvert",
+    mixedGain: "Gain latent (depuis l’achat ou la vente à découvert)",
+    mixedPercent: "Rendement depuis l’achat ou la vente à découvert",
     shortCosts: "Frais d’emprunt et dividendes dus",
     shortParts: (currency) =>
       `Le gain latent est ce que la vente à découvert a rapporté en ${currency}, converti au taux du dernier jour, plus ce que le taux de change a changé depuis les ventes.`,
