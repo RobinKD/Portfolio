@@ -87,7 +87,7 @@ Tout se trouve dans *Réglages > Sauvegarde*.
 | Réunir deux appareils | [Synchroniser](#synchroniser-deux-appareils) par wifi, ou *Fusionner une sauvegarde*. |
 | Réunir Portfolio et Portfolio Dev | *Fusionner une sauvegarde*, expliqué [plus bas](#fusionner). |
 | Passer de Portfolio à Portfolio Dev | Sous Linux, dans Portfolio Dev : *Copier les données de Portfolio*, qui ne modifie pas Portfolio. Sous Android : exporter depuis l'une, importer dans l'autre. |
-| Revenir à Portfolio | Exporter depuis Portfolio Dev, importer dans Portfolio. Une version plus ancienne refuse une sauvegarde dont le format est plus récent : le format a changé avec M2.1, M2.3, M2.5 et M2.6. |
+| Revenir à Portfolio | Exporter depuis Portfolio Dev, importer dans Portfolio. Une version plus ancienne refuse une sauvegarde dont le format est plus récent : le format a changé avec M2.1, M2.3, M2.5, M2.6 et M2.10. |
 | Changer de téléphone | Exporter sur l'ancien, copier le fichier sur le nouveau, puis l'y importer. Android ne transfère pas les données de l'application. |
 
 - **Importer remplace tout** : ce que contenait le portefeuille ne se trouve plus que dans les sauvegardes automatiques. **Fusionner garde les deux.**
@@ -118,6 +118,7 @@ Sous Linux, *Fusionner les données de Portfolio* remplace les étapes 1 et 2.
 | Un cours ou un taux a été saisi ou supprimé à la main | Un cours automatique ne le remplace jamais, sauf si vous êtes revenu au cours automatique. |
 | Un fractionnement ou un dividende a reçu une réponse | Elle reste. Un dividende confirmé des deux côtés ne compte qu'une fois. |
 | Les ventes réunies dépassent la quantité détenue, ou un jour a deux soldes d'espèces différents | Rien n'est perdu. Les résultats concernés affichent une erreur qui dit quoi corriger ; les autres restent affichés. Pour des ventes, *Détails* de la position, puis *Corriger les ventes* propose des quantités possibles. |
+| Un compte se retrouve avec des unités à la fois détenues et vendues à découvert du même actif | L'erreur donne la date : corrigez ou supprimez une de ces transactions. Pour des rachats en trop, *Détails*, puis *Corriger les rachats*. |
 | L'horloge de l'autre appareil était en avance | L'application vous prévient. |
 
 - **Commencez un nouvel appareil par un import**, pas par une fusion. Deux portefeuilles commencés séparément gardent leurs comptes et leurs actifs en double, même s'ils ont le même nom. L'application vous prévient alors avant de fusionner.
@@ -168,14 +169,14 @@ Dans *Réglages > Autres applications*, un fichier s'exporte ou s'importe. Tout 
 1. Chez votre courtier ou votre banque, cherchez l'export de l'historique des opérations, au format CSV. Une feuille de calcul s'enregistre aussi en CSV depuis le tableur.
 2. *Importer des données*, puis choisir le fichier. L'encodage, le séparateur et la ligne des noms de colonnes sont détectés.
 3. Vérifier ce que contient chaque colonne. Les noms courants, en français et en anglais, sont reconnus.
-4. Répondre à ce que le fichier ne dit pas : le compte, la devise, le type des nouveaux actifs, ou le sens d'un type d'opération inconnu. Une date comme `03/04/2024` ou un nombre comme `1,234` est demandé si le fichier ne permet pas de trancher, jamais deviné.
+4. Répondre à ce que le fichier ne dit pas : le compte, la devise, le type des nouveaux actifs, ou le sens d'un type d'opération inconnu. Le mot « rachat » seul est toujours demandé : il peut désigner la vente d'un fonds. Une date comme `03/04/2024` ou un nombre comme `1,234` est demandé si le fichier ne permet pas de trancher, jamais deviné.
 5. Vérifier les lignes, en exclure si besoin, puis confirmer. Rien n'est écrit avant. Une sauvegarde automatique est faite d'abord, et l'import est complet ou n'a pas lieu.
 
 Le fichier [`docs/exemples/courtier.csv`](docs/exemples/courtier.csv), fictif, permet d'essayer, y compris avec `--demo`.
 
 | Question | Réponse |
 |---|---|
-| Quelles opérations ? | Achats, ventes, dividendes, intérêts, dépôts, retraits, soldes connus, fractionnements et valeurs d'un bien |
+| Quelles opérations ? | Achats, ventes, ventes et rachats à découvert, leurs coûts, dividendes, intérêts, dépôts, retraits, soldes connus, fractionnements et valeurs d'un bien |
 | Le fichier n'a pas de prix unitaire | Il est calculé : total divisé par quantité, exact si le résultat est fini, sinon arrondi à 15 chiffres significatifs. L'application demande si le total compte les frais. |
 | Les ventes ont une quantité négative | C'est accepté. Si le fichier n'a pas de colonne de type, choisir « Achat, ou vente si la quantité est négative ». |
 | Comment les actifs sont-ils reconnus ? | Par identifiant, ISIN, symbole, puis nom, si un seul actif correspond. Sinon, un actif est créé. La liste *Actifs dans le fichier* permet d'en décider autrement, et la source des cours se choisit ensuite dans *Actifs*. |
@@ -203,11 +204,11 @@ Les deux tableaux sont en UTF-8. Leurs colonnes ont toujours ces noms, dans les 
 
 | Colonne | Contenu |
 |---|---|
-| `date`, `time` | `AAAA-MM-JJ` et, pour un achat ou une vente, `HH:MM` |
-| `type` | `buy` et `sell` (achat, vente), `split` (fractionnement), `dividend`, `interest`, `deposit`, `withdrawal`, `balance` (dépôt, retrait et solde connu d'un compte), `value` (valeur d'un bien ou reste dû d'une dette) |
+| `date`, `time` | `AAAA-MM-JJ` et, pour une transaction, `HH:MM` |
+| `type` | `buy` et `sell` (achat, vente), `short_sell` et `buy_back` (vente et rachat à découvert), `borrow_fee` et `owed_dividend` (frais d'emprunt, dividende dû au prêteur), `split` (fractionnement), `dividend`, `interest`, `deposit`, `withdrawal`, `balance` (dépôt, retrait et solde connu d'un compte), `value` (valeur d'un bien ou reste dû d'une dette) |
 | `account`, `asset`, `symbol` | Noms du compte et de l'actif ou du bien, symbole de l'actif |
 | `quantity`, `price` | Unités et prix d'une unité, sans les frais |
-| `amount` | Montant brut d'un revenu, montant d'un dépôt, d'un retrait ou d'un solde, valeur d'un bien |
+| `amount` | Montant brut d'un revenu, montant d'un coût, d'un dépôt, d'un retrait ou d'un solde, valeur d'un bien |
 | `currency` | `EUR` ou `USD`, pour le prix ou le montant |
 | `fee`, `fee_currency`, `tax`, `note` | Frais et leur devise, impôt retenu, note |
 | `split_from`, `split_to` | Unités avant et après un fractionnement |
@@ -216,7 +217,7 @@ Les deux tableaux sont en UTF-8. Leurs colonnes ont toujours ces noms, dans les 
 
 Une apostrophe précède un texte que le tableur prendrait pour une formule, comme un nom qui commence par `=`, `+`, `-` ou `@`.
 
-Le fichier JSON contient `format` (`portfolio-exchange`), `version` (`1`), et les listes `accounts`, `assets` et `events`. Leurs éléments ont les noms de ces colonnes ; un événement désigne son compte et son actif par `account_id` et `asset_id`. Toutes les valeurs sont des textes, pour rester exactes.
+Le fichier JSON contient `format` (`portfolio-exchange`), `version` (`1`, ou `2` s'il contient des ventes à découvert ou leurs coûts), et les listes `accounts`, `assets` et `events`. Leurs éléments ont les noms de ces colonnes ; un événement désigne son compte et son actif par `account_id` et `asset_id`. Toutes les valeurs sont des textes, pour rester exactes.
 
 ## Ce que fait déjà l'application
 
@@ -226,6 +227,7 @@ Le fichier JSON contient `format` (`portfolio-exchange`), `version` (`1`), et le
 - Prix unitaire proposé pour la date et l'heure d'un achat ou d'une vente ; prix et frais saisis chacun en euros ou en dollars, quelle que soit la devise de l'actif
 - Transactions dans un [calendrier](#calendrier-des-transactions) ou en liste
 - Achat modifié ou supprimé avec les [ventes qui en dépendent](#changement-bloqué-par-des-ventes)
+- [Vente à découvert](#vente-à-découvert) d'unités empruntées à un courtier, avec ses coûts
 - Dividendes et intérêts, avec l'impôt retenu ; ceux que la source du cours signale sont proposés, à confirmer
 - Espèces des comptes, facultatives, à partir d'un solde connu, et patrimoine net : positions, espèces et biens, moins les dettes, à part du gain net et du rendement
 - Biens sans cours de marché (logement, livret, véhicule) et dettes, facultatifs, avec les valeurs que vous saisissez
@@ -285,6 +287,8 @@ Pour un actif associé à Yahoo Finance, l'application propose dans la vue d'ens
 | *Tout confirmer* | Les montants bruts sont enregistrés **sans impôt**, à corriger ensuite un par un. Les dividendes sans doute déjà saisis à la main sont laissés de côté. |
 | *Ignorer* | Le dividende n'est plus proposé. |
 
+Si les unités étaient [vendues à découvert](#vente-à-découvert) ce jour-là, le dividende est proposé comme dû au prêteur, donc comme un coût.
+
 Un dividende confirmé ne change plus tout seul et n'est plus proposé, même si vous le supprimez : saisissez-le alors à la main. Si un fractionnement de l'actif attend votre réponse, ses dividendes sont proposés après celle-ci.
 
 ### Espèces et patrimoine net
@@ -323,8 +327,8 @@ Avant sa première valeur, un élément ne compte pas : le graphique du patrimoi
 |---|---|
 | Cours d'un actif, au moins ou au plus | Le dernier cours, dans la devise de l'actif |
 | Variation du jour, hausse ou baisse d'au moins x % | Le dernier cours et celui du jour précédent qui en a un : le lundi, celui du vendredi |
-| Gain depuis l'achat, gain ou perte d'au moins x % | Le dernier cours et le prix de revient moyen des unités détenues, tous comptes réunis, sans les frais |
-| Valeur du portefeuille, au moins ou au plus | La valeur de marché de toutes les positions, en euros ou en dollars, sans les espèces, les biens ni les dettes |
+| Gain depuis l'achat, gain ou perte d'au moins x % | Le dernier cours et le prix de revient moyen des unités détenues, tous comptes réunis, sans les frais. Pour une [vente à découvert](#vente-à-découvert), le prix de vente moyen ; la perte peut alors dépasser 100 % |
+| Valeur du portefeuille, au moins ou au plus | La valeur de marché de toutes les positions, en comptant le gain latent des ventes à découvert, en euros ou en dollars, sans les espèces, les biens ni les dettes |
 
 - **Quand elles sont vérifiées** : à l'ouverture de l'application, après chaque mise à jour des cours et après chaque modification. Elles peuvent aussi l'être [en arrière-plan](#alertes-en-arrière-plan) ; sous Linux, rien n'est vérifié quand l'application est fermée tant que vous ne l'avez pas activé. Une alerte atteinte s'affiche en haut de la vue d'ensemble jusqu'à ce que vous la marquiez comme vue.
 - **Une seule fois** : une alerte prévient quand sa condition devient vraie, puis se réarme dès qu'une vérification la trouve fausse. Elle prévient au plus une fois par jour, et une variation du jour au plus une fois par jour de cours.
@@ -365,7 +369,7 @@ systemctl --user daemon-reload
 
 ### Calendrier des transactions
 
-*Transactions* s'ouvre sur un calendrier : le mois en cours, ou le dernier qui a des opérations. Un achat, une vente, un dividende et des intérêts y ont chacun leur marque. Les opérations du jour choisi sont dessous, à modifier ou à supprimer, et *Ajouter ce jour-là* en saisit une à cette date ; le bouton *Ajouter* du haut propose toujours aujourd'hui.
+*Transactions* s'ouvre sur un calendrier : le mois en cours, ou le dernier qui a des opérations. Un achat, une vente, un dividende et des intérêts y ont chacun leur marque. Les ventes à découvert, les rachats et leurs coûts ont les mêmes marques, creuses. Les opérations du jour choisi sont dessous, à modifier ou à supprimer, et *Ajouter ce jour-là* en saisit une à cette date ; le bouton *Ajouter* du haut propose toujours aujourd'hui.
 
 *Précédent avec opérations* et *Suivant avec opérations* sautent les mois vides. *Liste* montre toutes les opérations à la suite ; ce choix est gardé sur l'appareil. Le filtre *Afficher* vaut pour les deux.
 
@@ -388,7 +392,42 @@ Une vente ne peut pas dépasser la quantité détenue. Quand un achat est rédui
 | Le portefeuille a changé entre-temps, par exemple par une synchronisation | Rien n'est enregistré, et la nouvelle proposition s'affiche. |
 | Une vente est saisie au-delà de la quantité détenue | Elle est refusée ; un bouton reprend la quantité détenue. |
 
-Les dates, prix et frais de ces ventes ne changent pas : les frais sont à ajuster soi-même si besoin.
+Les dates, prix et frais ne changent pas : les frais sont à ajuster soi-même si besoin. Des rachats qui dépassent la quantité [vendue à découvert](#vente-à-découvert) sont proposés à corriger de la même façon.
+
+### Vente à découvert
+
+Vendre à découvert, c'est vendre des unités **empruntées à un courtier**, pour les racheter plus tard. On gagne si le cours baisse, on perd s'il monte. **Un cours peut monter sans limite : la perte peut dépasser le montant vendu.** L'application enregistre ces opérations, elle ne les conseille pas. Les CFD, les contrats à terme et l'effet de levier ne sont pas pris en charge.
+
+| Pour | Faire |
+|---|---|
+| Vendre des unités empruntées | *Transactions*, *Ajouter*, type *Vente à découvert* : quantité, prix et frais comme pour une vente |
+| Les racheter | Type *Rachat à découvert*, ou *Détails* de la position, puis *Tout racheter* |
+| Saisir ce que le courtier prélève | *Ajouter un revenu ou un coût* : *Frais d'emprunt* ou *Dividende dû au prêteur*. Ces choix apparaissent après une première vente à découvert. |
+
+- **Un compte détient un actif ou l'a vendu à découvert, jamais les deux.** Une vente au-delà de ce qui est détenu reste refusée, comme un rachat au-delà de ce qui est dû. Le message nomme l'opération qui convient. Deux comptes peuvent avoir chacun leur sens.
+- **La position** porte la mention « à découvert » et indique les unités à racheter.
+- **Dans une même journée**, les heures saisies ne changent pas l'ordre : l'application cherche un ordre possible, avec les achats et les ventes d'abord.
+
+Les chiffres d'une vente à découvert, sur un exemple : 10 unités vendues 100 €, avec 5 € de frais, dans un compte qui avait 5 000 €.
+
+| Chiffre | Définition | Si le cours est à 80 € | À 130 € |
+|---|---|---|---|
+| Vendu à découvert | Ce qu'ont rapporté les unités encore dues, au prix de vente moyen et sans les frais | 1 000 € | 1 000 € |
+| Coût du rachat | Unités dues, au dernier cours | 800 € | 1 300 € |
+| Gain latent | Vendu à découvert moins coût du rachat | +200 € | −300 € |
+| Valeur de la position | Ce même gain latent, **jamais le coût entier du rachat en négatif** | 200 € | −300 € |
+| Rendement depuis la vente | Gain latent divisé par le montant vendu à découvert | +20 % | −30 % |
+| Gain net depuis le début | Gain latent et réalisé, moins les frais, les frais d'emprunt et les dividendes dus | +195 € | −305 € |
+| Espèces du compte | L'argent de la vente s'ajoute ; les frais, les coûts et les rachats se retirent | 5 995 € | 5 995 € |
+| Patrimoine net | Espèces, plus la valeur, moins les 1 000 € reçus, déjà dans les espèces | 5 195 € | 4 695 € |
+
+- **Capital investi** : une vente à découvert n'y compte pas. Le montant vendu à découvert est affiché à part.
+- **Plusieurs positions** : le rendement depuis l'achat ou la vente est le gain latent total, divisé par le capital investi plus le montant vendu à découvert.
+- **Gain réalisé d'un rachat** : prix de vente moyen des unités rachetées, moins leur prix de rachat. Par exemple, 4 unités vendues 100 € et rachetées 80 € rapportent 80 €.
+- **Rendement d'une période** : même calcul que pour un achat. Le capital est le montant vendu à découvert, ou le coût du rachat au début de la période pour une vente plus ancienne. Dans l'exemple, avec le cours à 80 €, il est de 19,5 % depuis le début.
+- **Frais d'emprunt et dividendes dus** : ils baissent le gain net et le rendement de la période, pas le gain latent ni le rendement depuis la vente. Ils sont saisis à la main, sauf un dividende signalé par la source, proposé à confirmer.
+- **Sans solde d'espèces connu**, seul le gain latent compte dans le patrimoine net. Un solde connu est supposé contenir l'argent des ventes à découvert encore ouvertes : s'il est ailleurs, par exemple bloqué en garantie, ajoutez-le au solde.
+- **Fractionnements et devises** : une vente à découvert suit les mêmes règles qu'un achat, avec le taux de change du jour de chaque vente.
 
 ### Prix proposé pour une transaction
 
@@ -410,6 +449,7 @@ Sans heure, c'est la clôture du jour, ou le dernier cours si c'est aujourd'hui.
 - Achats et ventes avec leur date, leur prix et leurs frais, chacun en euros ou en dollars ; un montant déjà dans la devise des résultats est repris tel quel, un autre est converti au taux de son jour
 - Dividendes et intérêts, nets d'impôt, convertis au taux de leur jour
 - Espèces par compte et par devise, biens et dettes, et patrimoine net de chaque jour
+- Ventes à découvert et rachats, avec leurs frais d'emprunt et les dividendes dus au prêteur
 - Fractionnements d'actions (splits)
 - Performance par position, actif, compte ou portefeuille, sur la période choisie
 - Graphiques d'évolution sur la même période : valeur et capital investi, gain net ou rendement, pour le portefeuille, un compte ou une position ; cours d'un actif avec ses achats et ses ventes. Chaque graphique existe aussi en tableau
