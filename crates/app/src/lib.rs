@@ -17,6 +17,8 @@ mod evolution;
 mod exchange_commands;
 mod files;
 mod import_commands;
+#[cfg(target_os = "linux")]
+pub mod linux;
 mod manual_commands;
 mod market_commands;
 mod merge_commands;
@@ -37,7 +39,7 @@ use jiff::ZonedDateTime;
 use portfolio_market::Client;
 use serde::Deserialize;
 use tauri::{
-    App, Builder, Manager, RunEvent, Runtime, WebviewWindowBuilder,
+    App, Builder, Context, Manager, RunEvent, Runtime, WebviewWindowBuilder,
     webview::{PermissionKind, PermissionResponse},
 };
 
@@ -65,6 +67,24 @@ fn run_on_mobile() {
     run().expect("the application cannot start");
 }
 
+/// Checks the alerts once and returns the exit code if the command line asks for it. It needs no
+/// display, and nothing of Tauri runs but its configuration.
+#[cfg(target_os = "linux")]
+#[must_use]
+pub fn check_alerts() -> Option<u8> {
+    let has = |option| std::env::args_os().any(|argument| argument == option);
+    if !has(linux::CHECK_OPTION) || has(DEMO_OPTION) {
+        return None;
+    }
+    let application = linux::Application::new(context().config());
+    Some(linux::check_once(application) as u8)
+}
+
+/// With the interface, which is only embedded once this way.
+fn context() -> Context {
+    tauri::generate_context!()
+}
+
 /// Starts the application and returns when it is closed.
 pub fn run() -> tauri::Result<()> {
     let demo = std::env::args().any(|argument| argument == DEMO_OPTION);
@@ -76,7 +96,7 @@ pub fn run() -> tauri::Result<()> {
     let builder = builder.plugin(tauri_plugin_fs::init());
     with_commands(builder)
         .setup(move |app| Ok(setup(app, demo_path.as_deref())?))
-        .build(tauri::generate_context!())?
+        .build(context())?
         .run(move |_app, event| {
             #[cfg(mobile)]
             if let RunEvent::WindowEvent { event, .. } = &event {
@@ -152,6 +172,7 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         alert_commands::save_alert,
         alert_commands::delete_alert,
         alert_commands::dismiss_alert,
+        alert_commands::can_schedule_checks,
         alert_commands::set_background_checks,
         evolution::evolution,
         evolution::net_worth_evolution,
@@ -203,11 +224,17 @@ fn setup(app: &App, demo_folder: Option<&Path>) -> tauri::Result<()> {
     } else {
         match app.path().app_data_dir() {
             Ok(folder) => {
+                #[cfg(target_os = "linux")]
+                schedule_checks(app);
                 Portfolio::in_folder(folder, ZonedDateTime::now).with_other(other_installation(app))
             }
             Err(_) => Portfolio::new(Err(ApiError::StoreUnavailable), ZonedDateTime::now),
         }
     });
+    #[cfg(target_os = "linux")]
+    if let Ok(folder) = app.state::<Portfolio>().folder() {
+        linux::show_open(folder);
+    }
     app.manage(Client::default());
     app.manage(Synchroniser::new(portfolio_sync::Settings::default()));
     sync::start(app.handle());
@@ -223,6 +250,13 @@ fn setup(app: &App, demo_folder: Option<&Path>) -> tauri::Result<()> {
         window.build()?;
     }
     Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn schedule_checks(app: &App) {
+    let application = linux::Application::new(app.config());
+    let timer = linux::Timer::of_user(application);
+    app.manage(background::Scheduler(Box::new(timer)));
 }
 
 /// What the page can ask the web engine for: only the camera of a phone, to scan the code of another

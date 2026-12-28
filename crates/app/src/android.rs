@@ -56,6 +56,7 @@ fn run_check(folder: &Path, run: jint) -> Option<String> {
     match background::check(folder, &CLIENT, ZonedDateTime::now, TIME_LIMIT, &is_stopped) {
         Checked::Useless => Some(String::new()),
         Checked::Done(notices) => serde_json::to_string(&notices).ok(),
+        Checked::Failed => None,
     }
 }
 

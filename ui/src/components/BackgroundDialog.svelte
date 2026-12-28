@@ -4,7 +4,7 @@
   import { t } from "../lib/state.svelte";
   import FormDialog from "./FormDialog.svelte";
 
-  /** Before Android asks for the notifications, with what the checks send and to whom. */
+  /** With what the checks send and to whom. */
   const texts = $derived(t().background);
 
   function answer(accepts: boolean) {

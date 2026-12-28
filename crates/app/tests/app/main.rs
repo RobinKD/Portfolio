@@ -10,6 +10,8 @@ mod common;
 mod exchange;
 #[path = "../../../market/tests/market/fake.rs"]
 mod fake;
+#[cfg(target_os = "linux")]
+mod linux;
 mod manual;
 mod merge;
 mod notice;

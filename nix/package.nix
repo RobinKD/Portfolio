@@ -4,6 +4,7 @@
   buildNpmPackage,
   importNpmLock,
   nodejs_22,
+  dbus,
   copyDesktopItems,
   makeDesktopItem,
   pkg-config,
@@ -82,7 +83,10 @@ rustPlatform.buildRustPackage {
     wrapGAppsHook3
   ];
   buildInputs = [ webkitgtk_4_1 ];
-  nativeCheckInputs = [ writableTmpDirAsHomeHook ];
+  nativeCheckInputs = [
+    dbus # A private one, for the tests of the notifications.
+    writableTmpDirAsHomeHook
+  ];
   preCheck = "export TZDIR=${tzdata}/share/zoneinfo"; # Time zones of the exchanges.
 
   desktopItems = [
