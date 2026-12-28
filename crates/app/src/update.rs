@@ -44,6 +44,11 @@ pub trait Updated {
     /// Whether the prices of this asset are asked for.
     fn wants(&self, asset: AssetId) -> bool;
 
+    /// The asset the portfolio is compared with, which needs older prices.
+    fn index(&self) -> Option<AssetId> {
+        None
+    }
+
     /// Called before each request. An error stops the update.
     fn read<T>(&self, read: impl FnOnce(&Store) -> Result<T>) -> Result<T>;
 
@@ -52,9 +57,26 @@ pub trait Updated {
     fn record_rates(&self, request: RateRequest, rates: BTreeMap<Date, Rate>) -> Result<Recorded>;
 }
 
-impl Updated for Portfolio {
+/// The open portfolio, with the asset it is compared with.
+struct Open<'a> {
+    portfolio: &'a Portfolio,
+    index: Option<AssetId>,
+}
+
+impl<'a> Open<'a> {
+    fn new(portfolio: &'a Portfolio, index: Option<&str>) -> Result<Self> {
+        let index = index.map(|id| parse(id, "asset")).transpose()?;
+        Ok(Self { portfolio, index })
+    }
+}
+
+impl Updated for Open<'_> {
     fn today(&self) -> Date {
-        self.today()
+        self.portfolio.today()
+    }
+
+    fn index(&self) -> Option<AssetId> {
+        self.index
     }
 
     fn wants(&self, _asset: AssetId) -> bool {
@@ -62,15 +84,17 @@ impl Updated for Portfolio {
     }
 
     fn read<T>(&self, read: impl FnOnce(&Store) -> Result<T>) -> Result<T> {
-        self.with(|store| read(store))
+        self.portfolio.with(|store| read(store))
     }
 
     fn record_prices(&self, request: &PriceRequest, history: &PriceHistory) -> Result<Recorded> {
-        self.with(|store| Ok(store.record_prices(request, history)?))
+        self.portfolio
+            .with(|store| Ok(store.record_prices(request, history)?))
     }
 
     fn record_rates(&self, request: RateRequest, rates: BTreeMap<Date, Rate>) -> Result<Recorded> {
-        self.with(|store| Ok(store.record_rates(request, &rates)?))
+        self.portfolio
+            .with(|store| Ok(store.record_rates(request, &rates)?))
     }
 }
 
@@ -82,19 +106,26 @@ pub struct Failure {
     pub error: ApiError,
 }
 
-/// What an update consists of. `currency` is the one of the results.
+/// What an update consists of. `currency` is the one of the results, and `index` the asset the
+/// portfolio is compared with, if there is one.
 #[command(async)]
-pub fn update_steps(portfolio: State<'_, Portfolio>, currency: &str) -> Result<Vec<Step>> {
+pub fn update_steps(
+    portfolio: State<'_, Portfolio>,
+    currency: &str,
+    index: Option<&str>,
+) -> Result<Vec<Step>> {
     if portfolio.is_demo() {
         return Err(ApiError::Demo);
     }
     let currency = parse_currency(currency)?;
-    let today = portfolio.today();
+    let open = Open::new(&portfolio, index)?;
+    let today = open.today();
     let mut steps = Vec::new();
-    if portfolio.with(|store| Ok(store.rate_request(currency, today)?.is_some()))? {
+    let request = open.read(|store| Ok(store.rate_request_with(currency, today, open.index)?))?;
+    if request.is_some() {
         steps.push(Step::Rates);
     }
-    steps.extend(price_steps(&*portfolio)?);
+    steps.extend(price_steps(&open)?);
     Ok(steps)
 }
 
@@ -120,9 +151,11 @@ pub async fn run_update_step<R: Runtime>(
     app: AppHandle<R>,
     step: Step,
     currency: String,
+    index: Option<String>,
 ) -> Result<Vec<Failure>> {
     in_background(app, move |portfolio, client| {
-        run_step(portfolio, client, &step, &currency)
+        let open = Open::new(portfolio, index.as_deref())?;
+        run_step(&open, client, &step, &currency)
     })
     .await
 }
@@ -174,9 +207,10 @@ fn update_prices(
     last: Option<(Date, Amount)>,
 ) -> Result<()> {
     let mut whole = false;
+    let index = target.index();
     for _ in 0..ATTEMPTS {
         let today = target.today();
-        let request = target.read(|store| Ok(store.price_request(asset, today)?))?;
+        let request = target.read(|store| Ok(store.price_request_with(asset, today, index)?))?;
         // Deleted or unlinked in the meantime.
         let Some(mut request) = request else {
             return Ok(());
@@ -209,7 +243,7 @@ fn update_coins(target: &impl Updated, client: &Client) -> Result<Vec<Failure>> 
         let mut requests = Vec::new();
         for (asset, listing) in store.links()? {
             if listing.source == Source::CoinGecko && target.wants(asset) {
-                requests.extend(store.price_request(asset, today)?);
+                requests.extend(store.price_request_with(asset, today, target.index())?);
             }
         }
         Ok(requests)
@@ -233,7 +267,8 @@ fn update_coins(target: &impl Updated, client: &Client) -> Result<Vec<Failure>> 
 fn update_rates(target: &impl Updated, client: &Client, currency: Currency) -> Result<()> {
     for _ in 0..ATTEMPTS {
         let today = target.today();
-        let request = target.read(|store| Ok(store.rate_request(currency, today)?))?;
+        let request =
+            target.read(|store| Ok(store.rate_request_with(currency, today, target.index())?))?;
         let Some(request) = request else {
             return Ok(());
         };

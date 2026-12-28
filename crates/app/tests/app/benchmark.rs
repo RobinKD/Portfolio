@@ -80,3 +80,96 @@ fn without_an_index_the_requests_are_those_of_before() {
     let next = asked(&app, &fake, &json!({}));
     assert_eq!(next, ["HELD 2025-03-23", "WORLD 2025-03-23"]);
 }
+
+/// The longer history once, only for the index, and the exchange rates it needs. Without the choice,
+/// everything is as before.
+#[test]
+fn an_index_asks_once_for_its_prices_since_the_first_purchase() {
+    let fake = source();
+    let app = portfolio(&fake);
+    asked(&app, &fake, &json!({}));
+    let index = json!({ "index": asset(&app, "WORLD") });
+    let first = asked(&app, &fake, &index);
+    let whole = [
+        "EURUSD%3DX 2022-12-30",
+        "HELD 2025-03-23",
+        "WORLD 2022-12-30",
+    ];
+    assert_eq!(first, whole);
+    let next = asked(&app, &fake, &index);
+    assert_eq!(next[1..], ["HELD 2025-03-23", "WORLD 2025-03-23"]);
+    let without = asked(&app, &fake, &json!({}));
+    assert_eq!(without, ["HELD 2025-03-23", "WORLD 2025-03-23"]);
+    // Neither once it is chosen again, nor if it is no longer followed.
+    let watch = json!({ "asset": asset(&app, "WORLD"), "watched": false });
+    app.ok("watch_asset", watch);
+    assert_eq!(asked(&app, &fake, &index), next);
+    // A deleted index asks for nothing.
+    app.ok("delete_asset", json!({ "id": index["index"] }));
+    assert_eq!(asked(&app, &fake, &index), ["HELD 2025-03-23"]);
+}
+
+#[test]
+fn a_comparison_has_both_sides_their_difference_and_what_to_know() {
+    let app = App::in_memory();
+    app.ok(
+        "save_account",
+        json!({ "account": { "name": "Broker", "currency": "EUR" } }),
+    );
+    for name in ["Share", "World"] {
+        let new = json!({ "name": name, "symbol": null, "kind": "etf", "currency": "EUR" });
+        app.ok(
+            "save_asset",
+            json!({ "asset": new, "currencyConfirmed": false }),
+        );
+    }
+    let account = id_of(&app.ok("accounts", json!({}))[0]).to_owned();
+    let [share, world] = ["Share", "World"].map(|name| asset(&app, name));
+    let purchase = json!({
+        "account": account, "asset": share, "kind": "buy", "date": "2025-03-03",
+        "quantity": "10", "unitPrice": "100", "fee": "1",
+        "priceCurrency": "EUR", "feeCurrency": "EUR", "note": null,
+    });
+    app.ok("save_transaction", json!({ "transaction": purchase }));
+    let balance = json!({
+        "id": share, "account": account, "kind": "balance", "date": "2025-03-04",
+        "amount": "5", "currency": "EUR", "note": null,
+    });
+    app.ok("save_cash", json!({ "entries": [balance], "isNew": true }));
+    let compare = |visible: Value| {
+        let arguments = json!({
+            "account": account, "index": world, "period": { "kind": "all" }, "currency": "EUR",
+            "visible": visible,
+        });
+        app.call("comparison", arguments)
+    };
+    let missing = compare(Value::Null).unwrap_err();
+    assert_eq!(missing["code"], "missing_data");
+    for (asset, date, price) in [
+        (&share, "2025-03-28", "110"),
+        (&world, "2025-02-20", "50"),
+        (&world, "2025-03-28", "52.5"),
+    ] {
+        let price = json!({ "asset": asset, "date": date, "price": price });
+        app.ok("set_price", json!({ "price": price }));
+    }
+    let found = compare(Value::Null).unwrap();
+    let side = |value: &str, gain: &str, percent: &str| json!({ "marketValue": value, "netGain": gain, "returnPercent": percent });
+    let expected = json!({
+        "portfolio": side("1100", "99", "9.9"),
+        "twin": side("1050", "50", "5"),
+        "difference": side("50", "49", "4.9"),
+    });
+    assert_eq!(found["figures"], expected);
+    let points = found["points"].as_array().unwrap();
+    assert_eq!((points.len(), &points[0]["value"]), (29, &Value::Null));
+    let last = json!({ "date": "2025-03-31", "value": { "portfolio": "1100", "twin": "1050" } });
+    assert_eq!(points[28], last);
+    let left_out = json!({ "short": false, "cash": true, "items": false, "interest": false });
+    assert_eq!(found["leftOut"], left_out);
+    let old = json!({ "count": 1, "date": "2025-03-03", "price": "2025-02-20" });
+    assert_eq!(found["oldTrades"], old);
+    assert_eq!(found["failure"], Value::Null);
+    let part = compare(json!({ "start": "2025-03-29", "end": "2025-03-30" })).unwrap();
+    assert_eq!(part["points"].as_array().unwrap()[..], points[26..28]);
+}
