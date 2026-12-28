@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/app", "crates/core", "crates/market"]
+members = ["crates/app", "crates/core", "crates/market", "crates/sync"]
 
 [workspace.package]
 version = "0.1.0"
@@ -10,13 +10,23 @@ publish = false
 
 [workspace.dependencies]
 age = { version = "0.13.0", default-features = false }
+getrandom = "0.4.4"
+if-addrs = "0.16.0"
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
 portfolio-core = { path = "crates/core" }
 portfolio-market = { path = "crates/market" }
+qrcode = { version = "0.15.0", default-features = false }
 rusqlite = { version = "0.44.0", default-features = false, features = ["bundled"] }
 rust_decimal = { version = "1.43.0", default-features = false, features = ["std"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+snow = { version = "0.10.3", default-features = false, features = [
+    "std",
+    "use-blake2",
+    "use-chacha20poly1305",
+    "use-curve25519",
+    "use-getrandom",
+] }
 tauri = "2.13.1"
 tauri-build = "2.8.1"
 tauri-plugin-dialog = "2.9.0"
@@ -25,12 +35,26 @@ tempfile = "3.27.0"
 thiserror = "2.0.24"
 ureq = { version = "3.6.1", default-features = false, features = ["gzip", "rustls"] }
 uuid = { version = "1.30.0", features = ["v4"] }
+zeroize = "1.9.2"
 
 # Deriving a key from a password takes many times longer without optimisation.
 [profile.dev.package.scrypt]
 opt-level = 3
 
 [profile.dev.package.salsa20]
+opt-level = 3
+
+# The same for encrypting what is synchronised.
+[profile.dev.package.chacha20]
+opt-level = 3
+
+[profile.dev.package.chacha20poly1305]
+opt-level = 3
+
+[profile.dev.package.poly1305]
+opt-level = 3
+
+[profile.dev.package.snow]
 opt-level = 3
 
 [profile.release]
