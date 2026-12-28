@@ -249,6 +249,12 @@ impl Reader {
         }))
     }
 
+    /// Why no choice of the user can give the row a date.
+    pub(super) fn unusable_date(self, entry: &Entry) -> Option<Refusal> {
+        let refusal = self.moment(entry).err()?;
+        (refusal.cause != Cause::Ambiguous).then_some(refusal)
+    }
+
     fn moment(self, entry: &Entry) -> Result<(Date, Option<Minute>)> {
         let refuse = |cause| Refusal::of(cause, Field::Date);
         let text = entry.get(Field::Date).ok_or(refuse(Cause::Missing))?;

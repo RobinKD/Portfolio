@@ -153,6 +153,11 @@ impl Plan {
 
         let mut untold = BTreeSet::new();
         for row in rows.iter_mut().filter(|row| row.status == Status::Add) {
+            // Such as the row of the totals: the user has nothing to tell about it.
+            if let Some(refusal) = reader.unusable_date(&row.entry) {
+                row.status = Status::Refused(refusal);
+                continue;
+            }
             match row.find_kind(&mut kinds, reader, choices, &mut untold) {
                 Ok(Some(kind)) => row.kind = Some(kind),
                 Ok(None) => row.status = Status::LeftOut,

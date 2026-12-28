@@ -329,6 +329,26 @@ fn tables_of_many_shapes_give_the_same_trades() {
     }
 }
 
+/// The README tells to try this file.
+#[test]
+fn the_documented_example_only_asks_what_it_does_not_tell() {
+    let file = read(include_str!("../../../docs/exemples/courtier.csv"));
+    let mut store = empty();
+    let mut choices = file.proposed_choices();
+    let plan = store.plan_import(&file, &choices).unwrap();
+    // The row of the totals has no date, so it raises no question.
+    assert_eq!(plan.untold, [Field::Account, Field::AssetKind].into());
+    choices.account_name = Some("Courtier".to_owned());
+    choices.default_asset_kind = Some(AssetKind::Stock);
+    choices.kinds = [("virement".to_owned(), Meaning::Transfer)].into();
+    let plan = store.plan_import(&file, &choices).unwrap();
+    let expected = ["add", "add", "add", "add", "add", "invalid date"];
+    assert_eq!(statuses(&plan), expected);
+    store.import(&plan).unwrap();
+    assert_eq!(store.assets().unwrap().len(), 2);
+    assert_eq!(store.cash_entries(Scope::Portfolio).unwrap().len(), 1);
+}
+
 #[test]
 fn every_refused_row_has_its_line_and_its_reason() {
     let text = "date;type;asset;quantity;price;amount;currency;fee;tax
@@ -377,7 +397,7 @@ Total;;;;;55;;;
         "sign amount",
         "sign amount",
         "oversell",
-        "missing type",
+        "invalid date",
     ];
     assert_eq!(statuses(&plan), expected);
     let refused = plan.rows(Some("refused"), 18, 5);
