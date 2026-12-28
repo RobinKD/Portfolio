@@ -4,6 +4,7 @@
 //! them.
 
 mod alert_commands;
+mod allocation;
 #[cfg(target_os = "android")]
 mod android;
 pub mod background;
@@ -168,6 +169,7 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::set_exchange_rate,
         commands::delete_exchange_rate,
         commands::overview,
+        allocation::allocation,
         alert_commands::alerts,
         alert_commands::read_alert,
         alert_commands::save_alert,

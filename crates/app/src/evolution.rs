@@ -403,7 +403,7 @@ fn old_prices(store: &Store, assets: BTreeSet<AssetId>, period: Period) -> Resul
     Ok(by_age(old))
 }
 
-fn by_age(old: OldPrices) -> Vec<OldPrice> {
+pub fn by_age(old: OldPrices) -> Vec<OldPrice> {
     let mut old: Vec<_> = old.into_iter().collect();
     old.sort_by_key(|&(_, date)| date);
     let old = old.into_iter().map(|(asset, date)| OldPrice {
@@ -414,7 +414,7 @@ fn by_age(old: OldPrices) -> Vec<OldPrice> {
 }
 
 /// Whether a split waits for the user on an asset the scope held during the period.
-fn is_uncertain(store: &Store, scope: Scope, period: Period) -> Result<bool> {
+pub fn is_uncertain(store: &Store, scope: Scope, period: Period) -> Result<bool> {
     let pending = store.pending_splits()?.into_iter();
     let assets: BTreeSet<_> = pending.map(|pending| pending.split.asset).collect();
     if assets.is_empty() {
