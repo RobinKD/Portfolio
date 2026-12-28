@@ -44,6 +44,8 @@ struct Known {
     automatic: bool,
     /// Since when the page is updating the prices: an alert could fire for a value that never was.
     updating: Option<Instant>,
+    /// Number of these updates so far.
+    updates: u32,
     /// Time of the last check, or of the last update of everything.
     last: Timestamp,
     /// Told after a check that has something new, with whether prices were fetched.
@@ -57,6 +59,7 @@ impl OpenChecks {
         Self(Mutex::new(Known {
             automatic: false,
             updating: None,
+            updates: 0,
             last: opened,
             page: None,
         }))
@@ -125,12 +128,15 @@ pub fn check_if_due<R: Runtime>(app: &AppHandle<R>, timer: &Timer, is_in_front: 
     if !checks.known().is_due(portfolio.now().timestamp()) {
         return;
     }
+    let updates = checks.known().updates;
     // Those without a window, which can also tell with a notification.
     let without_window = || Settings::load(folder).filter(|settings| settings.on);
     let must_wait = |known: &Known| {
         let is_wanted = known.automatic || without_window().is_some();
         !is_wanted
             || known.is_updating()
+            // One that began since may have ended with newer prices than the answers.
+            || known.updates != updates
             || portfolio.is_receiving()
             || app.state::<Synchroniser>().is_busy()
     };
@@ -212,7 +218,9 @@ pub fn follow_checks(checks: State<'_, OpenChecks>, automatic: bool, interface: 
 /// The page starts an update of the prices. No check records anything until [`end_update`].
 #[command(async)]
 pub fn begin_update(checks: State<'_, OpenChecks>) {
-    checks.known().updating = Some(Instant::now());
+    let mut known = checks.known();
+    known.updating = Some(Instant::now());
+    known.updates = known.updates.wrapping_add(1);
 }
 
 /// `whole` if everything was updated: the next check is then an hour later.

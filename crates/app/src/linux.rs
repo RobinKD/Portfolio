@@ -1,6 +1,6 @@
-//! Checking the alerts on Linux. While the window is open, `open` does. While it is closed, a timer of the user's systemd starts
-//! this program about every hour, without a window. It shows what fired as a notification of the
-//! desktop, then ends.
+//! Checking the alerts on Linux. While the window is open, `open` does. While it is closed, a timer of
+//! the user's systemd starts this program about every hour, without a window. It shows what fired as a
+//! notification of the desktop, then ends.
 
 mod bus;
 pub mod open;

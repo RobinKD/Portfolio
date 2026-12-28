@@ -31,7 +31,7 @@ use crate::{
 };
 
 /// Minutes since noon, for each test.
-static CLOCKS: [AtomicI64; 9] = [const { AtomicI64::new(0) }; 9];
+static CLOCKS: [AtomicI64; 10] = [const { AtomicI64::new(0) }; 10];
 
 fn clock<const TEST: usize>() -> ZonedDateTime {
     let noon = now().with().hour(12).build().unwrap();
@@ -223,6 +223,23 @@ fn an_update_of_the_page_comes_first() {
     assert_eq!((open.asked(), open.shown(), open.unseen()), (1, 0, 0));
     assert_eq!(open.app.told(), Value::Null);
     open.app.ok("end_update", json!({ "whole": true }));
+    open.after(59);
+    assert_eq!(open.asked(), 1);
+    open.after(1);
+    assert_eq!((open.asked(), open.shown()), (2, 1));
+}
+
+#[test]
+fn answers_older_than_an_update_of_the_page_are_left_out() {
+    let open = Open::<9>::new(true);
+    // From beginning to end while the source answers. The page then has a newer price.
+    open.meanwhile(|window| {
+        window.ok("begin_update", json!({}));
+        window.ok("end_update", json!({ "whole": true }));
+    });
+    open.after(60);
+    assert_eq!((open.asked(), open.shown(), open.unseen()), (1, 0, 0));
+    assert_eq!(open.app.told(), Value::Null);
     open.after(59);
     assert_eq!(open.asked(), 1);
     open.after(1);
