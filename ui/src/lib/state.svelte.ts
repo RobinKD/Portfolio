@@ -69,6 +69,9 @@ export async function reload(): Promise<void> {
     items,
     links,
   });
+  // An account that is gone would otherwise be shown again by itself if it came back.
+  const account = chosenAccount();
+  if (settings.account !== account) chooseAccount(account);
   await checkAlerts();
 }
 

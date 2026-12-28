@@ -348,6 +348,19 @@ describe("the choice", () => {
     expect((await figures("Portfolio"))["Market value"]).toBe("€333.00");
   });
 
+  it("does not come back by itself once it was gone", async () => {
+    settings.account = "a2";
+    await open();
+    accounts = [PEA];
+    await reload();
+    accounts = [PEA, BROKER];
+    await reload();
+    await waitFor(() => {
+      expect(text(bubble())).toBe("All accounts");
+    });
+    expect(localStorage.getItem("settings")).toContain('"account":""');
+  });
+
   it("is in French too", async () => {
     settings.language = "fr";
     settings.account = "a1";
