@@ -1,9 +1,10 @@
-//! Commands to pair devices.
+//! Commands to pair devices and to synchronise with them.
 
-use tauri::{AppHandle, Runtime, async_runtime::spawn_blocking, command, ipc::Channel};
+use tauri::{AppHandle, Runtime, State, async_runtime::spawn_blocking, command, ipc::Channel};
 
 use crate::{
-    ApiError,
+    ApiError, Portfolio,
+    merge_commands::MergeData,
     sync::{self, SyncData},
 };
 
@@ -43,4 +44,22 @@ pub fn rename_device<R: Runtime>(app: AppHandle<R>, id: &str, name: &str) -> Res
 #[command(async)]
 pub fn forget_device<R: Runtime>(app: AppHandle<R>, id: &str) -> Result<()> {
     sync::forget(&app, id)
+}
+
+/// Starts a synchronisation. Its progress and its result are in the state.
+#[command(async)]
+pub fn start_sync<R: Runtime>(app: AppHandle<R>, id: &str) -> Result<()> {
+    sync::synchronise(&app, id)
+}
+
+/// Stops the one under way, whoever started it, unless both devices already have everything.
+#[command(async)]
+pub fn cancel_sync<R: Runtime>(app: AppHandle<R>) {
+    sync::cancel(&app);
+}
+
+/// What the last synchronisation changed on this device. `merge_changes` gives the details.
+#[command(async)]
+pub fn received_merge(portfolio: State<'_, Portfolio>, id: u32) -> Result<MergeData> {
+    portfolio.received_merge(id)
 }

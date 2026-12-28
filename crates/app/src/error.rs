@@ -133,6 +133,14 @@ pub enum ApiError {
     UpdateThisDevice,
     UpdateOtherDevice,
     UpdateBothDevices,
+    /// What the other device sent is too large or no portfolio.
+    PeerData,
+    /// The clock of the other device is ahead by so many minutes, or behind if negative.
+    ClocksDiffer {
+        minutes: i64,
+    },
+    /// A backup was restored during the synchronisation.
+    ReplacedMeanwhile,
     SyncFailed,
 }
 
@@ -281,6 +289,7 @@ impl From<portfolio_sync::Error> for ApiError {
             Error::OtherVersion { ours, theirs } if ours < theirs => Self::UpdateThisDevice,
             Error::OtherVersion { .. } => Self::UpdateOtherDevice,
             Error::OtherPurpose => Self::UpdateBothDevices,
+            Error::TooLarge => Self::PeerData,
             Error::TimedOut | Error::Closed | Error::Damaged => Self::SyncInterrupted,
             _ => Self::SyncFailed,
         }

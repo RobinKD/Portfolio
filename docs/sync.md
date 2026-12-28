@@ -80,6 +80,23 @@ Asking each address, rather than broadcasting, has two advantages. Android needs
 
 Not protected: who reads the memory of the application, since `snow` does not erase its keys after use; the quality of the random numbers of the system; X25519 against a future quantum computer, for recorded sessions.
 
+## In the application
+
+`crates/app/src/sync.rs` and the files next to it. What travels is a copy of the whole database, made and checked like a backup, and compressed.
+
+| Topic | What happens |
+|---|---|
+| Keys | In `devices.json`, next to the database and readable by its owner only: the private key, and the key, name, last address and last synchronisation of each paired device. It is in no backup or export, and restoring a backup does not change it. It exists from the first paired device to the last one forgotten: the next pairing then starts with a new key. |
+| Listening | While the pairing is open or a device is paired, and never in the demo. On Android, only while the application is in front; an exchange under way still ends. On a computer, as long as the application is open. |
+| A synchronisation | One button. Each device receives everything, checks it, makes an automatic backup, merges in one transaction, then shows what changed. Nothing is asked before the merge, on either device. |
+| Interruption | Each device has merged everything or nothing. The next synchronisation repairs a difference. |
+| Changes meanwhile | The portfolio is locked only for the copy and for the merge. What the user or a price update changes in between stays, and goes to the other device next time. If a backup was restored in between, nothing is merged. |
+| Clocks | More than 5 minutes apart, neither device merges: the latest change could lose. |
+| Data formats | The version of an exchange is the one of the database schema: devices with different ones exchange nothing, and each says which one to update. |
+| Limits | 64 MiB compressed, 256 MiB unpacked |
+
+**Android 17.** An application that targets it (SDK 37) can use the local network only with the permission `ACCESS_LOCAL_NETWORK`, which Android asks the user for. This one targets Android 16, for which `INTERNET` is enough on every version.
+
 ## Dependencies
 
 | Crate | For | License |
@@ -88,6 +105,7 @@ Not protected: who reads the memory of the application, since `snow` does not er
 | `getrandom` | Secrets and keys, from the system | MIT or Apache-2.0 |
 | `if-addrs` | Addresses of the device, which the standard library does not give | MIT or BSD-3-Clause |
 | `qrcode` | Modules of the QR code; the image is drawn here | MIT or Apache-2.0 |
+| `flate2` | Compresses the copy, in the application | MIT or Apache-2.0 |
 | `zeroize` | Erases the private key held by this crate | Apache-2.0 or MIT |
 
 Not taken: TLS, which needs certificates and has no pairing by a short code; mDNS, which announces a name and a service to everyone and needs a multicast lock on Android; an asynchronous runtime, for at most a few connections.

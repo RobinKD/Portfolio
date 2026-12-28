@@ -106,6 +106,9 @@ impl fmt::Debug for Store {
 }
 
 impl Store {
+    /// Number of the schema this version writes. Devices exchange data only if they have the same.
+    pub const SCHEMA_VERSION: u32 = MIGRATIONS.newest();
+
     /// Opens the file, creating it or upgrading its schema if needed. A file written by a newer
     /// version of the application is refused with [`Error::NewerSchema`] and left unchanged.
     ///

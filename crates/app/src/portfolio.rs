@@ -13,7 +13,7 @@ use std::{
 };
 
 use age::secrecy::SecretString;
-use jiff::{ZonedDateTime, civil::Date};
+use jiff::{SignedDuration, ZonedDateTime, civil::Date};
 use portfolio_core::{Backup, Change, Merge, Store};
 use serde::Deserialize;
 use tauri_plugin_dialog::FilePath;
@@ -28,6 +28,9 @@ type Result<T> = std::result::Result<T, ApiError>;
 
 /// More than the largest backup takes once encrypted.
 const MAX_ENCRYPTED_SIZE: u64 = 300 << 20;
+
+/// How far ahead of this one the clock of another device can be.
+const CLOCK_TOLERANCE: SignedDuration = SignedDuration::from_mins(5);
 
 /// What the last file chosen by the user gave.
 enum Pending {
@@ -58,6 +61,10 @@ pub struct Portfolio {
     other: Option<OtherInstallation>,
     pending: Mutex<Pending>,
     import: Mutex<Option<Import>>,
+    /// What the last synchronisation changed, with its number.
+    received: Mutex<Option<(u32, Merge)>>,
+    /// How often a backup replaced the portfolio.
+    restores: AtomicU32,
     /// The last number given to a backup or to the plan of an import.
     last_number: AtomicU32,
     now: fn() -> ZonedDateTime,
@@ -80,6 +87,8 @@ impl Portfolio {
             other: None,
             pending: Mutex::new(Pending::Nothing),
             import: Mutex::new(None),
+            received: Mutex::new(None),
+            restores: AtomicU32::new(0),
             last_number: AtomicU32::new(0),
             now,
             demo: false,
@@ -250,6 +259,7 @@ impl Portfolio {
         // Held to the end, so that no other command writes to a portfolio about to be replaced.
         let mut store = lock(&self.store);
         *store = Ok(store_file::restore(folder, backup)?);
+        self.restores.fetch_add(1, Ordering::Relaxed);
         *pending = Pending::Nothing;
         Ok(())
     }
@@ -283,10 +293,57 @@ impl Portfolio {
     pub(crate) fn merge_changes<T>(&self, id: u32, read: impl FnOnce(&[Change]) -> T) -> Result<T> {
         match &*lock(&self.pending) {
             Pending::Previewed(ready, _, merge) | Pending::Merged(ready, merge) if *ready == id => {
-                Ok(read(&merge.changes))
+                return Ok(read(&merge.changes));
             }
+            _ => {}
+        }
+        self.with_received(id, |merge| read(&merge.changes))
+    }
+
+    fn with_received<T>(&self, id: u32, read: impl FnOnce(&Merge) -> T) -> Result<T> {
+        match &*lock(&self.received) {
+            Some((number, merge)) if *number == id => Ok(read(merge)),
             _ => Err(ApiError::NotFound { entity: "backup" }),
         }
+    }
+
+    /// Writes a complete copy, and returns how often the portfolio was replaced before.
+    pub(crate) fn copy_to(&self, target: &Path) -> Result<u32> {
+        self.with(|store| {
+            store.back_up(target)?;
+            Ok(self.restores.load(Ordering::Relaxed))
+        })
+    }
+
+    /// Merges the portfolio of another device, which has received a copy of this one. If a backup was
+    /// restored since that copy, merging would bring back what the user has just replaced.
+    pub(crate) fn merge_received(&self, backup: &Backup, restores: u32) -> Result<u32> {
+        let database = store_file::database(self.folder()?);
+        let merge = self.with(|store| {
+            if self.restores.load(Ordering::Relaxed) != restores {
+                return Err(ApiError::ReplacedMeanwhile);
+            }
+            store
+                .merge(&database, backup)
+                .map_err(|error| match from_merge(error) {
+                    ApiError::BackupDamaged => ApiError::PeerData,
+                    error => error,
+                })
+        })?;
+        let id = self.next_number();
+        *lock(&self.received) = Some((id, merge));
+        Ok(id)
+    }
+
+    /// What the last synchronisation changed, if it has this number.
+    pub(crate) fn received_merge(&self, id: u32) -> Result<MergeData> {
+        // An edit made just now on a device whose clock is a little ahead is nothing to worry about.
+        let limit = self.now().timestamp().saturating_add(CLOCK_TOLERANCE);
+        self.with_received(id, |merge| {
+            let is_wrong = merge.ahead.zip(limit.ok());
+            let is_wrong = is_wrong.is_none_or(|(ahead, limit)| ahead > limit);
+            MergeData::from(merge).without_clock_unless(is_wrong)
+        })
     }
 
     /// Merges the backup of the last preview into the portfolio. After a failure, both are as they

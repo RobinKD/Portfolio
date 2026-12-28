@@ -171,6 +171,9 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         sync_commands::enter_pairing_code,
         sync_commands::rename_device,
         sync_commands::forget_device,
+        sync_commands::start_sync,
+        sync_commands::cancel_sync,
+        sync_commands::received_merge,
     ])
 }
 

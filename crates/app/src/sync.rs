@@ -1,4 +1,4 @@
-//! Pairing with the other devices of the user over the local network.
+//! Pairing with the other devices of the user, and synchronising with them over the local network.
 //!
 //! The commands change the [`State`] or start a thread, and the interface follows it through a
 //! channel. This device listens only while the application is in front and either a device is paired or
@@ -6,7 +6,9 @@
 //!
 //! Locks: never take the portfolio while the state is locked.
 
+mod copy;
 mod devices;
+mod exchange;
 mod listening;
 
 use std::{
@@ -15,7 +17,10 @@ use std::{
     sync::{Mutex, PoisonError},
 };
 
-use portfolio_sync::{Cancel, DeviceKey, Endpoint, Identity, Listener, PairingCode, Settings};
+use jiff::Timestamp;
+use portfolio_sync::{
+    Cancel, DeviceKey, Endpoint, Identity, Listener, PairingCode, Settings, Stage,
+};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, Runtime, ipc::Channel};
 
@@ -39,7 +44,9 @@ struct State {
     pairing: Option<Pairing>,
     /// The device paired since the pairing was opened.
     paired: Option<DeviceKey>,
-    /// The last number given to a listener.
+    activity: Option<Activity>,
+    last: Option<LastSync>,
+    /// The last number given to an activity or a listener.
     number: u32,
     interface: Option<Channel<SyncData>>,
     /// What the interface knows.
@@ -67,6 +74,44 @@ struct Pairing {
     cancel: Cancel,
 }
 
+/// A synchronisation under way.
+struct Activity {
+    number: u32,
+    peer: DeviceKey,
+    /// Whether the other device started it.
+    is_incoming: bool,
+    step: Step,
+    percent: Option<u8>,
+    cancel: Cancel,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Step {
+    Connecting,
+    Searching,
+    Preparing,
+    Exchanging,
+    /// Too late to cancel.
+    Merging,
+}
+
+/// How the last synchronisation ended, on this device only.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LastSync {
+    number: u32,
+    /// To try again.
+    id: String,
+    device: String,
+    is_incoming: bool,
+    /// UTC.
+    time: String,
+    /// Number of the merge, if it succeeded.
+    merge: Option<u32>,
+    error: Option<ApiError>,
+}
+
 /// The state as the interface shows it. It holds no key but in the identifiers, which are not shown.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -76,6 +121,8 @@ pub struct SyncData {
     pairing: Option<PairingData>,
     /// Identifier of the device just paired.
     paired: Option<String>,
+    activity: Option<ActivityData>,
+    last: Option<LastSync>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -101,6 +148,15 @@ struct CodeData {
     written: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ActivityData {
+    device: String,
+    is_incoming: bool,
+    step: Step,
+    percent: Option<u8>,
+}
+
 impl Synchroniser {
     /// `settings` tell which network and ports to use.
     #[must_use]
@@ -111,6 +167,8 @@ impl Synchroniser {
             unreachable: None,
             pairing: None,
             paired: None,
+            activity: None,
+            last: None,
             number: 0,
             interface: None,
             told: None,
@@ -157,6 +215,18 @@ impl State {
             .map_or(&[], |known| &known.devices.paired)
     }
 
+    fn name_of(&self, key: &DeviceKey) -> String {
+        let device = self.devices().iter().find(|device| device.key == *key);
+        device.map(|device| device.name.clone()).unwrap_or_default()
+    }
+
+    /// Whether this is still the synchronisation under way.
+    fn runs(&self, number: u32) -> bool {
+        self.activity
+            .as_ref()
+            .is_some_and(|activity| activity.number == number)
+    }
+
     fn tell(&mut self) {
         let Some(interface) = &self.interface else {
             return;
@@ -197,11 +267,19 @@ impl From<&State> for SyncData {
         });
         let paired = state.devices().iter();
         let paired = paired.filter(|device| Some(device.key) == state.paired);
+        let activity = state.activity.as_ref().map(|activity| ActivityData {
+            device: state.name_of(&activity.peer),
+            is_incoming: activity.is_incoming,
+            step: activity.step,
+            percent: activity.percent,
+        });
         Self {
             devices: devices.collect(),
             unreachable: state.unreachable.clone(),
             pairing,
             paired: paired.map(devices::Device::id).next(),
+            activity,
+            last: state.last.clone(),
         }
     }
 }
@@ -218,6 +296,15 @@ fn codes(code: &PairingCode) -> Vec<CodeData> {
         })
     });
     codes.collect()
+}
+
+impl From<Stage> for Step {
+    fn from(stage: Stage) -> Self {
+        match stage {
+            Stage::Connecting => Self::Connecting,
+            Stage::Searching => Self::Searching,
+        }
+    }
 }
 
 /// Listens again if devices were paired before. Does nothing in the demo.
@@ -354,6 +441,9 @@ pub fn forget<R: Runtime>(app: &AppHandle<R>, id: &str) -> Result<()> {
         known.endpoint.forget(&key);
         known.devices.paired.retain(|device| device.key != key);
         let saved = known.devices.save(&folder);
+        if let Some(activity) = state.activity.as_ref().filter(|now| now.peer == key) {
+            activity.cancel.cancel();
+        }
         if known.devices.paired.is_empty() && state.pairing.is_none() {
             // Its file is gone: the next pairing starts with a new key.
             state.known = None;
@@ -369,4 +459,22 @@ pub fn set_in_front<R: Runtime>(app: &AppHandle<R>, is_in_front: bool) {
     let set = |state: &mut State| state.is_in_front = is_in_front;
     app.state::<Synchroniser>().update(set);
     listening::follow(app);
+}
+
+/// Starts a synchronisation, which goes on in a thread of its own.
+pub fn synchronise<R: Runtime>(app: &AppHandle<R>, id: &str) -> Result<()> {
+    exchange::start(app, id)
+}
+
+pub fn cancel<R: Runtime>(app: &AppHandle<R>) {
+    app.state::<Synchroniser>().update(|state| {
+        if let Some(activity) = &state.activity {
+            activity.cancel.cancel();
+        }
+    });
+}
+
+/// Of an activity that ends now.
+fn now<R: Runtime>(app: &AppHandle<R>) -> Timestamp {
+    app.state::<Portfolio>().now().timestamp()
 }

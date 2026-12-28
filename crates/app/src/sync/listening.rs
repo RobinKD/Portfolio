@@ -10,7 +10,7 @@ use std::{
 use portfolio_sync::{Event, PairingEnd};
 use tauri::{AppHandle, Manager, Runtime};
 
-use super::{State, Synchroniser, remember};
+use super::{State, Synchroniser, exchange, remember};
 use crate::ApiError;
 
 /// Time to walk to the other device and type the code.
@@ -102,6 +102,11 @@ fn receive<R: Runtime>(app: &AppHandle<R>, number: u32, events: &Receiver<Event>
     };
     loop {
         match events.recv_timeout(TICK) {
+            Ok(Event::Session(session)) => {
+                if synchroniser.update(|state| is_current(state)) {
+                    exchange::answer(app, session);
+                }
+            }
             // Also just after the pairing was closed: the other device already counts on it.
             Ok(Event::Paired(paired)) => {
                 if let Err(error) = remember(app, paired) {
@@ -121,7 +126,6 @@ fn receive<R: Runtime>(app: &AppHandle<R>, number: u32, events: &Receiver<Event>
                     pairing.is_other_version = true;
                 }
             }),
-            // Nothing is exchanged yet: dropping a session closes it.
             Ok(_) => {}
             Err(RecvTimeoutError::Timeout) => synchroniser.update(|state| {
                 if is_current(state) {

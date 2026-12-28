@@ -17,6 +17,15 @@ impl Migrations {
         Self(migrations)
     }
 
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::as_conversions,
+        reason = "a constant cannot use try_from, and there are a few migrations"
+    )]
+    pub(crate) const fn newest(self) -> u32 {
+        self.0.len() as u32
+    }
+
     /// Schema version of the file, between 0 for an empty one and the newest one.
     pub(crate) fn version_of(self, db: &Connection) -> Result<usize> {
         let found: i64 = db.pragma_query_value(None, "user_version", |row| row.get(0))?;

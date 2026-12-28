@@ -120,6 +120,14 @@ impl From<&Merge> for MergeData {
     }
 }
 
+impl MergeData {
+    /// Leaves out a last change that is hardly ahead of the clock of this device.
+    pub(crate) fn without_clock_unless(mut self, is_wrong: bool) -> Self {
+        self.ahead = self.ahead.filter(|_| is_wrong);
+        self
+    }
+}
+
 impl From<&Change> for ChangeData {
     fn from(change: &Change) -> Self {
         let names = change.names.iter().map(|name| name.as_str().to_owned());
