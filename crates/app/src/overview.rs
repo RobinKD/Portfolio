@@ -163,7 +163,7 @@ struct NetWorthData {
     manual_assets: String,
     /// Zero or below, so that the parts add up to the total.
     debts: String,
-    /// What units sold short brought, which both the cash and the holdings count. Zero or below too.
+    /// What the exchange rate changed to the money held back for short sales, of either sign.
     short_exchange: String,
     old_rates: Vec<OldRateData>,
 }

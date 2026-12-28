@@ -379,9 +379,10 @@ impl Store {
     ///
     /// It is the latest known balance, and everything that happened after its day: deposits, sales
     /// and income net of tax, minus withdrawals, purchases and fees. What units sold short brought is
-    /// held back by the broker: it comes in when they are bought back, even from before the balance. Each amount goes to the
-    /// balance of its own currency. If only the other currency of the account has one, the amount
-    /// goes there, converted with the rate of its day, and the balance is an estimate.
+    /// held back by the broker: it comes in when they are bought back, even from before the balance.
+    /// Each amount goes to the balance of its own currency. If only the other currency of the account
+    /// has one, the amount goes there, converted with the rate of its day, and the balance is an
+    /// estimate.
     pub fn cash_balances(&self, day: Date) -> Result<Vec<CashBalance>> {
         let db = self.connection.unchecked_transaction()?;
         balances_on(
