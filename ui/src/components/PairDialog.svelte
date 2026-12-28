@@ -84,6 +84,17 @@
   function reveal(message: HTMLElement) {
     message.scrollIntoView({ block: "nearest" });
   }
+
+  /**
+   * The button or the field used last can now be disabled or gone. The focus then goes to the button
+   * that closes the dialog, because the user has yet to check which device was paired.
+   */
+  function keepFocus(message: HTMLElement) {
+    const last = document.activeElement;
+    if (last && last !== document.body && !last.matches(":disabled")) return;
+    const close = message.closest("form")?.querySelector(".actions:last-child");
+    close?.querySelector("button")?.focus({ preventScroll: true });
+  }
 </script>
 
 <FormDialog
@@ -95,7 +106,10 @@
   {onclose}
 >
   {#if paired}
-    <p role="status">{texts.pairedText} {texts.pairedMerge}</p>
+    <p role="status" {@attach keepFocus}>
+      {texts.pairedText}
+      {texts.pairedMerge}
+    </p>
     <p class="hint">{texts.notYours}</p>
   {:else}
     <p>{texts.pairHint}</p>
@@ -160,7 +174,9 @@
       <p class="error" role="alert" {@attach reveal}>{errorText(refusal)}</p>
     {/if}
     {#if connecting}
-      <p role="status" {@attach reveal}>{texts.steps.connecting}</p>
+      <p role="status" {@attach reveal} {@attach keepFocus}>
+        {texts.steps.connecting}
+      </p>
     {/if}
   {/if}
 </FormDialog>

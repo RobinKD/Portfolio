@@ -53,6 +53,11 @@ function photo(path: string, size: number, view: View) {
   return { width: side, height: side, data };
 }
 
+const PAIRED = {
+  devices: [{ id: "a", name: "PC", synchronised: null }],
+  paired: "a",
+};
+
 const NOTHING = photo("", 1, { width: 0 });
 
 const sizes = [120, 200, 300, 440];
@@ -198,6 +203,35 @@ describe("scanning", () => {
     expect(scanner()).toBeNull();
     expect(camera.stop).toHaveBeenCalled();
     expect(onclose).not.toHaveBeenCalled();
+  });
+
+  it("keeps the focus in the dialog while it connects and once paired", async () => {
+    await openCamera();
+    picture = photo(QR.path, QR.size, { width: 300 });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Cancel" }),
+      );
+    });
+    // Not the button that starts the synchronisation: the name is to be checked first.
+    if (sync.state) sync.state = { ...sync.state, ...PAIRED };
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Later" }),
+      );
+    });
+  });
+
+  it("stops when the other device pairs first", async () => {
+    await openCamera();
+    if (sync.state) sync.state = { ...sync.state, ...PAIRED };
+    await waitFor(() => {
+      expect(scanner()).toBeNull();
+    });
+    expect(camera.stop).toHaveBeenCalled();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Later" }),
+    );
   });
 
   it("does not ask before the button is used", () => {
