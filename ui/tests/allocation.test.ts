@@ -61,6 +61,39 @@ const FOUND = {
   uncertain: false,
 };
 
+/** A holding of the overview, as far as its details need it. */
+const heldUnits = (quantity: string | null, outcome: object) => ({
+  end: "2025-03-31",
+  holdings: [
+    {
+      account: "a1",
+      asset: "s0",
+      quantity,
+      short: false,
+      parts: null,
+      outcome,
+    },
+  ],
+});
+const SALE = {
+  sale: {
+    id: "t3",
+    account: "a1",
+    asset: "s0",
+    kind: "sell",
+    date: "2025-01-02",
+    time: null,
+    quantity: "8",
+    unitPrice: "10",
+    priceCurrency: "EUR",
+    fee: "0",
+    feeCurrency: "EUR",
+    note: null,
+  },
+  held: "2",
+};
+
+let results: object | null;
 let found: typeof FOUND;
 let calls: [string, unknown][];
 const user = userEvent.setup();
@@ -78,7 +111,17 @@ async function open(assets: object[] = ASSETS) {
       case "allocation":
         return found;
       case "overview":
+        return results ?? new Promise(() => undefined);
+      case "evolution":
         return new Promise(() => undefined);
+      case "blockers":
+        // Corrected by any new quantity.
+        return {
+          own: null,
+          sales: (args as { quantities: object[] }).quantities.length
+            ? []
+            : [SALE],
+        };
       default:
         return [];
     }
@@ -114,6 +157,7 @@ beforeEach(() => {
   });
   found = structuredClone(FOUND);
   calls = [];
+  results = null;
 });
 
 describe("the list", () => {
@@ -193,6 +237,73 @@ describe("the list", () => {
       "Transactions",
     );
     expect(settings.account).toBe("a2");
+  });
+});
+
+describe("a holding opened from here", () => {
+  const press = (name: string) =>
+    user.click(
+      within(screen.getAllByRole("dialog").at(-1) as HTMLElement).getByRole(
+        "button",
+        { name },
+      ),
+    );
+  const sent = (command: string) =>
+    calls.find(([name]) => name === command)?.[1];
+
+  it("is sold completely, and the allocation is asked for again", async () => {
+    await open();
+    await lines();
+    // Only the quantity is needed here: the figures have their own tests.
+    results = heldUnits("12.5", { error: { code: "overflow" } });
+    await user.click(screen.getByRole("button", { name: /^Asset 0/ }));
+    await press("Sell all");
+    const form = screen.getByRole("dialog", { name: /transaction/i });
+    await user.type(within(form).getByLabelText(/^Unit price/), "10");
+    await press("Save");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(sent("save_transaction")).toMatchObject({
+      isNew: true,
+      transaction: {
+        account: "a1",
+        asset: "s0",
+        kind: "sell",
+        date: "2025-03-31",
+        quantity: "12.5",
+      },
+    });
+    expect(asked()).toHaveLength(2);
+  });
+
+  it("has its sales corrected, and the allocation is asked for again", async () => {
+    await open();
+    await lines();
+    results = heldUnits(null, {
+      error: {
+        code: "oversell",
+        account: "a1",
+        asset: "s0",
+        date: "2025-01-02",
+      },
+    });
+    await user.click(screen.getByRole("button", { name: /^Asset 0/ }));
+    await press("Correct the sales");
+    await waitFor(() => {
+      expect(screen.getAllByRole("dialog")).toHaveLength(2);
+    });
+    // A press just after the proposal would be a double click.
+    await new Promise((resolve) => setTimeout(resolve, 750));
+    await press("Save everything");
+    await waitFor(() => {
+      expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    });
+    expect(sent("save_with_sales")).toMatchObject({
+      change: { kind: "correct", account: "a1", asset: "s0" },
+      quantities: [{ id: "t3", quantity: "2" }],
+    });
+    expect(asked()).toHaveLength(2);
   });
 });
 
