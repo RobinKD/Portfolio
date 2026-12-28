@@ -244,7 +244,7 @@ fn a_balance_can_be_negative() {
         manual_assets: dec("0"),
         debts: dec("0"),
         total: dec("-8.4"),
-        short_sales: Decimal::ZERO,
+        short_exchange: Decimal::ZERO,
         old_rates: OldRates::new(),
     };
     assert_eq!(worth.unwrap(), Some(expected));

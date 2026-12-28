@@ -284,7 +284,7 @@ fn adds_the_cash_to_the_net_worth() {
     // 150.5 - 200 - 1 of fee.
     let worth = json!({ "worth": {
         "total": "199.5", "holdings": "250", "cash": "-50.5", "estimated": false,
-        "manualAssets": "0", "debts": "0", "shortSales": "0", "oldRates": [],
+        "manualAssets": "0", "debts": "0", "shortExchange": "0", "oldRates": [],
     } });
     assert_eq!(after["netWorth"], worth);
     assert_eq!(after["accounts"][0]["netWorth"], worth);

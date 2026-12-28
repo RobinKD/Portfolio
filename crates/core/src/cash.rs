@@ -7,8 +7,13 @@ use rust_decimal::Decimal;
 
 use crate::{
     Error, Missing, Result,
-    domain::{AccountId, CashEntry, CashKind, Currency, Income, Transaction},
+    domain::{
+        AccountId, AssetId, CashEntry, CashKind, Currency, Income, Split, Transaction,
+        TransactionKind,
+    },
+    held_back::HeldBack,
     math::{add, mul, sub},
+    position::timeline,
     rates::Rates,
 };
 
@@ -88,10 +93,12 @@ pub(crate) struct Ledger(BTreeMap<Date, Day>);
 
 impl Ledger {
     /// The ledgers of the accounts with a known balance. The others have no cash to follow.
+    /// `splits_of` gives the splits of an asset sold short.
     pub(crate) fn of_accounts<'a>(
         entries: impl Iterator<Item = &'a CashEntry> + Clone,
         transactions: &[Transaction],
         incomes: &[Income],
+        mut splits_of: impl FnMut(AssetId) -> Result<Vec<Split>>,
     ) -> Result<BTreeMap<AccountId, Self>> {
         let known = entries.clone().filter(|entry| entry.is_balance());
         let mut ledgers: BTreeMap<_, Self> = known
@@ -100,6 +107,24 @@ impl Ledger {
         for transaction in transactions {
             if let Some(ledger) = ledgers.get_mut(&transaction.account) {
                 ledger.add_transaction(transaction);
+            }
+        }
+        let short = transactions
+            .iter()
+            .filter(|trade| trade.kind == TransactionKind::ShortSell);
+        let short: BTreeSet<_> = short.map(|trade| (trade.account, trade.asset)).collect();
+        for holding in short {
+            let Some(ledger) = ledgers.get_mut(&holding.0) else {
+                continue;
+            };
+            let splits = splits_of(holding.1)?;
+            let trades = transactions.iter();
+            let trades = trades.filter(|trade| (trade.account, trade.asset) == holding);
+            let mut held_back = HeldBack::default();
+            for event in timeline(trades, &splits) {
+                for (currency, released) in held_back.follow(event) {
+                    ledger.flow(event.date(), currency, released);
+                }
             }
         }
         for income in incomes {
@@ -119,10 +144,11 @@ impl Ledger {
 
     fn add_transaction(&mut self, transaction: &Transaction) {
         let amount = mul(transaction.quantity.get(), transaction.unit_price.get()).ok();
-        let amount = if transaction.kind.is_sale() {
-            amount
-        } else {
-            amount.map(|amount| -amount)
+        let amount = match transaction.kind {
+            TransactionKind::Sell => amount,
+            // Held back until the units are bought back.
+            TransactionKind::ShortSell => Some(Decimal::ZERO),
+            TransactionKind::Buy | TransactionKind::BuyBack => amount.map(|amount| -amount),
         };
         self.flow(transaction.date, transaction.price_currency, amount);
         let fee = -transaction.fee.get();

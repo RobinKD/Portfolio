@@ -378,7 +378,8 @@ impl Store {
     /// Cash of each account at the close of the day, in each currency with a known balance so far.
     ///
     /// It is the latest known balance, and everything that happened after its day: deposits, sales
-    /// and income net of tax, minus withdrawals, purchases and fees. Each amount goes to the
+    /// and income net of tax, minus withdrawals, purchases and fees. What units sold short brought is
+    /// held back by the broker: it comes in when they are bought back, even from before the balance. Each amount goes to the
     /// balance of its own currency. If only the other currency of the account has one, the amount
     /// goes there, converted with the rate of its day, and the balance is an estimate.
     pub fn cash_balances(&self, day: Date) -> Result<Vec<CashBalance>> {
@@ -778,7 +779,9 @@ fn balances_on(
         return Ok(Vec::new());
     }
     let transactions = read_transactions(db, scope)?;
-    let ledgers = Ledger::of_accounts(entries.iter(), &transactions, &read_incomes(db, scope)?)?;
+    let incomes = read_incomes(db, scope)?;
+    let splits_of = |asset| read_dated(db, asset);
+    let ledgers = Ledger::of_accounts(entries.iter(), &transactions, &incomes, splits_of)?;
     let rates = Rates::read(db)?;
     let balances = ledgers
         .iter()

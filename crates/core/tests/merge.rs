@@ -1638,6 +1638,15 @@ fn an_impossible_short_history_is_told_and_can_be_corrected() {
         .store
         .performance(Scope::Account(account.id), period(), Currency::Eur);
     assert!(matches!(result, Err(Error::OverBuyBack { .. })));
+    // The cash still follows: 1000 held back, 800 released, then the 200 that remain. Two buy backs
+    // cost 1440 and the lender gets 1. A sale of units held holds nothing back.
+    for (account, known, expected) in [(&account, "5000 EUR", "4559"), (&other, "500 EUR", "410")] {
+        let known = cash(account, "balance", "2024-06-01", known);
+        a.store.add_cash(&[known]).unwrap();
+        let mut balances = a.store.cash_balances(date("2024-06-30")).unwrap();
+        balances.retain(|balance| balance.account == account.id);
+        assert_eq!(balances[0].amount, Ok(dec(expected)));
+    }
 
     let correction = Edit::Correct(account.id, asset.id);
     let proposal = a.store.blockers(correction, &[]).unwrap();

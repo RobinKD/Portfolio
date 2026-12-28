@@ -417,15 +417,55 @@ impl World {
         figures
     }
 
-    /// What the first account has at the end of a day, from its known balances on.
-    fn cash(&self, currency: Currency, end: usize) -> Decimal {
+    /// What the first account got in this currency for units it owes: on each day, what buying back
+    /// released, and at the end what is still held back.
+    fn held_back(&self, currency: Currency, end: usize) -> (Vec<Decimal>, Decimal) {
+        let mut released = vec![Decimal::ZERO; DAYS];
+        let mut left = Decimal::ZERO;
+        for asset in &self.assets {
+            let mut side = Side::default();
+            let is_in = |trade: &&Transaction| {
+                (trade.account, trade.asset) == (self.accounts[0].id, asset.id)
+                    && index(trade.date) <= end
+            };
+            for trade in self.trades.iter().filter(is_in) {
+                let on = index(trade.date);
+                let units = trade.quantity.get() * self.factor(asset.id, |split| split > on);
+                match trade.kind {
+                    TransactionKind::ShortSell => {
+                        let paid = trade.quantity.get() * trade.unit_price.get();
+                        let is_same = trade.price_currency == currency;
+                        side.lots.push(Lot {
+                            units,
+                            amount: if is_same { paid } else { Decimal::ZERO },
+                            capital: Decimal::ZERO,
+                        });
+                    }
+                    TransactionKind::BuyBack => {
+                        let before = side.amount();
+                        side.close(units);
+                        released[on] += before - side.amount();
+                    }
+                    TransactionKind::Buy | TransactionKind::Sell => {}
+                }
+            }
+            left += side.amount();
+        }
+        (released, left)
+    }
+
+    /// What the first account has at the end of a day, from its known balances on, and what is held
+    /// back from it.
+    fn cash(&self, currency: Currency, end: usize) -> (Decimal, Decimal) {
         let account = &self.accounts[0];
-        let mut total = Decimal::ZERO;
+        let (mut total, mut held) = (Decimal::ZERO, Decimal::ZERO);
         for entry in self.store.cash_entries(Scope::Portfolio).unwrap() {
             let CashKind::Balance(balance) = entry.kind else {
                 panic!("only balances");
             };
-            let mut amount = balance;
+            let (released, left) = self.held_back(entry.currency, end);
+            held += self.convert(left, entry.currency, currency, end);
+            let mut amount = balance + released[self.known + 1..].iter().sum::<Decimal>();
             for trade in self
                 .trades
                 .iter()
@@ -437,7 +477,8 @@ impl World {
                 let paid = trade.quantity.get() * trade.unit_price.get();
                 if trade.price_currency == entry.currency {
                     amount += match trade.kind {
-                        TransactionKind::Sell | TransactionKind::ShortSell => paid,
+                        TransactionKind::Sell => paid,
+                        TransactionKind::ShortSell => Decimal::ZERO,
                         TransactionKind::Buy | TransactionKind::BuyBack => -paid,
                     };
                 }
@@ -455,7 +496,7 @@ impl World {
             }
             total += self.convert(amount, entry.currency, currency, end);
         }
-        total
+        (total, held)
     }
 }
 
@@ -562,9 +603,10 @@ fn random_histories_match_an_independent_model() {
                     let scope = Scope::Account(world.accounts[number].id);
                     world.figures(scope, (end, end), currency)
                 });
-                let cash = world.cash(currency, end);
+                let (cash, held) = world.cash(currency, end);
                 is_close(worth.cash, cash, "cash");
-                let total = cash + first.value - first.sold + second.value;
+                // In the other account, only the gain counts.
+                let total = cash + held + first.value - first.sold + second.value;
                 is_close(
                     worth.total,
                     total,

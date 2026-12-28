@@ -182,9 +182,13 @@ impl Report {
     pub(crate) fn net_worths(&self, scope: Scope) -> Result<NetWorths> {
         let entries = self.cash.iter();
         let entries = entries.filter(|entry| scope.covers(entry.account, None));
+        let splits_of = |asset| {
+            let data = self.assets.get(&asset);
+            Ok(data.map(|data| data.splits.clone()).unwrap_or_default())
+        };
         net_worths(
             &self.holdings(scope),
-            &Ledger::of_accounts(entries, &self.transactions, &self.incomes)?,
+            &Ledger::of_accounts(entries, &self.transactions, &self.incomes, splits_of)?,
             match scope {
                 Scope::Portfolio => &self.items,
                 _ => &[],

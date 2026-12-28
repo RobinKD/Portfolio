@@ -108,6 +108,12 @@ pub(crate) struct Position {
     short: bool,
 }
 
+impl Default for Position {
+    fn default() -> Self {
+        Self::EMPTY
+    }
+}
+
 impl Position {
     pub(crate) const EMPTY: Self = Self {
         scaled: Decimal::ZERO,

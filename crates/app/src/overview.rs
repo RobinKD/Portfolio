@@ -164,7 +164,7 @@ struct NetWorthData {
     /// Zero or below, so that the parts add up to the total.
     debts: String,
     /// What units sold short brought, which both the cash and the holdings count. Zero or below too.
-    short_sales: String,
+    short_exchange: String,
     old_rates: Vec<OldRateData>,
 }
 
@@ -178,7 +178,7 @@ impl NetWorthData {
             estimated: worth.estimated,
             manual_assets: decimal_text(worth.manual_assets),
             debts: decimal_text(worth.debts),
-            short_sales: decimal_text(worth.short_sales),
+            short_exchange: decimal_text(worth.short_exchange),
         }
     }
 }
