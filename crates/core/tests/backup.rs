@@ -549,6 +549,68 @@ fn a_file_of_the_fourth_schema_keeps_its_rows_and_results() {
     assert_eq!(dump_columns(&restored, &columns), rows);
 }
 
+/// Tables that version 5 added.
+const VERSION_5: [(&str, &str); 2] = [("manual_item", "*"), ("manual_value", "*")];
+
+/// A file with things without a market price, a debt, and marks that a merge left.
+#[test]
+fn a_file_of_the_fifth_schema_keeps_its_rows_and_results() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("portfolio.db");
+    let written = Connection::open(&path).unwrap();
+    for sql in [
+        "PRAGMA foreign_keys = OFF",
+        include_str!("../src/schema.sql"),
+        include_str!("../src/schema_2.sql"),
+        include_str!("../src/schema_3.sql"),
+        include_str!("../src/schema_4.sql"),
+        include_str!("../src/schema_5.sql"),
+        include_str!("files/written-by-schema-4.sql"),
+        include_str!("files/written-by-schema-5.sql"),
+        "PRAGMA user_version = 5",
+    ] {
+        written.execute_batch(sql).unwrap();
+    }
+    drop(written);
+    let content = fs::read(&path).unwrap();
+    let columns = [
+        &VERSION_1[..],
+        &VERSION_2[..],
+        &VERSION_3[..],
+        &VERSION_4[..],
+        &VERSION_5[..],
+    ]
+    .concat();
+    let rows = dump_columns(&path, &columns);
+    let results = |store: &Store| {
+        for (currency, expected) in [
+            (
+                Currency::Eur,
+                "6467.107058551239247082871987 749.06783260457448189902236706 13.221854500758574182003715471 215000 -127757.43122391619112511711098 94494.73448810983863693113061",
+            ),
+            (
+                Currency::Usd,
+                "7593.03039744501 1496.69585174381 24.587053214388410149158617097 252431.5 -150000 110946.26776248976154362084045",
+            ),
+        ] {
+            let end = "2025-12-31";
+            let worth = store.net_worth(Scope::Portfolio, date(end), currency);
+            let worth = worth.unwrap().unwrap();
+            let parts = [worth.manual_assets, worth.debts, worth.total];
+            let [assets, debts, total] = parts.map(|part| part.normalize());
+            let figures = figures(store, "2025-02-03", end, currency);
+            assert_eq!(format!("{figures} {assets} {debts} {total}"), expected);
+        }
+    };
+    results(&Store::open(&path, clock()).unwrap());
+    assert_eq!(dump_columns(&path, &columns), rows);
+
+    let old = Backup::read(&content[..], folder.path()).unwrap();
+    let restored = folder.path().join("restored.db");
+    results(&Store::restore(&restored, &old, clock()).unwrap());
+    assert_eq!(dump_columns(&restored, &columns), rows);
+}
+
 /// Market value, net gain and return of the portfolio, with every digit.
 fn figures(store: &Store, start: &str, end: &str, currency: Currency) -> String {
     let period = Period::new(date(start), date(end)).unwrap();
