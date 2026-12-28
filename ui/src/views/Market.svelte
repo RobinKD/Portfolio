@@ -231,10 +231,11 @@
       t().market.ratio(split.numerator, split.denominator)}
     onadd={() => (editingSplit = { split: null })}
     onedit={(split: Split) => (editingSplit = { split })}
-    remove={async ({ date }: Split) => {
-      await api.deleteSplit(asset.id, date);
-      await afterChange();
+    remove={({ date }: Split) => api.deleteSplit(asset.id, date)}
+    change={({ date }: Split) => {
+      return { kind: "delete_split", asset: asset.id, date };
     }}
+    onremoved={afterChange}
   />
 {:catch error}
   <p class="error" role="alert">{errorText(error)}</p>

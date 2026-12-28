@@ -908,6 +908,35 @@ dialog h3 {
   margin-top: 0;
 }
 
+.blocked {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.blocked > li {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.blocked p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.blocked [aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.blocked p > * {
+  display: block;
+}
+
 .summary {
   margin: 0;
 }

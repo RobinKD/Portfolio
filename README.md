@@ -110,7 +110,7 @@ Sous Linux, *Fusionner les données de Portfolio* remplace les étapes 1 et 2.
 | Un compte, un actif ou un bien supprimé d'un côté est encore utilisé de l'autre | Il revient, avec ses fractionnements, ses cours, ses valeurs et ses alertes. Une alerte suffit pour cela. L'application le signale. |
 | Un cours ou un taux a été saisi ou supprimé à la main | Un cours automatique ne le remplace jamais, sauf si vous êtes revenu au cours automatique. |
 | Un fractionnement ou un dividende a reçu une réponse | Elle reste. Un dividende confirmé des deux côtés ne compte qu'une fois. |
-| Les ventes réunies dépassent la quantité détenue, ou un jour a deux soldes d'espèces différents | Rien n'est perdu. Les résultats concernés affichent une erreur qui dit quoi corriger ; les autres restent affichés. |
+| Les ventes réunies dépassent la quantité détenue, ou un jour a deux soldes d'espèces différents | Rien n'est perdu. Les résultats concernés affichent une erreur qui dit quoi corriger ; les autres restent affichés. Pour des ventes, *Détails* de la position, puis *Corriger les ventes* propose des quantités possibles. |
 | L'horloge de l'autre appareil était en avance | L'application vous prévient. |
 
 - **Commencez un nouvel appareil par un import**, pas par une fusion. Deux portefeuilles commencés séparément gardent leurs comptes et leurs actifs en double, même s'ils ont le même nom. L'application vous prévient alors avant de fusionner.
@@ -218,6 +218,7 @@ Le fichier JSON contient `format` (`portfolio-exchange`), `version` (`1`), et le
 - Correction d'un cours depuis le graphique de l'actif, et retour au cours automatique
 - Prix unitaire proposé pour la date et l'heure d'un achat ou d'une vente ; prix et frais saisis chacun en euros ou en dollars, quelle que soit la devise de l'actif
 - Transactions dans un [calendrier](#calendrier-des-transactions) ou en liste
+- Achat modifié ou supprimé avec les [ventes qui en dépendent](#changement-bloqué-par-des-ventes)
 - Dividendes et intérêts, avec l'impôt retenu ; ceux que la source du cours signale sont proposés, à confirmer
 - Espèces des comptes, facultatives, à partir d'un solde connu, et patrimoine net : positions, espèces et biens, moins les dettes, à part du gain net et du rendement
 - Biens sans cours de marché (logement, livret, véhicule) et dettes, facultatifs, avec les valeurs que vous saisissez
@@ -338,6 +339,21 @@ Les cours peuvent avoir du retard ou contenir des erreurs. Une alerte peut donc 
 | Flèches | Jour ou semaine d'avant, d'après |
 | Début, Fin | Premier, dernier jour de la semaine, dans ce mois |
 | Page précédente, Page suivante | Même jour du mois d'avant, d'après ; avec Maj, de l'année |
+
+### Changement bloqué par des ventes
+
+Une vente ne peut pas dépasser la quantité détenue. Quand un achat est réduit, déplacé ou supprimé, ou un fractionnement corrigé, des ventes suivantes peuvent donc bloquer le changement. L'application les montre alors, chacune avec la quantité qu'il lui reste à vendre ce jour-là. Par exemple, pour 200 parts achetées puis vendues, un achat ramené à 20 propose une vente de 20.
+
+| Cas | Ce qui se passe |
+|---|---|
+| Plusieurs ventes | Les premières restent entières tant que c'est possible. Une vente qui ne bloque pas n'est pas touchée. |
+| Il ne reste rien à vendre | La vente est proposée à 0, et le texte dit qu'elle sera supprimée. |
+| Une autre répartition est préférée | Chaque quantité peut être changée ; l'application vérifie à nouveau et dit ce qui dépasse encore. |
+| *Tout enregistrer* | Le changement et les ventes sont enregistrés ensemble, ou rien ne l'est. |
+| Le portefeuille a changé entre-temps, par exemple par une synchronisation | Rien n'est enregistré, et la nouvelle proposition s'affiche. |
+| Une vente est saisie au-delà de la quantité détenue | Elle est refusée ; un bouton reprend la quantité détenue. |
+
+Les dates, prix et frais de ces ventes ne changent pas : les frais sont à ajuster soi-même si besoin.
 
 ### Prix proposé pour une transaction
 
