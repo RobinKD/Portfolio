@@ -214,11 +214,19 @@ section > header {
 
 /* The names of the measures are long. */
 .filters:has(+ .chart-box) {
-  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
 }
 
 .filters > label:only-child {
   max-width: 12rem;
+}
+
+.filters:has(+ .chart-box) > label:only-child {
+  max-width: 19rem;
+}
+
+.filters:has(+ .chart-box) select {
+  padding-inline: 0.25rem;
 }
 
 .figures {
