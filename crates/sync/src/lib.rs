@@ -106,7 +106,7 @@ pub struct Settings {
     pub connect: Duration,
     /// For the whole handshake, before which the other side is unknown.
     pub handshake: Duration,
-    /// For the other device to have its data ready.
+    /// For the other device to have its data ready, and to receive all of it before it answers.
     pub prepare: Duration,
     /// For each message of at most 64 KiB.
     pub message: Duration,

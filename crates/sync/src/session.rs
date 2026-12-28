@@ -176,7 +176,7 @@ impl<'a> Run<'a> {
         } else {
             self.receive(sink)?;
             self.send(source)?;
-            self.channel.expect(&Message::Done, &self.guard())?;
+            self.channel.expect(&Message::Done, &self.turn())?;
         }
         received.length = self.progress.received;
         Ok(received)
@@ -229,7 +229,7 @@ impl<'a> Run<'a> {
     }
 
     fn receive_hello(&mut self) -> Result<Hello> {
-        let guard = Guard::new(self.checks, self.inner.settings.prepare);
+        let guard = self.turn();
         match self.channel.receive(&guard)? {
             Message::Hello(hello) => Ok(hello),
             _ => Err(Error::Damaged),
@@ -255,8 +255,8 @@ impl<'a> Run<'a> {
     }
 
     fn receive(&mut self, sink: &mut dyn Write) -> Result<()> {
+        let mut guard = self.turn();
         loop {
-            let guard = self.guard();
             match self.channel.receive(&guard)? {
                 Message::Data(data) => {
                     let count = u64::try_from(data.len()).map_err(|_| Error::Damaged)?;
@@ -272,7 +272,14 @@ impl<'a> Run<'a> {
                 }
                 _ => return Err(Error::Damaged),
             }
+            guard = self.guard();
         }
+    }
+
+    /// For the first message after this device has sent something: megabytes can still be on their way to
+    /// the other device, which on a slow wifi takes longer than one message.
+    fn turn(&self) -> Guard<'a> {
+        Guard::new(self.checks, self.inner.settings.prepare)
     }
 
     fn guard(&self) -> Guard<'a> {

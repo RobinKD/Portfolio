@@ -1,5 +1,5 @@
 use std::{
-    io::{self, ErrorKind, Write},
+    io::{self, ErrorKind, Read, Write},
     net::{SocketAddr, TcpListener},
     sync::{Mutex, mpsc},
     thread,
@@ -424,6 +424,44 @@ fn a_device_that_stays_silent_is_given_up() {
     let other = two.session();
     assert_eq!(exchange(session, b"x"), Err(Error::TimedOut));
     assert_eq!(exchange(other, b"x"), Err(Error::StoppedByPeer));
+}
+
+/// Begins after a while, as an answer does on a slow network.
+struct Late<'a>(Option<Duration>, &'a [u8]);
+
+impl Read for Late<'_> {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        if let Some(time) = self.0.take() {
+            thread::sleep(time);
+        }
+        self.1.read(buffer)
+    }
+}
+
+#[test]
+fn the_other_device_has_time_to_receive_everything_before_it_answers() {
+    let mut quick = settings(&ports());
+    quick.message = Duration::from_millis(300);
+    let one = Device::new("One", quick);
+    let two = Device::new("Two", settings(&ports()));
+    one.endpoint.trust(two.endpoint.key());
+    two.endpoint.trust(one.endpoint.key());
+    let session = connect(&one, &two, two.address()).unwrap();
+    let other = two.session();
+    let answer = thread::spawn(move || {
+        let mut late = Late(Some(Duration::from_millis(900)), b"theirs");
+        let mut sink = Vec::new();
+        let cancel = Cancel::default();
+        other.exchange(
+            &offer(b"theirs"),
+            &mut late,
+            &mut sink,
+            &cancel,
+            &mut |_| {},
+        )
+    });
+    assert_eq!(exchange(session, b"ours").unwrap(), b"theirs");
+    assert!(answer.join().unwrap().is_ok());
 }
 
 struct Full;
