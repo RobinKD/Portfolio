@@ -248,6 +248,7 @@ impl Shared {
     /// Says nothing to a side that has not proved it knows the code or the key of this device, and does
     /// not show whether a code is accepted now.
     fn serve(&self, stream: TcpStream, address: SocketAddr) -> Result<()> {
+        let since = Instant::now();
         let checks = || self.check();
         let guard = Guard::new(&checks, self.inner.settings.handshake);
         let mut wire = Wire::new(stream)?;
@@ -255,7 +256,9 @@ impl Shared {
         wire.read(&mut opening, &guard)?;
         match Kind::announced(&opening) {
             Announced::This(Kind::Pairing) => self.pair(wire, address, &opening, &guard),
-            Announced::This(Kind::Session) => self.receive_call(wire, address, &opening, &guard),
+            Announced::This(Kind::Session) => {
+                self.receive_call(wire, address, &opening, since, &guard)
+            }
             Announced::OtherVersion => {
                 if !self.told_version.swap(true, Ordering::Relaxed) {
                     self.tell(Event::OtherVersion);
@@ -353,6 +356,7 @@ impl Shared {
         mut wire: Wire,
         address: SocketAddr,
         opening: &[u8; OPENING],
+        since: Instant,
         guard: &Guard<'_>,
     ) -> Result<()> {
         let mut handshake = Handshake::answer(Kind::Session, &self.inner.identity, Proof::Later)?;
@@ -369,7 +373,7 @@ impl Shared {
             address,
             starts: false,
         };
-        if let Some(session) = admit(&self.inner, link, &|| self.check()) {
+        if let Some(session) = admit(&self.inner, link, since, &|| self.check()) {
             self.tell(Event::Session(session));
         }
         Ok(())

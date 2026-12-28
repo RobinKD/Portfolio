@@ -36,6 +36,8 @@ struct State {
     waiting: Option<Instant>,
     /// The connection that came in, for the call to take.
     handed: Option<Result<Link>>,
+    /// The device last reached by a call, and when.
+    reached: Option<(DeviceKey, Instant)>,
 }
 
 #[derive(Default, Clone, Copy, PartialEq, Eq)]
@@ -67,6 +69,7 @@ impl Calls {
         }
         *state = State {
             slot: Slot::Calling(peer),
+            reached: state.reached,
             ..State::default()
         };
         Ok(())
@@ -96,6 +99,7 @@ impl Calls {
             match own {
                 Ok(link) => {
                     state.slot = Slot::Taken;
+                    state.reached = Some((peer, Instant::now()));
                     self.changed.notify_all();
                     return Ok(link);
                 }
@@ -156,15 +160,16 @@ enum Decision {
     Refuse,
 }
 
-/// Accepts or refuses an authenticated connection of a paired device. Returns a session unless a call
-/// under way took it.
+/// Accepts or refuses an authenticated connection of a paired device, which came in at `since`.
+/// Returns a session unless a call under way took it.
 pub(crate) fn admit(
     inner: &Arc<Inner>,
     mut link: Link,
+    since: Instant,
     checks: &dyn Fn() -> Result<()>,
 ) -> Option<Session> {
     let guard = Guard::new(checks, inner.settings.message);
-    match decide(inner, &link.peer, &guard) {
+    match decide(inner, &link.peer, since, &guard) {
         Decision::New => {
             let lease = Lease::new(Arc::clone(inner));
             link.channel.send(&Message::Accept, &guard).ok()?;
@@ -184,14 +189,20 @@ pub(crate) fn admit(
 }
 
 /// Takes the slot unless the connection is refused.
-fn decide(inner: &Inner, peer: &DeviceKey, guard: &Guard<'_>) -> Decision {
+fn decide(inner: &Inner, peer: &DeviceKey, since: Instant, guard: &Guard<'_>) -> Decision {
     let has_smaller_key = inner.identity.key() < *peer;
+    // The call of this device was accepted after the other device gave up its own, which can still wait
+    // here when their session has already ended.
+    let is_given_up = |state: &State| {
+        let reached = state.reached.as_ref();
+        reached.is_some_and(|(called, time)| called == peer && since < *time)
+    };
     let mut state = inner.calls.lock();
     let mut has_waited = false;
     loop {
         let decision = match state.slot {
             // After a wait, the user has cancelled the call.
-            Slot::Free if !has_waited => Decision::New,
+            Slot::Free if !has_waited && !is_given_up(&state) => Decision::New,
             Slot::Calling(called) if called == *peer && !has_smaller_key => Decision::Handover,
             Slot::Yielding(called) if called == *peer => Decision::Handover,
             Slot::Calling(called) if called == *peer && guard.check().is_ok() => {
@@ -211,5 +222,34 @@ fn decide(inner: &Inner, peer: &DeviceKey, guard: &Guard<'_>) -> Decision {
 impl fmt::Debug for Calls {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Calls")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Endpoint, Identity, Settings};
+
+    #[test]
+    fn a_connection_given_up_for_a_session_is_refused_after_it() {
+        let [one, two, three] = [(); 3].map(|()| Identity::generate().unwrap().key());
+        let identity = Identity::generate().unwrap();
+        let inner = Endpoint::new(identity, "", [one, two], Settings::default()).inner;
+        let guard = Guard::new(&|| Ok(()), PATIENCE);
+        let is_new = |peer, since| {
+            let decision = decide(&inner, peer, since, &guard);
+            inner.calls.release();
+            matches!(decision, Decision::New)
+        };
+        let before = Instant::now();
+        assert!(is_new(&one, before));
+        inner.calls.lock().reached = Some((one, Instant::now()));
+        assert!(!is_new(&one, before));
+        assert!(is_new(&one, Instant::now()));
+        assert!(is_new(&three, before));
+        // Also during the next call to another device.
+        inner.calls.begin(two).unwrap();
+        inner.calls.release();
+        assert!(!is_new(&one, before));
     }
 }
