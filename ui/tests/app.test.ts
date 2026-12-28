@@ -1502,8 +1502,11 @@ describe("backups", () => {
     expect(calls).toEqual([["forget_backup", {}]]);
 
     await click("Import a backup");
+    update.pricesChecked = "2025-03-31T12:00:00Z";
     await click("Replace");
     expect(calls.slice(1)).toEqual([["restore_backup", { id: 3 }]]);
+    // Those were the prices of the other portfolio.
+    expect(update.pricesChecked).toBe("");
     await screen.findByRole("heading", { name: "Overview" });
     await click("Accounts");
     expect(screen.getByRole("rowheader", { name: "Restored" })).toBeTruthy();

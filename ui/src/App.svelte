@@ -135,6 +135,7 @@
   /** Shows the portfolio that replaced the current one. */
   function restart() {
     settings.updated = "";
+    update.pricesChecked = "";
     update.failures = [];
     dismissSync();
     section = "overview";
