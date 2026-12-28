@@ -240,6 +240,8 @@ fn a_balance_can_be_negative() {
         holdings: dec("88"),
         cash: dec("-96.4"),
         estimated: false,
+        manual_assets: dec("0"),
+        debts: dec("0"),
         total: dec("-8.4"),
     };
     assert_eq!(worth.unwrap(), Some(expected));

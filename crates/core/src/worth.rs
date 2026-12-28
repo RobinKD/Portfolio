@@ -12,7 +12,8 @@ use crate::{
     Missing, Result,
     cash::Ledger,
     domain::{AccountId, Currency},
-    math::add,
+    manual::ValuedItem,
+    math::{add, sub},
     performance::Holding,
     position::{Position, timeline},
     rates::Rates,
@@ -28,7 +29,11 @@ pub struct NetWorth {
     pub cash: Decimal,
     /// Whether some of the cash is an [estimate](crate::CashBalance::estimated).
     pub estimated: bool,
-    /// Holdings + cash.
+    /// What the user owns without a market price, by its last known values.
+    pub manual_assets: Decimal,
+    /// What the user owes, by its last known values. Zero or below, so that the parts add up.
+    pub debts: Decimal,
+    /// Holdings + cash + manual assets + debts.
     pub total: Decimal,
 }
 
@@ -43,10 +48,11 @@ pub(crate) struct NetWorths {
     pub(crate) beyond_holdings: bool,
 }
 
-/// Adds up the holdings and the cash at each of the `ends`, which are sorted.
+/// Adds up the holdings, the cash and the manual items at each of the `ends`, which are sorted.
 pub(crate) fn net_worths(
     holdings: &[Holding<'_>],
     ledgers: &BTreeMap<AccountId, Ledger>,
+    items: &[ValuedItem],
     rates: &Rates,
     ends: &[Date],
     currency: Currency,
@@ -75,15 +81,21 @@ pub(crate) fn net_worths(
             Ok(())
         })?;
     }
+    for item in items {
+        beyond_holdings |= ends.last().is_some_and(|&end| item.value_on(end).is_some());
+        sums.add_item(item)?;
+    }
     let days = sums.days.into_iter().map(|day| {
         let worth = |total| NetWorth {
             currency,
             holdings: day.holdings,
             cash: day.cash,
             estimated: day.estimated,
+            manual_assets: day.manual_assets,
+            debts: day.debts,
             total,
         };
-        let complete = (!day.incomplete).then(|| add(day.holdings, day.cash).map(worth));
+        let complete = (!day.incomplete).then(|| day.total().map(worth));
         complete.transpose()
     });
     Ok(NetWorths {
@@ -98,8 +110,18 @@ struct Day {
     holdings: Decimal,
     cash: Decimal,
     estimated: bool,
+    manual_assets: Decimal,
+    debts: Decimal,
     /// Whether data was missing: a placeholder stands in for it in the sums.
     incomplete: bool,
+}
+
+impl Day {
+    fn total(&self) -> Result<Decimal> {
+        let [holdings, cash, assets, debts] =
+            [self.holdings, self.cash, self.manual_assets, self.debts];
+        add(add(add(holdings, cash)?, assets)?, debts)
+    }
 }
 
 struct Sums<'a> {
@@ -136,6 +158,26 @@ impl Sums<'_> {
             let value = self.convert(index, value, data.asset.currency)?;
             if let Some(day) = self.days.get_mut(index) {
                 day.holdings = add(day.holdings, value)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn add_item(&mut self, ValuedItem { item, values }: &ValuedItem) -> Result<()> {
+        let mut values = values.iter().peekable();
+        let mut amount = Decimal::ZERO;
+        for (index, &end) in self.ends.iter().enumerate() {
+            while let Some(value) = values.next_if(|value| value.date <= end) {
+                amount = value.amount.get();
+            }
+            let amount = self.convert(index, amount, item.currency)?;
+            let Some(day) = self.days.get_mut(index) else {
+                continue;
+            };
+            if item.kind.is_debt() {
+                day.debts = sub(day.debts, amount)?;
+            } else {
+                day.manual_assets = add(day.manual_assets, amount)?;
             }
         }
         Ok(())

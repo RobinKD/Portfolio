@@ -75,6 +75,7 @@ const OVERVIEW = {
     { account: "a1", outcome: HOLDING.outcome, cash: [], netWorth: null },
   ],
   holdings: [HOLDING],
+  oldItems: [],
   splits: [],
   dividends: [],
 };
@@ -92,6 +93,7 @@ const SUMMARY = {
   transactions: 31,
   incomes: 12,
   cashEntries: 5,
+  manualItems: 0,
   lastChange: "2024-06-30T12:00:00Z",
 };
 const COMPARISON = {
@@ -118,6 +120,7 @@ async function open(handlers: Record<string, Handler> = {}) {
     incomes: () => [],
     cash_entries: () => [],
     cash_balances: () => [],
+    manual_items: () => [],
     net_worth_evolution: () => SERIES,
     overview: () => OVERVIEW,
     evolution: () => SERIES,
@@ -1263,14 +1266,14 @@ describe("market data", () => {
     await click("Prices and splits: World");
     await screen.findByText("4 for 1");
     await click("Edit: Feb 1, 2024, 4 for 1");
-    await type("Units after", "5");
+    await type("Units after", "5 000");
     await click("Save");
     await click("Delete: Mar 1, 2024, €10.00");
     await click("Delete", screen.getByRole("dialog"));
     expect(calls).toEqual([
       [
         "save_split",
-        { split: { ...split, numerator: "5" }, oldDate: split.date },
+        { split: { ...split, numerator: "5000" }, oldDate: split.date },
       ],
       ["delete_price", { asset: "s1", date: "2024-03-01" }],
     ]);

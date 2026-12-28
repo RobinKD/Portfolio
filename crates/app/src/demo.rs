@@ -7,8 +7,9 @@ use portfolio_core::{
     PriceHistory, Store,
     domain::{
         Account, AccountId, Amount, Asset, AssetId, AssetKind, CashEntry, CashEntryId, CashKind,
-        Currency, ExchangeRate, Income, IncomeId, IncomeKind, Listing, Name, Origin, Payment,
-        PricePoint, Quantity, Rate, Source, Split, Transaction, TransactionId, TransactionKind,
+        Currency, ExchangeRate, Income, IncomeId, IncomeKind, ItemKind, Listing, ManualItem,
+        ManualItemId, ManualValue, Name, Origin, Payment, PricePoint, Quantity, Rate, Source,
+        Split, Transaction, TransactionId, TransactionKind,
     },
 };
 use rust_decimal::Decimal;
@@ -111,6 +112,18 @@ pub fn store(today: Date) -> Result<Store> {
     ] {
         demo.cash(broker, kind, months, cents)?;
     }
+
+    // In whole euros.
+    let home = [(36, 210_000), (20, 218_000), (7, 224_000)];
+    demo.item("Imaginary House", ItemKind::RealEstate, &home)?;
+    let owed = [
+        (36, 163_000),
+        (24, 157_200),
+        (12, 151_300),
+        (6, 148_300),
+        (1, 145_700),
+    ];
+    demo.item("Imaginary Mortgage", ItemKind::Mortgage, &owed)?;
     Ok(demo.store)
 }
 
@@ -234,6 +247,37 @@ impl Demo {
             currency: Currency::Eur,
             note: None,
         }])?)
+    }
+
+    /// In euros, with the oldest value first.
+    fn item(&mut self, name: &str, kind: ItemKind, values: &[(i32, i64)]) -> Result<()> {
+        let id = ManualItemId::random();
+        let [first, others @ ..] = values else {
+            return Ok(());
+        };
+        let value = |demo: &Self, &(months, euros): &(i32, i64)| {
+            let amount = Amount::new(Decimal::from(euros))?;
+            Ok::<_, ApiError>((demo.ago(months)?, amount))
+        };
+        let first = value(self, first)?;
+        let item = ManualItem {
+            id,
+            name: Name::new(name)?,
+            kind,
+            currency: Currency::Eur,
+            note: None,
+        };
+        self.store.add_manual_item(&item, first)?;
+        for other in others {
+            let (date, amount) = value(self, other)?;
+            let value = ManualValue {
+                item: id,
+                date,
+                amount,
+            };
+            self.store.set_manual_value(&value)?;
+        }
+        Ok(())
     }
 
     fn trade(

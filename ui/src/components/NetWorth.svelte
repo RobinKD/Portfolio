@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Currency, NetWorth } from "../lib/api";
-  import { formatMoney } from "../lib/format";
+  import { formatMoney, isSome } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import { errorText, t } from "../lib/state.svelte";
 
@@ -9,7 +9,7 @@
     currency: Currency;
     /** The last day of the period, as text. */
     day: string;
-    /** What to know about the value of the holdings. */
+    /** What to know about its parts. */
     notes: string[];
   }
 
@@ -22,6 +22,10 @@
           { label: texts.total, value: worth.worth.total },
           { label: texts.holdings, value: worth.worth.holdings },
           { label: texts.cash, value: worth.worth.cash },
+          ...[
+            { label: texts.property, value: worth.worth.manualAssets },
+            { label: texts.debts, value: worth.worth.debts },
+          ].filter(({ value }) => isSome(value)),
         ]
       : [],
   );

@@ -11,8 +11,8 @@ use crate::{
     dividend::{DividendAnswer, DividendKey, ReportedDividend},
     domain::{
         Account, Amount, Asset, AssetId, AssetKind, CashEntry, CashKind, Currency, ExchangeRate,
-        Income, IncomeKind, Listing, Name, Origin, Payment, PricePoint, Quantity, Rate, Source,
-        Split, Transaction, TransactionKind,
+        Income, IncomeKind, ItemKind, Listing, ManualItem, ManualValue, Name, Origin, Payment,
+        PricePoint, Quantity, Rate, Source, Split, Transaction, TransactionKind,
     },
     market::{Link, ReportedSplit},
 };
@@ -506,6 +506,48 @@ impl Record for CashEntry {
             date: fields.date(3)?,
             currency: fields.get(5, Currency::from_code)?,
             note: fields.row.get(6)?,
+        })
+    }
+}
+
+impl Record for ManualItem {
+    const TABLE: &'static str = "manual_item";
+    const COLUMNS: &'static [&'static str] = &["id", "name", "kind", "currency", "note"];
+
+    fn values(&self) -> Vec<Value> {
+        vec![
+            text(self.id),
+            text(self.name.as_str()),
+            text(self.kind.code()),
+            text(self.currency.code()),
+            self.note.clone().into(),
+        ]
+    }
+
+    fn read(fields: &Fields<'_>) -> Result<Self> {
+        Ok(Self {
+            id: fields.id(0)?,
+            name: fields.get(1, |text| Name::new(text).ok())?,
+            kind: fields.get(2, ItemKind::from_code)?,
+            currency: fields.get(3, Currency::from_code)?,
+            note: fields.row.get(4)?,
+        })
+    }
+}
+
+impl Record for ManualValue {
+    const TABLE: &'static str = "manual_value";
+    const COLUMNS: &'static [&'static str] = &["item_id", "date", "amount"];
+
+    fn values(&self) -> Vec<Value> {
+        vec![text(self.item), text(self.date), text(self.amount.get())]
+    }
+
+    fn read(fields: &Fields<'_>) -> Result<Self> {
+        Ok(Self {
+            item: fields.id(0)?,
+            date: fields.date(1)?,
+            amount: fields.decimal(2, Amount::new)?,
         })
     }
 }

@@ -11,7 +11,7 @@
   import { formatGain, formatMoney, formatPercent } from "../lib/format";
   import { latest } from "../lib/latest.svelte";
   import { language, settings } from "../lib/settings.svelte";
-  import { accountName, errorText, t } from "../lib/state.svelte";
+  import { accountName, entities, errorText, t } from "../lib/state.svelte";
   import Chart from "./Chart.svelte";
   import Choice from "./Choice.svelte";
   import { seriesNotes } from "../lib/notes";
@@ -24,6 +24,8 @@
     accounts?: string[];
     /** Those with a net worth to show, and an empty text for the whole portfolio. */
     worths?: string[];
+    /** What to know about the manual items, which only the net worth of the portfolio counts. */
+    itemNotes?: string[];
     /** Whether the net worth is all there is to see. */
     worthFirst?: boolean;
     currency: Currency;
@@ -37,6 +39,7 @@
     holding,
     accounts = [],
     worths = [],
+    itemNotes = [],
     worthFirst = false,
     currency,
     version,
@@ -119,7 +122,13 @@
   {:else}
     {const { points } = $derived(zoom)}
     {const worthNotes = $derived([
-      texts.worthHint,
+      ...(entities.items.length === 0 ||
+      entities.cash.some(({ kind }) => kind === "balance")
+        ? [texts.worthHint]
+        : []),
+      ...(account === "" && entities.items.length > 0
+        ? [texts.itemHint, ...itemNotes]
+        : []),
       ...(zoom.visible.points.some(({ value }) => value?.estimated)
         ? [t().cash.estimated]
         : []),

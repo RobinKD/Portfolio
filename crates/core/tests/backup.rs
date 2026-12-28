@@ -4,6 +4,8 @@
 mod common;
 #[path = "common/cash.rs"]
 mod entries;
+#[path = "common/items.rs"]
+mod items;
 #[path = "common/received.rs"]
 mod received;
 
@@ -16,11 +18,12 @@ use std::{
 
 use common::{account, add_holding, asset, buy, clock, date, price, rate, sell, split};
 use entries::cash;
+use items::{add_item, item};
 use jiff::Timestamp;
 use portfolio_core::{
     AutomaticBackups, Backup, Clock, Error, Period, PriceHistory, Reason, ReceivedDividend,
     Recorded, Result, Scope, Store, Summary,
-    domain::{Amount, Currency, Listing, Name, Source},
+    domain::{Amount, Currency, ItemKind, Listing, Name, Source},
 };
 use received::{dividend, interest};
 use rusqlite::Connection;
@@ -64,6 +67,21 @@ impl Fixture {
         let entries = entries.map(|(kind, day, amount)| cash(&broker, kind, day, amount));
         store.add_cash(&entries).unwrap();
         store.delete_cash(entries[2].id).unwrap();
+        let items = [
+            item("Home", ItemKind::RealEstate, Currency::Eur),
+            item("Old car", ItemKind::Vehicle, Currency::Usd),
+        ];
+        for item in &items {
+            add_item(
+                &mut store,
+                item,
+                &[("2024-01-04", "20.50"), ("2024-02-04", "0")],
+            );
+        }
+        store.delete_manual_item(items[1].id).unwrap();
+        store
+            .delete_manual_value(items[0].id, date("2024-02-04"))
+            .unwrap();
         store.set_price(&price(&share, "2024-01-02", "3")).unwrap();
         store.set_exchange_rate(&rate("2024-01-02", "1.1")).unwrap();
         let listing = Listing {
@@ -153,6 +171,8 @@ fn dump(path: &Path) -> Vec<String> {
         ("cash_entry", "*"),
         ("reported_dividend", "*"),
         ("dividend_answer", "*"),
+        ("manual_item", "*"),
+        ("manual_value", "*"),
     ]);
     dump_columns(path, &columns)
 }
@@ -312,7 +332,7 @@ fn a_file_of_the_first_pre_release_keeps_its_rows_and_results() {
         db.pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap()
     };
-    assert_eq!((version(&kept), version(&path)), (1, 4));
+    assert_eq!((version(&kept), version(&path)), (1, 5));
 
     // A backup made by the pre-release can be read too.
     let old = Backup::read(&content[..], folder.path()).unwrap();
@@ -440,6 +460,74 @@ fn a_file_of_the_third_schema_keeps_its_rows_and_results() {
     assert_eq!(dump_columns(&restored, &columns), rows);
 }
 
+/// Columns that version 4 added.
+const VERSION_4: [(&str, &str); 5] = [
+    ("income", "*"),
+    ("cash_entry", "*"),
+    ("reported_dividend", "*"),
+    ("dividend_answer", "*"),
+    ("market_link", "asset_id, with_dividends"),
+];
+
+/// A file with income, cash and answers to reported dividends.
+#[test]
+fn a_file_of_the_fourth_schema_keeps_its_rows_and_results() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("portfolio.db");
+    let written = Connection::open(&path).unwrap();
+    for sql in [
+        "PRAGMA foreign_keys = OFF",
+        include_str!("../src/schema.sql"),
+        include_str!("../src/schema_2.sql"),
+        include_str!("../src/schema_3.sql"),
+        include_str!("../src/schema_4.sql"),
+        include_str!("files/written-by-schema-4.sql"),
+        "PRAGMA user_version = 4",
+    ] {
+        written.execute_batch(sql).unwrap();
+    }
+    drop(written);
+    let content = fs::read(&path).unwrap();
+    let columns = [
+        &VERSION_1[..],
+        &VERSION_2[..],
+        &VERSION_3[..],
+        &VERSION_4[..],
+    ]
+    .concat();
+    let rows = dump_columns(&path, &columns);
+    let results = |store: &Store| {
+        for (start, currency, expected) in [
+            (
+                "2025-02-03",
+                Currency::Eur,
+                "6467.107058551239247082871987 747.06783260457448189902236706 13.186552345398931977961594824 785.05865347479051496536959862 7252.1657120260297620482415856",
+            ),
+            (
+                "2025-07-01",
+                Currency::Usd,
+                "7593.03039744501 1357.80420786501 20.402516400528774703417233984 921.7373650447515436208404457 8514.767762489761543620840446",
+            ),
+        ] {
+            let end = "2025-12-31";
+            let worth = store.net_worth(Scope::Portfolio, date(end), currency);
+            let worth = worth.unwrap().unwrap();
+            assert_eq!(worth.holdings + worth.cash, worth.total);
+            let (cash, total) = (worth.cash.normalize(), worth.total.normalize());
+            let found = format!("{} {cash} {total}", figures(store, start, end, currency));
+            assert_eq!(found, expected);
+        }
+        assert_eq!(store.proposed_dividends().unwrap().len(), 2);
+    };
+    results(&Store::open(&path, clock()).unwrap());
+    assert_eq!(dump_columns(&path, &columns), rows);
+
+    let old = Backup::read(&content[..], folder.path()).unwrap();
+    let restored = folder.path().join("restored.db");
+    results(&Store::restore(&restored, &old, clock()).unwrap());
+    assert_eq!(dump_columns(&restored, &columns), rows);
+}
+
 /// Market value, net gain and return of the portfolio, with every digit.
 fn figures(store: &Store, start: &str, end: &str, currency: Currency) -> String {
     let period = Period::new(date(start), date(end)).unwrap();
@@ -473,6 +561,7 @@ fn a_round_trip_keeps_every_row() {
         transactions: 2,
         incomes: 2,
         cash_entries: 2,
+        manual_items: 1,
         last_change: fixture.store.summary().unwrap().last_change,
     };
     assert!(summary.last_change.is_some());
@@ -635,6 +724,13 @@ fn values_the_application_cannot_write_are_refused() {
         "UPDATE cash_entry SET amount = 'NaN' WHERE kind = 'balance'",
         "UPDATE cash_entry SET currency = 'GBP'",
         "UPDATE cash_entry SET date = '2024-1-3'",
+        "UPDATE manual_item SET name = ''",
+        "UPDATE manual_item SET kind = 'loans'",
+        "UPDATE manual_item SET currency = 'GBP'",
+        "UPDATE manual_value SET amount = '-1'",
+        "UPDATE manual_value SET date = '2024-1-4' WHERE date = '2024-01-04'",
+        // Its values are still there.
+        "UPDATE manual_item SET deleted_at = updated_at",
         "UPDATE reported_dividend SET amount = '-1'",
         "UPDATE reported_dividend SET date = '' WHERE date = '2024-01-25'",
         "UPDATE dividend_answer SET income_id = 'x'",

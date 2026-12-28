@@ -40,6 +40,7 @@ it("shows every section on a wide screen", async () => {
     "Transactions",
     "Assets",
     "Accounts",
+    "Property and debts",
     "Exchange rates",
     "Settings",
   ]);
@@ -59,7 +60,12 @@ it("shows at most five entries on a phone, and the others one step further", asy
   const more = within(bar).getByRole("button", { name: "More" });
   await userEvent.click(more);
   const dialog = screen.getByRole("dialog");
-  expect(names(dialog)).toEqual(["Exchange rates", "Settings", "Close"]);
+  expect(names(dialog)).toEqual([
+    "Property and debts",
+    "Exchange rates",
+    "Settings",
+    "Close",
+  ]);
   await userEvent.click(
     within(dialog).getByRole("button", { name: "Settings" }),
   );

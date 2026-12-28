@@ -75,6 +75,7 @@ const OVERVIEW = {
       outcome: { performance: PERFORMANCE },
     },
   ],
+  oldItems: [],
   splits: [],
   dividends: ["2024-03-05", "2024-06-05"].map((exDate) => ({
     account: "a1",
@@ -110,6 +111,16 @@ const PROPOSAL = {
   converted: null,
 };
 
+const ITEM = {
+  id: "h1",
+  name: "Home",
+  kind: "real_estate",
+  debt: false,
+  currency: "EUR",
+  note: null,
+  current: { date: "2024-01-02", amount: "5", ended: false, old: false },
+};
+
 const user = userEvent.setup();
 
 /** Shows this section of the application. */
@@ -122,6 +133,7 @@ async function show(section: string, answers: Record<string, unknown> = {}) {
     incomes: [INCOME],
     cash_entries: [CASH],
     cash_balances: [],
+    manual_items: [ITEM],
     overview: OVERVIEW,
     evolution: SERIES,
     automatic_backups: [],
@@ -187,6 +199,8 @@ describe.each(Object.entries(WAYS))("leaving with %s", (_, leave) => {
     ["Overview", "Confirm all (2)"],
     ["Accounts", "Add cash"],
     ["Accounts", "Edit: Known balance, €398.00, Broker, Jan 5, 2024"],
+    ["Property and debts", "Add"],
+    ["Property and debts", "Update: Home"],
     ["Assets", "Add"],
     ["Assets", "Edit: World"],
     ["Exchange rates", "Add"],
@@ -255,6 +269,18 @@ const FORMS: [string, string, string, () => Promise<void>][] = [
     "Edit: Known balance, €398.00, Broker, Jan 5, 2024",
     "Balance",
     () => user.type(field("Balance"), "0"),
+  ],
+  [
+    "Property and debts",
+    "Add",
+    "Type",
+    () => user.selectOptions(field("Type"), "loan"),
+  ],
+  [
+    "Property and debts",
+    "Update: Home",
+    "Value (EUR)",
+    () => user.type(field("Value (EUR)"), "6"),
   ],
   ["Assets", "Edit: World", "Name", () => user.type(field("Name"), "!")],
   [

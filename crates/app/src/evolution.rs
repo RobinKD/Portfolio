@@ -13,7 +13,7 @@ use tauri::{State, command};
 use crate::{
     ApiError, Portfolio,
     data::{currency as parse_currency, date as parse_date, decimal_text, parse, rounded},
-    overview::{PeriodChoice, first_day, is_old, period_of},
+    overview::{PeriodChoice, first_day, first_worth, is_old, period_of},
 };
 
 type Result<T> = std::result::Result<T, ApiError>;
@@ -26,7 +26,7 @@ pub struct Visible {
 }
 
 /// The whole period, unless the chart only shows a part of it.
-fn window(visible: Option<&Visible>, period: Period) -> Result<Period> {
+pub fn window(visible: Option<&Visible>, period: Period) -> Result<Period> {
     let Some(Visible { start, end }) = visible else {
         return Ok(period);
     };
@@ -45,7 +45,7 @@ pub struct SeriesData<T> {
 }
 
 #[derive(Debug, Serialize)]
-struct OldPrice {
+pub struct OldPrice {
     asset: String,
     /// Day of the price.
     date: String,
@@ -147,7 +147,12 @@ impl From<Trade> for TradeData {
 }
 
 impl<T> SeriesData<T> {
-    fn new<U>(series: Series<U>, uncertain: bool, old: Vec<OldPrice>, convert: fn(U) -> T) -> Self {
+    pub fn new<U>(
+        series: Series<U>,
+        uncertain: bool,
+        old: Vec<OldPrice>,
+        convert: fn(U) -> T,
+    ) -> Self {
         let points = series.points.into_iter().map(|(date, value)| PointData {
             date: date.to_string(),
             value: value.map(convert),
@@ -180,14 +185,21 @@ pub fn evolution(
         (None, Some(asset)) => Scope::Asset(asset),
         (Some(account), Some(asset)) => Scope::Holding(account, asset),
     };
-    let (input, uncertain, old) =
-        read_series(&portfolio, scope, &period, visible.as_ref(), currency)?;
+    let (input, uncertain, old) = read_series(
+        &portfolio,
+        scope,
+        &period,
+        visible.as_ref(),
+        currency,
+        first_day,
+    )?;
     // The other commands do not wait for the calculation.
     let series = input.compute()?;
     Ok(SeriesData::new(series, uncertain, old, ResultData::from))
 }
 
-/// Evolution of what the portfolio or an account is worth: holdings and cash.
+/// Evolution of what the portfolio or an account is worth: holdings and cash, and for the portfolio
+/// the manual items.
 #[command(async)]
 pub fn net_worth_evolution(
     portfolio: State<'_, Portfolio>,
@@ -198,8 +210,19 @@ pub fn net_worth_evolution(
 ) -> Result<SeriesData<NetWorthPoint>> {
     let account = account.map(|id| parse(id, "account")).transpose()?;
     let scope = account.map_or(Scope::Portfolio, Scope::Account);
-    let (input, uncertain, old) =
-        read_series(&portfolio, scope, &period, visible.as_ref(), currency)?;
+    let first_day = match scope {
+        // Only this total has the manual items, which can be much older than the first purchase.
+        Scope::Portfolio => first_worth,
+        _ => first_day,
+    };
+    let (input, uncertain, old) = read_series(
+        &portfolio,
+        scope,
+        &period,
+        visible.as_ref(),
+        currency,
+        first_day,
+    )?;
     let series = input.compute_net_worth()?;
     Ok(SeriesData::new(series, uncertain, old, NetWorthPoint::from))
 }
@@ -211,6 +234,7 @@ fn read_series(
     period: &PeriodChoice,
     visible: Option<&Visible>,
     currency: &str,
+    first_day: fn(&Store) -> Result<Option<Date>>,
 ) -> Result<(SeriesInput, bool, Vec<OldPrice>)> {
     let currency = parse_currency(currency)?;
     let today = portfolio.today();

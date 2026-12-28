@@ -11,6 +11,7 @@ pub mod domain;
 mod error;
 mod fault;
 mod file;
+mod manual;
 mod market;
 mod math;
 mod migration;

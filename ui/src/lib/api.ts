@@ -102,6 +102,47 @@ export interface CashGap {
   estimated: boolean;
 }
 
+/** Things without a market price, then debts. */
+export const ITEM_KINDS = [
+  "real_estate",
+  "savings",
+  "vehicle",
+  "other_asset",
+  "mortgage",
+  "loan",
+  "other_debt",
+] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number];
+
+export interface ManualItem {
+  id: string;
+  name: string;
+  kind: ItemKind;
+  /** Of all its values. */
+  currency: Currency;
+  note: string | null;
+}
+
+/** What an item is worth, or what is still owed, at the close of a day. Never below zero. */
+export interface ManualValue {
+  date: string;
+  amount: string;
+}
+
+export interface KnownItem extends ManualItem {
+  /** Follows from the kind. */
+  debt: boolean;
+  /** The value that applies today, or `null` before the first one. */
+  current:
+    | (ManualValue & {
+        /** Zero: sold or repaid. */
+        ended: boolean;
+        /** More than a year old. */
+        old: boolean;
+      })
+    | null;
+}
+
 /** Price of an asset at a moment, to check before it is saved. */
 export interface Proposal {
   price: string;
@@ -241,7 +282,7 @@ export interface Performance {
 
 export type Outcome = { performance: Performance } | { error: AppError };
 
-/** Holdings and cash at the end of the period. */
+/** Holdings, cash and manual items at the end of the period. */
 export type NetWorth =
   | {
       worth: {
@@ -250,6 +291,9 @@ export type NetWorth =
         cash: string;
         /** Whether some of the cash is an estimate. */
         estimated: boolean;
+        manualAssets: string;
+        /** Zero or below: the parts add up to the total. */
+        debts: string;
       };
     }
   | { error: AppError };
@@ -279,6 +323,8 @@ export interface Overview {
   netWorth: NetWorth | null;
   accounts: AccountResult[];
   holdings: Holding[];
+  /** Manual items that count with a value of more than a year before the end, from the oldest. */
+  oldItems: { item: string; date: string }[];
   splits: PendingSplit[];
   /** Of any date. No result counts them. */
   dividends: ProposedDividend[];
@@ -292,7 +338,7 @@ export interface Result {
   returnPercent: string | null;
 }
 
-/** Holdings and cash on one day. */
+/** Holdings, cash and manual items on one day. */
 export interface Worth {
   netWorth: string;
   estimated: boolean;
@@ -351,6 +397,7 @@ export interface Summary {
   transactions: number;
   incomes: number;
   cashEntries: number;
+  manualItems: number;
   /** UTC time. */
   lastChange: string | null;
 }
@@ -399,6 +446,24 @@ export const api = {
   cashBalances: () => invoke<CashBalance[]>("cash_balances"),
   /** `null` for the first known balance, or without an exchange rate. */
   cashGap: (entry: CashEntry) => invoke<CashGap | null>("cash_gap", { entry }),
+  manualItems: () => invoke<KnownItem[]>("manual_items"),
+  /** Both or none. */
+  addManualItem: (item: ManualItem, value: ManualValue) =>
+    invoke<null>("add_manual_item", { item, value }),
+  updateManualItem: (item: ManualItem) =>
+    invoke<null>("update_manual_item", { item }),
+  /** With all its values. */
+  deleteManualItem: (id: string) => invoke<null>("delete_manual_item", { id }),
+  /** By date. */
+  manualValues: (item: string) =>
+    invoke<ManualValue[]>("manual_values", { item }),
+  /** Replaces the value of the same day. */
+  setManualValue: (item: string, value: ManualValue) =>
+    invoke<null>("set_manual_value", { item, value }),
+  deleteManualValue: (item: string, date: string) =>
+    invoke<null>("delete_manual_value", { item, date }),
+  manualEvolution: (item: string, period: PeriodChoice, visible?: Visible) =>
+    invoke<Series<string>>("manual_evolution", { item, period, visible }),
   /** All of them or none. */
   confirmDividends: (dividends: ReceivedDividend[]) =>
     invoke<null>("confirm_dividends", { dividends }),

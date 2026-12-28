@@ -9,6 +9,7 @@ use crate::{
     Error, Performance, Result, Scope,
     cash::Ledger,
     domain::{AssetId, CashEntry, Currency, Income, PricePoint, Transaction},
+    manual::{ValuedItem, read_manual},
     performance::{AssetData, Computed, Holding, compute, opening_day},
     rates::Rates,
     record::{select_first_of_each, select_id},
@@ -23,6 +24,8 @@ pub struct Report {
     transactions: Vec<Transaction>,
     incomes: Vec<Income>,
     cash: Vec<CashEntry>,
+    /// Those of the whole portfolio: they belong to no account.
+    items: Vec<ValuedItem>,
     assets: BTreeMap<AssetId, AssetData>,
     rates: Rates,
     start: Date,
@@ -43,6 +46,10 @@ impl Report {
         let transactions = read_transactions(db, scope)?;
         let incomes = read_incomes(db, scope)?;
         let cash = read_cash(db, scope)?;
+        let items = match scope {
+            Scope::Portfolio => read_manual(db)?,
+            _ => Vec::new(),
+        };
         let asset_ids: BTreeSet<_> = transactions.iter().map(|t| t.asset).collect();
         let mut assets = BTreeMap::new();
         for asset in asset_ids {
@@ -53,6 +60,7 @@ impl Report {
             || incomes.iter().any(|income| income.currency != currency)
             // The other currency can come from anything that changes a balance.
             || cash.iter().any(CashEntry::is_balance)
+            || items.iter().any(|item| item.item.currency != currency)
         {
             Rates::read(db)?
         } else {
@@ -62,6 +70,7 @@ impl Report {
             transactions,
             incomes,
             cash,
+            items,
             assets,
             rates,
             start,
@@ -115,6 +124,10 @@ impl Report {
         net_worths(
             &self.holdings(scope),
             &Ledger::of_accounts(entries, &self.transactions, &self.incomes)?,
+            match scope {
+                Scope::Portfolio => &self.items,
+                _ => &[],
+            },
             &self.rates,
             &self.ends,
             self.currency,

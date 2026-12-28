@@ -6,7 +6,10 @@ use rust_decimal::Decimal;
 
 use crate::{
     Performance, Period, Result, Scope,
-    domain::{Amount, Asset, AssetId, Currency, Minute, Split, Transaction, TransactionKind},
+    domain::{
+        Amount, Asset, AssetId, Currency, ManualValue, Minute, Split, Transaction, TransactionKind,
+    },
+    manual::value_on,
     math::{div, mul},
     position::Position,
     rates::Rates,
@@ -85,7 +88,7 @@ impl SeriesInput {
     }
 
     /// What the portfolio or an account is worth on each day of the series. Until the first known
-    /// balance of an account, only its holdings count.
+    /// balance of an account, only its holdings count, and a manual item counts from its first value.
     pub fn compute_net_worth(self) -> Result<Series<NetWorth>> {
         let values = self.report.net_worths(self.scope)?.days?;
         Ok(Series::new(self.step, self.days, values))
@@ -103,6 +106,18 @@ pub(crate) fn prices(
     let prices = latest_prices(db, asset, &days)?.into_iter();
     let prices = prices.map(|price| price.map(|point| point.price)).collect();
     Ok(Series::new(step, days, prices))
+}
+
+/// The value known on each day of a sorted list of values: the latest one on or before it.
+pub(crate) fn manual_values(
+    values: &[ManualValue],
+    period: Period,
+    window: Period,
+) -> Series<Amount> {
+    let (step, days) = sample(period, window);
+    let known = days.iter().map(|&day| value_on(values, day));
+    let known = known.map(|value| value.map(|value| value.amount)).collect();
+    Series::new(step, days, known)
 }
 
 /// The purchases and sales of the period in all accounts, by date.

@@ -5,6 +5,7 @@
     transactions: "M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4",
     assets: "M12 3a9 9 0 1 0 9 9h-9zM16 3.5A9 9 0 0 1 20.5 8H16z",
     accounts: "M3 9l9-5 9 5zM5 12v5M10 12v5M14 12v5M19 12v5M3 20h18",
+    property: "M3 11l9-8 9 8M5 9.5V20h14V9.5M10 20v-6h4v6",
     rates:
       "M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M3 12h18M12 3c-5 5-5 13 0 18 5-5 5-13 0-18",
     settings:
