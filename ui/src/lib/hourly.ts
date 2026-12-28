@@ -39,9 +39,10 @@ async function waitForUser(): Promise<void> {
 
 /** Shows what is new everywhere. Forms keep what is typed in them. */
 async function show(hasPrices: boolean): Promise<void> {
+  const time = new Date().toISOString();
   await waitForUser();
   keepPlace();
-  if (hasPrices) update.pricesChecked = new Date().toISOString();
+  if (hasPrices) update.pricesChecked = time;
   await reload().catch(() => undefined);
   update.checked += 1;
 }
