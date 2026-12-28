@@ -1,5 +1,12 @@
 <script lang="ts">
-  import type { Currency, GainParts, Holding } from "../lib/api";
+  import {
+    api,
+    type BlockedSale,
+    type Change,
+    type Currency,
+    type GainParts,
+    type Holding,
+  } from "../lib/api";
   import type { AppError } from "../lib/errors";
   import type { Latest } from "../lib/latest.svelte";
   import { formatGain, formatHeld } from "../lib/format";
@@ -11,12 +18,14 @@
     dateText,
     entities,
     errorText,
+    reload,
     t,
   } from "../lib/state.svelte";
   import Evolution from "./Evolution.svelte";
   import Figures from "./Figures.svelte";
   import FormDialog from "./FormDialog.svelte";
   import Gain from "./Gain.svelte";
+  import SalesDialog from "./SalesDialog.svelte";
 
   interface Props {
     /** What the user opened. */
@@ -29,11 +38,21 @@
     version: unknown;
     currency: Currency;
     onsell: () => void;
+    /** Called when the sales of the holding were corrected here. */
+    oncorrected: () => void;
     onclose: () => void;
   }
 
-  let { holding, current, loaded, version, currency, onsell, onclose }: Props =
-    $props();
+  let {
+    holding,
+    current,
+    loaded,
+    version,
+    currency,
+    onsell,
+    oncorrected,
+    onclose,
+  }: Props = $props();
 
   // An error is about the chosen period: the user can choose another one here.
   const instead = $derived.by(() => {
@@ -64,6 +83,33 @@
       Object.values(byDay).sort((a, b) => (a.on < b.on ? -1 : 1)),
     );
   });
+
+  /** After a merge, the holding can sell more than it has. */
+  const correction = $derived<Change>({
+    kind: "correct",
+    account: holding.account,
+    asset: holding.asset,
+  });
+  let excess = $state.raw<BlockedSale[] | null>(null);
+  let failure = $state.raw<unknown>(null);
+
+  async function correct() {
+    failure = null;
+    try {
+      const { sales } = await api.blockers(correction, []);
+      if (sales.length > 0) excess = sales;
+      // Corrected elsewhere since these results were computed.
+      else await corrected();
+    } catch (error) {
+      failure = error;
+    }
+  }
+
+  async function corrected() {
+    await reload();
+    oncorrected();
+    excess = null;
+  }
 
   function whyWhole(error: AppError): string {
     if (error.code !== "missing_data") return errorText(error);
@@ -116,6 +162,14 @@
           </p>
         {/if}
         <p>{errorText(current.outcome.error)}</p>
+        {#if current.outcome.error.code === "oversell"}
+          <button type="button" onclick={correct}>
+            {t().blocked.correct}
+          </button>
+          {#if failure !== null}
+            <p class="error" role="alert">{errorText(failure)}</p>
+          {/if}
+        {/if}
       {/if}
     </div>
   {/if}
@@ -126,3 +180,12 @@
     {instead}
   />
 </FormDialog>
+
+{#if excess}
+  <SalesDialog
+    change={correction}
+    sales={excess}
+    onsaved={corrected}
+    onclose={() => (excess = null)}
+  />
+{/if}

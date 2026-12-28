@@ -807,6 +807,34 @@ export interface ImportRow {
   texts: Partial<Record<ImportField, string>>;
 }
 
+/** What the user saves or deletes, for the sales that block it. */
+export type Change =
+  | { kind: "save"; transaction: Transaction; isNew: boolean }
+  | { kind: "delete"; id: string }
+  | { kind: "save_split"; split: Split; oldDate: string | null }
+  | { kind: "delete_split"; asset: string; date: string }
+  /** Only the sales of a holding that sells more than it has. */
+  | { kind: "correct"; account: string; asset: string };
+
+/** A sale of more than what is held at that moment. */
+export interface BlockedSale {
+  sale: Transaction;
+  /** The most it can sell; zero if nothing is left for it. */
+  held: string;
+}
+
+export interface Blockers {
+  /** What is held, if the entered sale itself is of more than that. The others are then left out. */
+  own: string | null;
+  sales: BlockedSale[];
+}
+
+/** The new quantity of a sale; zero deletes it. */
+export interface NewQuantity {
+  id: string;
+  quantity: string;
+}
+
 export const api = {
   appInfo: () => invoke<AppInfo>("app_info"),
   accounts: () => invoke<Account[]>("accounts"),
@@ -821,6 +849,15 @@ export const api = {
   saveTransaction: (transaction: Transaction, isNew: boolean) =>
     invoke<null>("save_transaction", { transaction, isNew }),
   deleteTransaction: (id: string) => invoke<null>("delete_transaction", { id }),
+  /** The sales that block the change once others have these new quantities. Changes nothing. */
+  blockers: (change: Change, quantities: NewQuantity[]) =>
+    invoke<Blockers>("blockers", { change, quantities }),
+  /** Everything or nothing. Refused if other sales than those shown first block the change. */
+  saveWithSales: (
+    change: Change,
+    shown: BlockedSale[],
+    quantities: NewQuantity[],
+  ) => invoke<null>("save_with_sales", { change, shown, quantities }),
   incomes: () => invoke<Income[]>("incomes"),
   saveIncome: (income: Income, isNew: boolean) =>
     invoke<null>("save_income", { income, isNew }),

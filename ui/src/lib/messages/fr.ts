@@ -372,6 +372,25 @@ export const fr: Messages = {
     kinds: { buy: "Achat", sell: "Vente" },
     hint: "Saisissez le prix et la quantité tels qu’ils étaient ce jour-là, même si un fractionnement a suivi.",
   },
+  blocked: {
+    title: "Ventes à modifier aussi",
+    text: "Avec ce changement, ces ventes dépasseraient la quantité détenue sur le compte. Chacune se voit proposer ce qu’il lui reste à vendre ce jour-là. Vous pouvez changer ces quantités ; 0 supprime la vente.",
+    correctText:
+      "Ces ventes dépassent la quantité détenue sur le compte. Chacune se voit proposer ce qu’il lui reste à vendre ce jour-là. Vous pouvez changer ces quantités ; 0 supprime la vente.",
+    hint: "Tout est enregistré ensemble, ou rien. Les dates, prix et frais de ces ventes ne changent pas : pensez à ajuster les frais si besoin.",
+    sale: (quantity, price) => `Vente de ${quantity} à ${price}`,
+    quantity: "Nouvelle quantité",
+    deleted: "Cette vente sera supprimée.",
+    tooMuch: (held) => `Trop : il reste ${held} à vendre à ce moment-là.`,
+    renewed:
+      "Le portefeuille a changé entre-temps : rien n’a été enregistré. Voici la nouvelle proposition.",
+    unblocked:
+      "Le portefeuille a changé entre-temps : rien n’a été enregistré. Plus aucune vente ne bloque le changement : vous pouvez enregistrer.",
+    save: "Tout enregistrer",
+    held: (quantity) => `Détenu à ce moment-là : ${quantity}.`,
+    fill: "Utiliser cette quantité",
+    correct: "Corriger les ventes",
+  },
   calendar: {
     show: "Afficher les transactions en",
     views: { calendar: "Calendrier", list: "Liste" },

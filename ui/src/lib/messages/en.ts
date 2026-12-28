@@ -379,6 +379,26 @@ export const en = {
     kinds: { buy: "Purchase", sell: "Sale" },
     hint: "Enter the price and the quantity as they were on that day, even if a split followed.",
   },
+  blocked: {
+    title: "Sales to change as well",
+    text: "With this change, these sales would sell more than the account holds. Each one is offered what is left for it on its day. You can change these quantities; 0 deletes the sale.",
+    correctText:
+      "These sales sell more than the account holds. Each one is offered what is left for it on its day. You can change these quantities; 0 deletes the sale.",
+    hint: "Everything is saved together, or nothing. The dates, prices and fees of these sales stay the same: remember to adjust the fees if needed.",
+    sale: (quantity: string, price: string) =>
+      `Sale of ${quantity} at ${price}`,
+    quantity: "New quantity",
+    deleted: "This sale will be deleted.",
+    tooMuch: (held: string) => `Too much: ${held} left to sell at that moment.`,
+    renewed:
+      "The portfolio changed meanwhile, so nothing was saved. Here is the new proposal.",
+    unblocked:
+      "The portfolio changed meanwhile, so nothing was saved. No sale blocks the change any more: you can save.",
+    save: "Save everything",
+    held: (quantity: string) => `Held at that moment: ${quantity}.`,
+    fill: "Use this quantity",
+    correct: "Correct the sales",
+  },
   calendar: {
     show: "Show the transactions as",
     views: { calendar: "Calendar", list: "List" },

@@ -12,9 +12,9 @@ use super::{
 };
 use crate::{
     AutomaticBackups, Error, Reason, Result, Scope, Store,
+    correction::keep_covered,
     fault::checkpoint,
     record::{stamp, upsert},
-    store::keep_covered,
 };
 
 impl Store {
@@ -49,7 +49,7 @@ impl Store {
         };
         checkpoint("import backed up")
             .and_then(|()| {
-                keep_covered(&transaction, &[Scope::Portfolio], || {
+                keep_covered(&transaction, vec![Scope::Portfolio], || {
                     plan.write(&transaction, &stamp(now))
                 })
             })

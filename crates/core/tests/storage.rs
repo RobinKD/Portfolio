@@ -244,6 +244,41 @@ fn changes_that_oversell_are_refused() {
         .unwrap();
 }
 
+/// What cannot apply says so, before anything about the units held.
+#[test]
+fn changes_of_something_unknown_are_refused() {
+    let mut store = Store::open_in_memory(clock()).unwrap();
+    let (known, share) = add_holding(&mut store, Currency::Eur);
+    let (other, fund) = (account("Unknown"), asset("Unknown", Currency::Eur));
+    let not_found = |result: Result<(), Error>, expected: &str| match result {
+        Err(Error::NotFound(entity)) => assert_eq!(entity, expected),
+        other => panic!("{other:?}"),
+    };
+    let sale = |account, asset| sell(account, asset, "2024-01-10", "1", "10");
+    not_found(store.add_transaction(&sale(&other, &share)), "account");
+    not_found(store.add_transaction(&sale(&known, &fund)), "asset");
+    not_found(
+        store.update_transaction(&sale(&other, &share)),
+        "transaction",
+    );
+    not_found(
+        store.delete_transaction(sale(&known, &share).id),
+        "transaction",
+    );
+    not_found(store.set_split(&split(&fund, "2024-01-10", 2, 1)), "asset");
+    let day = date("2024-01-10");
+    let moved = split(&share, "2024-01-11", 2, 1);
+    not_found(store.update_split(day, &moved), "split");
+    not_found(store.delete_split(share.id, day), "split");
+
+    let purchase = buy(&known, &share, "2024-01-10", "1", "10");
+    store.add_transaction(&purchase).unwrap();
+    let mut moved = purchase.clone();
+    moved.account = other.id;
+    not_found(store.update_transaction(&moved), "account");
+    assert_eq!(store.transactions(Scope::Portfolio).unwrap(), [purchase]);
+}
+
 #[test]
 fn same_day_sale_and_uneven_splits_are_exact() {
     let mut store = Store::open_in_memory(clock()).unwrap();

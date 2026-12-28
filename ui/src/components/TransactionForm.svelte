@@ -1,13 +1,18 @@
 <script lang="ts">
   import {
     api,
+    type BlockedSale,
+    type Change,
     type Currency,
     newId,
     type Transaction,
     TRANSACTION_KINDS,
   } from "../lib/api";
+  import { tick } from "svelte";
+
+  import { blockersOf } from "../lib/blocked";
   import { FieldError } from "../lib/errors";
-  import { editDecimal, today } from "../lib/format";
+  import { editDecimal, formatQuantity, isSome, today } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import {
     entities,
@@ -21,6 +26,7 @@
   import Choice from "./Choice.svelte";
   import FormDialog from "./FormDialog.svelte";
   import PriceField from "./PriceField.svelte";
+  import SalesDialog from "./SalesDialog.svelte";
 
   interface Props {
     transaction: Transaction | null;
@@ -86,6 +92,26 @@
     }
   }
 
+  let quantityInput: HTMLInputElement;
+  /** The change that other sales block, and these. */
+  let blocked = $state.raw<{
+    change: Change;
+    sales: BlockedSale[];
+    date: string;
+  } | null>(null);
+  /** What a sale that was refused can sell at most, and which one it was. */
+  let most = $state.raw<{ quantity: string; sale: string } | null>(null);
+  const sold = $derived(
+    [draft.kind, draft.account, draft.asset, draft.date].join(),
+  );
+
+  function fill(quantity: string) {
+    draft.quantity = editDecimal(quantity, language());
+    most = null;
+    // The button is gone.
+    quantityInput.focus();
+  }
+
   /** Whether other days, another asset or another currency now need prices or rates. */
   const needsPrices = () =>
     transaction?.date !== draft.date ||
@@ -105,12 +131,33 @@
       fee: readDecimal(draft.fee, "fee"),
       feeCurrency,
     };
-    await api.saveTransaction(entered, isNew);
+    most = null;
+    try {
+      await api.saveTransaction(entered, isNew);
+    } catch (error) {
+      const change: Change = { kind: "save", transaction: entered, isNew };
+      const blockers = await blockersOf(change, error);
+      if (!blockers) throw error;
+      const { own, sales } = blockers;
+      if (own === null) {
+        blocked = { change, sales, date: entered.date };
+        return;
+      }
+      if (isSome(own)) most = { quantity: own, sale: sold };
+      throw error;
+    }
+    await finish(entered.date);
+  }
+
+  async function finish(date: string) {
     // If only the refresh fails, saving again must change this entry.
     isNew = false;
-    onsaved?.(entered.date);
+    onsaved?.(date);
     await reload();
     if (needsPrices()) updateAfterChange(draft.asset);
+    blocked = null;
+    // One after the other, so that the focus ends on what opened this form.
+    await tick();
     onclose();
   }
 </script>
@@ -148,7 +195,12 @@
   </label>
   <label>
     {t().fields.quantity}
-    <input bind:value={draft.quantity} inputmode="decimal" autocomplete="off" />
+    <input
+      bind:value={draft.quantity}
+      bind:this={quantityInput}
+      inputmode="decimal"
+      autocomplete="off"
+    />
   </label>
   <PriceField
     bind:value={draft.unitPrice}
@@ -176,4 +228,32 @@
     </div>
   {/if}
   <p class="hint">{t().transactions.hint}</p>
+  <!-- Next to the error, which can be far below the quantity. -->
+  {#if most?.sale === sold}
+    {const { quantity } = $derived(most)}
+    <div class="update">
+      <p>{t().blocked.held(formatQuantity(quantity, language()))}</p>
+      <button
+        type="button"
+        onclick={() => {
+          fill(quantity);
+        }}
+      >
+        {t().blocked.fill}
+      </button>
+    </div>
+  {/if}
 </FormDialog>
+
+{#if blocked}
+  {const { change, sales, date } = $derived(blocked)}
+  <SalesDialog
+    {change}
+    {sales}
+    onsaved={() => finish(date)}
+    onclose={(saved: boolean) => {
+      blocked = null;
+      if (saved) onclose();
+    }}
+  />
+{/if}

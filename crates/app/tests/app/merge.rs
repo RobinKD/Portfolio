@@ -105,6 +105,14 @@ fn every_screen_works_with_records_that_break_a_rule() {
         json!({ "asset": asset, "period": period }),
     );
 
+    // The sale can be corrected from the error, without any other change.
+    let correction = json!({ "kind": "correct", "account": broker, "asset": asset });
+    let arguments = json!({ "change": correction, "quantities": [] });
+    let blockers = app.ok("blockers", arguments);
+    assert_eq!(blockers["sales"][0]["sale"]["quantity"], "3");
+    assert_eq!(blockers["sales"][0]["sale"]["date"], "2025-03-04");
+    assert_eq!(blockers["sales"].as_array().unwrap().len(), 1);
+
     // One correction each, and all is as before.
     let id = |id: &str| json!({ "id": format!("00000000-0000-4000-8000-0000000000{id}") });
     app.ok("delete_cash", id("21"));
