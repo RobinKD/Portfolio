@@ -27,7 +27,8 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M2.7 | Import et export CSV et JSON | Terminé |
 | M3.1 | Navigation adaptée au téléphone, confirmation avant d'abandonner une saisie | Terminé |
 | M3.2 | Fusion de deux portefeuilles | Terminé |
-| M3.3 et M3.4 | Synchronisation chiffrée par wifi | Prévu |
+| M3.3 | Synchronisation chiffrée par wifi, avec un QR code ou un code écrit | Terminé |
+| M3.4 | Échange entre version stable et pre-release sur un même appareil, par la fusion | Terminé |
 | M4 | Alertes et liste de suivi | Prévu |
 | M5 | Répartition, comparaison avec un indice, analyse des risques, simulateur FIRE | Prévu |
 
