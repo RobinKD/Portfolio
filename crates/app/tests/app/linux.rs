@@ -493,6 +493,27 @@ fn the_service_starts_a_program_with_any_path() {
     );
 }
 
+#[test]
+fn the_service_reads_the_data_of_the_window_and_shows_none() {
+    let home = tempfile::tempdir().unwrap();
+    let bus = Bus::new(&[SYSTEMD]);
+    let service = format!("systemd/user/{RELEASE}.alerts.service");
+    let service = home.path().join(service);
+    let text = |data: Option<&str>| {
+        let timer = timer(home.path(), Some(&bus)).with_data(data.map(PathBuf::from));
+        timer.start().unwrap();
+        fs::read_to_string(&service).unwrap()
+    };
+    let usual = text(None);
+    assert!(!usual.contains("XDG_DATA_HOME"), "{usual}");
+    // An older version at the same place, which does not know the option, would open its window.
+    assert!(usual.contains("\nEnvironment=DISPLAY= WAYLAND_DISPLAY=none\n"));
+    // systemd does not have the variables of a terminal.
+    let chosen = text(Some(r#"/my "data" 100%"#));
+    let expected = r#"Environment="XDG_DATA_HOME=/my \"data\" 100%%""#;
+    assert!(chosen.contains(expected), "{chosen}");
+}
+
 /// Splits `ExecStart` as systemd does. Single quotes hold no escape here.
 fn arguments(service: &str) -> Vec<String> {
     let line = service

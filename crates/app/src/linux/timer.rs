@@ -4,7 +4,7 @@
 
 use std::{
     env,
-    ffi::OsStr,
+    ffi::{OsStr, OsString},
     fmt::Write as _,
     fs::{self, DirBuilder},
     io::{self, ErrorKind, Write as _},
@@ -17,6 +17,7 @@ use portfolio_core::replace_file;
 use super::{
     Application, CHECK_OPTION, base_folder,
     bus::{self, Bus},
+    chosen_folder,
 };
 use crate::{ApiError, Notices, background::Schedule};
 
@@ -39,6 +40,8 @@ pub struct Timer {
     /// Of the session, if it has a D-Bus.
     bus: Option<String>,
     program: Option<Program>,
+    /// Where the data of the user is, if a variable says so. systemd may not have this variable.
+    data: Option<PathBuf>,
 }
 
 /// What to start.
@@ -66,7 +69,14 @@ impl Timer {
             folder: config.join("systemd/user"),
             bus,
             program,
+            data: None,
         }
+    }
+
+    /// With the folder that `XDG_DATA_HOME` gives to the window.
+    #[must_use]
+    pub fn with_data(self, data: Option<PathBuf>) -> Self {
+        Self { data, ..self }
     }
 
     pub(crate) fn of_user(application: Application) -> Self {
@@ -79,6 +89,7 @@ impl Timer {
         });
         let config = config.unwrap_or_default();
         Self::new(application, &config, bus::session(), program)
+            .with_data(chosen_folder("XDG_DATA_HOME"))
     }
 
     pub(super) fn show(&self, notices: &Notices) -> Result<(), dbus::Error> {
@@ -147,11 +158,17 @@ impl Timer {
         ] {
             let _ = write!(command, " {argument}");
         }
-        let environment = if program.is_extracted {
-            "Environment=APPIMAGE_EXTRACT_AND_RUN=1\n"
-        } else {
-            ""
-        };
+        // No display: an older version put at the same place would open its window every hour.
+        let mut environment = "Environment=DISPLAY= WAYLAND_DISPLAY=none\n".to_owned();
+        if program.is_extracted {
+            environment += "Environment=APPIMAGE_EXTRACT_AND_RUN=1\n";
+        }
+        if let Some(data) = &self.data {
+            let mut variable = OsString::from("XDG_DATA_HOME=");
+            variable.push(data);
+            let variable = quoted(Path::new(&variable))?;
+            let _ = writeln!(environment, "Environment={variable}");
+        }
         // A check that failed is no failure of the session: the next one is soon.
         let service_text = format!(
             "{origin}[Unit]\nDescription={name}: check of the alerts\n\n[Service]\nType=oneshot\n\
@@ -250,10 +267,7 @@ impl Schedule for Timer {
 impl Program {
     /// The path of the running program that stays the same as long as possible.
     #[must_use]
-    pub fn lasting(
-        running: PathBuf,
-        variable: &dyn Fn(&str) -> Option<std::ffi::OsString>,
-    ) -> Self {
+    pub fn lasting(running: PathBuf, variable: &dyn Fn(&str) -> Option<OsString>) -> Self {
         // An AppImage runs from a temporary folder. Another one can have started this program, which
         // then has its variables.
         if let (Some(image), Some(folder)) = (variable("APPIMAGE"), variable("APPDIR"))

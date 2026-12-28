@@ -132,7 +132,10 @@ fn is_window_open(folder: &File) -> bool {
 
 /// A folder of the user, where the variable says or at its usual place.
 fn base_folder(variable: &str, usual: &str) -> Option<PathBuf> {
+    chosen_folder(variable).or_else(|| Some(env::home_dir()?.join(usual)))
+}
+
+fn chosen_folder(variable: &str) -> Option<PathBuf> {
     let chosen = env::var_os(variable).map(PathBuf::from);
-    let chosen = chosen.filter(|folder| folder.is_absolute());
-    chosen.or_else(|| Some(env::home_dir()?.join(usual)))
+    chosen.filter(|folder| folder.is_absolute())
 }
