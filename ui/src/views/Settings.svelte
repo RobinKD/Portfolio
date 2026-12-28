@@ -1,6 +1,7 @@
 <script lang="ts">
   import Backups from "../components/Backups.svelte";
   import Choice from "../components/Choice.svelte";
+  import Exchange from "../components/Exchange.svelte";
   import {
     AUTOMATIC_CHOICES,
     LANGUAGE_CHOICES,
@@ -64,6 +65,7 @@
     <p>{text}</p>
   {/each}
 </section>
+<Exchange />
 {#if demo}
   <section aria-labelledby="backup-title">
     <h2 id="backup-title">{t().backup.title}</h2>

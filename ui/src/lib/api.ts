@@ -12,6 +12,9 @@ export type AssetKind = (typeof ASSET_KINDS)[number];
 export const TRANSACTION_KINDS = ["buy", "sell"] as const;
 export type TransactionKind = (typeof TRANSACTION_KINDS)[number];
 
+export const EXPORT_FORMATS = ["csv", "csv_fr", "json"] as const;
+export type ExportFormat = (typeof EXPORT_FORMATS)[number];
+
 /** Identifier of a new entry. Chosen here, so that saving it again can't create a second one. */
 export const newId = () => crypto.randomUUID();
 
@@ -546,6 +549,9 @@ export const api = {
     }),
   priceEvolution: (asset: string, period: PeriodChoice, visible?: Visible) =>
     invoke<PriceEvolution>("price_evolution", { asset, period, visible }),
+  /** Asks where to write the file. `false` if the user cancelled. */
+  exportData: (title: string, format: ExportFormat) =>
+    invoke<boolean>("export_data", { title, format }),
   /** Asks where to write the file. `false` if the user cancelled. */
   exportBackup: (title: string, password: string | null) =>
     invoke<boolean>("export_backup", { title, password }),

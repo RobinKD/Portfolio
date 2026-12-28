@@ -486,6 +486,21 @@ export const fr: Messages = {
     light: "Clair",
     dark: "Sombre",
   },
+  exchange: {
+    title: "Autres applications",
+    explained:
+      "Un fichier pour un tableur ou une autre application, avec vos transactions, fractionnements, dividendes, intérêts, espèces, biens et dettes. Il ne contient ni cours ni taux de change : il ne remplace pas une sauvegarde.",
+    export: "Exporter les données",
+    format: "Format",
+    formats: {
+      csv: "CSV, point décimal",
+      csv_fr: "CSV, virgule décimale (tableur français)",
+      json: "JSON",
+    },
+    exportHint:
+      "Toute personne qui a le fichier peut le lire. Le format est décrit dans le README du projet.",
+    exported: "Le fichier est enregistré.",
+  },
   backup: {
     title: "Sauvegarde",
     export: "Exporter une sauvegarde",
@@ -606,7 +621,7 @@ export const fr: Messages = {
       other_interrupted:
         "L’autre application a été arrêtée au milieu d’une modification. Ouvrez-la une fois pour qu’elle répare ses données, puis réessayez.",
       file_not_written:
-        "La sauvegarde n’a pas pu être enregistrée. Choisissez un autre dossier, ou vérifiez l’espace libre.",
+        "Le fichier n’a pas pu être enregistré. Choisissez un autre dossier, ou vérifiez l’espace libre.",
     },
   },
 };

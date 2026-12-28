@@ -491,6 +491,21 @@ export const en = {
     light: "Light",
     dark: "Dark",
   },
+  exchange: {
+    title: "Other applications",
+    explained:
+      "A file for a spreadsheet or another application, with your transactions, splits, dividends, interest, cash, property and debts. It holds no price or exchange rate: it does not replace a backup.",
+    export: "Export the data",
+    format: "Format",
+    formats: {
+      csv: "CSV, decimal point",
+      csv_fr: "CSV, decimal comma (French spreadsheets)",
+      json: "JSON",
+    },
+    exportHint:
+      "Anyone who has the file can read it. The format is described in the README of the project.",
+    exported: "The file is saved.",
+  },
   backup: {
     title: "Backup",
     export: "Export a backup",
@@ -606,7 +621,7 @@ export const en = {
       other_interrupted:
         "The other application was stopped in the middle of a change. Open it once so that it repairs its data, then try again.",
       file_not_written:
-        "The backup could not be saved. Choose another folder, or check the free space.",
+        "The file could not be saved. Choose another folder, or check the free space.",
     },
   },
 };

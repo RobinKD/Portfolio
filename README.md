@@ -84,6 +84,35 @@ Tout se trouve dans *Réglages > Sauvegarde*.
 
 Sous Linux, les données sont dans `~/.local/share/io.github.robinkd.portfolio`, avec `.dev` à la fin pour Portfolio Dev.
 
+## Échange avec d'autres applications
+
+Dans *Réglages > Autres applications*, *Exporter les données* écrit ce que vous avez saisi dans un fichier CSV ou JSON, pour un tableur ou une autre application. **Ce n'est pas une sauvegarde** : le fichier ne contient ni les cours, ni les taux de change, ni les associations aux sources, ni les éléments supprimés, ni les dividendes proposés ou ignorés. Il n'est pas chiffré.
+
+| Format | Contenu |
+|---|---|
+| CSV, point décimal | Une ligne par événement, colonnes séparées par des virgules |
+| CSV, virgule décimale | Le même tableau avec des points-virgules, pour un tableur français |
+| JSON | Les mêmes événements, et les comptes, actifs et biens qui n'en ont aucun |
+
+Les deux tableaux sont en UTF-8. Leurs colonnes ont toujours ces noms, dans les deux langues :
+
+| Colonne | Contenu |
+|---|---|
+| `date`, `time` | `AAAA-MM-JJ` et, pour un achat ou une vente, `HH:MM` |
+| `type` | `buy` et `sell` (achat, vente), `split` (fractionnement), `dividend`, `interest`, `deposit`, `withdrawal`, `balance` (dépôt, retrait et solde connu d'un compte), `value` (valeur d'un bien ou reste dû d'une dette) |
+| `account`, `asset`, `symbol` | Noms du compte et de l'actif ou du bien, symbole de l'actif |
+| `quantity`, `price` | Unités et prix d'une unité, sans les frais |
+| `amount` | Montant brut d'un revenu, montant d'un dépôt, d'un retrait ou d'un solde, valeur d'un bien |
+| `currency` | `EUR` ou `USD`, pour le prix ou le montant |
+| `fee`, `fee_currency`, `tax`, `note` | Frais et leur devise, impôt retenu, note |
+| `split_from`, `split_to` | Unités avant et après un fractionnement |
+| `account_currency`, `asset_kind`, `asset_currency` | Devise du compte ; type (`stock`, `etf`, `crypto`, `other`, ou celui du bien) et devise de l'actif |
+| `id`, `account_id`, `asset_id` | Identifiants dans l'application |
+
+Une apostrophe précède un texte que le tableur prendrait pour une formule, comme un nom qui commence par `=`, `+`, `-` ou `@`.
+
+Le fichier JSON contient `format` (`portfolio-exchange`), `version` (`1`), et les listes `accounts`, `assets` et `events`. Leurs éléments ont les noms de ces colonnes ; un événement désigne son compte et son actif par `account_id` et `asset_id`. Toutes les valeurs sont des textes, pour rester exactes.
+
 ## Ce que fait déjà l'application
 
 - Saisie des comptes, des actifs, des transactions, des fractionnements, des cours et des taux de change
@@ -96,6 +125,7 @@ Sous Linux, les données sont dans `~/.local/share/io.github.robinkd.portfolio`,
 - Vue d'ensemble du portefeuille, des comptes et des positions, en euros ou en dollars, sur la période choisie avec les boutons du graphique : un mois, année en cours, un an, cinq ans, tout, ou des dates au choix
 - Signalement des cours et des taux manquants ou anciens, et des fractionnements à confirmer
 - Sauvegarde, restauration et échange du portefeuille complet
+- [Export en CSV ou en JSON](#échange-avec-dautres-applications) pour un tableur ou une autre application
 - Question avant de quitter un formulaire dont la saisie n'est pas enregistrée, y compris avec le bouton retour d'Android ; fermer la fenêtre sous Linux ne la pose pas encore
 - Sur téléphone, navigation en bas de l'écran ; les biens et dettes, les taux de change et les réglages sont dans *Plus*
 - Mode démo sur des données fictives
