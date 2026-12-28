@@ -300,8 +300,12 @@ describe("the calendar", () => {
     await click("Saturday, February 3, 2024");
     expect(edits()).toEqual([]);
     expect(screen.getByText("No operation on this day.")).toBeTruthy();
+    const reveal = vi.spyOn(Element.prototype, "scrollIntoView");
+    reveal.mockClear();
     await click(FEBRUARY_5);
     expect(edits()).toEqual([DIVIDEND, SALE]);
+    // Below the calendar, they can be out of sight on a phone.
+    expect(reveal).toHaveBeenCalledOnce();
   });
 
   it("goes from month to month, with or without operations", async () => {

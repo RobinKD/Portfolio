@@ -28,9 +28,11 @@
     counts: ReadonlyMap<string, DayCounts>;
     day: string;
     onchoose: (day: string) => void;
+    /** Called when a day itself is pressed: what it holds can be out of sight. */
+    onpress: () => void;
   }
 
-  let { counts, day, onchoose }: Props = $props();
+  let { counts, day, onchoose, onpress }: Props = $props();
 
   /** Around the middle of 10 × 10 units. */
   const SHAPES: Record<Operation, string> = {
@@ -175,6 +177,7 @@
                 aria-current={date === current ? "date" : undefined}
                 onclick={() => {
                   onchoose(date);
+                  onpress();
                 }}
                 {onkeydown}
               >

@@ -1186,6 +1186,11 @@ dialog h3 {
   padding-inline: 0.5rem;
 }
 
+/* The longest name of a month is wider than a year. */
+.calendar .month select:first-of-type {
+  flex: 2 1 8rem;
+}
+
 .calendar .jumps button {
   flex: 1 1 8rem;
 }
@@ -1198,7 +1203,8 @@ dialog h3 {
 .calendar [role="columnheader"] {
   padding-block: 0.25rem;
   color: var(--muted);
-  font-size: 0.75rem;
+  /* Seven names on one line, even with the largest text of a phone. */
+  font-size: min(0.75rem, 5vw);
   text-align: center;
 }
 
@@ -1209,11 +1215,14 @@ dialog h3 {
   justify-items: center;
   width: 100%;
   min-height: 3.25rem;
-  padding: 0.125rem;
+  padding: 0.125rem 0;
   /* Always as wide, so that choosing a day moves nothing. */
   border: 2px solid transparent;
   background: none;
   font-variant-numeric: tabular-nums;
+  /* The two digits of a day stay together, apart from the next day even with the largest text. */
+  font-size: min(1rem, 7vw);
+  overflow-wrap: normal;
 }
 
 .calendar [role="gridcell"][aria-selected="true"] > button {
@@ -1236,8 +1245,8 @@ dialog h3 {
 }
 
 .calendar .mark {
-  width: 0.5625rem;
-  height: 0.5625rem;
+  width: 0.5rem;
+  height: 0.5rem;
   stroke: none;
 }
 
@@ -1263,6 +1272,11 @@ dialog h3 {
   gap: 0.25rem 1rem;
   color: var(--muted);
   font-size: 0.875rem;
+}
+
+/* Pressing a day also shows the start of its operations. */
+.calendar + section > header {
+  scroll-margin-bottom: 6rem;
 }
 
 .calendar + section > header h2::first-letter {

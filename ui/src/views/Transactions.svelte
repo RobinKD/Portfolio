@@ -96,6 +96,12 @@
     const { activeElement, body } = document;
     if (settings.transactions === "list" || activeElement !== body) return;
     (dayBox ?? addButton).focus({ preventScroll: true });
+    void revealDay();
+  }
+
+  /** On a phone, the operations of a day can be below the visible part. */
+  async function revealDay() {
+    await tick();
     dayBox?.firstElementChild?.scrollIntoView({ block: "nearest" });
   }
 
@@ -273,6 +279,7 @@
       onchoose={(chosen: string) => {
         chosenDay = chosen;
       }}
+      onpress={revealDay}
     />
     <section aria-labelledby="day-title" tabindex="-1" bind:this={dayBox}>
       <header class="wrap">
