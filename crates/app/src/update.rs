@@ -64,9 +64,11 @@ struct Open<'a> {
 }
 
 impl<'a> Open<'a> {
-    fn new(portfolio: &'a Portfolio, index: Option<&str>) -> Result<Self> {
-        let index = index.map(|id| parse(id, "asset")).transpose()?;
-        Ok(Self { portfolio, index })
+    /// `index` comes from the settings of the device. One that cannot be read counts as none: it must
+    /// not stop the update of everything else.
+    fn new(portfolio: &'a Portfolio, index: Option<&str>) -> Self {
+        let index = index.and_then(|id| id.parse().ok());
+        Self { portfolio, index }
     }
 }
 
@@ -118,7 +120,7 @@ pub fn update_steps(
         return Err(ApiError::Demo);
     }
     let currency = parse_currency(currency)?;
-    let open = Open::new(&portfolio, index)?;
+    let open = Open::new(&portfolio, index);
     let today = open.today();
     let mut steps = Vec::new();
     let request = open.read(|store| Ok(store.rate_request_with(currency, today, open.index)?))?;
@@ -154,7 +156,7 @@ pub async fn run_update_step<R: Runtime>(
     index: Option<String>,
 ) -> Result<Vec<Failure>> {
     in_background(app, move |portfolio, client| {
-        let open = Open::new(portfolio, index.as_deref())?;
+        let open = Open::new(portfolio, index.as_deref());
         run_step(&open, client, &step, &currency)
     })
     .await
