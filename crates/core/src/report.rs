@@ -112,25 +112,25 @@ impl Report {
     /// gain and the return of the period.
     pub fn old_opening_prices(&self, scope: Scope) -> Result<OldPrices> {
         let days = [opening_day(self.start)];
-        let old = self.old_prices(scope, &days, |data, _| data.opening_price)?;
+        let old = Self::old_prices(self.holdings(scope), &days, |data, _| data.opening_price)?;
         Ok(old.into_iter().next().unwrap_or_default())
     }
 
     /// Old prices of what the scope holds at each end.
     pub(crate) fn old_closing_prices(&self, scope: Scope) -> Result<Vec<OldPrices>> {
-        self.old_prices(scope, &self.ends, |data, index| {
+        Self::old_prices(self.holdings(scope), &self.ends, |data, index| {
             *data.closing_prices.get(index)?
         })
     }
 
-    fn old_prices(
-        &self,
-        scope: Scope,
+    /// Old prices of what these holdings hold on each of the days, which are sorted.
+    pub(crate) fn old_prices(
+        holdings: Vec<Holding<'_>>,
         days: &[Date],
         price: impl Fn(&AssetData, usize) -> Option<PricePoint>,
     ) -> Result<Vec<OldPrices>> {
         let mut old = vec![OldPrices::new(); days.len()];
-        for Holding { data, transactions } in self.holdings(scope) {
+        for Holding { data, transactions } in holdings {
             let mut events = timeline(transactions, &data.splits).into_iter().peekable();
             let mut position = Position::EMPTY;
             for (index, (&day, old)) in days.iter().zip(&mut old).enumerate() {
@@ -275,7 +275,7 @@ pub fn is_old_price(price: Date, day: Date) -> bool {
 /// Day of each price that a value uses although it is [old](is_old_price), by asset.
 pub type OldPrices = BTreeMap<AssetId, Date>;
 
-fn read_asset_data(
+pub(crate) fn read_asset_data(
     db: &Connection,
     asset: AssetId,
     start: Date,
