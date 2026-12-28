@@ -6,7 +6,7 @@ import {
   type Holding,
   type TransactionKind,
 } from "./api";
-import { ExcessError, isAppError } from "./errors";
+import { type AppError, ExcessError, isAppError } from "./errors";
 import { t } from "./state.svelte";
 
 /** The texts about transactions of this kind that block a change. */
@@ -27,6 +27,10 @@ export function excessOf(transaction: {
 const isExcess = (error: unknown) =>
   isAppError(error) &&
   (error.code === "oversell" || error.code === "over_buy_back");
+
+/** A merge can leave both in one account. No quantity corrects it: the user has to choose. */
+export const isHeldAndShort = ({ code }: AppError) =>
+  code === "buy_while_short" || code === "short_while_held";
 
 /** The texts to correct a holding whose sales or buy backs exceed what it has, if they do. */
 export function correctionOf({ outcome }: Holding) {

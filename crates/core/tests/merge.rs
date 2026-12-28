@@ -36,7 +36,7 @@ use portfolio_core::{
     Period, PriceHistory, Problem, Reason, ReceivedDividend, Recorded, Result, Scope, Store,
     domain::{
         Account, Amount, Asset, AssetId, Currency, IncomeKind, ItemKind, Listing, Name, Origin,
-        Payment, Quantity, Side, Source,
+        Payment, Quantity, Side, Source, Transaction, TransactionKind,
     },
 };
 use received::{dividend, interest};
@@ -1652,4 +1652,47 @@ fn an_impossible_short_history_is_told_and_can_be_corrected() {
     a.store
         .performance(Scope::Portfolio, period(), Currency::Eur)
         .unwrap();
+}
+
+#[test]
+fn units_held_and_sold_short_are_corrected_by_any_change() {
+    let mut a = Device::new();
+    let (account, asset) = add_holding(&mut a.store, Currency::Eur);
+    let other = common::account("Other");
+    a.store.add_account(&other).unwrap();
+    let mut b = a.copy();
+    let sale = short_sell(&account, &asset, "2024-06-03", "10", "100");
+    a.at(START + 10).add_transaction(&sale).unwrap();
+    let purchase = buy(&account, &asset, "2024-06-05", "10", "90");
+    b.at(START + 20).add_transaction(&purchase).unwrap();
+    exchange(&mut a, &mut b);
+    let holding = Scope::Holding(account.id, asset.id);
+    let error = |store: &Store| store.units(account.id, asset.id, date("2024-06-30")).err();
+    assert!(matches!(error(&a.store), Some(Error::BuyWhileShort { .. })));
+
+    // Each is one change of the form, and one that corrects nothing is accepted too.
+    let changed = |change: fn(&mut Transaction)| {
+        let mut changed = purchase.clone();
+        change(&mut changed);
+        changed
+    };
+    let mut elsewhere = purchase.clone();
+    elsewhere.account = other.id;
+    for (corrected, is_enough) in [
+        (changed(|t| t.kind = TransactionKind::BuyBack), true),
+        (elsewhere, true),
+        (
+            changed(|t| t.quantity = Quantity::new(dec("5")).unwrap()),
+            false,
+        ),
+    ] {
+        let mut device = a.copy();
+        device.store.update_transaction(&corrected).unwrap();
+        assert_eq!(error(&device.store).is_none(), is_enough, "{corrected:?}");
+    }
+    for transaction in a.store.transactions(holding).unwrap() {
+        let mut device = a.copy();
+        device.store.delete_transaction(transaction.id).unwrap();
+        assert!(error(&device.store).is_none());
+    }
 }

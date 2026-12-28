@@ -238,6 +238,11 @@ small {
   font-size: 0.875rem;
 }
 
+/* In a narrow column, it goes to the next line whole. */
+th .badge {
+  display: inline-block;
+}
+
 section {
   margin-top: 1.75rem;
 }

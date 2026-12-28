@@ -9,7 +9,7 @@
     isSome,
   } from "../lib/format";
   import { language } from "../lib/settings.svelte";
-  import { netGainName, returnName } from "../lib/notes";
+  import { netGainName, returnName, sinceNames } from "../lib/notes";
   import { t } from "../lib/state.svelte";
   import Gain from "./Gain.svelte";
 
@@ -25,6 +25,7 @@
   let { performance, currency, quantity, short = false }: Props = $props();
 
   const texts = $derived(t().overview);
+  const since = $derived(sinceNames([performance]));
   const money = (value: string) => formatMoney(value, currency, language());
   const gain = (value: string) => formatGain(value, currency, language());
   const percent = (value: string | null) =>
@@ -67,11 +68,11 @@
     {@render figure(texts.buyBackCost, money(performance.short.buyBackCost))}
   {/if}
   {@render figure(
-    short ? texts.shortGain : texts.unrealisedGain,
+    short ? texts.shortGain : since.gain,
     gain(performance.unrealisedGain),
   )}
   {@render figure(
-    short ? texts.shortPercent : texts.unrealisedPercent,
+    short ? texts.shortPercent : since.percent,
     percent(performance.unrealisedPercent),
   )}
   {@render figure(netGainName(), gain(performance.netGain))}

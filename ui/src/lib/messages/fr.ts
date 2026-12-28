@@ -155,12 +155,16 @@ export const fr: Messages = {
       `Vendu à découvert : ${sold}, coût du rachat : ${cost}`,
     shortGain: "Gain latent (depuis la vente à découvert)",
     shortPercent: "Rendement depuis la vente à découvert",
+    mixedGain: "Gain latent (depuis l’achat ou la vente à découvert)",
+    mixedPercent: "Rendement depuis l’achat ou la vente à découvert",
     shortCosts: "Frais d’emprunt et dividendes dus",
     shortParts: (currency) =>
       `Le gain latent est ce que la vente à découvert a rapporté en ${currency}, converti au taux du dernier jour, plus ce que le taux de change a changé depuis les ventes.`,
     shortHint:
       "Ces unités sont empruntées et devront être rachetées : vous gagnez si le cours baisse, vous perdez s’il monte. Un cours peut monter sans limite, donc la perte peut dépasser le montant vendu. Ceci n’est pas un conseil en investissement.",
     buyBackAll: "Tout racheter",
+    heldAndShort:
+      "Dans Transactions, corrigez ou supprimez une des transactions de cet actif autour de ce jour : son type, sa date, sa quantité ou son compte, par exemple.",
     incomplete: "Données manquantes",
     missingFetch:
       "Mettez à jour, ou associez l’actif à une source, pour compléter les résultats. Vous pouvez aussi saisir ces données :",
