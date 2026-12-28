@@ -22,7 +22,7 @@ const CODES = [
   { address: "192.168.1.20", written: "AAAA-1111" },
   { address: "10.0.0.20", written: "BBBB-2222" },
 ];
-const PAIRING = { codes: CODES, error: null, isOtherVersion: false };
+const PAIRING = { codes: CODES, qr: null, error: null, isOtherVersion: false };
 const MERGE: Merge = {
   counts: [
     { kind: "transaction", effect: "added", count: 2 },
@@ -114,7 +114,7 @@ describe("pairing", () => {
     );
     expect(within(dialog).getByText("BBBB-2222")).toBeTruthy();
     // What is typed is lost without a question: it is only a code.
-    await userEvent.type(screen.getByLabelText(/^Or the code/), "CC");
+    await userEvent.type(screen.getByLabelText(/^Or the written code/), "CC");
     await click("Cancel", dialog);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(names().at(-1)).toBe("close_pairing");
@@ -136,7 +136,10 @@ describe("pairing", () => {
     await click("Settings");
     await click("Pair a device");
     tell({ ...IDLE, pairing: PAIRING });
-    await userEvent.type(screen.getByLabelText(/^Or the code/), "cccc 3333");
+    await userEvent.type(
+      screen.getByLabelText(/^Or the written code/),
+      "cccc 3333",
+    );
     await click("Pair");
     expect(code).toBe("cccc 3333");
     expect(screen.getByRole("alert").textContent).toContain("typing mistake");
