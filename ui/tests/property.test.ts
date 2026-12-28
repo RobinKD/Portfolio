@@ -64,7 +64,7 @@ const OVERVIEW = {
       estimated: false,
       manualAssets: "200000",
       debts: "-140",
-      shortSales: "0",
+      shortExchange: "0",
       oldRates: [],
     },
   },

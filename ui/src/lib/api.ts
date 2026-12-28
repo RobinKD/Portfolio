@@ -341,8 +341,8 @@ export type NetWorth =
         manualAssets: string;
         /** Zero or below: the parts add up to the total. */
         debts: string;
-        /** What short sales brought, which the cash and the holdings both count. Zero or below. */
-        shortSales: string;
+        /** What the exchange rate changed to the money held back for short sales. */
+        shortExchange: string;
         oldRates: OldRate[];
       };
     }

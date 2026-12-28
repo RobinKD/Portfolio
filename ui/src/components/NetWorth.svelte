@@ -16,6 +16,11 @@
   let { worth, currency, day, notes }: Props = $props();
 
   const texts = $derived(t().worth);
+  /** Less than a cent, left by the calculation, is nothing to explain. */
+  const hasExchange = $derived(
+    "worth" in worth &&
+      isSome(formatMoney(worth.worth.shortExchange, currency, language())),
+  );
   const figures = $derived(
     "worth" in worth
       ? [
@@ -25,7 +30,14 @@
           ...[
             { label: texts.property, value: worth.worth.manualAssets },
             { label: texts.debts, value: worth.worth.debts },
-            { label: texts.shortSales, value: worth.worth.shortSales },
+            ...(hasExchange
+              ? [
+                  {
+                    label: texts.shortExchange,
+                    value: worth.worth.shortExchange,
+                  },
+                ]
+              : []),
           ].filter(({ value }) => isSome(value)),
         ]
       : [],
@@ -51,7 +63,7 @@
       {/each}
     </dl>
     <p class="hint">{texts.hint(day)}</p>
-    {#if isSome(worth.worth.shortSales)}
+    {#if hasExchange}
       <p class="hint">{texts.shortHint}</p>
     {/if}
     {#if worth.worth.estimated}

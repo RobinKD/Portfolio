@@ -12,6 +12,7 @@
     editDecimal,
     formatGain,
     formatMoney,
+    isSome,
     parseDecimal,
     today,
   } from "../lib/format";
@@ -113,6 +114,24 @@
     );
   });
 
+  /** Whether units sold short are still owed at the end of the day of the balance. */
+  const owes = $derived.by(async () => {
+    const { account, date } = draft;
+    if (!isBalance || date === "") return false;
+    const sales = entities.transactions.filter(
+      (trade) =>
+        trade.kind === "short_sell" &&
+        trade.account === account &&
+        trade.date <= date,
+    );
+    const assets = [...new Set(sales.map(({ asset }) => asset))];
+    const units = await Promise.all(
+      assets.map((asset) => api.heldUnits(account, asset, date)),
+    );
+    return units.some(({ quantity, short }) => short && isSome(quantity));
+  });
+  const owing = latest(() => owes);
+
   function entries(): CashEntry[] {
     const amount = readDecimal(draft.amount, "amount");
     const first = { ...draft, amount, currency };
@@ -177,5 +196,8 @@
     {isBalance ? texts.balanceHint : texts.moveHint}
     {#if !isBalance && !isFollowed}{texts.notFollowed}{/if}
   </p>
+  {#if owing.value && owing.isCurrent}
+    <p class="hint" role="status">{texts.shortBalanceHint}</p>
+  {/if}
   <p class="hint" role="status">{gapText}</p>
 </FormDialog>

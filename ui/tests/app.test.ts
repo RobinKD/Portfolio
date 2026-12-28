@@ -426,7 +426,7 @@ describe("cash", () => {
       total: "1918.504",
       holdings: "1500",
       cash: "418.504",
-      shortSales: "0",
+      shortExchange: "0",
       oldRates: [],
       estimated: false,
     },

@@ -1,5 +1,11 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
-import { render, screen, waitFor, within } from "@testing-library/svelte";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -87,18 +93,18 @@ const PROPOSED = {
   usualTax: null,
   entered: null,
 };
-const overview = (holding = HOLDING) => ({
+const overview = (holding = HOLDING, shortExchange = "-4.5") => ({
   start: "2024-01-02",
   end: "2024-06-30",
   portfolio: holding.outcome,
   netWorth: {
     worth: {
-      total: "4700",
+      total: "4695.5",
       holdings: "-300",
-      cash: "6000",
+      cash: "5000",
       property: "0",
       debts: "0",
-      shortSales: "-1000",
+      shortExchange: shortExchange,
       oldRates: [],
       estimated: false,
     },
@@ -216,8 +222,10 @@ describe("a position sold short", () => {
     // In the row, and next to the account.
     const note = "Sold short: €1,000.00, cost to buy back: €1,300.00";
     expect(screen.getAllByText(note).length).toBeGreaterThan(0);
-    screen.getByText("Received from short sales");
-    screen.getByText(/it is taken away here/);
+    // No capital was invested: a dash, not zero.
+    within(row).getByText("–");
+    screen.getByText("Exchange rate on short sales");
+    screen.getByText(/this line is the difference/);
 
     await user.click(details);
     const dialog = front();
@@ -435,6 +443,50 @@ describe("the calendar and the charts", () => {
     const spoken = slider.getAttribute("aria-valuetext");
     expect(spoken).toContain("Sold short €1,000.00");
     expect(spoken).not.toContain("Invested capital");
+  });
+});
+
+describe("the cash next to a short sale", () => {
+  it("has no line of its own without an effect of the exchange rate", async () => {
+    // What a calculation can leave in the last decimals.
+    answers["overview"] = () =>
+      overview(HOLDING, "0.0000000000000000000000001");
+    await open();
+    await screen.findByText("Net worth", { selector: "h2" });
+    expect(screen.queryByText("Exchange rate on short sales")).toBeNull();
+    expect(screen.queryByText(/this line is the difference/)).toBeNull();
+  });
+
+  it("says what a balance leaves out while units are owed on its day", async () => {
+    const asked: unknown[] = [];
+    answers["held_units"] = (args: { date: string }) => {
+      asked.push(args);
+      const isOpen = args.date < "2024-03-01";
+      return { quantity: isOpen ? "10" : "0", short: isOpen };
+    };
+    await open("Accounts");
+    await click("Add cash");
+    const hint = /without the money received from it/;
+    // Today, everything is bought back.
+    await waitFor(() => {
+      expect(asked).toHaveLength(1);
+    });
+    expect(screen.queryByText(hint)).toBeNull();
+    const day = within(front()).getByLabelText("Date");
+    await fireEvent.input(day, { target: { value: "2024-02-01" } });
+    await screen.findByText(hint);
+    // Before the sale, there is nothing to ask.
+    await fireEvent.input(day, { target: { value: "2024-01-14" } });
+    await waitFor(() => {
+      expect(screen.queryByText(hint)).toBeNull();
+    });
+    expect(asked).toHaveLength(2);
+    await fireEvent.input(day, { target: { value: "2024-02-01" } });
+    await screen.findByText(hint);
+    await choose("Type", "Deposit");
+    await waitFor(() => {
+      expect(screen.queryByText(hint)).toBeNull();
+    });
   });
 });
 

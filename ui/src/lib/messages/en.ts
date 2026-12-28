@@ -557,6 +557,9 @@ export const en = {
       `${kind}, ${amount}, ${account}, ${date}`,
     balanceHint:
       "The balance at the end of this day, with everything of this day. It can be negative.",
+    /** For an account with units still sold short on the day of the balance. */
+    shortBalanceHint:
+      "This account has an open short sale on that day: enter the balance without the money received from it. That money is added when you buy back.",
     moveHint:
       "Counts only after a known balance of the account, which already includes everything until the end of its day.",
     notFollowed:
@@ -584,9 +587,9 @@ export const en = {
     cash: "Cash",
     property: "Property",
     debts: "Debts",
-    shortSales: "Received from short sales",
+    shortExchange: "Exchange rate on short sales",
     shortHint:
-      "The cash already has the money received from short sales, and the holdings count the gain on it: it is taken away here so that it does not count twice.",
+      "Your broker keeps the money of short sales until you buy back. The holdings count it at the exchange rate of the day of each sale, but it is worth what the rate of today makes of it: this line is the difference.",
     hint: (day: string) =>
       `On ${day}. The net gain and the return are only about the holdings.`,
     of: (total: string) => `Net worth: ${total}`,

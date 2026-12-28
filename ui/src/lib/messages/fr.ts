@@ -547,6 +547,8 @@ export const fr: Messages = {
       `${kind}, ${amount}, ${account}, ${date}`,
     balanceHint:
       "Le solde à la fin de ce jour, avec tous les mouvements de ce jour. Il peut être négatif.",
+    shortBalanceHint:
+      "Ce compte a une vente à découvert en cours ce jour-là : saisissez le solde sans l’argent reçu des ventes à découvert. Cet argent s’ajoute au moment du rachat.",
     moveHint:
       "Compte seulement après un solde connu du compte : celui-ci inclut déjà tous les mouvements jusqu’à la fin de son jour.",
     notFollowed:
@@ -574,9 +576,9 @@ export const fr: Messages = {
     cash: "Espèces",
     property: "Biens",
     debts: "Dettes",
-    shortSales: "Reçu des ventes à découvert",
+    shortExchange: "Effet du change sur les ventes à découvert",
     shortHint:
-      "Les espèces contiennent déjà l’argent reçu des ventes à découvert, et les positions en comptent le gain : il est retiré ici pour ne pas compter deux fois.",
+      "Votre courtier garde l’argent des ventes à découvert jusqu’au rachat. Les positions le comptent au taux de change du jour de chaque vente, mais il vaut ce que donne le taux d’aujourd’hui : cette ligne est la différence.",
     hint: (day) =>
       `Au ${day}. Le gain net et le rendement ne concernent que les positions.`,
     of: (total) => `Patrimoine net : ${total}`,

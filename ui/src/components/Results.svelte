@@ -70,7 +70,10 @@
     const p = outcome.performance;
     return [
       money(p.marketValue),
-      money(p.investedCapital),
+      // A short sale invests nothing: what it was sold for is under the name.
+      isSome(p.short.sold) && !isSome(p.investedCapital)
+        ? "–"
+        : money(p.investedCapital),
       gain(p.unrealisedGain),
       percent(p.unrealisedPercent),
       gain(p.netGain),
