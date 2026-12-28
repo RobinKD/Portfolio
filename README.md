@@ -93,6 +93,7 @@ Sous Linux, les données sont dans `~/.local/share/io.github.robinkd.portfolio`,
 - Signalement des cours et des taux manquants ou anciens, et des fractionnements à confirmer
 - Sauvegarde, restauration et échange du portefeuille complet
 - Question avant de quitter un formulaire dont la saisie n'est pas enregistrée, y compris avec le bouton retour d'Android ; fermer la fenêtre sous Linux ne la pose pas encore
+- Sur téléphone, navigation en bas de l'écran ; les taux de change et les réglages sont dans *Plus*
 - Mode démo sur des données fictives
 - Français et anglais, thème clair ou sombre, au choix ou selon le système
 

@@ -2,9 +2,12 @@
   import { MediaQuery } from "svelte/reactivity";
 
   import Backups from "./components/Backups.svelte";
+  import Tabs from "./components/Tabs.svelte";
+  import { showSystemBars } from "./lib/android";
   import { api } from "./lib/api";
   import { onBack } from "./lib/back";
   import { isUnopened } from "./lib/errors";
+  import { type Section, SECTIONS } from "./lib/sections";
   import { language, settings } from "./lib/settings.svelte";
   import { errorText, reload, t } from "./lib/state.svelte";
   import { update, updateOnOpening } from "./lib/update.svelte";
@@ -22,8 +25,6 @@
     accounts: Accounts,
     rates: Rates,
   };
-  type Section = keyof typeof VIEWS | "settings";
-  const SECTIONS = [...Object.keys(VIEWS), "settings"] as Section[];
 
   let section = $state<Section>("overview");
   let name = $state("");
@@ -33,6 +34,8 @@
   const View = $derived(section === "settings" ? null : VIEWS[section]);
   const home = $derived(section === "overview");
   const systemDark = new MediaQuery("prefers-color-scheme: dark");
+  /** A phone, upright or on its side. The style sheet has the same limits. */
+  const phone = new MediaQuery("(width < 48rem), (height < 30rem)");
   const theme = $derived(
     settings.theme === "system"
       ? systemDark.current
@@ -43,14 +46,23 @@
 
   $effect(() => {
     document.documentElement.dataset["theme"] = theme;
+    showSystemBars(theme === "dark");
     document.documentElement.lang = language();
     document.title = name;
   });
 
   $effect(() => {
     if (home) return;
-    return onBack(() => (section = "overview"));
+    return onBack(() => {
+      show("overview");
+    });
   });
+
+  /** The navigation of a phone is there wherever the page is scrolled to. */
+  function show(chosen: Section) {
+    section = chosen;
+    scrollTo(0, 0);
+  }
 
   async function load() {
     ({ name, demo } = await api.appInfo());
@@ -64,6 +76,13 @@
     if (!document.hidden && !update.running) updateOnOpening();
   }
 
+  /** The keyboard of a phone takes half of the screen: what is typed stays above it. */
+  function onresize() {
+    const { activeElement } = document;
+    if (activeElement instanceof HTMLInputElement)
+      activeElement.scrollIntoView({ block: "nearest" });
+  }
+
   /** Shows the portfolio that replaced the current one. */
   function restart() {
     settings.updated = "";
@@ -73,6 +92,7 @@
   }
 </script>
 
+<svelte:window {onresize} />
 <svelte:document {onvisibilitychange} />
 
 {#await loading}
@@ -83,16 +103,20 @@
     {#if demo}
       <span class="badge">{t().demo}</span>
     {/if}
-    <nav aria-label={t().nav.label}>
-      {#each SECTIONS as key (key)}
-        <button
-          aria-current={section === key ? "page" : undefined}
-          onclick={() => (section = key)}
-        >
-          {t().nav[key]}
-        </button>
-      {/each}
-    </nav>
+    {#if !phone.current}
+      <nav aria-label={t().nav.label}>
+        {#each SECTIONS as key (key)}
+          <button
+            aria-current={section === key ? "page" : undefined}
+            onclick={() => {
+              show(key);
+            }}
+          >
+            {t().nav[key]}
+          </button>
+        {/each}
+      </nav>
+    {/if}
   </div>
   <main>
     {#if View}
@@ -101,6 +125,9 @@
       <Settings {demo} onrestored={restart} />
     {/if}
   </main>
+  {#if phone.current}
+    <Tabs {section} onchoose={show} />
+  {/if}
 {:catch error}
   <main class="failure">
     <div role="alert">

@@ -9,6 +9,8 @@ export const fr: Messages = {
     accounts: "Comptes",
     rates: "Taux de change",
     settings: "Réglages",
+    more: "Plus",
+    others: "Autres rubriques",
   },
   actions: {
     add: "Ajouter",

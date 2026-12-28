@@ -8,6 +8,8 @@ export const en = {
     accounts: "Accounts",
     rates: "Exchange rates",
     settings: "Settings",
+    more: "More",
+    others: "Other sections",
   },
   actions: {
     add: "Add",

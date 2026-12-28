@@ -8,6 +8,7 @@ Object.defineProperty(HTMLElement.prototype, "clientWidth", {
   get: () => 700,
 });
 Element.prototype.scrollIntoView = vi.fn();
+window.scrollTo = vi.fn();
 HTMLDialogElement.prototype.showModal = function () {
   this.open = true;
 };
