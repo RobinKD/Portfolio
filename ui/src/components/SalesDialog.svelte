@@ -160,6 +160,7 @@
   title={t().blocked.title}
   submitLabel={t().blocked.save}
   cancelLabel={t().actions.back}
+  committed
   {submit}
   onclose={() => {
     onclose(saved);

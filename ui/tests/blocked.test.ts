@@ -347,6 +347,22 @@ describe("a change that sales block", () => {
     expect(saved).toHaveLength(1);
   });
 
+  it("cannot be left while it is being saved", async () => {
+    await open();
+    const dialog = await shrink("20");
+    let finish: () => void = () => undefined;
+    answers.save_with_sales = async (args: never) => {
+      await new Promise<void>((resolve) => (finish = resolve));
+      return saveWithSales(args);
+    };
+    await click("Save everything", dialog);
+    await click("Back", dialog);
+    expect(front()).toBe(dialog);
+    finish();
+    await closed();
+    expect(saved).toHaveLength(1);
+  });
+
   it("is not saved twice if only the refresh fails", async () => {
     await open();
     const dialog = await shrink("20");
