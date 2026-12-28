@@ -768,7 +768,7 @@ export const en = {
       not_a_table:
         "This file is neither a text table (CSV) nor an export of this application. Save a spreadsheet as CSV first.",
       table_too_large:
-        "This file is too large. It can have at most 50,000 rows and 20 MB.",
+        "This file is too large. It can have at most 50,000 rows, 2 million cells and 20 MB.",
       export_newer:
         "This file comes from a newer version of the application. Update the application to import it.",
       outdated:

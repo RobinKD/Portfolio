@@ -774,7 +774,7 @@ export const fr: Messages = {
       not_a_table:
         "Ce fichier n’est ni un tableau en texte (CSV), ni un export de cette application. Enregistrez d’abord une feuille de calcul en CSV.",
       table_too_large:
-        "Ce fichier est trop grand. Il peut avoir au plus 50 000 lignes et 20 Mo.",
+        "Ce fichier est trop grand. Il peut avoir au plus 50 000 lignes, 2 millions de cellules et 20 Mo.",
       export_newer:
         "Ce fichier vient d’une version plus récente de l’application. Mettez l’application à jour pour l’importer.",
       outdated:

@@ -138,6 +138,9 @@ fn refuses_what_is_no_table_or_too_large() {
     let many = "a;1\n".repeat(MAX_ROWS + 1);
     assert!(matches!(read(many.as_bytes()), Error::TooLarge));
     assert_eq!(super::tests::read(&many[4..]).rows.len(), MAX_ROWS);
+    let row = format!("{}\n", ";1".repeat(MAX_COLUMNS - 1));
+    let many = row.repeat(MAX_CELLS / MAX_COLUMNS + 1);
+    assert!(matches!(read(many.as_bytes()), Error::TooLarge));
 
     assert!(matches!(
         receive(std::io::repeat(b';')),

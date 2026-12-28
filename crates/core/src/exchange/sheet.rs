@@ -9,6 +9,8 @@ use crate::{Error, Result, domain::code_enum};
 const MAX_SIZE: u64 = 20 << 20;
 pub(super) const MAX_ROWS: usize = 50_000;
 const MAX_COLUMNS: usize = 200;
+/// In all rows: each one takes many times its size in the file, and a phone has little memory.
+const MAX_CELLS: usize = 2_000_000;
 /// In characters.
 pub(super) const MAX_CELL: usize = 10_000;
 /// Rows that tell the separator and the header.
@@ -95,6 +97,7 @@ impl Sheet {
             None => find_separator(text)?,
         };
         let mut rows = Vec::new();
+        let mut cells = 0;
         for line in Lines::new(text, separator) {
             let mut line = line?;
             for cell in &mut line.cells {
@@ -103,7 +106,8 @@ impl Sheet {
             if line.is_empty() {
                 continue;
             }
-            if rows.len() > MAX_ROWS + MAX_PREAMBLE {
+            cells += line.cells.len();
+            if rows.len() > MAX_ROWS + MAX_PREAMBLE || cells > MAX_CELLS {
                 return Err(Error::TooLarge);
             }
             rows.push(line);

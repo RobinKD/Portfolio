@@ -110,9 +110,9 @@ Le fichier [`docs/exemples/courtier.csv`](docs/exemples/courtier.csv), fictif, p
 | Des lignes sont « à vérifier » | Elles ne sont ajoutées que si vous le demandez, une par une ou toutes : le montant ne correspond pas à la quantité multipliée par le prix (à 2 % près, plus les frais), la date est dans le futur, un impôt ou des frais ne peuvent pas être enregistrés pour ce type, ou une opération très proche est déjà là (à 3 jours près ; jusqu'à 60 jours après pour un dividende). |
 | Dans quelle devise ? | Celle qui est à côté du nombre, dans le nom de sa colonne, comme « Frais (EUR) », ou dans la colonne *Devise*. Des frais sans devise sont dans celle du prix. |
 | Une ligne est refusée | Son numéro et la raison sont affichés, par exemple une vente de plus d'unités que le compte n'en détient. Les autres lignes restent possibles. |
-| Limites | 20 Mo, 50 000 lignes, 200 colonnes |
+| Limites | 20 Mo, 50 000 lignes, 200 colonnes, 2 millions de cellules |
 
-- Les choix sont gardés sur l'appareil pour le prochain fichier qui a les mêmes colonnes.
+- Les choix sont gardés sur l'appareil pour le prochain fichier qui a les mêmes colonnes. Ils contiennent les noms des comptes et des actifs du fichier, hors des données du portefeuille : une sauvegarde ne les contient pas.
 - Les intérêts ne sont liés à un actif que si le fichier donne son symbole ou son ISIN : les banques y mettent souvent un simple libellé.
 - Un fichier exporté par l'application s'importe sans question. Ce qui est déjà là n'est pas ajouté ni modifié ; **un élément supprimé depuis l'export revient**.
 
