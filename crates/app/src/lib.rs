@@ -134,7 +134,7 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         manual_commands::manual_evolution,
         commands::confirm_dividends,
         commands::ignore_dividends,
-        commands::held_quantity,
+        commands::held_units,
         commands::splits,
         commands::save_split,
         commands::delete_split,

@@ -14,7 +14,7 @@ use crate::{
     data::{
         AccountData, AssetData, CashBalanceData, CashEntryData, CashGapData, DividendKeyData,
         IncomeData, PriceData, RateData, ReceivedDividendData, SplitData, TransactionData,
-        currency as parse_currency, date as parse_date, decimal_text, parse,
+        UnitsData, currency as parse_currency, date as parse_date, parse,
     },
     overview::{Overview, PeriodChoice, overview_of},
 };
@@ -239,17 +239,17 @@ pub fn ignore_dividends(
     portfolio.with(|store| Ok(store.ignore_dividends(&dividends)?))
 }
 
-/// Units held at the end of a day, to sell all of them.
+/// Units held or owed at the end of a day, to sell or buy back all of them.
 #[command(async)]
-pub fn held_quantity(
+pub fn held_units(
     portfolio: State<'_, Portfolio>,
     account: &str,
     asset: &str,
     date: &str,
-) -> Result<String> {
+) -> Result<UnitsData> {
     let (account, asset) = (parse(account, "account")?, parse(asset, "asset")?);
     let date = parse_date(date)?;
-    portfolio.with(|store| Ok(decimal_text(store.held_quantity(account, asset, date)?)))
+    portfolio.with(|store| Ok(store.units(account, asset, date)?.into()))
 }
 
 #[command(async)]

@@ -6,7 +6,7 @@ use std::num::NonZeroU32;
 use jiff::civil::Date;
 use portfolio_core::{
     AutomaticBackup, CashBalance, CashGap, DividendKey, Error, NoBalance, ProposedDividend,
-    ReceivedDividend, Summary,
+    ReceivedDividend, Summary, Units,
     domain::{
         Account, Amount, Asset, AssetKind, CashEntry, CashKind, Currency, ExchangeRate, Income,
         IncomeKind, Minute, Name, Origin, Payment, PricePoint, Quantity, Rate, Split, Transaction,
@@ -144,6 +144,23 @@ impl TryFrom<TransactionData> for Transaction {
             fee_currency: currency(&data.fee_currency)?,
             note: filled(data.note),
         })
+    }
+}
+
+/// Units of one account at the end of a day.
+#[derive(Debug, Serialize)]
+pub struct UnitsData {
+    quantity: String,
+    /// They are owed: they were sold short.
+    short: bool,
+}
+
+impl From<Units> for UnitsData {
+    fn from(units: Units) -> Self {
+        Self {
+            quantity: decimal_text(units.quantity),
+            short: units.short,
+        }
     }
 }
 

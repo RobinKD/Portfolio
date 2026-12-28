@@ -7,7 +7,19 @@ use serde_json::{Value, json};
 use crate::common::{App, id_of};
 
 fn trade(app: &App, kind: &str, asset: &Value, date: &str, quantity: &str, price: &str) {
-    let transaction = json!({
+    let transaction = trade_of(app, kind, asset, date, quantity, price);
+    app.ok("save_transaction", transaction);
+}
+
+fn trade_of(
+    app: &App,
+    kind: &str,
+    asset: &Value,
+    date: &str,
+    quantity: &str,
+    price: &str,
+) -> Value {
+    json!({ "transaction": {
         "account": id_of(&app.ok("accounts", json!({}))[0]),
         "asset": id_of(asset),
         "kind": kind,
@@ -18,8 +30,7 @@ fn trade(app: &App, kind: &str, asset: &Value, date: &str, quantity: &str, price
         "fee": "1",
         "feeCurrency": asset["currency"],
         "note": null,
-    });
-    app.ok("save_transaction", json!({ "transaction": transaction }));
+    }})
 }
 
 fn set_price(app: &App, asset: &Value, date: &str, price: &str) {
@@ -360,13 +371,88 @@ fn sells_everything_with_the_reported_quantity() {
         let account = &app.ok("accounts", json!({}))[0]["id"];
         json!({ "account": account, "asset": asset["id"], "date": date })
     };
-    assert_eq!(app.ok("held_quantity", holding("2024-12-31")), "0");
-    assert_eq!(app.ok("held_quantity", holding("2025-01-31")), "10");
-    let held = app.ok("held_quantity", holding("2025-03-01"));
-    let held = held.as_str().unwrap();
+    let units = |date: &str| {
+        let units = app.ok("held_units", holding(date));
+        assert_eq!(units["short"], false);
+        units["quantity"].as_str().unwrap().to_owned()
+    };
+    assert_eq!(units("2024-12-31"), "0");
+    assert_eq!(units("2025-01-31"), "10");
+    let held = &units("2025-03-01");
     assert!(held.starts_with("3.33333333"), "{held}");
     trade(&app, "sell", &asset, "2025-03-01", held, "90");
-    assert_eq!(app.ok("held_quantity", holding("2025-03-01")), "0");
+    assert_eq!(units("2025-03-01"), "0");
+}
+
+#[test]
+fn a_short_sale_is_told_apart_from_what_is_held() {
+    let app = App::with_holding();
+    let asset = app.ok("assets", json!({}))[0].clone();
+    let account = app.ok("accounts", json!({}))[0]["id"].clone();
+    // An account never holds and owes the same asset, but it can do one after the other.
+    trade(&app, "buy", &asset, "2025-03-01", "1", "50");
+    trade(&app, "sell", &asset, "2025-03-05", "1", "50");
+    trade(&app, "short_sell", &asset, "2025-03-10", "4", "50");
+    set_price(&app, &asset, "2025-03-31", "60");
+    let cost = |kind: &str, tax: &str| {
+        json!({ "isNew": true, "income": {
+            "id": AccountId::random().to_string(), "account": account, "asset": asset["id"],
+            "kind": kind, "date": "2025-03-20", "gross": "3", "tax": tax, "currency": "EUR",
+            "note": null,
+        }})
+    };
+    app.ok("save_income", cost("borrow_fee", "0"));
+    // Nothing is withheld from what the user pays, and it belongs to an asset.
+    let invalid = |field: &str| json!({ "code": "invalid", "field": field });
+    assert_eq!(
+        app.err("save_income", cost("owed_dividend", "1")),
+        invalid("tax")
+    );
+    let mut lost = cost("borrow_fee", "0");
+    lost["income"]["asset"] = json!(null);
+    assert_eq!(app.err("save_income", lost), invalid("asset"));
+
+    let choice = json!({ "period": { "kind": "month" }, "currency": "EUR" });
+    let overview = app.ok("overview", choice);
+    let holding = overview["holdings"].as_array().unwrap().iter();
+    let holding = holding.last().unwrap();
+    assert_eq!(
+        (&holding["quantity"], &holding["short"]),
+        (&json!("4"), &json!(true))
+    );
+    let performance = &holding["outcome"]["performance"];
+    let short = json!({ "sold": "200", "averagePrice": "50", "buyBackCost": "240", "costs": "3" });
+    assert_eq!(performance["short"], short);
+    assert_eq!(performance["marketValue"], "-40");
+    assert_eq!(performance["investedCapital"], "0");
+    assert_eq!(performance["unrealisedPercent"], "-20");
+
+    // The wrong operation names what the account has.
+    let refused = |kind: &str, quantity: &str| {
+        app.err(
+            "save_transaction",
+            trade_of(&app, kind, &asset, "2025-03-15", quantity, "50"),
+        )["code"]
+            .take()
+    };
+    assert_eq!(refused("buy", "1"), "buy_while_short");
+    assert_eq!(refused("sell", "1"), "oversell");
+    assert_eq!(refused("buy_back", "5"), "over_buy_back");
+    let early = trade_of(&app, "short_sell", &asset, "2025-03-04", "1", "50");
+    assert_eq!(
+        app.err("save_transaction", early)["code"],
+        "short_while_held"
+    );
+
+    // A loss of more than everything can be waited for once something was sold short.
+    let alert = |percent: &str| {
+        json!({ "isNew": true, "alert": {
+            "id": AccountId::random().to_string(), "kind": "gain", "side": "below",
+            "asset": asset["id"], "threshold": percent, "currency": null, "paused": false,
+            "note": null,
+        }})
+    };
+    app.ok("save_alert", alert("150"));
 }
 
 #[test]
@@ -378,7 +464,7 @@ fn the_demo_computes_every_period_in_both_currencies() {
             let arguments = json!({ "period": { "kind": kind }, "currency": currency });
             let result = app.ok("overview", arguments);
             assert!(result["portfolio"]["performance"].is_object(), "{result}");
-            assert_eq!(result["holdings"].as_array().unwrap().len(), 3);
+            assert_eq!(result["holdings"].as_array().unwrap().len(), 4);
             let worth = &result["netWorth"]["worth"];
             if currency == "EUR" {
                 assert_eq!(worth["manualAssets"], "224000");
@@ -392,7 +478,8 @@ fn the_demo_computes_every_period_in_both_currencies() {
 
 /// The figures of the overview and of the charts of the portfolio, from before returns were named
 /// after their period. The assets have random identifiers, so the amounts are added in any order and
-/// their last decimals, of 28 digits, can differ.
+/// their last decimals, of 28 digits, can differ. They are also those from before units could be sold
+/// short, so what the demo sold short is deleted first.
 #[test]
 fn the_demo_keeps_every_digit() {
     fn figures(value: &Value, found: &mut String) {
@@ -432,6 +519,18 @@ fn the_demo_keeps_every_digit() {
         }
     }
     let app = App::demo();
+    for (list, delete) in [
+        ("transactions", "delete_transaction"),
+        ("incomes", "delete_income"),
+    ] {
+        let mut entries = app.ok(list, json!({}));
+        // The buy back before the sale.
+        let entries = entries.as_array_mut().unwrap().iter().rev();
+        const SHORT: [&str; 4] = ["short_sell", "buy_back", "borrow_fee", "owed_dividend"];
+        for entry in entries.filter(|entry| SHORT.contains(&entry["kind"].as_str().unwrap())) {
+            app.ok(delete, json!({ "id": entry["id"] }));
+        }
+    }
     let mut found = String::new();
     for kind in ["month", "year_to_date", "year", "five_years", "all"] {
         for currency in ["EUR", "USD"] {
