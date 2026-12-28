@@ -32,6 +32,8 @@
     marks?: { date: string; value: string }[];
     /** The day to read, kept if the values change. `null` is the last one in view. */
     day?: number | null;
+    /** For each day, what makes its values less certain, or nothing. */
+    remarks?: string[];
     /** What to know about the value of one day. */
     about?: (date: string) => string;
     /** What to do with the day being read, and with a row of the table. */
@@ -55,6 +57,7 @@
     trades,
     marks = [],
     day = $bindable(null),
+    remarks = [],
     about,
     dayActions,
     rowActions,
@@ -146,6 +149,7 @@
     [
       dateText(dates[current] ?? ""),
       ...lines.map(({ name, values }) => `${name} ${show(values[current])}`),
+      remarks[current] ?? "",
       about?.(dates[current] ?? "") ?? "",
       tradesText,
     ]
@@ -195,7 +199,11 @@
             <tbody>
               {#each shown as { date, index } (date)}
                 <tr>
-                  <th scope="row">{dateText(date)}</th>
+                  <th scope="row">
+                    {dateText(date)}{#if remarks[index]}<small>
+                        {remarks[index]}
+                      </small>{/if}
+                  </th>
                   {#each lines as { name, values } (name)}
                     <td class="number" data-label={name}>
                       {#if about}
@@ -239,6 +247,7 @@
             {name}
           </span>
         {/each}
+        {#if remarks[current]}<span>{remarks[current]}</span>{/if}
         {#if about}<span>{about(dates[current] ?? "")}</span>{/if}
         {#if trades}
           <span class="trades">{tradesText}</span>

@@ -122,7 +122,14 @@ function series(visible?: { start: string; end: string }, factor = 1) {
     });
     if (day === last) break;
   }
-  return { step, points, uncertain: false, old: [] };
+  return {
+    step,
+    points,
+    uncertain: false,
+    old: [],
+    oldRates: [],
+    oldOpening: [],
+  };
 }
 
 type Args = {
@@ -312,7 +319,7 @@ describe("the zoom of a chart", () => {
     expect(document.activeElement).toBe(await slider());
     const select = (label: string, option: string) =>
       userEvent.selectOptions(screen.getByLabelText(label), option);
-    await select("Chart", "Net gain");
+    await select("Chart", "Net gain over the whole history");
     expect(range()).toBe(zoomed);
 
     await select("Shown", "a2");

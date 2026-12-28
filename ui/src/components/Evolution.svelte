@@ -11,10 +11,22 @@
   import { formatGain, formatMoney, formatPercent } from "../lib/format";
   import { latest } from "../lib/latest.svelte";
   import { language, settings } from "../lib/settings.svelte";
-  import { accountName, entities, errorText, t } from "../lib/state.svelte";
+  import {
+    accountName,
+    dateText,
+    entities,
+    errorText,
+    t,
+  } from "../lib/state.svelte";
   import Chart from "./Chart.svelte";
   import Choice from "./Choice.svelte";
-  import { seriesNotes } from "../lib/notes";
+  import {
+    dayRemarks,
+    netGainName,
+    openingNotes,
+    returnName,
+    seriesNotes,
+  } from "../lib/notes";
   import { zoomed } from "../lib/zoom.svelte";
   import Periods from "./Periods.svelte";
 
@@ -64,6 +76,11 @@
     return chosen === "worth" && !hasWorth ? "value" : chosen;
   });
   const isWorth = $derived(measure === "worth");
+  const names = $derived<Record<Measure, string>>({
+    ...texts.measures,
+    gain: netGainName(),
+    return: returnName(),
+  });
   const request = $derived({
     version,
     scope: holding ?? (account ? { account } : {}),
@@ -95,7 +112,7 @@
       options={[...MEASURES, ...(hasWorth ? ["worth" as const] : [])].map(
         (value) => ({
           value,
-          label: texts.measures[value],
+          label: names[value],
         }),
       )}
     />
@@ -121,6 +138,12 @@
     <p class="empty">{t().loading}</p>
   {:else}
     {const { points } = $derived(zoom)}
+    {const several = $derived(holding === undefined)}
+    {const dashed = $derived(points.map(({ old }) => several && !!old))}
+    {const nothing = $derived(
+      points.some(({ old }) => old) ? texts.onlyOld : texts.nothing,
+    )}
+    {const start = $derived(loaded.value.points[0]?.date ?? "")}
     {const worthNotes = $derived([
       ...(entities.items.length === 0 ||
       entities.cash.some(({ kind }) => kind === "balance")
@@ -135,12 +158,19 @@
     ])}
     {const common = $derived({
       zoom,
-      label: `${texts.title}: ${texts.measures[measure]}`,
+      label: `${texts.title}: ${names[measure]}`,
       waiting: !loaded.isCurrent,
       dates: points.map((point) => point.date),
+      remarks: dayRemarks(points, several),
       notes: [
-        ...seriesNotes(zoom.visible, holding === undefined),
+        ...seriesNotes(zoom.visible, several),
         ...(isWorth ? worthNotes : []),
+        ...(measure === "gain" || measure === "return"
+          ? [
+              texts.sinceStart(dateText(start)),
+              ...openingNotes(zoom.visible.oldOpening, several),
+            ]
+          : []),
         ...(zoom.failure ? [errorText(zoom.failure.error)] : []),
       ],
     })}
@@ -155,6 +185,7 @@
           {
             name: texts.marketValue,
             values: values.map((value) => value?.marketValue ?? null),
+            dashed,
             stepped: false,
           },
           {
@@ -174,6 +205,7 @@
           {
             name: texts.netWorth,
             values: values.map((value) => value?.netWorth ?? null),
+            dashed,
             stepped: false,
           },
         ]}
@@ -184,11 +216,12 @@
         unit={currency}
         format={(value: string) => formatGain(value, currency, language())}
         fromZero
-        empty={texts.nothing}
+        empty={nothing}
         lines={[
           {
-            name: texts.netGain,
+            name: names.gain,
             values: values.map((value) => value?.netGain ?? null),
+            dashed,
             stepped: false,
           },
         ]}
@@ -199,11 +232,14 @@
         unit="percent"
         format={(value: string) => formatPercent(value, language())}
         fromZero
-        empty={values.some((value) => value) ? texts.noReturn : texts.nothing}
+        empty={values.some((value) => value?.netGain)
+          ? texts.noReturn
+          : nothing}
         lines={[
           {
-            name: texts.returnPercent,
+            name: names.return,
             values: values.map((value) => value?.returnPercent ?? null),
+            dashed,
             stepped: false,
           },
         ]}

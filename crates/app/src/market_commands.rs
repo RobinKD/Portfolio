@@ -35,6 +35,7 @@ impl From<&Listing> for ListingData {
 }
 
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FoundData {
     listing: ListingData,
     ticker: String,
@@ -42,6 +43,7 @@ pub struct FoundData {
     kind: &'static str,
     exchange: Option<String>,
     currency: Option<String>,
+    only_current: bool,
 }
 
 impl From<Found> for FoundData {
@@ -53,6 +55,7 @@ impl From<Found> for FoundData {
             kind: found.kind.code(),
             exchange: found.exchange,
             currency: found.currency,
+            only_current: found.only_current,
         }
     }
 }

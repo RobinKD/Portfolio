@@ -1,12 +1,22 @@
 <script lang="ts">
-  import type { Currency, Holding } from "../lib/api";
+  import type { Currency, GainParts, Holding } from "../lib/api";
+  import type { AppError } from "../lib/errors";
   import type { Latest } from "../lib/latest.svelte";
-  import { formatHeld } from "../lib/format";
+  import { formatGain, formatHeld } from "../lib/format";
+  import { oldRateNotes } from "../lib/notes";
   import { language } from "../lib/settings.svelte";
-  import { accountName, assetName, errorText, t } from "../lib/state.svelte";
+  import {
+    accountName,
+    assetName,
+    dateText,
+    entities,
+    errorText,
+    t,
+  } from "../lib/state.svelte";
   import Evolution from "./Evolution.svelte";
   import Figures from "./Figures.svelte";
   import FormDialog from "./FormDialog.svelte";
+  import Gain from "./Gain.svelte";
 
   interface Props {
     /** What the user opened. */
@@ -30,6 +40,36 @@
     if (loaded.failure) return errorText(loaded.failure.error);
     return current ? null : t().overview.empty;
   });
+
+  const texts = $derived(t().overview);
+  const ownCurrency = $derived(
+    entities.assets.find(({ id }) => id === holding.asset)?.currency ?? "",
+  );
+  const figures = ({ asset, exchangeRate }: Parts) => [
+    { label: texts.assetPart, value: asset },
+    { label: texts.ratePart, value: exchangeRate },
+  ];
+  type Parts = Extract<GainParts, { parts: unknown }>["parts"];
+
+  /** Those of the gain, and those that only its parts need. */
+  const oldRates = $derived.by(() => {
+    if (!current || "error" in current.outcome) return [];
+    const { parts, outcome } = current;
+    const all = [
+      ...outcome.performance.oldRates,
+      ...(parts && "parts" in parts ? parts.parts.oldRates : []),
+    ];
+    const byDay = Object.fromEntries(all.map((old) => [old.on, old]));
+    return oldRateNotes(
+      Object.values(byDay).sort((a, b) => (a.on < b.on ? -1 : 1)),
+    );
+  });
+
+  function whyWhole(error: AppError): string {
+    if (error.code !== "missing_data") return errorText(error);
+    const dates = error.missing.map(({ date }) => dateText(date));
+    return texts.partsMissing(dates.join(", "));
+  }
 </script>
 
 <FormDialog
@@ -50,6 +90,22 @@
           quantity={current.quantity ?? undefined}
           {currency}
         />
+        {#if current.parts && "parts" in current.parts}
+          <p class="hint">{texts.parts(ownCurrency)}</p>
+          <dl class="figures">
+            {#each figures(current.parts.parts) as { label, value } (label)}
+              <div>
+                <dt>{label}</dt>
+                <dd>
+                  <Gain text={formatGain(value, currency, language())} />
+                </dd>
+              </div>
+            {/each}
+          </dl>
+        {:else if current.parts}
+          <p class="hint">{whyWhole(current.parts.error)}</p>
+        {/if}
+        {#each oldRates as note (note)}<p class="hint">{note}</p>{/each}
       {:else}
         {#if current.quantity !== null}
           <p>

@@ -49,6 +49,7 @@ fn update(store: &mut Store, asset: &Asset, dividends: &[(&str, &str)], splits: 
             closes: days.map(|day| (day, amount("10"))).into(),
             splits: splits.iter().copied().filter(|s| s.date >= from).collect(),
             dividends: dividends.filter(|(day, _)| *day >= from).collect(),
+            only_current: None,
         };
         match store.record_prices(&request, &history).unwrap() {
             Recorded::Saved => return,
@@ -442,6 +443,7 @@ fn a_file_from_before_asks_once_for_past_dividends() {
         closes: closes.collect(),
         dividends: [(date("2025-05-12"), Amount::new(dec("0.25")).unwrap())].into(),
         splits: vec![split(&share, "2025-06-16", 4, 1)],
+        only_current: None,
     };
     let recorded = store.record_prices(&request, &history).unwrap();
     assert_eq!(recorded, Recorded::Saved);

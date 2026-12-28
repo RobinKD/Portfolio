@@ -397,6 +397,7 @@ fn records_replaces_and_deletes_prices() {
     app.ok("set_price", json!({ "price": price }));
     price["price"] = json!("11");
     app.ok("set_price", json!({ "price": price }));
+    price["recentUntil"] = json!("2024-01-17");
     assert_eq!(app.ok("prices", of_asset.clone()), json!([price]));
 
     let mut bad = price.clone();

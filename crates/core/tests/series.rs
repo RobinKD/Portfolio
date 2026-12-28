@@ -9,16 +9,16 @@ mod entries;
 #[path = "common/received.rs"]
 mod received;
 
-use std::ops::Range;
+use std::{collections::BTreeMap, ops::Range};
 
 use common::{account, add_holding, asset, buy, clock, date, dec, price, rate, sell, split};
 use entries::cash;
 use jiff::{ToSpan, civil::Date};
 use portfolio_core::{
-    Error, Performance, Period, Scope, Series, Store, Trade,
+    Error, LateHistory, Performance, Period, PriceHistory, Recorded, Scope, Series, Store, Trade,
     domain::{
-        Account, AccountId, Amount, Asset, CashEntry, CashKind, Currency, ExchangeRate, Income,
-        IncomeKind, Transaction, TransactionKind,
+        Account, AccountId, Amount, Asset, AssetId, CashEntry, CashKind, Currency, ExchangeRate,
+        Income, IncomeKind, Listing, Name, Source, Transaction, TransactionKind,
     },
 };
 use received::{dividend, interest};
@@ -264,6 +264,146 @@ fn results_keep_every_digit() {
         }
     }
     assert_eq!((computed, digest), (3618, 18_274_462_211_759_873_300));
+}
+
+/// The digits of the net worth from before old prices and rates were told apart.
+#[test]
+fn net_worths_keep_every_digit() {
+    let mut digest = 0xcbf2_9ce4_8422_2325_u64;
+    let mut computed = 0;
+    for seed in 300..330 {
+        let mut sample = Sample::mixed(seed, 60);
+        sample.receive(60);
+        sample.hold_cash(60);
+        let period = sample.period(60);
+        for currency in [Currency::Eur, Currency::Usd] {
+            for &scope in &sample.scopes[..3] {
+                let input = sample.store.series_input(scope, period, period, currency);
+                let Ok(series) = input.unwrap().compute_net_worth() else {
+                    continue;
+                };
+                for (day, worth) in series.points {
+                    computed += usize::from(worth.is_some());
+                    let figures = worth.map(|w| (w.total, w.holdings, w.cash, w.estimated));
+                    for byte in format!("{day} {figures:?}").bytes() {
+                        digest = (digest ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!((computed, digest), (2288, 4_093_951_137_909_207_529));
+}
+
+/// What a holding gained in the currency of its asset, converted with the rate of the day, counted
+/// transaction by transaction. `None` if nothing is held or without a rate it needs.
+#[cfg(test)]
+fn change_of(store: &Store, scope: Scope, day: Date, currency: Currency) -> Option<Decimal> {
+    let (Scope::Holding(_, id) | Scope::Asset(id)) = scope else {
+        return None;
+    };
+    let asset = store.asset(id).unwrap().currency;
+    let rates = store.exchange_rates().unwrap();
+    let splits = store.splits(id).unwrap();
+    let price = store.price_on(id, day).unwrap()?.price.get();
+    let mut accounts: Vec<_> = store.transactions(scope).unwrap();
+    accounts.sort_by_key(|t| t.account);
+    let mut change = None;
+    for transactions in accounts.chunk_by(|a, b| a.account == b.account) {
+        let mut transactions = transactions.to_vec();
+        transactions.sort_by_key(|t| (t.date, t.kind == TransactionKind::Sell));
+        // In the units of today, like the prices. `None` is a cost whose rate is missing.
+        let (mut units, mut cost) = (Decimal::ZERO, Some(Decimal::ZERO));
+        for t in transactions.iter().filter(|t| t.date <= day) {
+            let later = splits.iter().filter(|split| split.date > t.date);
+            let quantity = later.fold(t.quantity.get(), |quantity, split| {
+                quantity * Decimal::from(split.numerator.get())
+                    / Decimal::from(split.denominator.get())
+            });
+            if t.kind == TransactionKind::Buy {
+                let amount = t.quantity.get() * t.unit_price.get();
+                let amount = exchange(&rates, amount, t.price_currency, asset, t.date);
+                (units, cost) = (units + quantity, cost.zip(amount).map(|(a, b)| a + b));
+            } else {
+                let left = units - quantity;
+                cost = cost.map(|cost| cost * left / units);
+                units = left.round_dp(12);
+                if units.is_zero() {
+                    cost = Some(Decimal::ZERO);
+                }
+            }
+        }
+        if !units.is_zero() {
+            change = Some(change.unwrap_or_default() + units * price - cost?);
+        }
+    }
+    exchange(&rates, change?, asset, currency, day)
+}
+
+/// Splits an unrealised gain in the two parts it has, whatever happened before.
+#[test]
+fn the_two_parts_of_a_gain_add_up_to_it() {
+    let (mut computed, mut unknown, mut constant) = (0, 0, 0);
+    for seed in 400..520 {
+        let mut sample = Sample::mixed(seed, 60);
+        // The rate never changes in some of them.
+        let is_constant = seed % 4 == 0;
+        if is_constant {
+            for known in sample.store.exchange_rates().unwrap() {
+                let known = rate(&known.date.to_string(), "1.173");
+                sample.store.set_exchange_rate(&known).unwrap();
+            }
+        }
+        let period = sample.period(60);
+        for currency in [Currency::Eur, Currency::Usd] {
+            let report = sample.store.report(period, currency).unwrap();
+            for &scope in &sample.scopes {
+                let Ok(result) = report.performance(scope) else {
+                    continue;
+                };
+                let parts = report.gain_parts(scope, &result);
+                let change = change_of(&sample.store, scope, period.end(), currency);
+                let of_other = match scope {
+                    Scope::Holding(_, id) | Scope::Asset(id) => {
+                        sample.store.asset(id).unwrap().currency != currency
+                    }
+                    _ => false,
+                };
+                if !of_other {
+                    assert_eq!(parts.unwrap(), None);
+                    continue;
+                }
+                let parts = match parts {
+                    Ok(parts) => parts,
+                    Err(Error::MissingData(_)) => {
+                        assert_eq!(change, None, "{seed} {scope:?}");
+                        unknown += 1;
+                        continue;
+                    }
+                    Err(error) => panic!("{error}"),
+                };
+                let Some(parts) = parts else {
+                    assert_eq!(result.quantity, Some(Decimal::ZERO));
+                    continue;
+                };
+                let gain = result.unrealised_gain;
+                let sum = parts.asset + parts.exchange_rate;
+                assert!((sum - gain).abs() <= dec("0.005"), "{seed} {sum} {gain}");
+                assert_eq!(sum, sum.round_dp(2));
+                let away = (parts.asset - change.unwrap()).abs();
+                assert!(away <= dec("0.0100001"), "{seed} {scope:?} {away}");
+                if is_constant {
+                    assert_eq!(parts.exchange_rate, Decimal::ZERO, "{seed} {scope:?}");
+                    constant += 1;
+                }
+                computed += 1;
+            }
+        }
+    }
+    assert!(
+        computed > 300 && unknown > 20 && constant > 50,
+        "{computed} {unknown} {constant}"
+    );
 }
 
 /// Purchases, sales and fees added up one by one.
@@ -886,6 +1026,86 @@ fn a_window_shows_more_days_of_its_part_of_the_period() {
             assert_eq!(value.map(Amount::get), expected, "{day}");
         }
     }
+}
+
+/// The old prices of each day, against the prices and the units held read one by one.
+#[test]
+fn old_prices_are_those_of_what_is_held_that_day() {
+    let mut found = 0;
+    for seed in 600..640 {
+        let mut sample = Sample::mixed(seed, 60);
+        let period = sample.period(60);
+        let store = &sample.store;
+        let is_held = |scope: Scope, asset: AssetId, day: Date| {
+            let transactions = store.transactions(scope).unwrap().into_iter();
+            let mut accounts: Vec<_> = transactions
+                .filter(|t| t.asset == asset)
+                .map(|t| t.account)
+                .collect();
+            accounts.dedup();
+            accounts.iter().any(|&account| {
+                let quantity = store.held_quantity(account, asset, day);
+                quantity.is_ok_and(|quantity| !quantity.is_zero())
+            })
+        };
+        for &scope in &sample.scopes {
+            let input = store.series_input(scope, period, period, Currency::Eur);
+            let Ok(series) = input.unwrap().compute() else {
+                continue;
+            };
+            let old_on = |day: Date| {
+                let old = store.assets().unwrap().into_iter().filter_map(|asset| {
+                    let price = store.price_on(asset.id, day).unwrap()?.date;
+                    let days = price.duration_until(day).as_hours() / 24;
+                    (days > 7 && is_held(scope, asset.id, day)).then_some((asset.id, price))
+                });
+                old.collect::<BTreeMap<_, _>>()
+            };
+            assert_eq!(series.old_prices.len(), series.points.len());
+            for ((day, _), old) in series.points.iter().zip(&series.old_prices) {
+                assert_eq!(*old, old_on(*day), "{seed} {scope:?} {day}");
+                found += old.len();
+            }
+            let before = period.start().yesterday().unwrap();
+            assert_eq!(series.old_opening, old_on(before), "{seed} {scope:?}");
+        }
+    }
+    assert!(found > 500, "{found}");
+}
+
+#[test]
+fn a_history_that_starts_after_the_first_purchase_is_told() {
+    let mut store = Store::open_in_memory(clock()).unwrap();
+    let (account, asset) = add_holding(&mut store, Currency::Eur);
+    let purchase = buy(&account, &asset, "2026-03-02", "1", "10");
+    store.add_transaction(&purchase).unwrap();
+    let listing = Listing {
+        source: Source::Yahoo,
+        symbol: Name::new("LATE").unwrap(),
+    };
+    store.link_asset(asset.id, &listing).unwrap();
+    // Nothing was fetched yet.
+    assert_eq!(store.late_history(asset.id).unwrap(), None);
+    let today = date("2026-12-28");
+    let mut fetch = |first: &str, late: bool| {
+        let request = store.price_request(asset.id, today).unwrap().unwrap();
+        let price = Amount::new(dec("5")).unwrap();
+        let history = PriceHistory {
+            closes: [(date(first), price), (today, price)].into(),
+            ..PriceHistory::default()
+        };
+        let recorded = store.record_prices(&request.whole(), &history).unwrap();
+        assert_eq!(recorded, Recorded::Saved);
+        let expected = late.then(|| LateHistory {
+            needed: date("2026-03-02"),
+            first: date(first),
+        });
+        assert_eq!(store.late_history(asset.id).unwrap(), expected);
+    };
+    fetch("2026-12-02", true);
+    fetch("2026-03-10", true);
+    // A holiday is not late.
+    fetch("2026-03-09", false);
 }
 
 #[test]

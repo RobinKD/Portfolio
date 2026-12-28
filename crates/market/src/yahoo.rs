@@ -75,12 +75,29 @@ struct Meta {
     symbol: String,
     exchange_timezone_name: String,
     data_granularity: String,
+    /// `null` for a listing without any history, even one that is old. If this is missing, nothing
+    /// is known about it.
+    #[serde(default)]
+    first_trade_date: FirstDay,
+    #[serde(rename = "longName")]
+    long_name: Option<String>,
+    short_name: Option<String>,
     regular_market_price: Option<f64>,
     regular_market_time: Option<i64>,
     current_trading_period: Option<TradingPeriods>,
     /// Sessions of each day, for prices during the day.
     #[serde(default)]
     trading_periods: Vec<Vec<Session>>,
+}
+
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct FirstDay(Value);
+
+impl Default for FirstDay {
+    fn default() -> Self {
+        Self(Value::Bool(false))
+    }
 }
 
 #[derive(Deserialize)]
@@ -194,13 +211,17 @@ pub(crate) fn search(server: &Server, text: &str) -> Result<Vec<Found>> {
                 kind,
                 exchange: exchange.clone(),
                 currency: None,
+                only_current: false,
             });
         }
     }
-    // Without the currencies, the results are still useful.
-    let currencies = currencies(server, &found).unwrap_or_default();
+    // Without them, the results are still useful.
+    let details = details(server, &found).unwrap_or_default();
     for item in &mut found {
-        item.currency = currencies.get(&item.ticker).cloned();
+        if let Some((currency, only_current)) = details.get(&item.ticker) {
+            item.currency = Some(currency.clone());
+            item.only_current = *only_current;
+        }
     }
     let mut seen = BTreeSet::new();
     found.retain(|item| {
@@ -219,7 +240,8 @@ fn find(server: &Server, text: &str) -> Result<Vec<Quote>> {
     Ok(answer.quotes)
 }
 
-fn currencies(server: &Server, found: &[Found]) -> Result<BTreeMap<String, String>> {
+/// The currency of each listing, and whether it only has a current price.
+fn details(server: &Server, found: &[Found]) -> Result<BTreeMap<String, (String, bool)>> {
     if found.is_empty() {
         return Ok(BTreeMap::new());
     }
@@ -228,14 +250,18 @@ fn currencies(server: &Server, found: &[Found]) -> Result<BTreeMap<String, Strin
     let query = [("symbols", &*symbols), ("range", "1d"), ("interval", "1d")];
     let answer: Value = server.get("/v7/finance/spark", &query)?;
     let results = answer.pointer("/spark/result").and_then(Value::as_array);
-    let currencies = results.into_iter().flatten().filter_map(|result| {
-        let currency = result.pointer("/response/0/meta/currency")?.as_str()?;
-        Some((
-            result.get("symbol")?.as_str()?.to_owned(),
-            text::code(currency)?,
-        ))
+    let details = results.into_iter().flatten().filter_map(|result| {
+        let chart = result.pointer("/response/0")?;
+        let currency = text::code(chart.pointer("/meta/currency")?.as_str()?)?;
+        // Said in so many words, unlike in an answer that lacks what it used to have.
+        let no_first_day = chart
+            .pointer("/meta/firstTradeDate")
+            .is_some_and(Value::is_null);
+        let only_current = no_first_day && chart.get("timestamp").is_none();
+        let symbol = result.get("symbol")?.as_str()?.to_owned();
+        Some((symbol, (currency, only_current)))
     });
-    Ok(currencies.collect())
+    Ok(details.collect())
 }
 
 pub(crate) fn check(server: &Server, symbol: &str, currency: Currency) -> Result<()> {
@@ -262,7 +288,20 @@ pub(crate) fn prices(server: &Server, request: &PriceRequest) -> Result<PriceHis
         closes: closes(&result, &zone, from, today)?,
         splits,
         dividends: dividends(&result, &zone, from),
+        only_current: only_current(&result),
     })
+}
+
+/// The name of a listing without history: a price now, no day before, and no first day. One that is
+/// new has a first day, and one that stopped has it too.
+fn only_current(result: &ChartResult) -> Option<String> {
+    let meta = &result.meta;
+    let is_so = meta.first_trade_date.0.is_null()
+        && result.timestamp.is_empty()
+        && meta.regular_market_price.is_some();
+    let names = [&meta.long_name, &meta.short_name].into_iter().flatten();
+    let name = names.filter_map(|name| text::name(name)).next();
+    is_so.then(|| name.unwrap_or_else(|| meta.symbol.clone()))
 }
 
 /// Two dividends of the same day are paid together. What makes no sense is left out.

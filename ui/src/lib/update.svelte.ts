@@ -3,7 +3,7 @@ import { checkAlerts, holdAlerts } from "./alerts.svelte";
 import { api, type UpdateFailure, type UpdateStep } from "./api";
 import { isAppError } from "./errors";
 import { saveSettings, settings } from "./settings.svelte";
-import { reload } from "./state.svelte";
+import { entities, reload } from "./state.svelte";
 
 /** Opening the application again within this time does not ask the sources again. */
 const PAUSE_MS = 15 * 60 * 1000;
@@ -19,6 +19,8 @@ export const update = $state({
   /** Whether the last update had nothing to ask for at all, even for other assets. */
   nothing: false,
   failures: [] as UpdateFailure[],
+  /** Assets whose listing has no history, among those of the last update. */
+  onlyCurrent: [] as string[],
   /** Number of updates since the application opened. */
   revision: 0,
   /** Number of merges received from another device. */
@@ -30,8 +32,42 @@ export const afterUpdates = () => update.revision + update.merged;
 
 const now = () => new Date(Date.now()).toISOString();
 
-/** Asked for during an update, which may be past it: assets just linked, or `null` for everything. */
-const waiting: (string | null)[] = [];
+/**
+ * Asked for during an update, which may be past it: some assets and the exchange rates, or `null`
+ * for everything.
+ */
+const waiting: (string[] | null)[] = [];
+
+/** The name of the listing of this asset at its source, if it was found to have no history. */
+export function withoutHistory(asset: string): string | null {
+  const known = settings.onlyCurrent[asset];
+  const isSame = known && entities.links[asset]?.symbol === known.symbol;
+  return isSame ? known.name : null;
+}
+
+/** The updates no longer tell that this listing has no history. The page of its asset still does. */
+export function keepListing(symbol: string): void {
+  if (settings.keptListings.includes(symbol)) return;
+  settings.keptListings.push(symbol);
+  saveSettings();
+}
+
+/** Remembers whether the listing of this asset has a history, and returns the other failures. */
+function sortOut(step: UpdateStep, failed: UpdateFailure[]): UpdateFailure[] {
+  if (step.kind !== "prices") return failed;
+  const { asset } = step;
+  const symbol = entities.links[asset]?.symbol;
+  const [error] = failed.map((failure) => failure.error);
+  if (error?.code === "only_current_price" && symbol) {
+    settings.onlyCurrent[asset] = { symbol, name: error.name };
+    update.onlyCurrent.push(asset);
+    return [];
+  }
+  // A failure says nothing about it.
+  // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- the key is an identifier
+  if (!error) delete settings.onlyCurrent[asset];
+  return failed;
+}
 
 /** Updates everything when the application opens, if the user wants it and it is time. */
 export function updateOnOpening(): void {
@@ -49,20 +85,39 @@ export function updateAfterChange(asset: string | null = null): void {
   if (settings.automatic === "on") void startUpdate(asset);
 }
 
+/** Fetches the exchange rates that another displayed currency needs, and no price. */
+export function updateRates(): void {
+  if (settings.automatic === "on") void ask([]);
+}
+
 /** Updates everything, or what this asset needs. A failure is shown, never thrown. */
-export async function startUpdate(asset: string | null = null): Promise<void> {
+export const startUpdate = (asset: string | null = null) =>
+  ask(asset === null ? null : [asset]);
+
+async function ask(assets: string[] | null): Promise<void> {
   if (!update.available) return;
-  waiting.push(asset);
+  waiting.push(assets);
   if (update.running) return;
   while (waiting.length > 0) {
-    const assets = waiting.splice(0);
-    await run(assets.includes(null) ? null : assets);
+    const asked = waiting.splice(0);
+    const isAll = asked.includes(null);
+    await run(isAll ? null : asked.flatMap((assets) => assets ?? []));
   }
 }
 
-async function run(assets: (string | null)[] | null): Promise<void> {
-  Object.assign(update, { running: true, done: 0, total: 0, failures: [] });
-  const failures: UpdateFailure[] = [];
+async function run(assets: string[] | null): Promise<void> {
+  // The rates alone say nothing new about the prices.
+  const onlyRates = assets?.length === 0;
+  const failures = onlyRates
+    ? update.failures.filter(({ asset }) => asset !== null)
+    : [];
+  Object.assign(update, {
+    running: true,
+    done: 0,
+    total: 0,
+    failures: [...failures],
+  });
+  if (!onlyRates) update.onlyCurrent = [];
   let offline = 0;
   holdAlerts(true);
   try {
@@ -76,10 +131,11 @@ async function run(assets: (string | null)[] | null): Promise<void> {
       if (step.kind === "coins") return mayBeCoins;
       return step.kind === "rates" || !assets || isAsked(step);
     });
-    update.nothing = all.length === 0;
+    update.nothing = all.length === 0 && !onlyRates;
     update.total = steps.length;
     for (const step of steps) {
-      const failed = await api.runUpdateStep(step, settings.currency);
+      const answer = await api.runUpdateStep(step, settings.currency);
+      const failed = sortOut(step, answer);
       failures.push(...failed);
       const isOffline = failed.some(({ error }) => error.code === "offline");
       offline = isOffline ? offline + 1 : 0;
@@ -89,8 +145,8 @@ async function run(assets: (string | null)[] | null): Promise<void> {
     if (!assets && offline === 0 && steps.length > 0) {
       settings.updated = now();
       settings.incomplete = failures.length > 0;
-      saveSettings();
     }
+    saveSettings();
     holdAlerts(false);
     await reload();
   } catch (error) {

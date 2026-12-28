@@ -11,7 +11,7 @@ use tauri::{State, command};
 use crate::{
     ApiError, Portfolio,
     data::{currency, date, decimal_text, filled, number, parse},
-    evolution::{SeriesData, Visible, window},
+    evolution::{Old, SeriesData, Visible, window},
     overview::{PeriodChoice, period_of},
 };
 
@@ -231,8 +231,12 @@ pub fn manual_evolution(
         let first = store.manual_values(item)?.first().map(|value| value.date);
         let period: Period = period_of(&period, today, first)?;
         let series = store.manual_series(item, period, window(visible.as_ref(), period)?)?;
-        Ok(SeriesData::new(series, false, Vec::new(), |amount| {
-            decimal_text(amount.get())
-        }))
+        Ok(SeriesData::new(
+            series,
+            false,
+            Vec::new(),
+            Old::Marked,
+            |amount| decimal_text(amount.get()),
+        ))
     })
 }
