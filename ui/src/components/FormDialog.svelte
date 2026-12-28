@@ -97,6 +97,8 @@
   aria-labelledby="{id}-title"
   {@attach open}
   oncancel={(event) => {
+    // Otherwise the browser closes it anyway, and tells so next.
+    if (!event.cancelable) return;
     event.preventDefault();
     leave();
   }}

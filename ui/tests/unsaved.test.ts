@@ -315,6 +315,9 @@ it("keeps the input if the browser closes the dialog by itself", async () => {
   await click("Add");
   await user.type(field("Name"), "Bank");
   const dialog = dialogs()[0] as HTMLDialogElement;
+  // It announces it, without letting anyone prevent it.
+  dialog.dispatchEvent(new Event("cancel"));
+  expect(question()).toBeNull();
   dialog.close();
   dialog.dispatchEvent(new Event("close"));
   await waitFor(() => {
