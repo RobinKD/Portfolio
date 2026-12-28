@@ -177,7 +177,7 @@ it("updates a value from the list", async () => {
   await click("Property and debts");
   await click("Update: Home");
   expect(screen.getByText(/Last value: €200,000.00, May 1, 2022/)).toBeTruthy();
-  await type("Value (EUR)", "210000");
+  await type("Value (EUR)", "210 000");
   await click("Save");
   const value = { date: "2024-06-30", amount: "210000" };
   expect(calls).toEqual([["set_manual_value", { item: "h1", value }]]);

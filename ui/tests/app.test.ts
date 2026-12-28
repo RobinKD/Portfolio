@@ -1266,14 +1266,14 @@ describe("market data", () => {
     await click("Prices and splits: World");
     await screen.findByText("4 for 1");
     await click("Edit: Feb 1, 2024, 4 for 1");
-    await type("Units after", "5");
+    await type("Units after", "5 000");
     await click("Save");
     await click("Delete: Mar 1, 2024, €10.00");
     await click("Delete", screen.getByRole("dialog"));
     expect(calls).toEqual([
       [
         "save_split",
-        { split: { ...split, numerator: "5" }, oldDate: split.date },
+        { split: { ...split, numerator: "5000" }, oldDate: split.date },
       ],
       ["delete_price", { asset: "s1", date: "2024-03-01" }],
     ]);

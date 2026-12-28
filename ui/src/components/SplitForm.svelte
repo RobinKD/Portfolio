@@ -1,7 +1,7 @@
 <script lang="ts">
   import { api, type Split } from "../lib/api";
   import { today } from "../lib/format";
-  import { t } from "../lib/state.svelte";
+  import { readDecimal, t } from "../lib/state.svelte";
   import FormDialog from "./FormDialog.svelte";
 
   interface Props {
@@ -26,7 +26,13 @@
   let savedDate = split?.date ?? null;
 
   async function submit() {
-    await api.saveSplit(draft, savedDate);
+    const { numerator, denominator } = draft;
+    const read = {
+      ...draft,
+      numerator: readDecimal(numerator, "numerator"),
+      denominator: readDecimal(denominator, "denominator"),
+    };
+    await api.saveSplit(read, savedDate);
     // If only the refresh fails, saving again must change this entry.
     savedDate = draft.date;
     await onsaved();

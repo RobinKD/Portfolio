@@ -8,22 +8,29 @@ export type ParsedDecimal =
   | { ok: false; code: "invalid" | "ambiguous_number" };
 
 const SEPARATOR = { en: ".", fr: "," } as const;
+/** Between thousands: an ordinary space, or one that keeps the number on one line. */
+const SPACES = /[ \u00a0\u202f]/g;
+const DECIMAL =
+  /^(-?)(\d*|[1-9]\d{0,2}(?:[ \u00a0\u202f]\d{3})+)(?:([.,])(\d+))?$/;
 
 /**
- * Reads a number typed with a decimal comma or dot.
+ * Reads a number typed with a decimal comma or dot, and maybe with spaces between thousands.
  *
- * Thousands separators are not accepted. The separator of the other language is refused when it
+ * No other thousands separator is accepted. The separator of the other language is refused when it
  * could be one: in English, "1,234" may mean 1234 or 1.234.
  */
 export function parseDecimal(text: string, language: Language): ParsedDecimal {
-  const match = /^(-?)(\d*)(?:([.,])(\d+))?$/.exec(text.trim());
-  const [, sign = "", whole = "", separator, fraction] = match ?? [];
+  const match = DECIMAL.exec(text.trim());
+  const [, sign = "", typed = "", separator, fraction] = match ?? [];
+  const whole = typed.replace(SPACES, "");
   if (!match || (whole === "" && fraction === undefined)) {
     const grouped = /^-?\d+([.,\s']\d+)+$/.test(text.trim());
     return { ok: false, code: grouped ? "ambiguous_number" : "invalid" };
   }
   if (fraction === undefined) return { ok: true, value: sign + whole };
-  const looksGrouped = /^[1-9]\d{0,2}$/.test(whole) && fraction.length === 3;
+  // The last thousands after a space can be followed by others after a comma or a dot.
+  const looksGrouped =
+    (whole !== typed || /^[1-9]\d{0,2}$/.test(whole)) && fraction.length === 3;
   if (separator !== SEPARATOR[language] && looksGrouped) {
     return { ok: false, code: "ambiguous_number" };
   }
