@@ -4,6 +4,8 @@
 //! them.
 
 mod alert_commands;
+#[cfg(target_os = "android")]
+mod android;
 pub mod background;
 mod backup_commands;
 mod commands;
