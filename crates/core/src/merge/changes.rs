@@ -113,6 +113,19 @@ pub enum Problem {
         asset: Name,
         date: Date,
     },
+    /// See [`Error::OverBuyBack`].
+    OverBuyBack {
+        account: Name,
+        asset: Name,
+        date: Date,
+    },
+    /// Units held and units sold short in one account at the same time. See [`Error::BuyWhileShort`]
+    /// and [`Error::ShortWhileHeld`].
+    HeldAndShort {
+        account: Name,
+        asset: Name,
+        date: Date,
+    },
     /// Two different known balances. See [`Error::TwoBalances`].
     TwoBalances {
         account: Name,
@@ -506,14 +519,11 @@ fn problems(state: &State) -> Vec<Problem> {
     let mut problems = Vec::new();
     for ((asset, account), transactions) in holdings {
         let splits = splits.get(&asset).map_or(&[][..], Vec::as_slice);
-        if let Err(Error::Oversell { date, .. }) = check(&timeline(transactions, splits))
+        if let Err(error) = check(&timeline(transactions, splits))
             && let (Some(account), Some(asset)) = (state.account(account), state.asset(asset))
         {
-            problems.push(Problem::Oversell {
-                account: account.name.clone(),
-                asset: asset.name.clone(),
-                date,
-            });
+            let (account, asset) = (account.name.clone(), asset.name.clone());
+            problems.extend(impossible_holding(&error, account, asset));
         }
     }
     for (&asset, splits) in &splits {
@@ -549,6 +559,29 @@ fn problems(state: &State) -> Vec<Problem> {
         }
     }
     problems
+}
+
+fn impossible_holding(error: &Error, account: Name, asset: Name) -> Option<Problem> {
+    match *error {
+        Error::Oversell { date, .. } => Some(Problem::Oversell {
+            account,
+            asset,
+            date,
+        }),
+        Error::OverBuyBack { date, .. } => Some(Problem::OverBuyBack {
+            account,
+            asset,
+            date,
+        }),
+        Error::BuyWhileShort { date, .. } | Error::ShortWhileHeld { date, .. } => {
+            Some(Problem::HeldAndShort {
+                account,
+                asset,
+                date,
+            })
+        }
+        _ => None,
+    }
 }
 
 fn two_currencies(ours: &State, theirs: &State, merged: &State) -> Vec<Problem> {

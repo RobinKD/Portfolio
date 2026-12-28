@@ -7,7 +7,7 @@ use rust_decimal::Decimal;
 
 use crate::{
     Error, Missing, Result,
-    domain::{Asset, Currency, Income, PricePoint, Split, Transaction},
+    domain::{Asset, Currency, Income, PricePoint, Split, Transaction, TransactionKind},
     math::{add, div, mul, sub},
     position::{Event, Position, timeline},
     rates::{OldRates, Rates},
@@ -68,6 +68,14 @@ impl Period {
 ///
 /// For a group, the capital of a day is the sum over its holdings, and a day counts once if any
 /// holding is open.
+///
+/// # Units sold short
+///
+/// They are owed, so what counts is what they gained: the amount they were sold for minus what it
+/// costs to buy them back. It is their market value, their start value and their unrealised gain.
+/// The amount sold short takes the place of the purchase cost everywhere else: it is the capital of
+/// the return, from what it cost to buy the units back when the period starts if they were already
+/// owed. It is never part of the invested capital: see [`Short`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Performance {
     /// Reporting currency of all amounts.
@@ -81,9 +89,9 @@ pub struct Performance {
     pub start_value: Decimal,
     /// Value at the close of the last day.
     pub market_value: Decimal,
-    /// Purchases of the period, without fees.
+    /// Purchases of the period, without fees nor those that buy units back.
     pub buys: Decimal,
-    /// Sales of the period, without fees.
+    /// Sales of the period, without fees nor short sales.
     pub sells: Decimal,
     /// Weighted average purchase cost of the units held at the end, without fees and including
     /// purchases before the period.
@@ -91,30 +99,58 @@ pub struct Performance {
     /// Average capital over the days with an open position, starting from the start value; `None`
     /// without such a day. Only explains `return_percent`: not the average of `invested_capital`.
     pub average_invested_capital: Option<Decimal>,
-    /// Sales of the period minus the purchase cost of the units sold.
+    /// Sales of the period minus the purchase cost of the units sold, and what the units bought back
+    /// were sold for minus these purchases.
     pub realised_gain: Decimal,
     /// Market value minus invested capital.
     pub unrealised_gain: Decimal,
-    /// Fees of the period's purchases and sales.
+    /// Fees of the period's purchases and sales, short ones included.
     pub fees: Decimal,
     /// Dividends and interest received in the period, after the tax withheld.
     pub income: Decimal,
     /// Tax withheld from them. The net gain does not count it: it was never received.
     pub income_tax: Decimal,
-    /// Market value - start value - purchases + sales - fees + income.
+    /// Market value - start value - purchases + sales - fees + income, with the realised gain and
+    /// the costs of what is sold short.
     pub net_gain: Decimal,
     /// Return on average invested capital, in percent; `None` if no capital was invested.
     pub return_percent: Option<Decimal>,
+    pub short: Short,
+}
+
+/// Units sold short. All zero without any.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Short {
+    /// Units owed at the end, as counted on that day; `None` for a group of different assets.
+    pub quantity: Option<Decimal>,
+    /// Weighted average sale price of the units owed at the end, without fees. `None` like
+    /// [`average_unit_cost`](Performance::average_unit_cost).
+    pub average_price: Option<Decimal>,
+    /// Amount sold short: what the units owed at the end were sold for, at their weighted average
+    /// price and without fees, including sales before the period.
+    pub sold: Decimal,
+    /// What it costs to buy them back at the close of the last day, without fees.
+    pub buy_back_cost: Decimal,
+    /// Realised gain of the period on the units bought back.
+    pub realised_gain: Decimal,
+    /// Fees paid to borrow units and dividends paid to their lender in the period.
+    pub costs: Decimal,
 }
 
 impl Performance {
-    /// Return since the purchase, whatever the period: the unrealised gain divided by the invested
-    /// capital, in percent. Like both, it leaves out fees, sales and income. `None` without capital,
-    /// or if the number is too large.
+    /// Return since the purchase or the short sale, whatever the period: the unrealised gain divided
+    /// by the invested capital and the amount sold short, in percent. Like both, it leaves out fees,
+    /// sales and income. `None` without capital, or if the number is too large.
     #[must_use]
     pub fn unrealised_percent(&self) -> Option<Decimal> {
         let gain = self.unrealised_gain.checked_mul(Decimal::ONE_HUNDRED)?;
-        gain.checked_div(self.invested_capital)
+        gain.checked_div(self.committed_capital()?)
+    }
+
+    /// What the unrealised gain is compared with: the invested capital and the amount sold short.
+    /// `None` if it is too large.
+    pub(crate) fn committed_capital(&self) -> Option<Decimal> {
+        self.invested_capital.checked_add(self.short.sold)
     }
 }
 
@@ -136,8 +172,8 @@ pub(crate) struct AssetData {
 }
 
 impl AssetData {
-    /// Value of a position on a day, in the currency of the asset. Prices are adjusted for all
-    /// splits, so the units are too, with the later splits.
+    /// Value of the units held or owed on a day, in the currency of the asset. Prices are adjusted
+    /// for all splits, so the units are too, with the later splits.
     pub(crate) fn value(
         &self,
         mut position: Position,
@@ -244,7 +280,12 @@ impl Calculation<'_> {
         let (position, purchase) = self.open_position(before, every_end.clone())?;
         let opening_day = opening_day(self.start);
         let price = data.opening_price;
-        let start_value = self.value(position, data, price, opening_day, every_end)?;
+        let worth = self.value(position, data, price, opening_day, every_end)?;
+        let start_value = if position.is_short() {
+            sub(purchase, worth)?
+        } else {
+            worth
+        };
         for totals in &mut self.totals {
             totals.start_value = add(totals.start_value, start_value)?;
         }
@@ -252,7 +293,7 @@ impl Calculation<'_> {
         let mut state = State {
             position,
             purchase,
-            capital: start_value,
+            capital: worth,
             uncounted: day_number(self.start),
         };
         let mut next_end = 0;
@@ -282,6 +323,12 @@ impl Calculation<'_> {
         }
         let (payment, currency) = (income.payment, income.currency);
         let net = self.convert(payment.net()?, currency, income.date, ends.clone())?;
+        if income.kind.is_cost() {
+            for totals in self.totals.iter_mut().skip(first_end) {
+                totals.short_costs = add(totals.short_costs, net)?;
+            }
+            return Ok(());
+        }
         let tax = self.convert(payment.tax().get(), currency, income.date, ends)?;
         for totals in self.totals.iter_mut().skip(first_end) {
             totals.income = add(totals.income, net)?;
@@ -300,39 +347,37 @@ impl Calculation<'_> {
     ) -> Result<()> {
         let ends = first_end..self.ends.len();
         let today = day_number(date);
-        let sales = day.partition_point(|event| !matches!(event, Event::Sell(_)));
-        let (splits_and_buys, sells) = day.split_at(sales);
         self.count_days(state, today, ends.clone())?;
-        for event in splits_and_buys {
-            state.position.apply(*event, Decimal::ZERO)?;
-            if let Event::Buy(buy) = event {
-                let (amount, fee) = self.convert_transaction(buy, ends.clone())?;
+        // What leaves the capital on this day only does so on the next one.
+        let mut capital_of_day = state.capital;
+        let mut is_open = !state.position.is_empty();
+        for &event in day {
+            // Both costs lose the share of the units that leave: only the second change is kept.
+            let mut same_position = state.position;
+            let capital = same_position.apply(event, state.capital)?;
+            let cost = state.position.apply(event, state.purchase)?;
+            let Event::Trade(trade) = event else {
+                continue;
+            };
+            let (amount, fee) = self.convert_transaction(trade, ends.clone())?;
+            if trade.kind.opens() {
                 state.purchase = add(state.purchase, amount)?;
                 state.capital = add(state.capital, amount)?;
-                for totals in self.totals.iter_mut().skip(first_end) {
-                    totals.fees = add(totals.fees, fee)?;
-                    totals.buys = add(totals.buys, amount)?;
-                }
+                capital_of_day = add(capital_of_day, amount)?;
+                is_open = true;
+            } else {
+                state.purchase = sub(state.purchase, cost)?;
+                state.capital = sub(state.capital, capital)?;
+            }
+            for totals in self.totals.iter_mut().skip(first_end) {
+                totals.count(trade.kind, amount, cost)?;
+                totals.fees = add(totals.fees, fee)?;
             }
         }
-        self.count_days(state, today + 1, ends.clone())?;
-        for event in sells {
-            // Both costs lose the share of the units sold: only the second sale is kept.
-            let mut same_position = state.position;
-            let capital = same_position.apply(*event, state.capital)?;
-            state.capital = sub(state.capital, capital)?;
-            let cost = state.position.apply(*event, state.purchase)?;
-            state.purchase = sub(state.purchase, cost)?;
-            if let Event::Sell(sale) = event {
-                let (amount, fee) = self.convert_transaction(sale, ends.clone())?;
-                let gain = sub(amount, cost)?;
-                for totals in self.totals.iter_mut().skip(first_end) {
-                    totals.fees = add(totals.fees, fee)?;
-                    totals.sells = add(totals.sells, amount)?;
-                    totals.realised_gain = add(totals.realised_gain, gain)?;
-                }
-            }
+        if is_open {
+            self.count_capital(capital_of_day, (today, today + 1), ends)?;
         }
+        state.uncounted = today + 1;
         Ok(())
     }
 
@@ -350,11 +395,21 @@ impl Calculation<'_> {
             self.count_days(&mut state.clone(), day_number(end) + 1, only.clone())?;
             let price = data.closing_prices.get(next_end).copied().flatten();
             let value = self.value(state.position, data, price, end, only)?;
+            let quantity = if self.single_asset {
+                state.position.quantity()?
+            } else {
+                Decimal::ZERO
+            };
             if let Some(totals) = self.totals.get_mut(next_end) {
-                totals.end_value = add(totals.end_value, value)?;
-                totals.purchase_cost = add(totals.purchase_cost, state.purchase)?;
-                if self.single_asset {
-                    totals.quantity = add(totals.quantity, state.position.quantity()?)?;
+                if state.position.is_short() {
+                    totals.end_value = add(totals.end_value, sub(state.purchase, value)?)?;
+                    totals.sold_short = add(totals.sold_short, state.purchase)?;
+                    totals.buy_back_cost = add(totals.buy_back_cost, value)?;
+                    totals.short_quantity = add(totals.short_quantity, quantity)?;
+                } else {
+                    totals.end_value = add(totals.end_value, value)?;
+                    totals.purchase_cost = add(totals.purchase_cost, state.purchase)?;
+                    totals.quantity = add(totals.quantity, quantity)?;
                 }
             }
             next_end += 1;
@@ -369,7 +424,17 @@ impl Calculation<'_> {
         if state.position.is_empty() || until <= from {
             return Ok(());
         }
-        let amount = mul(state.capital, (until - from).into())?;
+        self.count_capital(state.capital, (from, until), ends)
+    }
+
+    /// Counts the same capital for each day from the first to the second, excluded.
+    fn count_capital(
+        &mut self,
+        capital: Decimal,
+        (from, until): (i64, i64),
+        ends: Range<usize>,
+    ) -> Result<()> {
+        let amount = mul(capital, (until - from).into())?;
         for totals in self.totals.iter_mut().take(ends.end).skip(ends.start) {
             totals.capital_days = add(totals.capital_days, amount)?;
         }
@@ -398,16 +463,16 @@ impl Calculation<'_> {
         self.convert(amount, transaction.price_currency, transaction.date, ends)
     }
 
-    /// The units held after the events before the period, and their weighted average purchase cost.
+    /// The units held or owed after the events before the period, and their weighted average cost.
     fn open_position(
         &mut self,
         events: &[Event<'_>],
         ends: Range<usize>,
     ) -> Result<(Position, Decimal)> {
-        held_at_cost(events, |buy| self.convert_amount(buy, ends.clone()))
+        held_at_cost(events, |trade| self.convert_amount(trade, ends.clone()))
     }
 
-    /// Value of a position on a day, in the reporting currency.
+    /// Value of the units held or owed on a day, in the reporting currency.
     fn value(
         &mut self,
         position: Position,
@@ -460,8 +525,8 @@ impl Calculation<'_> {
     }
 }
 
-/// The units held after these events, and their weighted average cost. `amount_of` gives the amount
-/// of a purchase without its fee.
+/// The units held or owed after these events, and their weighted average cost or the amount they
+/// were sold for. `amount_of` gives the amount of a purchase or short sale without its fee.
 pub(crate) fn held_at_cost(
     events: &[Event<'_>],
     mut amount_of: impl FnMut(&Transaction) -> Result<Decimal>,
@@ -484,8 +549,10 @@ pub(crate) fn held_at_cost(
     let mut cost = Decimal::ZERO;
     for event in events.iter().skip(reopened) {
         cost = sub(cost, position.apply(*event, cost)?)?;
-        if let Event::Buy(buy) = event {
-            cost = add(cost, amount_of(buy)?)?;
+        if let Event::Trade(trade) = event
+            && trade.kind.opens()
+        {
+            cost = add(cost, amount_of(trade)?)?;
         }
     }
     Ok((position, cost))
@@ -495,10 +562,10 @@ pub(crate) fn held_at_cost(
 #[derive(Clone)]
 struct State {
     position: Position,
-    /// What the units held cost, at their purchase prices.
+    /// What the units held cost at their purchase prices, or those owed were sold for.
     purchase: Decimal,
-    /// What they cost at their start value, or purchase prices if bought during the period: capital
-    /// of the return.
+    /// The same with their value when the period starts, for the units from before it: capital of the
+    /// return.
     capital: Decimal,
     /// First day whose capital is not counted yet.
     uncounted: i64,
@@ -517,6 +584,12 @@ struct Totals {
     fees: Decimal,
     income: Decimal,
     income_tax: Decimal,
+    short_quantity: Decimal,
+    sold_short: Decimal,
+    buy_back_cost: Decimal,
+    /// Part of the realised gain.
+    short_gain: Decimal,
+    short_costs: Decimal,
     /// Sum over days of the capital of each day.
     capital_days: Decimal,
     /// Whether data was missing.
@@ -524,6 +597,24 @@ struct Totals {
 }
 
 impl Totals {
+    /// Counts a transaction of the period. `cost` is the one of the units it takes away.
+    fn count(&mut self, kind: TransactionKind, amount: Decimal, cost: Decimal) -> Result<()> {
+        match kind {
+            TransactionKind::Buy => self.buys = add(self.buys, amount)?,
+            TransactionKind::Sell => {
+                self.sells = add(self.sells, amount)?;
+                self.realised_gain = add(self.realised_gain, sub(amount, cost)?)?;
+            }
+            TransactionKind::ShortSell => {}
+            TransactionKind::BuyBack => {
+                let gain = sub(cost, amount)?;
+                self.short_gain = add(self.short_gain, gain)?;
+                self.realised_gain = add(self.realised_gain, gain)?;
+            }
+        }
+        Ok(())
+    }
+
     fn into_performance(
         self,
         open_days: i64,
@@ -534,7 +625,10 @@ impl Totals {
             add(self.end_value, self.sells)?,
             add(self.start_value, self.buys)?,
         )?;
+        // The value of what is sold short only has the gain of the units still owed.
+        let gross_gain = add(gross_gain, self.short_gain)?;
         let net_gain = add(sub(gross_gain, self.fees)?, self.income)?;
+        let net_gain = sub(net_gain, self.short_costs)?;
         let average_invested_capital = match open_days {
             0 => None,
             days => Some(div(self.capital_days, days.into())?),
@@ -545,15 +639,14 @@ impl Totals {
             }
             _ => None,
         };
-        let average_unit_cost = if single_asset && !self.quantity.is_zero() {
-            Some(div(self.purchase_cost, self.quantity)?)
-        } else {
-            None
+        let average = |amount: Decimal, quantity: Decimal| {
+            let is_known = single_asset && !quantity.is_zero();
+            is_known.then(|| div(amount, quantity)).transpose()
         };
         Ok(Performance {
             currency,
             quantity: single_asset.then_some(self.quantity),
-            average_unit_cost,
+            average_unit_cost: average(self.purchase_cost, self.quantity)?,
             start_value: self.start_value,
             market_value: self.end_value,
             buys: self.buys,
@@ -562,6 +655,14 @@ impl Totals {
             average_invested_capital,
             realised_gain: self.realised_gain,
             unrealised_gain: sub(self.end_value, self.purchase_cost)?,
+            short: Short {
+                quantity: single_asset.then_some(self.short_quantity),
+                average_price: average(self.sold_short, self.short_quantity)?,
+                sold: self.sold_short,
+                buy_back_cost: self.buy_back_cost,
+                realised_gain: self.short_gain,
+                costs: self.short_costs,
+            },
             fees: self.fees,
             income: self.income,
             income_tax: self.income_tax,

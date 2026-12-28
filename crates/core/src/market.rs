@@ -71,6 +71,10 @@ pub struct PendingSplit {
     pub held_before: Decimal,
     /// What applying the split makes of them.
     pub held_after: Decimal,
+    /// Units owed in all accounts just before the split, sold short.
+    pub owed_before: Decimal,
+    /// Units owed in all accounts once the split is recorded.
+    pub owed_after: Decimal,
 }
 
 /// Prices of an asset to fetch.
@@ -330,26 +334,29 @@ pub(crate) fn pending_splits(db: &Connection) -> Result<Vec<PendingSplit>> {
             .into_iter()
             .filter(|other| other.date < split.date)
             .collect();
-        let mut held_before = Decimal::ZERO;
+        let (mut held, mut owed) = (Decimal::ZERO, Decimal::ZERO);
         for transactions in holdings.values() {
             let mut position = Position::EMPTY;
             for event in timeline(transactions, &earlier) {
-                match position.apply(event, Decimal::ZERO) {
-                    // After a merge, a sale can exceed the units held, and this split may be what
-                    // it lacks. No unit is left then.
-                    Err(Error::Oversell { .. }) => position = Position::EMPTY,
-                    applied => {
-                        applied?;
-                    }
-                }
+                // After a merge, a sale can exceed the units held, and this split may be what it
+                // lacks. No unit is left then.
+                position = position.after(event)?;
             }
-            held_before = add(held_before, position.quantity()?)?;
+            let units = if position.is_short() {
+                &mut owed
+            } else {
+                &mut held
+            };
+            *units = add(*units, position.quantity()?)?;
         }
         let (numerator, denominator) = (split.numerator.get(), split.denominator.get());
+        let after = |units| div(mul(units, numerator.into())?, denominator.into());
         pending.push(PendingSplit {
             split,
-            held_before,
-            held_after: div(mul(held_before, numerator.into())?, denominator.into())?,
+            held_before: held,
+            held_after: after(held)?,
+            owed_before: owed,
+            owed_after: after(owed)?,
         });
     }
     Ok(pending)

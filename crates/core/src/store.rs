@@ -47,6 +47,7 @@ pub(crate) const MIGRATIONS: Migrations = Migrations::new(&[
     include_str!("schema_4.sql"),
     include_str!("schema_5.sql"),
     include_str!("schema_6.sql"),
+    include_str!("schema_7.sql"),
 ]);
 
 /// Source of the current time, used to stamp changes.
@@ -87,6 +88,15 @@ impl Scope {
     }
 }
 
+/// Units of an asset in an account.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Units {
+    /// Never below zero.
+    pub quantity: Decimal,
+    /// Whether they were sold short, and are owed.
+    pub short: bool,
+}
+
 /// The portfolio, stored in one SQLite file.
 ///
 /// `add_*` records an entity with a new id, `update_*` replaces the one with the same id, and `set_*`
@@ -94,7 +104,9 @@ impl Scope {
 ///
 /// Every change is atomic: a refused change leaves the file as it was. A change that would make any
 /// sale exceed the units held at that moment, in its account, is refused with
-/// [`Error::Oversell`]; see [`edit_with_sales`](Self::edit_with_sales).
+/// [`Error::Oversell`]; see [`edit_with_sales`](Self::edit_with_sales). So is one that would buy back
+/// more units than were sold short, with [`Error::OverBuyBack`], or make an account both hold and owe
+/// units of an asset, with [`Error::BuyWhileShort`] or [`Error::ShortWhileHeld`].
 pub struct Store {
     pub(crate) connection: Connection,
     clock: Clock,
@@ -413,8 +425,18 @@ impl Store {
     }
 
     /// Units held at the end of the day, as counted on that day. A sale of this quantity on that
-    /// day closes the position.
+    /// day closes the position. Zero if units are owed.
     pub fn held_quantity(&self, account: AccountId, asset: AssetId, date: Date) -> Result<Decimal> {
+        let units = self.units(account, asset, date)?;
+        Ok(if units.short {
+            Decimal::ZERO
+        } else {
+            units.quantity
+        })
+    }
+
+    /// Units held or owed at the end of the day, as counted on that day.
+    pub fn units(&self, account: AccountId, asset: AssetId, date: Date) -> Result<Units> {
         // One read transaction, so that all queries see the same state.
         let db = self.connection.unchecked_transaction()?;
         let holding = Scope::Holding(account, asset);
@@ -427,7 +449,10 @@ impl Store {
                 position.apply(event, Decimal::ZERO)?;
             }
         }
-        position.quantity()
+        Ok(Units {
+            quantity: position.quantity()?,
+            short: position.is_short(),
+        })
     }
 
     /// Records a split, replacing one of the same asset and date.
@@ -674,7 +699,7 @@ pub(crate) fn require_scope(db: &Connection, scope: Scope) -> Result<()> {
 }
 
 /// Holdings of the scope whose units cannot be counted, usually because a sale exceeds the units
-/// held at that moment in its account.
+/// held at that moment in its account, or for [another reason](Error::is_impossible_holding).
 pub(crate) fn holding_errors(
     db: &Connection,
     scope: Scope,

@@ -11,11 +11,11 @@ use rust_decimal::Decimal;
 use crate::{
     Missing, OldRates, Result,
     cash::Ledger,
-    domain::{AccountId, Currency},
+    domain::{AccountId, Currency, TransactionKind},
     manual::ValuedItem,
-    math::{add, sub},
+    math::{add, mul, sub},
     performance::Holding,
-    position::{Position, timeline},
+    position::{Event, Position, timeline},
     rates::Rates,
 };
 
@@ -33,10 +33,12 @@ pub struct NetWorth {
     pub manual_assets: Decimal,
     /// What the user owes, by its last known values. Zero or below, so that the parts add up.
     pub debts: Decimal,
-    /// Holdings + cash + manual assets + debts.
+    /// What the units sold short brought in the accounts with a known balance so far: it is in their
+    /// cash, and their holdings count the gain on it too. Zero or below, so that the parts add up.
+    pub short_sales: Decimal,
+    /// Holdings + cash + manual assets + debts + short sales.
     pub total: Decimal,
-    /// Day of the exchange rate that converts some of it, if it is [old](OldRates).
-    pub old_rate: Option<Date>,
+    pub old_rates: OldRates,
 }
 
 /// The net worth on several days.
@@ -66,11 +68,18 @@ pub(crate) fn net_worths(
         days: vec![Day::default(); ends.len()],
         missing: BTreeSet::new(),
     };
+    let mut sold_short = BTreeMap::new();
     let mut holdings = holdings.iter();
-    let holdings = holdings.try_for_each(|holding| sums.add_holding(holding));
+    let holdings = holdings.try_for_each(|holding| sums.add_holding(holding, &mut sold_short));
     let mut beyond_holdings = false;
-    for ledger in ledgers.values() {
+    for (account, ledger) in ledgers {
         ledger.follow(rates, ends, |index, balances| {
+            if let Some(&sold) = sold_short.get(&(*account, index))
+                && !balances.is_empty()
+                && let Some(day) = sums.days.get_mut(index)
+            {
+                day.short_sales = sub(day.short_sales, sold)?;
+            }
             beyond_holdings |= index + 1 == ends.len() && !balances.is_empty();
             for (&currency, balance) in balances {
                 sums.miss(index, balance.missing.iter().copied());
@@ -95,8 +104,9 @@ pub(crate) fn net_worths(
             estimated: day.estimated,
             manual_assets: day.manual_assets,
             debts: day.debts,
+            short_sales: day.short_sales,
             total,
-            old_rate: day.old_rate,
+            old_rates: day.old_rates.clone(),
         };
         let complete = (!day.incomplete).then(|| day.total().map(worth));
         complete.transpose()
@@ -115,16 +125,57 @@ struct Day {
     estimated: bool,
     manual_assets: Decimal,
     debts: Decimal,
+    short_sales: Decimal,
     /// Whether data was missing: a placeholder stands in for it in the sums.
     incomplete: bool,
-    old_rate: Option<Date>,
+    old_rates: OldRates,
 }
 
 impl Day {
     fn total(&self) -> Result<Decimal> {
         let [holdings, cash, assets, debts] =
             [self.holdings, self.cash, self.manual_assets, self.debts];
-        add(add(add(holdings, cash)?, assets)?, debts)
+        let total = add(add(add(holdings, cash)?, assets)?, debts)?;
+        add(total, self.short_sales)
+    }
+}
+
+/// What the units owed were sold for, in the reporting currency, like
+/// [`Short::sold`](crate::Short::sold).
+#[derive(Default)]
+struct SoldShort {
+    amount: Decimal,
+    /// Rates it lacks.
+    missing: BTreeSet<Missing>,
+    old_rates: OldRates,
+}
+
+impl SoldShort {
+    /// Applies the event to the position.
+    fn follow(
+        &mut self,
+        position: &mut Position,
+        event: Event<'_>,
+        rates: &Rates,
+        currency: Currency,
+    ) -> Result<()> {
+        if position.is_empty() {
+            *self = Self::default();
+        }
+        self.amount = sub(self.amount, position.apply(event, self.amount)?)?;
+        if let Event::Trade(trade) = event
+            && trade.kind == TransactionKind::ShortSell
+        {
+            let amount = mul(trade.quantity.get(), trade.unit_price.get())?;
+            let (from, date) = (trade.price_currency, trade.date);
+            let old = &mut self.old_rates;
+            let converted = rates.convert_noting(amount, from, currency, date, old)?;
+            if converted.is_none() {
+                self.missing.insert(Missing::ExchangeRate { date });
+            }
+            self.amount = add(self.amount, converted.unwrap_or_default())?;
+        }
+        Ok(())
     }
 }
 
@@ -138,14 +189,20 @@ struct Sums<'a> {
 }
 
 impl Sums<'_> {
-    fn add_holding(&mut self, holding: &Holding<'_>) -> Result<()> {
+    /// Also adds what its units owed at each end were sold for.
+    fn add_holding(
+        &mut self,
+        holding: &Holding<'_>,
+        sold_short: &mut BTreeMap<(AccountId, usize), Decimal>,
+    ) -> Result<()> {
         let data = holding.data;
         let events = timeline(holding.transactions.iter().copied(), &data.splits);
         let mut events = events.into_iter().peekable();
         let mut position = Position::EMPTY;
+        let mut sold = SoldShort::default();
         for (index, &date) in self.ends.iter().enumerate() {
             while let Some(event) = events.next_if(|event| event.date() <= date) {
-                position.apply(event, Decimal::ZERO)?;
+                sold.follow(&mut position, event, self.rates, self.currency)?;
             }
             if position.is_empty() {
                 continue;
@@ -159,8 +216,20 @@ impl Sums<'_> {
                 // Report a missing rate of the same day in the same go.
                 Decimal::ONE
             };
-            let value = self.convert(index, value, data.asset.currency)?;
+            let mut value = self.convert(index, value, data.asset.currency)?;
+            if position.is_short() {
+                self.miss(index, sold.missing.iter().copied());
+                value = sub(sold.amount, value)?;
+                let account = holding.transactions.first().map(|t| t.account);
+                if let Some(account) = account {
+                    let sum = sold_short.entry((account, index)).or_default();
+                    *sum = add(*sum, sold.amount)?;
+                }
+            }
             if let Some(day) = self.days.get_mut(index) {
+                if position.is_short() {
+                    day.old_rates.extend(&sold.old_rates);
+                }
                 day.holdings = add(day.holdings, value)?;
             }
         }
@@ -195,8 +264,8 @@ impl Sums<'_> {
         let mut old = OldRates::new();
         let (rates, currency) = (self.rates, self.currency);
         let converted = rates.convert_noting(amount, from, currency, date, &mut old)?;
-        if let (Some(rate), Some(day)) = (old.remove(&date), self.days.get_mut(index)) {
-            day.old_rate = Some(rate);
+        if let Some(day) = self.days.get_mut(index) {
+            day.old_rates.append(&mut old);
         }
         if converted.is_none() {
             self.miss(index, [Missing::ExchangeRate { date }]);

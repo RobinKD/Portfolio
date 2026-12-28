@@ -300,7 +300,7 @@ fn a_listing_found_is_linked_and_its_split_applied() {
     let overview = app.ok("overview", all.clone());
     let split = json!({
         "asset": id, "date": "2025-03-31", "numerator": "10", "denominator": "1",
-        "heldBefore": "1", "heldAfter": "10",
+        "heldBefore": "1", "heldAfter": "10", "owedBefore": "0", "owedAfter": "0",
     });
     assert_eq!(overview["splits"], json!([split]));
     let uncertain = || {

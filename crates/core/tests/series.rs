@@ -241,6 +241,17 @@ impl Sample {
     }
 }
 
+/// The text of a performance from before units could be sold short.
+#[cfg(test)]
+fn without_short(result: &str) -> String {
+    let none = "realised_gain: 0, costs: 0 }";
+    let all = ["Some(0)", "None"].map(|quantity| {
+        format!(", short: Short {{ quantity: {quantity}, average_price: None, sold: 0, buy_back_cost: 0, {none}")
+    });
+    all.iter()
+        .fold(result.to_owned(), |text, short| text.replace(short, ""))
+}
+
 /// The digits of the results from before the calculation was shared with the series.
 #[test]
 fn results_keep_every_digit() {
@@ -256,6 +267,7 @@ fn results_keep_every_digit() {
                     computed += usize::from(result.is_ok());
                     // Without income, the results from before it was counted.
                     let result = format!("{result:?}").replace("income: 0, income_tax: 0, ", "");
+                    let result = without_short(&result);
                     for byte in result.bytes() {
                         digest = (digest ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
                     }
@@ -436,8 +448,8 @@ fn amounts_in_any_currency_add_up() {
                 };
                 let amount = t.quantity.get() * t.unit_price.get();
                 *match t.kind {
-                    TransactionKind::Buy => &mut buys,
-                    TransactionKind::Sell => &mut sells,
+                    TransactionKind::Buy | TransactionKind::BuyBack => &mut buys,
+                    TransactionKind::Sell | TransactionKind::ShortSell => &mut sells,
                 } += convert(amount, t.price_currency);
                 fees += convert(t.fee.get(), t.fee_currency);
             }
@@ -627,8 +639,8 @@ fn flows_of(store: &Store, account: AccountId) -> Vec<(Date, Currency, Decimal)>
     for t in store.transactions(scope).unwrap() {
         let amount = t.quantity.get() * t.unit_price.get();
         let sign = match t.kind {
-            TransactionKind::Buy => Decimal::NEGATIVE_ONE,
-            TransactionKind::Sell => Decimal::ONE,
+            TransactionKind::Buy | TransactionKind::BuyBack => Decimal::NEGATIVE_ONE,
+            TransactionKind::Sell | TransactionKind::ShortSell => Decimal::ONE,
         };
         flows.push((t.date, t.price_currency, sign * amount));
         flows.push((t.date, t.fee_currency, -t.fee.get()));

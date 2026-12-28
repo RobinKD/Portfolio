@@ -7,7 +7,7 @@ use rust_decimal::Decimal;
 
 use crate::{
     Error, Missing, Result,
-    domain::{AccountId, CashEntry, CashKind, Currency, Income, Transaction, TransactionKind},
+    domain::{AccountId, CashEntry, CashKind, Currency, Income, Transaction},
     math::{add, mul, sub},
     rates::Rates,
 };
@@ -105,6 +105,7 @@ impl Ledger {
         for income in incomes {
             if let Some(ledger) = ledgers.get_mut(&income.account) {
                 let net = income.payment.net()?;
+                let net = if income.kind.is_cost() { -net } else { net };
                 ledger.flow(income.date, income.currency, Some(net));
             }
         }
@@ -118,9 +119,10 @@ impl Ledger {
 
     fn add_transaction(&mut self, transaction: &Transaction) {
         let amount = mul(transaction.quantity.get(), transaction.unit_price.get()).ok();
-        let amount = match transaction.kind {
-            TransactionKind::Buy => amount.map(|amount| -amount),
-            TransactionKind::Sell => amount,
+        let amount = if transaction.kind.is_sale() {
+            amount
+        } else {
+            amount.map(|amount| -amount)
         };
         self.flow(transaction.date, transaction.price_currency, amount);
         let fee = -transaction.fee.get();

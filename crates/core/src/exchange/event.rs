@@ -42,6 +42,10 @@ code_enum!(
         DayTaken = "day_taken",
         /// More units sold than held, on that day or later.
         Oversell = "oversell",
+        /// More units bought back than were sold short.
+        OverBuyBack = "over_buy_back",
+        /// The account would both hold units of the asset and owe some.
+        HeldAndShort = "held_and_short",
         /// The amount is not the quantity times the price: one of them, or their currency, can have
         /// been misread.
         Mismatch = "mismatch",
@@ -140,15 +144,13 @@ impl Reader {
     pub(super) fn event(self, entry: &Entry, kind: EventKind, place: Place) -> Result<Event> {
         let (date, time) = self.moment(entry)?;
         match kind {
-            EventKind::Buy => self.trade(entry, TransactionKind::Buy, (date, time), place),
-            EventKind::Sell => self.trade(entry, TransactionKind::Sell, (date, time), place),
-            EventKind::Dividend => {
-                let asset = found(place.asset, Field::Asset)?;
-                self.income(entry, IncomeKind::Dividend(asset), date, place)
+            EventKind::Buy | EventKind::Sell | EventKind::ShortSell | EventKind::BuyBack => {
+                self.trade(entry, kind, (date, time), place)
             }
-            EventKind::Interest => {
-                self.income(entry, IncomeKind::Interest(place.asset), date, place)
-            }
+            EventKind::Dividend
+            | EventKind::Interest
+            | EventKind::BorrowFee
+            | EventKind::OwedDividend => self.income(entry, kind, date, place),
             EventKind::Deposit | EventKind::Withdrawal | EventKind::Balance => {
                 self.cash(entry, kind, date, place)
             }
@@ -172,24 +174,27 @@ impl Reader {
         let is_ours = [Field::AccountId, Field::AssetId]
             .iter()
             .any(|field| entry.get(*field).is_some());
-        let (date, unused) = match event {
+        let (date, unused): (_, &[Field]) = match event {
             Event::Trade(trade) => {
                 if self.differs_from_total(entry, trade) {
                     return Some(Refusal::of(Cause::Mismatch, Field::Amount));
                 }
-                (trade.date, Field::Tax)
+                (trade.date, &[Field::Tax])
             }
-            Event::Income(income) => (income.date, Field::Fee),
-            Event::Cash(entry) => (entry.date, Field::Fee),
-            Event::Value(value) => (value.date, Field::Fee),
-            Event::Split(split) => (split.date, Field::Fee),
+            Event::Income(income) if income.kind.is_cost() => {
+                (income.date, &[Field::Fee, Field::Tax])
+            }
+            Event::Income(income) => (income.date, &[Field::Fee]),
+            Event::Cash(entry) => (entry.date, &[Field::Fee]),
+            Event::Value(value) => (value.date, &[Field::Fee]),
+            Event::Split(split) => (split.date, &[Field::Fee]),
         };
-        let is_nothing = match self.number(entry, unused) {
-            Ok(number) => number.is_none_or(|number| number.is_zero()),
-            Err(refusal) => refusal.cause == Cause::Invalid,
+        let is_something = |field: &&Field| match self.number(entry, **field) {
+            Ok(number) => number.is_some_and(|number| !number.is_zero()),
+            Err(refusal) => refusal.cause != Cause::Invalid,
         };
-        if !is_nothing {
-            return Some(Refusal::of(Cause::Unused, unused));
+        if let Some(unused) = unused.iter().find(is_something) {
+            return Some(Refusal::of(Cause::Unused, *unused));
         }
         (date > self.last_day && !is_ours).then_some(Refusal::of(Cause::Future, Field::Date))
     }
@@ -217,20 +222,18 @@ impl Reader {
     fn trade(
         self,
         entry: &Entry,
-        kind: TransactionKind,
+        trade_kind: EventKind,
         (date, time): (Date, Option<Minute>),
         place: Place,
     ) -> Result<Event> {
+        let kind = trade_kind.trade();
+        let kind = kind.ok_or(Refusal::of(Cause::Invalid, Field::Kind))?;
         let quantity = self.required(entry, Field::Quantity)?;
         if kind == TransactionKind::Buy && quantity < Decimal::ZERO {
             return Err(Refusal::of(Cause::Sign, Field::Quantity));
         }
         let quantity = Quantity::new(quantity.abs())
             .map_err(|_| Refusal::of(Cause::Invalid, Field::Quantity))?;
-        let trade_kind = match kind {
-            TransactionKind::Buy => EventKind::Buy,
-            TransactionKind::Sell => EventKind::Sell,
-        };
         let price_currency = self.required_currency(entry, trade_kind)?;
         // Many brokers write a fee as money that leaves.
         let fee = self.number(entry, Field::Fee)?.unwrap_or_default().abs();
@@ -250,9 +253,10 @@ impl Reader {
                 } else {
                     Decimal::ZERO
                 };
-                let total = match kind {
-                    TransactionKind::Buy => total.abs() - counted,
-                    TransactionKind::Sell => total.abs() + counted,
+                let total = if kind.is_sale() {
+                    total.abs() + counted
+                } else {
+                    total.abs() - counted
                 };
                 let price = unit_price(not_negative(total, Field::Amount)?.get(), quantity);
                 price.ok_or(Refusal::new(Cause::TooLarge))?
@@ -278,25 +282,30 @@ impl Reader {
         }))
     }
 
-    fn income(self, entry: &Entry, kind: IncomeKind, date: Date, place: Place) -> Result<Event> {
-        let gross = not_negative(self.required(entry, Field::Amount)?, Field::Amount)?;
-        let tax = self.number(entry, Field::Tax)?.unwrap_or_default().abs();
+    fn income(self, entry: &Entry, of: EventKind, date: Date, place: Place) -> Result<Event> {
+        let kind = IncomeKind::from_code(of.code(), place.asset);
+        let kind = kind.ok_or(Refusal::of(Cause::Missing, Field::Asset))?;
+        let gross = self.required(entry, Field::Amount)?;
+        let (gross, tax) = if kind.is_cost() {
+            // Written as money that leaves, or not. Nothing is withheld from it.
+            (gross.abs(), Decimal::ZERO)
+        } else {
+            let tax = self.number(entry, Field::Tax)?.unwrap_or_default().abs();
+            (gross, tax)
+        };
+        let gross = not_negative(gross, Field::Amount)?;
         let tax = not_negative(tax, Field::Tax)?;
         let payment = Payment::new(gross, tax).map_err(|error| match error {
             crate::Error::TaxAboveGross => Refusal::new(Cause::TaxAboveGross),
             _ => Refusal::of(Cause::Invalid, Field::Amount),
         })?;
-        let income = match kind {
-            IncomeKind::Dividend(_) => EventKind::Dividend,
-            IncomeKind::Interest(_) => EventKind::Interest,
-        };
         Ok(Event::Income(Income {
             id: id(entry).unwrap_or_else(IncomeId::random),
             account: found(place.account, Field::Account)?,
             kind,
             date,
             payment,
-            currency: self.required_currency(entry, income)?,
+            currency: self.required_currency(entry, of)?,
             note: note(entry),
         }))
     }
@@ -390,10 +399,13 @@ impl Reader {
     ) -> Result<Option<Currency>> {
         let of = |numbers| self.currency_of(entry, Field::Currency, numbers);
         match kind {
-            EventKind::Buy | EventKind::Sell if entry.get(Field::Price).is_some() => {
+            _ if kind.trade().is_some() && entry.get(Field::Price).is_some() => {
                 Ok(of(&[Field::Price])?.or(beside(entry, Field::Amount)))
             }
-            EventKind::Dividend | EventKind::Interest => of(&[Field::Amount, Field::Tax]),
+            EventKind::Dividend
+            | EventKind::Interest
+            | EventKind::BorrowFee
+            | EventKind::OwedDividend => of(&[Field::Amount, Field::Tax]),
             _ => of(&[Field::Amount]),
         }
     }

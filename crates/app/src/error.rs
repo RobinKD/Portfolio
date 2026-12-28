@@ -34,6 +34,22 @@ pub enum ApiError {
         asset: String,
         date: String,
     },
+    /// More units bought back than were sold short.
+    OverBuyBack {
+        account: String,
+        asset: String,
+        date: String,
+    },
+    BuyWhileShort {
+        account: String,
+        asset: String,
+        date: String,
+    },
+    ShortWhileHeld {
+        account: String,
+        asset: String,
+        date: String,
+    },
     MissingData {
         missing: Vec<MissingData>,
     },
@@ -233,6 +249,33 @@ impl From<Error> for ApiError {
                 asset,
                 date,
             } => Self::Oversell {
+                account: account.to_string(),
+                asset: asset.to_string(),
+                date: date.to_string(),
+            },
+            Error::OverBuyBack {
+                account,
+                asset,
+                date,
+            } => Self::OverBuyBack {
+                account: account.to_string(),
+                asset: asset.to_string(),
+                date: date.to_string(),
+            },
+            Error::BuyWhileShort {
+                account,
+                asset,
+                date,
+            } => Self::BuyWhileShort {
+                account: account.to_string(),
+                asset: asset.to_string(),
+                date: date.to_string(),
+            },
+            Error::ShortWhileHeld {
+                account,
+                asset,
+                date,
+            } => Self::ShortWhileHeld {
                 account: account.to_string(),
                 asset: asset.to_string(),
                 date: date.to_string(),

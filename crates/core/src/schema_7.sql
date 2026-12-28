@@ -1,0 +1,5 @@
+-- Schema version 7: units sold short.
+--
+-- No table changes: a transaction can have the kinds short_sell and buy_back, and an income the kinds
+-- borrow_fee and owed_dividend, which are paid. The number alone is new, so that a version that does
+-- not know them says that it must be updated instead of calling the file damaged.

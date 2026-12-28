@@ -275,7 +275,7 @@ pub(crate) fn replace_content(from: &Connection, to: &Connection) -> Result<()> 
     // A merged portfolio can sell more than it holds until the user corrects it, and its backups must
     // stay readable. Any other error is one no entry leaves: units too many to count.
     let errors = holding_errors(to, Scope::Portfolio)?.into_values();
-    let mut errors = errors.filter(|error| !matches!(error, Error::Oversell { .. }));
+    let mut errors = errors.filter(|error| !error.is_impossible_holding());
     errors.next().map_or(Ok(()), Err)
 }
 

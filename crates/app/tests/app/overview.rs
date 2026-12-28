@@ -56,6 +56,7 @@ fn reports_the_portfolio_its_accounts_and_its_holdings() {
         "income": "0",
         "incomeTax": "0",
         "averageUnitCost": null,
+        "short": { "sold": "0", "averagePrice": null, "buyBackCost": "0", "costs": "0" },
         "oldRates": [],
     });
     assert_eq!(result["start"], "2025-03-01");
@@ -90,6 +91,7 @@ fn compares_with_the_purchase_price_in_a_short_period() {
         "income": "0",
         "incomeTax": "0",
         "averageUnitCost": null,
+        "short": { "sold": "0", "averagePrice": null, "buyBackCost": "0", "costs": "0" },
         "oldRates": [],
     });
     let result = overview(&app, "month");
@@ -271,7 +273,7 @@ fn adds_the_cash_to_the_net_worth() {
     // 150.5 - 200 - 1 of fee.
     let worth = json!({ "worth": {
         "total": "199.5", "holdings": "250", "cash": "-50.5", "estimated": false,
-        "manualAssets": "0", "debts": "0", "oldRates": [],
+        "manualAssets": "0", "debts": "0", "shortSales": "0", "oldRates": [],
     } });
     assert_eq!(after["netWorth"], worth);
     assert_eq!(after["accounts"][0]["netWorth"], worth);
@@ -466,7 +468,12 @@ fn an_evolution_ends_with_the_figures_of_the_overview() {
                 let last = &points[points.len() - 1];
                 assert_eq!(last["date"], overview["end"]);
                 for (name, figure) in last["value"].as_object().unwrap() {
-                    assert_eq!(*figure, outcome["performance"][name], "{kind} {name}");
+                    let performance = &outcome["performance"];
+                    let expected = match name.as_str() {
+                        "soldShort" => &performance["short"]["sold"],
+                        name => &performance[name],
+                    };
+                    assert_eq!(figure, expected, "{kind} {name}");
                 }
                 assert_eq!(evolution["uncertain"], false);
             };
@@ -538,6 +545,7 @@ fn an_evolution_has_gaps_where_a_price_is_missing() {
             { "date": "2025-03-31", "value": {
                 "marketValue": "250", "investedCapital": "200",
                 "netGain": "49", "returnPercent": "24.5",
+                "soldShort": "0",
             } },
         ],
         "uncertain": false,
@@ -624,7 +632,8 @@ fn days_without_a_recent_price_are_told() {
         )
     };
     let capital = json!({
-        "marketValue": null, "investedCapital": "20", "netGain": null, "returnPercent": null,
+        "marketValue": null, "investedCapital": "20", "soldShort": "0", "netGain": null,
+        "returnPercent": null,
     });
     let part = Some(("2025-03-09", "2025-03-20"));
     for (visible, first, count) in [(None, 1, 31), (part, 9, 12)] {

@@ -1,4 +1,4 @@
-//! Finds the rows that would sell more units than held.
+//! Finds the rows that would sell more units than held, or cannot follow for another reason.
 
 use std::collections::BTreeMap;
 
@@ -73,28 +73,28 @@ impl Added {
             let mut all_splits = splits.to_vec();
             all_splits.extend(kept.iter().map(|(_, split)| *split));
             all_splits.sort_by_key(|split| split.date);
-            let Some(at_fault) = self.fault(trades, &all_splits, &mut refused) else {
+            let Some((at_fault, cause)) = self.fault(trades, &all_splits, &mut refused) else {
                 break;
             };
             match at_fault.last() {
                 Some(row) if attempt < MAX_ATTEMPTS => {
-                    refused.insert(*row, Cause::Oversell);
+                    refused.insert(*row, cause);
                 }
                 None => break,
-                Some(_) => refused.extend(at_fault.into_iter().map(|row| (row, Cause::Oversell))),
+                Some(_) => refused.extend(at_fault.into_iter().map(|row| (row, cause))),
             }
         }
         refused
     }
 
     /// Goes through each account and refuses the rows that cannot follow those before. If a trade
-    /// of the portfolio cannot, returns the rows that can be at fault, from the least likely.
+    /// of the portfolio cannot, returns the rows that can be at fault, from the least likely, and why.
     fn fault(
         &self,
         trades: &[&Transaction],
         splits: &[Split],
         refused: &mut BTreeMap<usize, Cause>,
-    ) -> Option<Vec<usize>> {
+    ) -> Option<(Vec<usize>, Cause)> {
         let rows: BTreeMap<TransactionId, usize> = self
             .trades
             .iter()
@@ -112,28 +112,35 @@ impl Added {
             // As the storage gives them.
             trades.sort_by_key(|trade| (trade.date, trade.id));
             let mut position = Position::EMPTY;
-            let mut sales = Vec::new();
+            let (mut sales, mut openings) = (Vec::new(), Vec::new());
             for event in timeline(trades, splits) {
-                let row = match event {
+                let trade = match event {
                     position::Event::Split(_) => None,
-                    position::Event::Buy(trade) | position::Event::Sell(trade) => {
-                        rows.get(&trade.id).copied()
-                    }
+                    position::Event::Trade(trade) => Some(trade),
                 };
+                let row = trade.and_then(|trade| rows.get(&trade.id).copied());
+                let before = position;
                 let Err(error) = position.apply(event, Decimal::ZERO) else {
-                    if let (position::Event::Sell(_), Some(row)) = (event, row) {
-                        sales.push(row);
+                    if let (Some(trade), Some(row)) = (trade, row) {
+                        let rows = if trade.kind.opens() {
+                            &mut openings
+                        } else {
+                            &mut sales
+                        };
+                        rows.push(row);
                     }
                     continue;
                 };
-                match (row, error) {
-                    (Some(row), Error::Oversell { .. }) => {
-                        refused.insert(row, Cause::Oversell);
+                let cause = cause_of(&error);
+                match row {
+                    Some(row) => {
+                        refused.insert(row, cause);
                     }
-                    (Some(row), _) => {
-                        refused.insert(row, Cause::TooLarge);
+                    // Only units the file adds can be on the other side than those of the trade.
+                    None if cause == Cause::HeldAndShort && !openings.is_empty() => {
+                        return Some((openings, cause));
                     }
-                    (None, _) => {
+                    None => {
                         let date = event.date();
                         let splits = self.splits.iter().filter(|(row, split)| {
                             split.date <= date && !refused.contains_key(row)
@@ -141,15 +148,29 @@ impl Added {
                         let mut at_fault: Vec<_> = splits.map(|(row, _)| *row).collect();
                         at_fault.extend(&sales);
                         if !at_fault.is_empty() {
-                            return Some(at_fault);
+                            // The sale that lacks units is not in the file.
+                            let cause = match cause {
+                                Cause::OverBuyBack => cause,
+                                _ => Cause::Oversell,
+                            };
+                            return Some((at_fault, cause));
                         }
                         // A merge can leave a sale that is not covered, which is not the fault of
                         // the file. What the file sells after it still needs units.
-                        position = Position::EMPTY;
+                        position = before.after(event).unwrap_or(Position::EMPTY);
                     }
                 }
             }
         }
         None
+    }
+}
+
+const fn cause_of(error: &Error) -> Cause {
+    match error {
+        Error::Oversell { .. } => Cause::Oversell,
+        Error::OverBuyBack { .. } => Cause::OverBuyBack,
+        Error::BuyWhileShort { .. } | Error::ShortWhileHeld { .. } => Cause::HeldAndShort,
+        _ => Cause::TooLarge,
     }
 }

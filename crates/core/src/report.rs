@@ -211,7 +211,7 @@ impl Report {
         last.map(|worth| worth.holdings).ok_or_else(missing)
     }
 
-    /// Assets of which units are held at the last end, in any account.
+    /// Assets of which units are held or owed at the last end, in any account.
     pub(crate) fn held_assets(&self) -> Result<BTreeSet<AssetId>> {
         let end = self.ends.last();
         let mut held = BTreeSet::new();
