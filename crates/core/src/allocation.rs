@@ -65,7 +65,7 @@ pub struct Allocation {
     /// Total + everything apart.
     pub overall: Decimal,
     /// What has no known value. Every total is incomplete with one.
-    pub left_out: Vec<LeftOut>,
+    pub left_out: Vec<UnvaluedPart>,
     pub old_prices: OldPrices,
     /// Those of the values and of the returns.
     pub old_rates: OldRates,
@@ -98,7 +98,7 @@ pub struct ShortPosition {
 
 /// Something whose value cannot be computed, and why.
 #[derive(Debug)]
-pub struct LeftOut {
+pub struct UnvaluedPart {
     pub what: Unvalued,
     pub error: Error,
 }
@@ -328,7 +328,7 @@ impl Valuation<'_> {
             Ok(None) => return Ok(None),
             Err(error) => {
                 let what = Unvalued::Holding(account, asset.id);
-                found.left_out.push(LeftOut { what, error });
+                found.left_out.push(UnvaluedPart { what, error });
                 return Ok(None);
             }
         };
@@ -422,7 +422,7 @@ impl Valuation<'_> {
             Ok(amount) => amount,
             Err(error) => {
                 let what = Unvalued::Cash(account);
-                found.left_out.push(LeftOut { what, error });
+                found.left_out.push(UnvaluedPart { what, error });
                 return Ok(());
             }
         };
@@ -465,7 +465,7 @@ impl Valuation<'_> {
             }
             // For the same reason.
             Err(_) if found.left_out.iter().any(|out| out.what == what) => {}
-            Err(error) => found.left_out.push(LeftOut { what, error }),
+            Err(error) => found.left_out.push(UnvaluedPart { what, error }),
         }
         Ok(())
     }
@@ -479,7 +479,7 @@ impl Valuation<'_> {
             Ok(value) => value,
             Err(error) => {
                 let what = Unvalued::Item(item.id);
-                found.left_out.push(LeftOut { what, error });
+                found.left_out.push(UnvaluedPart { what, error });
                 return Ok(());
             }
         };

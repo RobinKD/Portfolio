@@ -39,8 +39,9 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M4.4 | Alertes sans fenêtre sur Linux | Terminé |
 | M4.5 | Alertes vérifiées chaque heure quand la fenêtre reste ouverte sur Linux | Terminé |
 | M5.1 | Répartition par actif, type, compte et devise, avec une carte | Terminé |
+| M5.3 | Comparaison avec un indice | Terminé |
 | M5.6 | Simulateur d'indépendance financière (FIRE) | Terminé |
-| M5 | Suite : comparaison avec un indice, analyse des risques | Prévu |
+| M5 | Suite : meilleurs et pires actifs, étiquettes et filtres, analyse des risques, humeur du marché | Prévu |
 
 ## Installation
 
@@ -237,6 +238,7 @@ Le fichier JSON contient `format` (`portfolio-exchange`), `version` (`1`, ou `2`
 - Espèces des comptes, facultatives, à partir d'un solde connu, et patrimoine net : positions, espèces et biens, moins les dettes, à part du gain net et du rendement
 - Biens sans cours de marché (logement, livret, véhicule) et dettes, facultatifs, avec les valeurs que vous saisissez
 - [Alertes](#alertes) sur un cours, sa variation du jour, le gain depuis l'achat ou la valeur du portefeuille, vérifiées quand l'application est ouverte et, si vous le voulez, [environ toutes les heures](#alertes-en-arrière-plan) quand elle est fermée
+- [Comparaison avec un indice](#comparaison-avec-un-indice) de votre choix, sur la même période
 - [Actifs suivis](#actifs-suivis) sans les détenir, avec leur dernier cours et sa variation du jour
 - [Choix du compte affiché](#choisir-le-compte-affiché), ou de tous les comptes, dans la vue d'ensemble, les transactions et l'analyse
 - [Répartition](#répartition) des positions ou du patrimoine net par actif, type, compte ou devise, en liste et en carte
@@ -297,6 +299,18 @@ Seules les cotations en euros ou en dollars sont utilisables. Les cours sont les
 - **Aucun chiffre du portefeuille n'en tient compte**, et le choix du compte ne s'y applique pas. Pour saisir une transaction ou un revenu, les actifs seulement suivis sont proposés en dernier.
 - **Ce qui est demandé** : les cours sont mis à jour avec les autres, aux mêmes sources. La première fois, un an d'historique est demandé, puis seulement les derniers jours. Les vérifications en arrière-plan ne demandent rien pour un actif suivi sans alerte active.
 - La liste est sauvegardée, fusionnée et synchronisée. Les exports CSV et JSON ne la contiennent pas.
+
+### Comparaison avec un indice
+
+*Analyse* répond à la question : et si le même argent avait été placé dans un indice ? Choisissez-en un parmi vos [actifs suivis](#actifs-suivis), par exemple un ETF qui réplique le MSCI World et réinvestit ses dividendes (« capitalisant » ou « Acc »). Tant qu'aucun n'est choisi, rien n'est calculé ni demandé en plus. Le choix est gardé sur cet appareil.
+
+- **Le calcul** : chaque achat et chaque vente sont refaits le même jour avec l'indice, pour le même montant hors frais ; une vente partielle vend la même part des deux côtés. La valeur, le gain net et le rendement suivent ensuite les [mêmes règles](#comment-lire-les-résultats), sur la période et pour le compte choisis.
+- **Ce qui diffère entre les deux côtés** : vos positions comptent leurs frais, leurs dividendes et l'impôt retenu ; l'indice n'en a aucun. Un indice qui distribue ses dividendes est donc désavantagé.
+- **Ce qui n'est comparé d'aucun côté** : espèces, biens et dettes, ventes à découvert et intérêts d'un compte. L'écran dit lesquels vous avez ; les chiffres peuvent alors différer de ceux de la vue d'ensemble.
+- **Un indice trop récent** : la comparaison commence le lendemain de son premier cours connu, et le dit.
+- **Les cours demandés** : la première mise à jour après le choix demande ses cours depuis votre première transaction. Si les mises à jour automatiques sont désactivées, un bouton le propose.
+
+La comparaison ne regarde que le passé et n'est pas un conseil en investissement.
 
 ### Dividendes et intérêts
 
@@ -554,7 +568,7 @@ Les gains réalisé et latent, moins les frais, plus les dividendes et intérêt
 
 - Les données sont dans un fichier SQLite local, **non chiffré**, que seul votre utilisateur peut lire : protégez l'accès à votre appareil.
 - Avec un appareil associé, la clé qui l'authentifie est dans le fichier `devices.json`, à côté des données, avec la même protection.
-- Sur Internet, l'application ne contacte que Yahoo Finance et CoinGecko. Ils reçoivent le texte de vos recherches, les symboles des actifs associés, les dates et heures demandées et votre adresse IP, jamais les quantités, les montants, les comptes ni les notes. Une [vérification des alertes en arrière-plan](#alertes-en-arrière-plan) les contacte environ toutes les heures, seulement si vous l'avez activée. Sous Linux, [une fenêtre qui reste ouverte](#fenêtre-ouverte-sous-linux) le fait aussi, pour vos alertes actives, sauf si vous désactivez à la fois la mise à jour automatique et ces vérifications. Les mises à jour à l'ouverture et ces vérifications se désactivent dans *Réglages* : seuls la recherche, l'association d'un actif, le suivi d'une cotation trouvée et les boutons de mise à jour, de proposition d'un prix et de retour au cours automatique contactent alors ces services. Sinon, une nouvelle transaction demande aussi le prix de l'actif au moment choisi, et un changement de la devise affichée demande les taux de change. Le mode démo n'en contacte aucun.
+- Sur Internet, l'application ne contacte que Yahoo Finance et CoinGecko. Ils reçoivent le texte de vos recherches, les symboles des actifs associés, les dates et heures demandées et votre adresse IP, jamais les quantités, les montants, les comptes ni les notes. Une [vérification des alertes en arrière-plan](#alertes-en-arrière-plan) les contacte environ toutes les heures, seulement si vous l'avez activée. Sous Linux, [une fenêtre qui reste ouverte](#fenêtre-ouverte-sous-linux) le fait aussi, pour vos alertes actives, sauf si vous désactivez à la fois la mise à jour automatique et ces vérifications. Les mises à jour à l'ouverture et ces vérifications se désactivent dans *Réglages* : seuls la recherche, l'association d'un actif, le suivi d'une cotation trouvée et les boutons de mise à jour, de proposition d'un prix et de retour au cours automatique contactent alors ces services. Sinon, une nouvelle transaction demande aussi le prix de l'actif au moment choisi, et un changement de la devise affichée demande les taux de change et le choix d'un [indice à comparer](#comparaison-avec-un-indice) ses cours, dont la date de début révèle à peu près celle de votre première transaction. Le mode démo n'en contacte aucun.
 
 ## Développement
 

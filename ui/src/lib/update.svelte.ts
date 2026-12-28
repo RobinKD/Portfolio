@@ -3,7 +3,7 @@ import { checkAlerts, holdAlerts } from "./alerts.svelte";
 import { api, type UpdateFailure, type UpdateStep } from "./api";
 import { isAppError } from "./errors";
 import { saveSettings, settings } from "./settings.svelte";
-import { entities, reload } from "./state.svelte";
+import { chosenIndex, entities, reload } from "./state.svelte";
 
 /** Opening the application again within this time does not ask the sources again. */
 const PAUSE_MS = 15 * 60 * 1000;
@@ -129,7 +129,9 @@ async function run(assets: string[] | null): Promise<void> {
   let offline = 0;
   await holdAlerts(true);
   try {
-    const all = await api.updateSteps(settings.currency);
+    // It needs prices since the first transaction.
+    const index = chosenIndex()?.id;
+    const all = await api.updateSteps(settings.currency, index);
     const isAsked = (step: UpdateStep) =>
       step.kind === "prices" && assets?.includes(step.asset);
     // The coins share one step. An asset with a step of its own is not one of them.
@@ -142,7 +144,7 @@ async function run(assets: string[] | null): Promise<void> {
     update.nothing = all.length === 0 && !onlyRates;
     update.total = steps.length;
     for (const step of steps) {
-      const answer = await api.runUpdateStep(step, settings.currency);
+      const answer = await api.runUpdateStep(step, settings.currency, index);
       const failed = sortOut(step, answer);
       failures.push(...failed);
       const isOffline = failed.some(({ error }) => error.code === "offline");

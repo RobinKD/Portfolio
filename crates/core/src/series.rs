@@ -201,7 +201,7 @@ fn adjust(transaction: &Transaction, splits: &[Split]) -> Result<Trade> {
 
 /// The days of the part of the window that is in the period. The period can have changed since the
 /// window was chosen, so one outside becomes its closest day.
-fn sample(period: Period, window: Period) -> (i32, Vec<Date>) {
+pub(crate) fn sample(period: Period, window: Period) -> (i32, Vec<Date>) {
     let within = |day: Date| day.clamp(period.start(), period.end());
     let (start, end) = (within(window.start()), within(window.end()));
     // The whole calendar has fewer days than an `i32` can count.

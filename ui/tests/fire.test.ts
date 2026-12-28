@@ -266,7 +266,7 @@ it("says that the net worth is incomplete and names what is missing", async () =
   await waitFor(() => {
     expect(figure("Target")).toBe("€600,000");
   });
-  expect(screen.queryByText(/World/)).toBeNull();
+  expect(screen.queryByText(/World.*Mar 31, 2025/)).toBeNull();
 });
 
 it("says what makes the starting wealth uncertain", async () => {

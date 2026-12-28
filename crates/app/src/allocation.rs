@@ -1,7 +1,8 @@
 //! Command of the allocation: what the portfolio or an account is made of today.
 
 use portfolio_core::{
-    Allocation, Base, Group, GroupKey, Grouping, LeftOut, Period, Scope, ShortPosition, Unvalued,
+    Allocation, Base, Group, GroupKey, Grouping, Period, Scope, ShortPosition, Unvalued,
+    UnvaluedPart,
 };
 use serde::{Deserialize, Serialize};
 use tauri::{State, command};
@@ -128,8 +129,8 @@ impl From<&ShortPosition> for ShortData {
     }
 }
 
-impl From<LeftOut> for LeftOutData {
-    fn from(left_out: LeftOut) -> Self {
+impl From<UnvaluedPart> for LeftOutData {
+    fn from(left_out: UnvaluedPart) -> Self {
         let (account, asset, item) = match left_out.what {
             Unvalued::Holding(account, asset) => (Some(account), Some(asset), None),
             Unvalued::Cash(account) => (Some(account), None, None),

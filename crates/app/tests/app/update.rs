@@ -23,7 +23,7 @@ use crate::{
 };
 
 /// Closes of 2025-03-28 and today, at noon in UTC.
-fn chart(symbol: &str, currency: &str) -> Answer {
+pub fn chart(symbol: &str, currency: &str) -> Answer {
     ok(format!(
         r#"{{"chart":{{"result":[{{"meta":{{"currency":"{currency}","symbol":"{symbol}",
         "exchangeTimezoneName":"UTC","dataGranularity":"1d"}},
@@ -33,7 +33,7 @@ fn chart(symbol: &str, currency: &str) -> Answer {
 }
 
 /// The application with these assets, linked to these symbols.
-fn linked(assets: &[(Source, &str, Currency)], fake: &Fake) -> App {
+pub fn linked(assets: &[(Source, &str, Currency)], fake: &Fake) -> App {
     let mut store = Store::open_in_memory(Box::new(|| Timestamp::UNIX_EPOCH)).unwrap();
     for &(source, symbol, currency) in assets {
         let symbol = Name::new(symbol).unwrap();
@@ -78,7 +78,7 @@ fn update(app: &Window) -> Vec<Value> {
 }
 
 /// Identifier of an asset by its name.
-fn asset(app: &Window, name: &str) -> String {
+pub fn asset(app: &Window, name: &str) -> String {
     let assets = app.ok("assets", json!({}));
     let asset = assets
         .as_array()
@@ -342,7 +342,7 @@ fn known_prices_stay_without_a_network_and_the_demo_asks_nothing() {
     let app = App::demo();
     let watched = app.ok("watched", json!({}));
     let watched = watched.as_array().unwrap();
-    assert_eq!(watched.len(), 2);
+    assert_eq!(watched.len(), 3);
     for asset in watched {
         assert_eq!(asset["price"]["date"], "2025-03-31");
         assert!(asset["dayChange"]["percent"].is_string(), "{asset}");

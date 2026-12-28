@@ -9,6 +9,7 @@ mod allocation;
 mod automatic;
 mod background;
 mod backup;
+mod benchmark;
 mod cash;
 mod correction;
 mod dividend;
@@ -37,11 +38,12 @@ mod worth;
 
 pub use alert::{AlertStatus, Fired, FiredAlert, Reading, Unchecked, WatchedAsset};
 pub use allocation::{
-    Allocation, Apart, Base, Group, GroupKey, Grouping, LeftOut, ShortPosition, Unvalued,
+    Allocation, Apart, Base, Group, GroupKey, Grouping, ShortPosition, Unvalued, UnvaluedPart,
 };
 pub use automatic::{AutomaticBackup, AutomaticBackups, Reason};
 pub use background::{AlertNeeds, Answers};
 pub use backup::{Backup, Summary};
+pub use benchmark::{Compared, Comparison, ComparisonInput, Difference, LeftOut};
 pub use cash::{CashBalance, CashGap, NoBalance};
 pub use correction::{BlockedSale, Blockers, Edit, NewQuantity};
 pub use dividend::{DividendKey, ProposedDividend, ReceivedDividend};

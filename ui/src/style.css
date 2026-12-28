@@ -82,6 +82,11 @@ select {
   font: inherit;
 }
 
+/* WebKit counts the whole name of a long option in the width of the page. */
+select {
+  contain: paint;
+}
+
 button {
   cursor: pointer;
 }
@@ -710,7 +715,7 @@ video {
 
 .error + *,
 .filters + *,
-.missing + :is(.hint, .update, .allocation) {
+.missing + :is(.hint, .update, .allocation, .chart-box) {
   margin-top: 0.75rem;
 }
 

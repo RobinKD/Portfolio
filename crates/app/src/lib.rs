@@ -9,6 +9,7 @@ mod allocation;
 mod android;
 pub mod background;
 mod backup_commands;
+mod benchmark;
 mod commands;
 mod correction_commands;
 mod data;
@@ -187,6 +188,7 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         evolution::evolution,
         evolution::net_worth_evolution,
         evolution::price_evolution,
+        benchmark::comparison,
         market_commands::search_listings,
         market_commands::links,
         market_commands::link_asset,

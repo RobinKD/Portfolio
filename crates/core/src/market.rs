@@ -92,6 +92,8 @@ pub struct PriceRequest {
     since: Option<Date>,
     latest: Option<Date>,
     whole: bool,
+    /// Whether the portfolio is compared with this asset, which takes a longer history.
+    is_index: bool,
 }
 
 impl PriceRequest {
@@ -160,6 +162,8 @@ pub struct RateRequest {
     pub today: Date,
     /// Currency of the results.
     displayed: Currency,
+    /// The asset the portfolio is compared with, if there is one.
+    index: Option<AssetId>,
 }
 
 impl Store {
@@ -250,8 +254,19 @@ impl Store {
 
     /// Prices to fetch to be up to date, or `None` if the asset is not linked.
     pub fn price_request(&self, asset: AssetId, today: Date) -> Result<Option<PriceRequest>> {
+        self.price_request_with(asset, today, None)
+    }
+
+    /// Like [`price_request`](Self::price_request) while the portfolio is compared with `index`: this
+    /// asset needs its prices since the first purchase of any other.
+    pub fn price_request_with(
+        &self,
+        asset: AssetId,
+        today: Date,
+        index: Option<AssetId>,
+    ) -> Result<Option<PriceRequest>> {
         let db = self.connection.unchecked_transaction()?;
-        price_request(&db, asset, today)
+        price_request(&db, asset, today, index == Some(asset))
     }
 
     /// Records the answer to a request in one step. A price the user entered or deleted stays.
@@ -265,8 +280,19 @@ impl Store {
 
     /// Exchange rates to fetch to be up to date. `None` if every amount is in the displayed currency.
     pub fn rate_request(&self, displayed: Currency, today: Date) -> Result<Option<RateRequest>> {
+        self.rate_request_with(displayed, today, None)
+    }
+
+    /// Like [`rate_request`](Self::rate_request) while the portfolio is compared with `index`, which
+    /// may be the only thing in another currency.
+    pub fn rate_request_with(
+        &self,
+        displayed: Currency,
+        today: Date,
+        index: Option<AssetId>,
+    ) -> Result<Option<RateRequest>> {
         let db = self.connection.unchecked_transaction()?;
-        rate_request(&db, displayed, today)
+        rate_request(&db, displayed, today, index)
     }
 
     /// Records the answer to a request in one step. A rate the user entered or deleted stays.
@@ -365,7 +391,12 @@ pub(crate) fn pending_splits(db: &Connection) -> Result<Vec<PendingSplit>> {
     Ok(pending)
 }
 
-fn price_request(db: &Connection, id: AssetId, today: Date) -> Result<Option<PriceRequest>> {
+fn price_request(
+    db: &Connection,
+    id: AssetId,
+    today: Date,
+    is_index: bool,
+) -> Result<Option<PriceRequest>> {
     let key = id.to_string();
     let link: Vec<Link> = select(db, "asset_id = ?1", &[&key])?;
     let Some(link) = link.into_iter().next() else {
@@ -380,6 +411,9 @@ fn price_request(db: &Connection, id: AssetId, today: Date) -> Result<Option<Pri
         .map_or(today, |transaction| transaction.date.min(today));
     if is_watched(db, id)? {
         first = first.min(today.saturating_sub(WATCHED_YEARS.years()));
+    }
+    if is_index && let Some(purchase) = read_transactions(db, Scope::Portfolio)?.first() {
+        first = first.min(purchase.date);
     }
     let mut needed = days_before(first, MARGIN);
     if link.since.is_none() {
@@ -407,6 +441,7 @@ fn price_request(db: &Connection, id: AssetId, today: Date) -> Result<Option<Pri
         since: link.since,
         latest: newest.first().map(|point| point.date),
         whole: link.since.is_none_or(|since| needed < since) || lacks_dividends,
+        is_index,
     }))
 }
 
@@ -417,7 +452,7 @@ pub(crate) fn judge_prices(
     history: &PriceHistory,
 ) -> Result<Recorded> {
     let asset = request.asset;
-    let current = price_request(db, asset, request.today)?;
+    let current = price_request(db, asset, request.today, request.is_index)?;
     if current.map(PriceRequest::whole) != Some(request.clone().whole()) {
         return Ok(Recorded::Outdated);
     }
@@ -538,7 +573,8 @@ fn compare(fetched: &[PricePoint], history: &PriceHistory, latest: Option<Date>)
 
 /// Whether the same rates would still be asked for.
 pub(crate) fn is_current(db: &Connection, request: RateRequest) -> Result<bool> {
-    Ok(rate_request(db, request.displayed, request.today)? == Some(request))
+    let current = rate_request(db, request.displayed, request.today, request.index)?;
+    Ok(current == Some(request))
 }
 
 pub(crate) fn record_rates(db: &Connection, rates: &BTreeMap<Date, Rate>, now: &str) -> Result<()> {
@@ -554,14 +590,22 @@ pub(crate) fn record_rates(db: &Connection, rates: &BTreeMap<Date, Rate>, now: &
     fill_rate_gaps(db, &rates)
 }
 
-fn rate_request(db: &Connection, displayed: Currency, today: Date) -> Result<Option<RateRequest>> {
+fn rate_request(
+    db: &Connection,
+    displayed: Currency,
+    today: Date,
+    index: Option<AssetId>,
+) -> Result<Option<RateRequest>> {
     let assets: Vec<Asset> = select(db, "TRUE", &[])?;
     let currencies: BTreeMap<_, _> = assets.iter().map(|a| (a.id, a.currency)).collect();
     let transactions = read_transactions(db, Scope::Portfolio)?;
+    let index_currency = index.and_then(|index| currencies.get(&index));
+    let is_index_foreign = index_currency.is_some_and(|&currency| currency != displayed);
     // The value of what is held, and the amounts of the transactions.
-    let needs_rate = transactions.iter().any(|t| {
-        t.needs_rate(displayed) || currencies.get(&t.asset).is_some_and(|&c| c != displayed)
-    });
+    let needs_rate = is_index_foreign
+        || transactions.iter().any(|t| {
+            t.needs_rate(displayed) || currencies.get(&t.asset).is_some_and(|&c| c != displayed)
+        });
     let first_trade = transactions.first().filter(|_| needs_rate).map(|t| t.date);
     let incomes = read_incomes(db, Scope::Portfolio)?;
     let mut incomes = incomes.iter().filter(|income| income.currency != displayed);
@@ -594,6 +638,7 @@ fn rate_request(db: &Connection, displayed: Currency, today: Date) -> Result<Opt
         from,
         today,
         displayed,
+        index,
     }))
 }
 

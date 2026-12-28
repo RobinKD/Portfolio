@@ -29,6 +29,8 @@ const DEFAULTS = {
   keptListings: [] as string[],
   /** The account the overview and the transactions show, or an empty text for all of them. */
   account: "",
+  /** The asset the portfolio is compared with, or an empty text for none. */
+  index: "",
   period: "all" as PeriodKind,
   /** Custom period. */
   start: `${today().slice(0, 4)}-01-01`,
@@ -72,6 +74,7 @@ function load(): typeof DEFAULTS {
       .flat()
       .filter((symbol) => typeof symbol === "string"),
     account: typeof stored["account"] === "string" ? stored["account"] : "",
+    index: typeof stored["index"] === "string" ? stored["index"] : "",
     period: pick(PERIODS, "period", DEFAULTS.period),
     start: day("start", DEFAULTS.start),
     end: day("end", DEFAULTS.end),
