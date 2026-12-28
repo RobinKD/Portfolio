@@ -10,10 +10,10 @@ use if_addrs::{IfAddr, IfOperStatus};
 pub const DEFAULT_PORTS: [u16; 3] = [27483, 27484, 27485];
 
 /// Networks no other device of the owner is on: the mobile network, and those of containers and
-/// virtual machines.
-const OTHER_NETWORKS: [&str; 15] = [
+/// virtual machines. Most VPNs are point-to-point links, left out below; the last two are not.
+const OTHER_NETWORKS: [&str; 21] = [
     "rmnet", "ccmni", "pdp", "wwan", "wwp", "v4-", "clat", "docker", "br-", "veth", "virbr",
-    "podman", "cni", "lxc", "lxd",
+    "podman", "cni", "lxc", "lxd", "incus", "waydroid", "vboxnet", "vmnet", "tap", "zt",
 ];
 
 /// Where to listen and search.
@@ -166,7 +166,14 @@ mod tests {
 
     #[test]
     fn the_mobile_network_and_containers_are_left_out() {
-        for name in ["rmnet_data0", "docker0", "br-12ab", "v4-rmnet0"] {
+        for name in [
+            "rmnet_data0",
+            "docker0",
+            "br-12ab",
+            "v4-rmnet0",
+            "vboxnet0",
+            "zt7nnig26",
+        ] {
             assert!(is_other_network(name), "{name}");
         }
         for name in ["wlan0", "wlp2s0", "eth0", "enp3s0", "br0"] {
