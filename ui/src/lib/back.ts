@@ -2,7 +2,10 @@
  * Android's back button goes back in the history of the page, and closes the application at its
  * start. So whatever it should close first, such as a dialog, gets an entry in the history.
  */
-const layers: (() => void)[] = [];
+/** What closes a layer returns `false` if the layer stays open for now. */
+type Close = () => unknown;
+
+const layers: Close[] = [];
 let scheduled = false;
 /** Whether the history is on its way to the entry `match` asked for. */
 let moving = false;
@@ -16,7 +19,14 @@ window.addEventListener("popstate", () => {
     match();
     return;
   }
-  while (layers.length > depth()) layers.pop()?.();
+  while (layers.length > depth()) {
+    const close = layers.pop();
+    if (close?.() === false) {
+      layers.push(close);
+      schedule();
+      return;
+    }
+  }
 });
 
 /** Adds or removes entries until there is one for each layer. */
@@ -39,8 +49,8 @@ function schedule() {
   });
 }
 
-/** Calls `close` on the next way back. Returns what to call once the layer is closed. */
-export function onBack(close: () => void): () => void {
+/** Calls `close` on the next way back, and again if it returns `false`. Returns what to call once the layer is closed. */
+export function onBack(close: Close): () => void {
   layers.push(close);
   schedule();
   return () => {

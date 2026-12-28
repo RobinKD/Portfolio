@@ -2,5 +2,7 @@
 <resources>
     <color name="icon_background">#0f5c63</color>
     <!-- Same as the page in ui/src/style.css: shown while starting and behind the system bars. -->
-    <color name="page">#f4f6f7</color>
+    <color name="page_light">#f4f6f7</color>
+    <color name="page_dark">#11191d</color>
+    <color name="page">@color/page_light</color>
 </resources>

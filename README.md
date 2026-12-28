@@ -23,7 +23,8 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M2.3 | Prix proposé selon la date et l'heure d'achat, saisie en euros ou en dollars | Terminé |
 | M2.4 | Graphiques plus pratiques : période en boutons, zoom, correction d'un cours | Terminé |
 | M2.5 à M2.7 | Dividendes, intérêts et espèces, actifs manuels et dettes, import et export | Prévu |
-| M3 | Application Android complète, synchronisation chiffrée par wifi | Prévu |
+| M3.1 | Navigation adaptée au téléphone, confirmation avant d'abandonner une saisie | Terminé |
+| M3.2 à M3.4 | Synchronisation chiffrée par wifi | Prévu |
 | M4 | Alertes et liste de suivi | Prévu |
 | M5 | Répartition, comparaison avec un indice, analyse des risques, simulateur FIRE | Prévu |
 
@@ -93,6 +94,8 @@ Sous Linux, les données sont dans `~/.local/share/io.github.robinkd.portfolio`,
 - Vue d'ensemble du portefeuille, des comptes et des positions, en euros ou en dollars, sur la période choisie avec les boutons du graphique : un mois, année en cours, un an, cinq ans, tout, ou des dates au choix
 - Signalement des cours et des taux manquants ou anciens, et des fractionnements à confirmer
 - Sauvegarde, restauration et échange du portefeuille complet
+- Question avant de quitter un formulaire dont la saisie n'est pas enregistrée, y compris avec le bouton retour d'Android ; fermer la fenêtre sous Linux ne la pose pas encore
+- Sur téléphone, navigation en bas de l'écran ; les taux de change et les réglages sont dans *Plus*
 - Mode démo sur des données fictives
 - Français et anglais, thème clair ou sombre, au choix ou selon le système
 

@@ -9,6 +9,8 @@ export const fr: Messages = {
     accounts: "Comptes",
     rates: "Taux de change",
     settings: "Réglages",
+    more: "Plus",
+    others: "Autres rubriques",
   },
   actions: {
     add: "Ajouter",
@@ -21,6 +23,12 @@ export const fr: Messages = {
     details: "Détails",
     close: "Fermer",
     of: (action, name) => `${action} : ${name}`,
+  },
+  unsaved: {
+    title: "Abandonner votre saisie ?",
+    text: "Elle n’a pas été enregistrée.",
+    stay: "Continuer la saisie",
+    leave: "Abandonner",
   },
   pages: {
     previous: "Précédent",
