@@ -196,6 +196,79 @@ fn leaves_out_only_what_has_no_value() {
     assert_eq!(groups(&found, Grouping::Asset), three);
 }
 
+/// A purchase of which one number was mistyped.
+fn absurd(world: &mut World, asset: &Asset, day: &str, quantity: &str, paid: &str) {
+    let purchase = buy(&world.broker, asset, day, quantity, paid);
+    world.store.add_transaction(&purchase).unwrap();
+}
+
+#[test]
+fn a_cost_too_large_only_hides_the_return() {
+    let mut world = world();
+    let (one, two) = (asset("A", Currency::Eur), asset("B", Currency::Eur));
+    // Each cost of the first is possible, but not their sum. That of the second is not.
+    let huge = "50000000000000000000000000000";
+    for asset in [&one, &two] {
+        world.store.add_asset(asset).unwrap();
+        world.store.set_price(&price(asset, DAY, "40")).unwrap();
+    }
+    absurd(&mut world, &one, "2024-01-02", "1", huge);
+    absurd(&mut world, &two, "2024-01-02", "2", huge);
+
+    let report = world.report();
+    let found = report.allocation(Scope::Portfolio, Base::NetWorth).unwrap();
+    assert!(found.left_out.is_empty());
+    let worth = report.net_worth(Scope::Portfolio).unwrap().unwrap();
+    assert_eq!((found.overall, worth.total), (dec("1120"), dec("1120")));
+    let second = "Asset 80 7.14 -".to_owned();
+    assert!(groups(&found, Grouping::Asset).contains(&second));
+
+    let mut world = self::world();
+    let (one, two) = (asset("A", Currency::Eur), asset("B", Currency::Eur));
+    for asset in [&one, &two] {
+        world.store.add_asset(asset).unwrap();
+        world.store.set_price(&price(asset, DAY, "40")).unwrap();
+        absurd(&mut world, asset, "2024-01-02", "1", huge);
+    }
+    let found = world.report();
+    let found = found.allocation(Scope::Portfolio, Base::Holdings).unwrap();
+    assert_eq!(groups(&found, Grouping::Account), ["Account 1000 100 -"]);
+}
+
+#[test]
+fn tells_every_old_rate_it_uses() {
+    let mut world = world();
+    let used = world.allocation(Base::Holdings).old_rates;
+    // That of the purchase in dollars is recent. The one of the last day is not.
+    assert_eq!(used.keys().collect::<Vec<_>>(), [&date(DAY)]);
+
+    // Everything is in euros now but the money of a short sale, which only the net worth converts.
+    for purchase in world.store.transactions(Scope::Portfolio).unwrap() {
+        world.store.delete_transaction(purchase.id).unwrap();
+    }
+    let owed = asset("Airlines", Currency::Eur);
+    world.store.add_asset(&owed).unwrap();
+    world.store.set_price(&price(&owed, DAY, "90")).unwrap();
+    let mut sale = short_sell(&world.broker, &owed, "2024-01-02", "1", "125");
+    sale.price_currency = Currency::Usd;
+    world.store.add_transaction(&sale).unwrap();
+    assert!(world.allocation(Base::Holdings).old_rates.is_empty());
+    let worth = world.report().net_worth(Scope::Portfolio).unwrap();
+    let found = world.allocation(Base::NetWorth);
+    assert_eq!(found.old_rates, worth.unwrap().old_rates);
+    assert_eq!(found.old_rates.len(), 1);
+
+    // The return of units held needs the rate of their purchase.
+    let bought = asset("Trains", Currency::Eur);
+    world.store.add_asset(&bought).unwrap();
+    world.store.set_price(&price(&bought, DAY, "90")).unwrap();
+    let mut purchase = buy(&world.broker, &bought, "2024-03-01", "1", "100");
+    purchase.price_currency = Currency::Usd;
+    world.store.add_transaction(&purchase).unwrap();
+    let used = world.allocation(Base::Holdings).old_rates;
+    assert_eq!(used.keys().collect::<Vec<_>>(), [&date("2024-03-01")]);
+}
+
 #[test]
 fn has_no_shares_without_any_value() {
     let mut world = world();
