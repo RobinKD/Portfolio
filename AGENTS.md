@@ -57,6 +57,10 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 | Import | A general CSV with a choice of columns that is remembered; no format of a particular broker; in M2.7 |
 | Sync | Started with a button; devices paired once with a QR code or a written code; the latest change wins, after an automatic backup, with a summary of what was replaced; in M3 |
 | Work without the owner (2026-12-28, this session only) | The owner is away for 10 hours: go on from M2.5 to M3 locally, each increment reviewed and tested. Copies go to the public branch `agent/wip`, which publishes nothing; `agent/dev` still waits for their approval |
+| Alerts | Price above or below a threshold, value of the portfolio above or below a threshold, change of the day, gain since the purchase; in M4.1 |
+| Repeated alerts | One notification when the condition becomes true; the alert arms itself again once it is no longer true; at most one notification a day; in M4.1 |
+| Background checks | Android: every hour. Linux: an option, off by default, that checks without a window and shows a desktop notification; in M4.3 and M4.4 |
+| Lang & Schwarz prices | Not wanted for now (offered on 2026-12-28); Xetra is available through Yahoo |
 | Period of a chart | Chosen with buttons on the chart, not with a menu; in M2.4 |
 | Zoom of a chart | Zooms the dates and shows more days when closer; the period and its figures do not change; in M2.4 |
 | Correcting a price | From the chart of the asset; the list of prices per day is no longer the main way; in M2.4 |
@@ -67,9 +71,9 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 
 ## Status and next steps
 
-- **Current milestone / increment:** M3 is finished; the owner checks it on their devices before M4
+- **Current milestone / increment:** M4.1, alerts
 - **Done:** project setup; M1.1, calculation engine and storage; M1.2, Tauri application on Linux; M1.3, `flake.nix`, AppImage, APK and pre-releases; M1.4, backup, restore and exchange between release and pre-release; M2.1, automatic prices and asset search; M2.2, evolution charts; M2.3, entering purchases; M2.4, handier charts; M3.1, Android polish and unsaved input (ahead of the rest of M2); M2.5, dividends, interest, cash and net worth; M2.6, manual assets and debts; M2.7, import and export of data; M3.2, merging two portfolios; M3.3, pairing with a QR code or a written code and synchronising over the wifi; M3.4, covered by merging a backup, and by the direct merge on Linux
-- **Next:** M4, alerts and watchlist
+- **Next:** M4.2, watchlist
 - **To verify on the owner's machine:** date picker, look on a real desktop, following the system theme, keyboard use; AppImage on an older distribution; on a phone: time taken by the password check, migration to schemas 3 to 5, proposed dividends, minus sign in a cash balance, importing a file, merging a backup, pairing (QR code, camera permission, written code), synchronising over a real wifi and through the firewall, proposed price and time field, zoom with two fingers, correcting a price from the chart, bottom bar, colours of the system bars, forms with the keyboard open, back with unsaved input, large system text, TalkBack (the owner confirmed on a phone: start, display, keyboard, back button and dates with 0.1.0-dev.1; data kept after an update and backups with 0.1.0-dev.2; charts, search and automatic prices with 0.1.0-dev.4)
 - **Open follow-ups:**
   - Fetching what a change needs: a transaction or an import starts an update, but an older dividend, cash entry or manual value in the other currency, another display currency, and a synchronisation still wait for the next one
@@ -115,7 +119,10 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 - M3.4: the same between release and pre-release on one device: with a file (*Merge a backup*), or directly on Linux
 
 ### M4: Alerts
-- Price, percentage and portfolio value alerts, background checks, watchlist
+- M4.1: alerts on a price, the change of a day, the gain since the purchase and the value of the portfolio, checked after each update while the application is open
+- M4.2: watchlist: assets followed without holding them
+- M4.3: Android: check every hour in the background, with a notification
+- M4.4: Linux: optional check without a window, with a desktop notification
 
 ### M5: Analysis
 - Allocation, treemap, benchmark, best/worst assets and streaks, X-ray, tags/notes/filters, market mood, FIRE simulator
