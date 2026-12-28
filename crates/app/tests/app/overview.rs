@@ -543,6 +543,7 @@ fn an_evolution_has_gaps_where_a_price_is_missing() {
         "uncertain": false,
         "old": [],
         "oldRates": [],
+        "oldOpening": [],
     });
     assert_eq!(app.ok("evolution", period), expected);
 
@@ -588,6 +589,78 @@ fn a_chart_names_the_assets_with_an_old_price() {
     // Once sold, its price no longer matters to the results.
     trade(&app, "sell", &assets[0], "2025-03-31", "1", "25");
     assert_eq!(app.ok("evolution", whole)["old"], json!([]));
+}
+
+/// An asset with an old price has a gap alone, and is named next to a well priced one.
+#[test]
+fn days_without_a_recent_price_are_told() {
+    let app = App::with_holding();
+    let other = json!({ "name": "Coin", "symbol": null, "kind": "crypto", "currency": "EUR" });
+    let other = json!({ "asset": other, "currencyConfirmed": false });
+    app.ok("save_asset", other);
+    let assets = app.ok("assets", json!({}));
+    let account = &app.ok("accounts", json!({}))[0]["id"];
+    for asset in assets.as_array().unwrap() {
+        trade(&app, "buy", asset, "2025-03-01", "1", "20");
+        set_price(&app, asset, "2025-03-01", "20");
+    }
+    // The first asset has prices again from the 20th on, and the second one never lacks any.
+    let old = &assets[0]["id"];
+    for day in 2..=31 {
+        let date = format!("2025-03-{day:02}");
+        set_price(&app, &assets[1], &date, "21");
+        if day >= 20 {
+            set_price(&app, &assets[0], &date, "30");
+        }
+    }
+    let ask = |command: &str, asset: Option<&Value>, visible: Option<(&str, &str)>| {
+        let visible = visible.map(|(start, end)| json!({ "start": start, "end": end }));
+        app.ok(
+            command,
+            json!({
+                "account": asset.map(|_| account), "asset": asset, "currency": "EUR",
+                "period": { "kind": "all" }, "visible": visible,
+            }),
+        )
+    };
+    let capital = json!({
+        "marketValue": null, "investedCapital": "20", "netGain": null, "returnPercent": null,
+    });
+    let part = Some(("2025-03-09", "2025-03-20"));
+    for (visible, first, count) in [(None, 1, 31), (part, 9, 12)] {
+        let holding = ask("evolution", Some(old), visible);
+        let whole = ask("evolution", None, visible);
+        let worth = ask("net_worth_evolution", None, visible);
+        let mut prices = ask("price_evolution", Some(old), visible);
+        let prices = prices["prices"].take();
+        assert_eq!(holding["points"].as_array().unwrap().len(), count);
+        for index in 0..count {
+            // 8 days after the price is more than a week.
+            let is_old = (9..20).contains(&(index + first));
+            let named = if is_old { json!([old]) } else { json!(null) };
+            for series in [&holding, &whole, &worth, &prices] {
+                assert_eq!(series["points"][index]["old"], named, "{index}");
+            }
+            assert_eq!(holding["points"][index]["value"] == capital, is_old);
+            assert_eq!(prices["points"][index]["value"].is_null(), is_old);
+            let value = &whole["points"][index]["value"];
+            assert!(
+                value["marketValue"].is_string() && worth["points"][index]["value"].is_object()
+            );
+        }
+        assert_eq!(whole["oldOpening"], json!([]));
+    }
+
+    let since = json!({ "kind": "custom", "start": "2025-03-15", "end": "2025-03-31" });
+    let since = json!({ "period": since, "currency": "EUR" });
+    let result = app.ok("overview", since.clone());
+    for holding in result["holdings"].as_array().unwrap() {
+        let is_old = holding["asset"] == *old;
+        let expected = is_old.then_some("2025-03-01");
+        assert_eq!(holding["oldOpening"], json!(expected));
+    }
+    let opening = json!([{ "asset": old, "date": "2025-03-01" }]);
+    assert_eq!(app.ok("evolution", since)["oldOpening"], opening);
 }
 
 #[test]

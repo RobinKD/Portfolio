@@ -9,16 +9,16 @@ mod entries;
 #[path = "common/received.rs"]
 mod received;
 
-use std::ops::Range;
+use std::{collections::BTreeMap, ops::Range};
 
 use common::{account, add_holding, asset, buy, clock, date, dec, price, rate, sell, split};
 use entries::cash;
 use jiff::{ToSpan, civil::Date};
 use portfolio_core::{
-    Error, Performance, Period, Scope, Series, Store, Trade,
+    Error, LateHistory, Performance, Period, PriceHistory, Recorded, Scope, Series, Store, Trade,
     domain::{
-        Account, AccountId, Amount, Asset, CashEntry, CashKind, Currency, ExchangeRate, Income,
-        IncomeKind, Transaction, TransactionKind,
+        Account, AccountId, Amount, Asset, AssetId, CashEntry, CashKind, Currency, ExchangeRate,
+        Income, IncomeKind, Listing, Name, Source, Transaction, TransactionKind,
     },
 };
 use received::{dividend, interest};
@@ -1026,6 +1026,86 @@ fn a_window_shows_more_days_of_its_part_of_the_period() {
             assert_eq!(value.map(Amount::get), expected, "{day}");
         }
     }
+}
+
+/// The old prices of each day, against the prices and the units held read one by one.
+#[test]
+fn old_prices_are_those_of_what_is_held_that_day() {
+    let mut found = 0;
+    for seed in 600..640 {
+        let mut sample = Sample::mixed(seed, 60);
+        let period = sample.period(60);
+        let store = &sample.store;
+        let is_held = |scope: Scope, asset: AssetId, day: Date| {
+            let transactions = store.transactions(scope).unwrap().into_iter();
+            let mut accounts: Vec<_> = transactions
+                .filter(|t| t.asset == asset)
+                .map(|t| t.account)
+                .collect();
+            accounts.dedup();
+            accounts.iter().any(|&account| {
+                let quantity = store.held_quantity(account, asset, day);
+                quantity.is_ok_and(|quantity| !quantity.is_zero())
+            })
+        };
+        for &scope in &sample.scopes {
+            let input = store.series_input(scope, period, period, Currency::Eur);
+            let Ok(series) = input.unwrap().compute() else {
+                continue;
+            };
+            let old_on = |day: Date| {
+                let old = store.assets().unwrap().into_iter().filter_map(|asset| {
+                    let price = store.price_on(asset.id, day).unwrap()?.date;
+                    let days = price.duration_until(day).as_hours() / 24;
+                    (days > 7 && is_held(scope, asset.id, day)).then_some((asset.id, price))
+                });
+                old.collect::<BTreeMap<_, _>>()
+            };
+            assert_eq!(series.old_prices.len(), series.points.len());
+            for ((day, _), old) in series.points.iter().zip(&series.old_prices) {
+                assert_eq!(*old, old_on(*day), "{seed} {scope:?} {day}");
+                found += old.len();
+            }
+            let before = period.start().yesterday().unwrap();
+            assert_eq!(series.old_opening, old_on(before), "{seed} {scope:?}");
+        }
+    }
+    assert!(found > 500, "{found}");
+}
+
+#[test]
+fn a_history_that_starts_after_the_first_purchase_is_told() {
+    let mut store = Store::open_in_memory(clock()).unwrap();
+    let (account, asset) = add_holding(&mut store, Currency::Eur);
+    let purchase = buy(&account, &asset, "2026-03-02", "1", "10");
+    store.add_transaction(&purchase).unwrap();
+    let listing = Listing {
+        source: Source::Yahoo,
+        symbol: Name::new("LATE").unwrap(),
+    };
+    store.link_asset(asset.id, &listing).unwrap();
+    // Nothing was fetched yet.
+    assert_eq!(store.late_history(asset.id).unwrap(), None);
+    let today = date("2026-12-28");
+    let mut fetch = |first: &str, late: bool| {
+        let request = store.price_request(asset.id, today).unwrap().unwrap();
+        let price = Amount::new(dec("5")).unwrap();
+        let history = PriceHistory {
+            closes: [(date(first), price), (today, price)].into(),
+            ..PriceHistory::default()
+        };
+        let recorded = store.record_prices(&request.whole(), &history).unwrap();
+        assert_eq!(recorded, Recorded::Saved);
+        let expected = late.then(|| LateHistory {
+            needed: date("2026-03-02"),
+            first: date(first),
+        });
+        assert_eq!(store.late_history(asset.id).unwrap(), expected);
+    };
+    fetch("2026-12-02", true);
+    fetch("2026-03-10", true);
+    // A holiday is not late.
+    fetch("2026-03-09", false);
 }
 
 #[test]

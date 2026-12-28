@@ -99,6 +99,7 @@ struct AccountResult {
 }
 
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct HoldingResult {
     account: String,
     asset: String,
@@ -107,6 +108,9 @@ struct HoldingResult {
     quantity: Option<String>,
     /// `None` without a price, or once everything is sold.
     price: Option<PriceDay>,
+    /// Day of the price that values it when the period starts, if it is held then and this price is
+    /// old.
+    old_opening: Option<String>,
     outcome: Outcome,
     /// `None` without a result, once everything is sold, or if the asset is in the displayed currency.
     parts: Option<Parts>,
@@ -295,7 +299,8 @@ pub fn overview_of(
                 continue;
             }
             let price = report.closing_price(asset.id);
-            let (outcome, parts) = outcome(&report, Scope::Holding(account.id, asset.id))?;
+            let scope = Scope::Holding(account.id, asset.id);
+            let (outcome, parts) = outcome(&report, scope)?;
             holdings.push(HoldingResult {
                 account: account.id.to_string(),
                 asset: asset.id.to_string(),
@@ -304,6 +309,7 @@ pub fn overview_of(
                     date: price.date.to_string(),
                     old: is_old(price.date, period),
                 }),
+                old_opening: old_opening(&report, scope, asset.id)?,
                 outcome,
                 parts,
             });
@@ -339,6 +345,12 @@ pub fn known_quantity(
         Err(portfolio_core::Error::Oversell { .. }) => Ok(None),
         quantity => Ok(Some(quantity?)),
     }
+}
+
+/// Without a result, there is nothing it counts in.
+fn old_opening(report: &Report, scope: Scope, asset: AssetId) -> Result<Option<String>> {
+    let old = of_scope(report.old_opening_prices(scope))?.unwrap_or_default();
+    Ok(old.get(&asset).map(ToString::to_string))
 }
 
 /// Whether a price is too far from the end of the period to use it without a word.

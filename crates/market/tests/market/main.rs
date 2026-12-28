@@ -386,6 +386,56 @@ fn an_isin_finds_every_exchange() {
     assert_eq!(fake.requests().len(), 3);
 }
 
+/// Stuttgart gives its current price and nothing else, unlike Milan. The search tells it without
+/// another request.
+#[test]
+fn a_listing_without_history_is_told_from_the_others() {
+    let (client, fake) = answering(|path| match path {
+        _ if path.contains("/spark?") => ok(include_str!("answers/yahoo-no-history-spark.json")),
+        _ if path.contains("/finance/search?") => {
+            ok(include_str!("answers/yahoo-no-history-search.json"))
+        }
+        _ if path.contains(".SG?") => ok(include_str!("answers/yahoo-no-history.json")),
+        _ => ok(include_str!("answers/yahoo-with-history.json")),
+    });
+    let found = client.search(Source::Yahoo, "gold 3x").unwrap();
+    let found: Vec<_> = found.iter().map(|f| (&*f.ticker, f.only_current)).collect();
+    assert_eq!(found, [("3GOL.MI", false), ("IE00B8HGT870.SG", true)]);
+    assert_eq!(fake.requests().len(), 2);
+
+    let prices = |symbol| {
+        let wanted = request(Source::Yahoo, symbol, Currency::Eur, "2026-12-28");
+        client.prices(&wanted).unwrap()
+    };
+    let only = prices("IE00B8HGT870.SG");
+    let name = "WisdomTree Gold 3x Daily Levera";
+    assert_eq!(only.only_current.as_deref(), Some(name));
+    let closes: Vec<_> = only.closes.into_keys().collect();
+    assert_eq!(closes, [date("2026-12-28")]);
+    let whole = prices("3GOL.MI");
+    assert!(whole.closes.len() > 1);
+    assert_eq!(whole.only_current, None);
+}
+
+/// Listed today: there is a first day, so more will come. Neither does an answer without the first
+/// day say that there is none.
+#[test]
+fn a_new_listing_has_a_history_that_starts() {
+    for first_day in [r#","firstTradeDate":1735205400"#, ""] {
+        let (client, _fake) = answering(move |_| {
+            ok(format!(
+                r#"{{"chart":{{"result":[{{"meta":{{"currency":"EUR","symbol":"NEW",
+                "exchangeTimezoneName":"UTC","dataGranularity":"1d","regularMarketPrice":5,
+                "regularMarketTime":1735205400{first_day}}},
+                "indicators":{{"quote":[{{}}]}}}}],"error":null}}}}"#
+            ))
+        });
+        let wanted = request(Source::Yahoo, "NEW", Currency::Eur, "2024-12-26");
+        let history = client.prices(&wanted).unwrap();
+        assert_eq!((history.closes.len(), history.only_current), (1, None));
+    }
+}
+
 #[test]
 fn coins_are_found_in_both_currencies() {
     let (client, _fake) = answering(|path| match path {

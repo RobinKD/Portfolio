@@ -65,6 +65,8 @@ pub struct Found {
     pub exchange: Option<String>,
     /// Code the source gives, such as `EUR`, or `GBp` for pence. `None` if it is not known.
     pub currency: Option<String>,
+    /// The source gives its current price and no other: its charts would stay empty.
+    pub only_current: bool,
 }
 
 /// Both sources. Requests block, one answer at a time.

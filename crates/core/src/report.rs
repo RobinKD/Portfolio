@@ -108,6 +108,46 @@ impl Report {
         }
     }
 
+    /// Old prices of what the scope holds when the period starts: its first value counts in the net
+    /// gain and the return of the period.
+    pub fn old_opening_prices(&self, scope: Scope) -> Result<OldPrices> {
+        let days = [opening_day(self.start)];
+        let old = self.old_prices(scope, &days, |data, _| data.opening_price)?;
+        Ok(old.into_iter().next().unwrap_or_default())
+    }
+
+    /// Old prices of what the scope holds at each end.
+    pub(crate) fn old_closing_prices(&self, scope: Scope) -> Result<Vec<OldPrices>> {
+        self.old_prices(scope, &self.ends, |data, index| {
+            *data.closing_prices.get(index)?
+        })
+    }
+
+    fn old_prices(
+        &self,
+        scope: Scope,
+        days: &[Date],
+        price: impl Fn(&AssetData, usize) -> Option<PricePoint>,
+    ) -> Result<Vec<OldPrices>> {
+        let mut old = vec![OldPrices::new(); days.len()];
+        for Holding { data, transactions } in self.holdings(scope) {
+            let mut events = timeline(transactions, &data.splits).into_iter().peekable();
+            let mut position = Position::EMPTY;
+            for (index, (&day, old)) in days.iter().zip(&mut old).enumerate() {
+                while let Some(event) = events.next_if(|event| event.date() <= day) {
+                    position.apply(event, Decimal::ZERO)?;
+                }
+                if let Some(price) = price(data, index)
+                    && !position.is_empty()
+                    && is_old_price(price.date, day)
+                {
+                    old.insert(data.asset.id, price.date);
+                }
+            }
+        }
+        Ok(old)
+    }
+
     /// The performance from the start to each end.
     pub(crate) fn compute(&self, scope: Scope) -> Result<Computed> {
         let holdings = self.holdings(scope);
@@ -216,11 +256,20 @@ impl Report {
     }
 }
 
+/// Last day on which this price is still recent.
+#[must_use]
+pub fn recent_until(price: Date) -> Date {
+    price.saturating_add(1.week())
+}
+
 /// Whether a price is too far before the day to use it without a word.
 #[must_use]
 pub fn is_old_price(price: Date, day: Date) -> bool {
-    price < day.saturating_sub(1.week())
+    recent_until(price) < day
 }
+
+/// Day of each price that a value uses although it is [old](is_old_price), by asset.
+pub type OldPrices = BTreeMap<AssetId, Date>;
 
 fn read_asset_data(
     db: &Connection,

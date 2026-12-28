@@ -14,7 +14,7 @@ use crate::{
     position::Position,
     rates::Rates,
     record::select_id,
-    report::{Report, latest_prices},
+    report::{OldPrices, Report, is_old_price, latest_prices},
     store::{read_dated, read_transactions},
     worth::NetWorth,
 };
@@ -31,6 +31,10 @@ pub struct Series<T> {
     pub points: Vec<(Date, Option<T>)>,
     /// Old exchange rates used for the last point.
     pub old_rates: OldRates,
+    /// Old prices that the value of each point uses, in the same order.
+    pub old_prices: Vec<OldPrices>,
+    /// Those that the value at the start of the period uses, for a performance.
+    pub old_opening: OldPrices,
 }
 
 /// A purchase or sale, counted in the units of today: adjusted for every later split, like prices.
@@ -56,6 +60,8 @@ impl<T> Series<T> {
             step,
             points,
             old_rates: OldRates::new(),
+            old_prices: Vec::new(),
+            old_opening: OldPrices::new(),
         }
     }
 }
@@ -92,6 +98,8 @@ impl SeriesInput {
         let computed = self.report.compute(self.scope)?;
         Ok(Series {
             old_rates: computed.old_rates,
+            old_prices: self.report.old_closing_prices(self.scope)?,
+            old_opening: self.report.old_opening_prices(self.scope)?,
             ..Series::new(self.step, self.days, computed.performances)
         })
     }
@@ -105,6 +113,7 @@ impl SeriesInput {
         let old_rates = self.days.last().copied().zip(old_rate);
         Ok(Series {
             old_rates: old_rates.into_iter().collect(),
+            old_prices: self.report.old_closing_prices(self.scope)?,
             ..Series::new(self.step, self.days, values)
         })
     }
@@ -118,9 +127,17 @@ pub(crate) fn prices(
     window: Period,
 ) -> Result<Series<Amount>> {
     let (step, days) = sample(period, window);
-    let prices = latest_prices(db, asset, &days)?.into_iter();
-    let prices = prices.map(|price| price.map(|point| point.price)).collect();
-    Ok(Series::new(step, days, prices))
+    let prices = latest_prices(db, asset, &days)?;
+    let old = prices.iter().zip(&days).map(|(price, &day)| {
+        let old = price.filter(|price| is_old_price(price.date, day));
+        old.map(|price| (asset, price.date)).into_iter().collect()
+    });
+    let old_prices = old.collect();
+    let prices = prices.into_iter().map(|price| Some(price?.price)).collect();
+    Ok(Series {
+        old_prices,
+        ..Series::new(step, days, prices)
+    })
 }
 
 /// The value known on each day of a sorted list of values: the latest one on or before it.
