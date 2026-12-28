@@ -40,7 +40,8 @@ const MAX_EVENTS: usize = 16;
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum Event {
-    /// A paired device has connected and expects an exchange now.
+    /// A paired device has connected and expects an exchange now. Until it is exchanged or dropped, also
+    /// while it waits in the receiver, this device is busy for every other session.
     Session(Session),
     /// The code was used. The device must still be trusted.
     Paired(Paired),
@@ -123,7 +124,9 @@ impl Listener {
             .collect()
     }
 
-    /// Accepts one new device during this time, if it knows the code. Replaces an earlier code.
+    /// Accepts one new device during this time, if it knows the code. Replaces an earlier code. The code
+    /// holds the addresses of now: open another if [`Self::addresses`] changes. The time stands still
+    /// while the device sleeps.
     ///
     /// # Errors
     /// [`Error::NoNetwork`] if this device has no address on a local network.
@@ -138,6 +141,8 @@ impl Listener {
         Ok(code)
     }
 
+    /// Refuses the code from now on. A device that has just used it is still told with
+    /// [`Event::Paired`].
     pub fn close_pairing(&self) {
         *lock(&self.shared.pairing) = None;
     }

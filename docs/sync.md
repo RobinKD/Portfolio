@@ -41,10 +41,10 @@ Every handshake starts with 8 bytes in clear: `PFSYNC`, the version of the proto
 | | |
 |---|---|
 | Ports | 27483, else 27484 or 27485, the same for TCP (connections) and UDP (searches) |
-| Listens | only while a `Listener` exists; on the private IPv4 addresses of the device, never on the mobile network, a VPN or the network of containers |
-| Talks to | private and link-local IPv4 addresses only |
+| Listens | only while a `Listener` exists; on the private IPv4 addresses of the device, except those of the mobile network, VPNs, containers and virtual machines, recognised by the kind or the name of the network |
+| Talks to | private and link-local IPv4 addresses only; a network with only IPv6 does not work |
 
-A device whose address has changed is searched for: each of the 254 addresses around that of the searching device gets the first message of an `XK` handshake by UDP. Only the device searched can read it and answer. Others see that this protocol is used, but neither a name nor anything that stays the same from one search to the next.
+A device whose address has changed is searched for: each of the 254 addresses around that of the searching device gets the first message of an `XK` handshake by UDP, up to 3 times on each of the 3 ports. Only the device searched can read it and answer. Others see that this protocol is used, but neither a name nor anything that stays the same from one search to the next.
 
 Asking each address, rather than broadcasting, has two advantages. Android needs no other permission than `INTERNET`, and the firewall of the searching device lets the answers in. So a computer behind a firewall that refuses connections can pair and synchronise if it is the one that starts. To start from the phone as well, both TCP and UDP must be open on the port.
 
@@ -60,21 +60,22 @@ Asking each address, rather than broadcasting, has two advantages. Android needs
 | Afterwards | |
 |---|---|
 | Size | messages of 64 KiB; no more data than announced, nor than the application accepts |
-| Time | 60 seconds for the other device to be ready, 20 for each message, 15 minutes in all |
+| Time | 60 seconds for the other device to be ready and for the first message after each change of direction, 20 for each other message, 15 minutes in all |
 
 ## Threat model
 
 | Threat | What protects, and what remains |
 |---|---|
 | Someone listens on the wifi | Everything after the 8 first bytes is encrypted or random. They see that two addresses synchronise, when, and how much. |
-| Someone changes, repeats, cuts or redirects messages | Every change makes the handshake or the message fail, and nothing incomplete is used. They can prevent a synchronisation, not alter it. A recorded message gets at most one answer, which tells nothing but that the device is there. |
+| Someone changes, repeats, cuts or redirects messages | Every change makes the handshake or the message fail, and nothing incomplete is used. They can prevent a synchronisation, not alter it. A recorded first message gets one answer each time it is repeated, which tells nothing but that the device is there. |
+| Someone follows a device | Its open port shows to anyone on the network that the application is in use. Whoever recorded a search can repeat it later, on any network, to learn whether the device searched is listening there. |
 | Someone guesses the code | 80 bits, 5 attempts, a few minutes. A recorded pairing allows guesses without limit, but 2^80 of them, and the secret opens nothing afterwards. |
-| Someone sees the code while it is valid | They can pair instead of the owner, whose own attempt then fails. The application must name the device just paired, so that the owner can forget it. |
+| Someone sees the code while it is valid | They can pair instead of the owner, whose own attempt then fails. The application must name the device just paired, so that the owner can forget it. Someone who also redirects the connections of the wifi can pair with both devices and stay between them unnoticed: do not show the code to others. |
 | Someone finds the code after its use | It is worth nothing, not even to read a recording of the pairing. |
 | Lost or stolen phone | Whoever unlocks it has its data, and its key: they can synchronise with the other device on the same network while it listens. Forgetting the phone on the other device ends this at once, a session under way included. |
 | Forgotten device | Gets no data. It still knows the public key, so on the same network it can find out that the device is listening. |
 | Malicious paired device | It is trusted with all data. It cannot exceed the limits, nor crash the parsers. What it sends must be checked like a foreign backup before it is merged. |
-| Flood of connections | Costs a bounded amount of memory and threads. It can fill the places for new connections, and use up the attempts of a code: pairing or synchronising then fails while it lasts. |
+| Flood of connections | Costs a bounded amount of memory and threads. It can fill the places for new connections, and use up the attempts of a code, for which 5 connections are enough: pairing or synchronising then fails while it lasts. |
 | Another application on the device | Can connect like anyone on the network, without a key. Reading the private key is prevented by where the application saves it. |
 
 Not protected: who reads the memory of the application, since `snow` does not erase its keys after use; the quality of the random numbers of the system; X25519 against a future quantum computer, for recorded sessions.

@@ -41,6 +41,7 @@ pub type Result<T, E = Error> = std::result::Result<T, E>;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum Error {
+    /// Without a private IPv4 address on a wifi or wired network. One with only IPv6 does not count.
     #[error("this device is not on a local network")]
     NoNetwork,
     #[error("the ports of the synchronisation are taken")]
@@ -51,7 +52,8 @@ pub enum Error {
     Cancelled,
     #[error("the other device stopped")]
     StoppedByPeer,
-    /// Not listening, on another network, or behind a firewall.
+    /// Not listening, on another network, behind a firewall, or with another version of the protocol,
+    /// which only the other device can tell: [`Event::OtherVersion`].
     #[error("the other device was not found")]
     NotFound,
     /// The code is wrong, expired or used, or the versions of the protocol differ.
