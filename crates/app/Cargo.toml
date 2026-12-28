@@ -41,6 +41,10 @@ tauri.workspace = true
 tauri-plugin-dialog.workspace = true
 tempfile.workspace = true
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# Notifications, and the timer of the checks without a window. Already there for the window.
+dbus.workspace = true
+
 [target.'cfg(target_os = "android")'.dependencies]
 # Opens the documents the system's file chooser returns.
 tauri-plugin-fs.workspace = true

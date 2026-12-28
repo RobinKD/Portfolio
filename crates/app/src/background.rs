@@ -1,4 +1,5 @@
-//! Checking the alerts without a window: on Android, in a job of the system (`android.rs`).
+//! Checking the alerts without a window: on Android, in a job of the system (`android.rs`); on Linux, in
+//! a process that a timer starts (`linux.rs`).
 //!
 //! The application can be open at the same time, in this process or another one. So nothing is written
 //! before the end, in one step that lasts a moment, and only the file of a portfolio that needs no
@@ -8,7 +9,7 @@ use std::{
     cell::RefCell,
     collections::{BTreeMap, BTreeSet},
     fs,
-    io::Write as _,
+    io::{ErrorKind, Write as _},
     path::Path,
     time::{Duration, Instant},
 };
@@ -53,12 +54,34 @@ impl Settings {
             .map_err(|_| ApiError::StoreUnavailable)
     }
 
+    pub fn remove(folder: &Path) -> Result<()> {
+        match fs::remove_file(folder.join(SETTINGS)) {
+            Err(error) if error.kind() != ErrorKind::NotFound => Err(ApiError::StoreUnavailable),
+            _ => Ok(()),
+        }
+    }
+
     /// Without a file that can be read, the user has asked for nothing.
     fn load(folder: &Path) -> Option<Self> {
         let content = fs::read(folder.join(SETTINGS)).ok()?;
         serde_json::from_slice(&content).ok()
     }
 }
+
+/// What starts the checks where the application sets it up itself, on Linux. On Android, the page asks
+/// `MainActivity`.
+pub trait Schedule: Send + Sync {
+    /// Whether this computer can start them.
+    fn is_possible(&self) -> bool;
+    /// To call again when the application opens: it repairs what is there.
+    fn start(&self) -> Result<()>;
+    /// Leaves nothing.
+    fn stop(&self) -> Result<()>;
+}
+
+/// Managed by the application if there is one.
+#[expect(missing_debug_implementations, reason = "it holds any implementation")]
+pub struct Scheduler(pub Box<dyn Schedule>);
 
 /// How a check ended.
 #[derive(Debug, PartialEq, Eq)]
@@ -68,12 +91,13 @@ pub enum Checked {
     Useless,
     /// What to tell the user, often nothing.
     Done(Notices),
+    /// The portfolio could not be read or written. The next check is soon, and the application shows
+    /// the failure when it is open.
+    Failed,
 }
 
 /// Checks the alerts of the portfolio in the folder once, with new prices as far as the sources give
 /// them within the limit. Nothing is recorded if `is_stopped` before the end.
-///
-/// A failure is not told: the next check is soon, and the application shows it when it is open.
 pub fn check(
     folder: &Path,
     client: &Client,
@@ -92,7 +116,7 @@ pub fn check(
     match check_file(folder, client, now, &limits, settings.language) {
         Ok(None) => Checked::Useless,
         Ok(Some(notices)) => Checked::Done(Notices::new(notices, settings.language)),
-        Err(_) => Checked::Done(Notices::new(Vec::new(), settings.language)),
+        Err(_) => Checked::Failed,
     }
 }
 

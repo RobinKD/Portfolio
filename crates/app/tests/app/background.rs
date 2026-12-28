@@ -304,7 +304,7 @@ fn an_older_newer_or_missing_file_is_left_to_the_application() {
         assert_eq!(told(data.check(&fake)), [""; 0]);
     }
     fs::write(&path, "not a database, but long enough to be looked at").unwrap();
-    assert_eq!(told(data.check(&fake)), [""; 0]);
+    assert_eq!(data.check(&fake), Checked::Failed);
     fs::remove_file(&path).unwrap();
     assert_eq!(told(data.check(&fake)), [""; 0]);
     assert!(!path.exists());
@@ -451,7 +451,7 @@ fn a_locked_file_is_left_for_the_next_check() {
     // As during a merge or a restore that takes long.
     let other = Connection::open(data.path().join("portfolio.db")).unwrap();
     other.execute_batch("BEGIN IMMEDIATE").unwrap();
-    assert_eq!(told(data.check(&fake)), [""; 0]);
+    assert_eq!(data.check(&fake), Checked::Failed);
     other.execute_batch("ROLLBACK").unwrap();
     assert_eq!(data.prices(share), 1);
     assert_eq!(told(data.check(&fake)).len(), 1);
