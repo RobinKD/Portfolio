@@ -51,8 +51,8 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 | Listing without a history | Said when linking an asset, and for the assets already linked, with a way to choose another one; in M2.8 |
 | Transactions | A calendar by default, with the operations of the chosen day below it; the list stays one button away; in M2.9 |
 | Change blocked by later sales | The sales concerned are shown with a proposed quantity, always editable, and everything is saved together or not at all; also for a date and a deletion; in M2.9 |
-| Short selling | Shares borrowed from a broker, no CFD or futures. Two operations of their own, *sell short* and *buy back*; an ordinary sale of more than what is held stays refused. The position counts for its gain or loss in the value of the portfolio; its return is the gain divided by the amount sold short; in M2.10 |
-| Choice of the account | One choice for the overview and the transactions, which then show only that account; "all accounts" is the default, and not an account that is stored; in M2.11 |
+| Short selling | Shares borrowed from a broker, no CFD or futures. Two operations of their own, *sell short* and *buy back*; an ordinary sale of more than what is held stays refused. The position counts for its gain or loss in the value of the portfolio; its return is the gain divided by the amount sold short. The broker of the owner does not count the money received from a short sale in the cash balance it shows, so a balance entered is without it; in M2.10 |
+| Choice of the account | Made in the accounts tab, and from the other tabs with a small bubble at the top right; the overview and the transactions then show only that account; "all accounts" is the default, and not an account that is stored; in M2.11 |
 | Invested capital | Always the purchase cost of the units held, never the value at the start of the period; no second capital amount is shown |
 | Signing key | The owner created it and keeps it; the workflow reads it from four repository secrets |
 | Back from a form with unsaved input | Ask for confirmation, in M3 |
