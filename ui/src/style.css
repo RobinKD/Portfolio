@@ -584,7 +584,7 @@ dd {
   stroke-linejoin: round;
 }
 
-/* Only for days without a recent price. */
+/* For days without a recent price, and for what is only another hypothesis. */
 .dashed {
   stroke-dasharray: 2 5;
 }

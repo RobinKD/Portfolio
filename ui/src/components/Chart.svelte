@@ -37,6 +37,8 @@
     remarks?: string[];
     /** What to know about the value of one day. */
     about?: (date: string) => string;
+    /** How a day is written, if a whole date says too much. */
+    dayText?: (date: string) => string;
     /** What to do with the day being read, and with a row of the table. */
     dayActions?: Snippet<[string, (day: number) => void]>;
     rowActions?: Snippet<[string]>;
@@ -60,6 +62,7 @@
     day = $bindable(null),
     remarks = [],
     about,
+    dayText = dateText,
     dayActions,
     rowActions,
     notes,
@@ -158,7 +161,7 @@
 
   const spoken = $derived(
     [
-      dateText(dates[current] ?? ""),
+      dayText(dates[current] ?? ""),
       ...lines.map(({ name, values }) => `${name} ${show(values[current])}`),
       remarks[current] ?? "",
       about?.(dates[current] ?? "") ?? "",
@@ -211,7 +214,7 @@
               {#each shown as { date, index } (date)}
                 <tr>
                   <th scope="row">
-                    {dateText(date)}{#if remarks[index]}<small>
+                    {dayText(date)}{#if remarks[index]}<small>
                         {remarks[index]}
                       </small>{/if}
                   </th>
@@ -250,10 +253,10 @@
       {/if}
     {:else}
       <div class="readout" aria-hidden="true">
-        <span>{dateText(dates[current] ?? "")}</span>
-        {#each lines as { name, values, stepped }, index (name)}
+        <span>{dayText(dates[current] ?? "")}</span>
+        {#each lines as { name, values, stepped, isDashed }, index (name)}
           <span>
-            <LineKey order={index + 1} {stepped} />
+            <LineKey order={index + 1} {stepped} dashed={isDashed === true} />
             <strong>{show(values[current])}</strong>
             {name}
           </span>
