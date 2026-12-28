@@ -261,7 +261,7 @@ Seuls les cours saisis ou supprimés à la main sont en liste ; tous les autres 
 | Yahoo Finance | Actions, ETF, fonds et leurs dividendes, principales cryptomonnaies, taux EUR/USD | Service non officiel, qui peut changer ou s'arrêter |
 | CoinGecko : [Data provided by CoinGecko](https://www.coingecko.com/en/api) | Cryptomonnaies | Un an d'historique, peu de demandes par minute |
 
-**Certaines cotations n'ont que leur cours actuel**, par exemple à Stuttgart : la source ne donne aucun historique, donc les graphiques n'ont pas de passé. La recherche le dit avant l'association. Si un actif est déjà associé à une telle cotation, sa page et le résultat des mises à jour le disent, et *Choisir une autre cotation* cherche les autres sur Yahoo Finance avec le nom que la source donne à l'actif. La page dit aussi si l'historique commence après votre première transaction.
+**Certaines cotations n'ont que leur cours actuel**, par exemple à Stuttgart : la source ne donne aucun historique, donc les graphiques n'ont pas de passé. La recherche le dit avant l'association. Si un actif est déjà associé à une telle cotation, sa page et le résultat des mises à jour le disent, et *Choisir une autre cotation* cherche les autres sur Yahoo Finance avec le nom que la source donne à l'actif. *Garder cette cotation* retire l'avertissement des mises à jour ; il reste sur la page de l'actif. La page dit aussi si l'historique commence après votre première transaction.
 
 Seules les cotations en euros ou en dollars sont utilisables. Les cours sont les clôtures ajustées des fractionnements, pas des dividendes. Si la source signale un fractionnement que vous n'avez pas saisi, l'application montre son effet et vous demande de l'appliquer ou de l'ignorer.
 

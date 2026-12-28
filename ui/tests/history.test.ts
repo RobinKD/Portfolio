@@ -45,6 +45,7 @@ beforeEach(() => {
     automatic: "off",
     updated: "",
     onlyCurrent: {},
+    keptListings: [],
   });
   Object.assign(update, { onlyCurrent: [], failures: [] });
 });
@@ -125,6 +126,54 @@ describe("a listing without history", () => {
     await click("Choose it anyway");
     expect(field.isConnected).toBe(false);
     screen.getByText(/Yahoo Finance, GOLD\.SG/);
+
+    // The user knows: only the page of the asset says it again.
+    links = { gold: { source: "yahoo", symbol: "GOLD.SG" } };
+    const dialog = within(screen.getByRole("dialog"));
+    await userEvent.click(
+      dialog.getByRole("button", { name: "Link to a source" }),
+    );
+    const note = /only gives the current price of this listing, and no/;
+    await waitFor(() => {
+      expect(screen.getAllByText(note)).toHaveLength(1);
+      expect(update.running).toBe(false);
+    });
+    await click("Overview");
+    await click("Update prices");
+    await waitFor(() => {
+      expect(update.running).toBe(false);
+    });
+    expect(screen.queryByText(note)).toBeNull();
+  });
+
+  it("is no longer told after an update once the user keeps it", async () => {
+    await open();
+    await click("Update prices");
+    const note = /only gives the current price of this listing, and no/;
+    await screen.findByText(note);
+    await click("Keep this listing: My gold");
+    expect(screen.queryByText(note)).toBeNull();
+    // Also after another start of the application.
+    expect(localStorage.getItem("settings")).toContain(
+      '"keptListings":["GOLD.SG"]',
+    );
+    await click("Update prices");
+    await waitFor(() => {
+      expect(update.running).toBe(false);
+    });
+    expect(screen.queryByText(note)).toBeNull();
+
+    await click("Assets");
+    await click(/^Prices and splits.*My gold$/);
+    screen.getByText(note);
+    screen.getByRole("button", { name: "Choose another listing" });
+
+    // Another listing of the same kind is told again.
+    links = { gold: { source: "yahoo", symbol: "GOLD.F" } };
+    entities.links = links as typeof entities.links;
+    await click("Overview");
+    await click("Update prices");
+    await screen.findByText(note);
   });
 
   it("is told after an update, apart from the failures, until another is chosen", async () => {

@@ -8,7 +8,12 @@
     t,
     timeText,
   } from "../lib/state.svelte";
-  import { startUpdate, update, withoutHistory } from "../lib/update.svelte";
+  import {
+    keepListing,
+    startUpdate,
+    update,
+    withoutHistory,
+  } from "../lib/update.svelte";
   import LinkForm from "./LinkForm.svelte";
 
   const texts = $derived(t().update);
@@ -22,12 +27,17 @@
     }
     return Object.entries(names);
   });
-  /** Those that still have such a listing. */
+  /** Those that still have such a listing, unless the user keeps it. */
   const withoutPast = $derived(
-    entities.assets.filter(
-      ({ id }) =>
-        update.onlyCurrent.includes(id) && withoutHistory(id) !== null,
-    ),
+    update.onlyCurrent.flatMap((id) => {
+      const asset = entities.assets.find((asset) => asset.id === id);
+      const symbol = entities.links[id]?.symbol ?? "";
+      return asset &&
+        withoutHistory(id) !== null &&
+        !settings.keptListings.includes(symbol)
+        ? [{ asset, symbol }]
+        : [];
+    }),
   );
   let linking = $state.raw<Asset | null>(null);
 </script>
@@ -52,7 +62,7 @@
   {#each problems as [reason, names] (reason)}
     <p class="error" role="alert">{names.join(", ")}<br />{reason}</p>
   {/each}
-  {#each withoutPast as asset (asset.id)}
+  {#each withoutPast as { asset, symbol } (asset.id)}
     <div class="update">
       <p class="hint" role="status">
         {asset.name}<br />{t().link.onlyCurrent}
@@ -62,6 +72,14 @@
         onclick={() => (linking = asset)}
       >
         {t().link.another}
+      </button>
+      <button
+        aria-label={t().actions.of(t().link.keep, asset.name)}
+        onclick={() => {
+          keepListing(symbol);
+        }}
+      >
+        {t().link.keep}
       </button>
     </div>
   {/each}

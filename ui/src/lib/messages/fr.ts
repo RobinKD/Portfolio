@@ -301,6 +301,7 @@ export const fr: Messages = {
     onlyCurrent:
       "La source ne donne que le cours actuel de cette cotation, sans historique : les jours d’avant la première mise à jour n’ont pas de valeur.",
     another: "Choisir une autre cotation",
+    keep: "Garder cette cotation",
     none: "Aucune source : les cours sont saisis à la main.",
     replaces:
       "Les cours automatiques d’une autre source sont remplacés. Les transactions et les cours saisis à la main sont conservés.",

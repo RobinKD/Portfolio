@@ -21,6 +21,8 @@ const DEFAULTS = {
   incomplete: false,
   /** Listings without history, from the last update of each asset, with the name of the source. */
   onlyCurrent: {} as Record<string, { symbol: string; name: string }>,
+  /** Symbols of those the user chose to keep: the updates no longer tell them. */
+  keptListings: [] as string[],
   period: "all" as PeriodKind,
   /** Custom period. */
   start: `${today().slice(0, 4)}-01-01`,
@@ -59,6 +61,9 @@ function load(): typeof DEFAULTS {
     updated: typeof stored["updated"] === "string" ? stored["updated"] : "",
     incomplete: stored["incomplete"] === true,
     onlyCurrent: listings(stored["onlyCurrent"]),
+    keptListings: [stored["keptListings"]]
+      .flat()
+      .filter((symbol) => typeof symbol === "string"),
     period: pick(PERIODS, "period", DEFAULTS.period),
     start: day("start", DEFAULTS.start),
     end: day("end", DEFAULTS.end),

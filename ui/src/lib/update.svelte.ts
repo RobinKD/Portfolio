@@ -45,6 +45,13 @@ export function withoutHistory(asset: string): string | null {
   return isSame ? known.name : null;
 }
 
+/** The updates no longer tell that this listing has no history. The page of its asset still does. */
+export function keepListing(symbol: string): void {
+  if (settings.keptListings.includes(symbol)) return;
+  settings.keptListings.push(symbol);
+  saveSettings();
+}
+
 /** Remembers whether the listing of this asset has a history, and returns the other failures. */
 function sortOut(step: UpdateStep, failed: UpdateFailure[]): UpdateFailure[] {
   if (step.kind !== "prices") return failed;

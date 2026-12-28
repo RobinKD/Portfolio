@@ -9,6 +9,7 @@
     type Listing,
   } from "../lib/api";
   import { errorText, t } from "../lib/state.svelte";
+  import { keepListing } from "../lib/update.svelte";
 
   interface Props {
     /** Only currency that can be chosen, for an asset that exists. */
@@ -112,6 +113,7 @@
               <button
                 type="button"
                 onclick={() => {
+                  keepListing(item.listing.symbol);
                   onchoose(item, state.currency);
                 }}
               >

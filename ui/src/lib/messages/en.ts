@@ -307,6 +307,7 @@ export const en = {
     onlyCurrent:
       "The source only gives the current price of this listing, and no history: the days before the first update have no value.",
     another: "Choose another listing",
+    keep: "Keep this listing",
     none: "No source: prices are entered by hand.",
     replaces:
       "Automatic prices of another source are replaced. Transactions and prices entered by hand are kept.",
