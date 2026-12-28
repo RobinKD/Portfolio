@@ -16,11 +16,13 @@
   interface Props {
     performance: Performance;
     currency: Currency;
-    /** Units held, for a single holding. */
+    /** Units held or owed, for a single holding. */
     quantity?: string | undefined;
+    /** Whether this holding only has units sold short. */
+    short?: boolean;
   }
 
-  let { performance, currency, quantity }: Props = $props();
+  let { performance, currency, quantity, short = false }: Props = $props();
 
   const texts = $derived(t().overview);
   const money = (value: string) => formatMoney(value, currency, language());
@@ -37,7 +39,15 @@
 {/snippet}
 
 <dl class="figures">
-  {#if quantity !== undefined}
+  {#if quantity !== undefined && short}
+    {@render figure(texts.toBuyBack, formatHeld(quantity, language()))}
+    {@render figure(
+      texts.averageSalePrice,
+      performance.short.averagePrice === null
+        ? "–"
+        : formatUnitCost(performance.short.averagePrice, currency, language()),
+    )}
+  {:else if quantity !== undefined}
     {@render figure(t().fields.quantity, formatHeld(quantity, language()))}
     {@render figure(
       texts.averageUnitCost,
@@ -46,11 +56,22 @@
         : formatUnitCost(performance.averageUnitCost, currency, language()),
     )}
   {/if}
-  {@render figure(texts.marketValue, money(performance.marketValue))}
-  {@render figure(texts.investedCapital, money(performance.investedCapital))}
-  {@render figure(texts.unrealisedGain, gain(performance.unrealisedGain))}
+  {#if short}
+    {@render figure(texts.countedValue, money(performance.marketValue))}
+  {:else}
+    {@render figure(texts.marketValue, money(performance.marketValue))}
+    {@render figure(texts.investedCapital, money(performance.investedCapital))}
+  {/if}
+  {#if isSome(performance.short.sold)}
+    {@render figure(texts.soldShort, money(performance.short.sold))}
+    {@render figure(texts.buyBackCost, money(performance.short.buyBackCost))}
+  {/if}
   {@render figure(
-    texts.unrealisedPercent,
+    short ? texts.shortGain : texts.unrealisedGain,
+    gain(performance.unrealisedGain),
+  )}
+  {@render figure(
+    short ? texts.shortPercent : texts.unrealisedPercent,
     percent(performance.unrealisedPercent),
   )}
   {@render figure(netGainName(), gain(performance.netGain))}
@@ -60,5 +81,8 @@
   {#if isSome(performance.income) || isSome(performance.incomeTax)}
     {@render figure(texts.income, money(performance.income))}
     {@render figure(texts.incomeTax, money(performance.incomeTax))}
+  {/if}
+  {#if isSome(performance.short.costs)}
+    {@render figure(texts.shortCosts, money(performance.short.costs))}
   {/if}
 </dl>

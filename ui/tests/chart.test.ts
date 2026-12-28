@@ -170,6 +170,7 @@ const point = (date: string, value: string, netGain = "0") => ({
   value: {
     marketValue: value,
     investedCapital: "1000",
+    soldShort: "0",
     netGain,
     returnPercent: netGain === "0" ? null : "12.345",
   },

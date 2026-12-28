@@ -5,7 +5,16 @@
 import type { Language } from "./format";
 
 /** What a day can hold, each with a mark of its own. */
-export const OPERATIONS = ["buy", "sell", "dividend", "interest"] as const;
+export const OPERATIONS = [
+  "buy",
+  "sell",
+  "short_sell",
+  "buy_back",
+  "dividend",
+  "interest",
+  "borrow_fee",
+  "owed_dividend",
+] as const;
 export type Operation = (typeof OPERATIONS)[number];
 
 /** How many operations of each kind a day has. */

@@ -130,6 +130,23 @@ export const fr: Messages = {
     incomeTax: "Impôt retenu sur ces revenus",
     averageUnitCost: "Prix de revient unitaire",
     sellAll: "Tout vendre",
+    short: "à découvert",
+    owedUnits: (units) => `${units} à racheter`,
+    toBuyBack: "Unités à racheter",
+    averageSalePrice: "Prix de vente moyen",
+    countedValue: "Valeur comptée (gain latent)",
+    soldShort: "Vendu à découvert",
+    buyBackCost: "Coût du rachat aujourd’hui",
+    shortNote: (sold, cost) =>
+      `Vendu à découvert : ${sold}, coût du rachat : ${cost}`,
+    shortGain: "Gain latent (depuis la vente à découvert)",
+    shortPercent: "Rendement depuis la vente à découvert",
+    shortCosts: "Frais d’emprunt et dividendes dus",
+    shortParts: (currency) =>
+      `Le gain latent est ce que la vente à découvert a rapporté en ${currency}, converti au taux du dernier jour, plus ce que le taux de change a changé depuis les ventes.`,
+    shortHint:
+      "Ces unités sont empruntées et devront être rachetées : vous gagnez si le cours baisse, vous perdez s’il monte. Un cours peut monter sans limite, donc la perte peut dépasser le montant vendu. Ceci n’est pas un conseil en investissement.",
+    buyBackAll: "Tout racheter",
     incomplete: "Données manquantes",
     missingFetch:
       "Mettez à jour, ou associez l’actif à une source, pour compléter les résultats. Vous pouvez aussi saisir ces données :",
@@ -163,6 +180,7 @@ export const fr: Messages = {
     investedCapital: "Capital investi",
     sinceStart: (date) =>
       `Chaque jour compte depuis le début de la période, le ${date}.`,
+    soldShort: "Vendu à découvert",
     netWorth: "Patrimoine net",
     worthHint:
       "Les espèces d’un compte ne comptent qu’à partir de son premier solde connu.",
@@ -311,6 +329,8 @@ export const fr: Messages = {
       `${asset} : fractionnement de ${ratio} le ${date}.`,
     effect: (before: string, after: string) =>
       `Si vous l’appliquez, ${before} unités deviennent ${after}.`,
+    owedEffect: (before, after) =>
+      `Si vous l’appliquez, ${before} unités à racheter deviennent ${after}.`,
     apply: "Appliquer",
     ignore: "Ignorer",
     hint: "Ignorez-le si les quantités saisies en tiennent déjà compte. Sans réponse de votre part, les résultats de cet actif sont incertains, comme les totaux qui le comptent.",
@@ -322,6 +342,9 @@ export const fr: Messages = {
       `${gross} brut : ${quantity} × ${amount}`,
     adjusted: "en unités d’aujourd’hui, après un fractionnement",
     entered: (date) => `Sans doute déjà saisi : un dividende le ${date}.`,
+    owed: "À payer au prêteur : ces unités étaient vendues à découvert. Il est compté comme un coût.",
+    someOwed:
+      "Ceux des unités vendues à découvert sont dus au prêteur : ils sont comptés comme des coûts.",
     confirm: "Confirmer…",
     confirmTitle: "Confirmer le dividende",
     save: "Confirmer",
@@ -369,7 +392,16 @@ export const fr: Messages = {
     delete: "Supprimer la transaction ?",
     deleteText: (kind, quantity, asset, date) =>
       `${kind}, ${quantity} × ${asset}, ${date}`,
-    kinds: { buy: "Achat", sell: "Vente" },
+    kinds: {
+      buy: "Achat",
+      sell: "Vente",
+      short_sell: "Vente à découvert",
+      buy_back: "Rachat à découvert",
+    },
+    shortHint:
+      "Vous vendez des unités empruntées à votre courtier, à racheter plus tard. Vous gagnez si le cours baisse. S’il monte, la perte peut dépasser le montant vendu. Ceci n’est pas un conseil en investissement.",
+    buyBackHint:
+      "Vous rachetez des unités vendues à découvert pour les rendre au prêteur.",
     hint: "Saisissez le prix et la quantité tels qu’ils étaient ce jour-là, même si un fractionnement a suivi.",
   },
   blocked: {
@@ -377,7 +409,7 @@ export const fr: Messages = {
     text: "Avec ce changement, ces ventes dépasseraient la quantité détenue sur le compte. Chacune se voit proposer ce qu’il lui reste à vendre ce jour-là. Vous pouvez changer ces quantités ; 0 supprime la vente.",
     correctText:
       "Ces ventes dépassent la quantité détenue sur le compte. Chacune se voit proposer ce qu’il lui reste à vendre ce jour-là. Vous pouvez changer ces quantités ; 0 supprime la vente.",
-    hint: "Tout est enregistré ensemble, ou rien. Les dates, prix et frais de ces ventes ne changent pas : pensez à ajuster les frais si besoin.",
+    hint: "Tout est enregistré ensemble, ou rien. Les dates, prix et frais ne changent pas : pensez à ajuster les frais si besoin.",
     sale: (quantity, price) => `Vente de ${quantity} à ${price}`,
     quantity: "Nouvelle quantité",
     deleted: "Cette vente sera supprimée.",
@@ -385,11 +417,22 @@ export const fr: Messages = {
     renewed:
       "Le portefeuille a changé entre-temps : rien n’a été enregistré. Voici la nouvelle proposition.",
     unblocked:
-      "Le portefeuille a changé entre-temps : rien n’a été enregistré. Plus aucune vente ne bloque le changement : vous pouvez enregistrer.",
+      "Le portefeuille a changé entre-temps : rien n’a été enregistré. Plus rien ne bloque le changement : vous pouvez enregistrer.",
     save: "Tout enregistrer",
     held: (quantity) => `Détenu à ce moment-là : ${quantity}.`,
     fill: "Utiliser cette quantité",
     correct: "Corriger les ventes",
+  },
+  blockedBuyBacks: {
+    title: "Rachats à modifier aussi",
+    text: "Avec ce changement, ces rachats dépasseraient la quantité vendue à découvert sur le compte. Chacun se voit proposer ce qu’il reste à racheter ce jour-là. Vous pouvez changer ces quantités ; 0 supprime le rachat.",
+    correctText:
+      "Ces rachats dépassent la quantité vendue à découvert sur le compte. Chacun se voit proposer ce qu’il reste à racheter ce jour-là. Vous pouvez changer ces quantités ; 0 supprime le rachat.",
+    sale: (quantity, price) => `Rachat de ${quantity} à ${price}`,
+    deleted: "Ce rachat sera supprimé.",
+    tooMuch: (held) => `Trop : il reste ${held} à racheter à ce moment-là.`,
+    held: (quantity) => `À racheter à ce moment-là : ${quantity}.`,
+    correct: "Corriger les rachats",
   },
   calendar: {
     show: "Afficher les transactions en",
@@ -403,12 +446,30 @@ export const fr: Messages = {
     operations: {
       buy: "Achat",
       sell: "Vente",
+      short_sell: "Vente à découvert",
+      buy_back: "Rachat à découvert",
       dividend: "Dividende",
       interest: "Intérêts",
+      borrow_fee: "Frais d’emprunt",
+      owed_dividend: "Dividende dû",
     },
     counts: {
       buy: (count) => (count === 1 ? "1 achat" : `${String(count)} achats`),
       sell: (count) => (count === 1 ? "1 vente" : `${String(count)} ventes`),
+      short_sell: (count) =>
+        count === 1
+          ? "1 vente à découvert"
+          : `${String(count)} ventes à découvert`,
+      buy_back: (count) =>
+        count === 1
+          ? "1 rachat à découvert"
+          : `${String(count)} rachats à découvert`,
+      borrow_fee: (count) =>
+        count === 1
+          ? "1 paiement de frais d’emprunt"
+          : `${String(count)} paiements de frais d’emprunt`,
+      owed_dividend: (count) =>
+        count === 1 ? "1 dividende dû" : `${String(count)} dividendes dus`,
       dividend: (count) =>
         count === 1 ? "1 dividende" : `${String(count)} dividendes`,
       interest: (count) =>
@@ -420,6 +481,7 @@ export const fr: Messages = {
     hidden: "Le filtre masque les opérations de ce jour.",
     add: "Ajouter ce jour-là",
     addIncome: "Ajouter un revenu ce jour-là",
+    addAnyIncome: "Ajouter un revenu ou un coût ce jour-là",
   },
   income: {
     show: "Afficher",
@@ -431,13 +493,28 @@ export const fr: Messages = {
     title: "Dividendes et intérêts",
     add: "Ajouter un revenu",
     addTitle: "Nouveau dividende ou intérêt",
+    addAny: "Ajouter un revenu ou un coût",
+    addAnyTitle: "Nouveau revenu ou coût d’une vente à découvert",
     edit: "Modifier le dividende ou l’intérêt",
+    editCost: "Modifier le coût d’une vente à découvert",
     delete: "Supprimer cette entrée ?",
     deleteText: (name, asset, date) =>
       asset ? `${name}, ${asset}, ${date}` : `${name}, ${date}`,
     staysDeleted:
       "Si la source avait proposé ce dividende, il ne sera plus proposé.",
-    kinds: { dividend: "Dividende", interest: "Intérêts" },
+    kinds: {
+      dividend: "Dividende",
+      interest: "Intérêts",
+      borrow_fee: "Frais d’emprunt",
+      owed_dividend: "Dividende dû au prêteur",
+    },
+    paid: (amount) => `${amount} payés`,
+    costHints: {
+      borrow_fee:
+        "Ce que votre courtier demande pour vous prêter des unités vendues à découvert, au jour où il le prélève.",
+      owed_dividend:
+        "Le dividende versé pendant une vente à découvert revient au prêteur : votre courtier vous le prélève. La date est celle du paiement.",
+    },
     noAsset: "Aucun",
     amounts: (gross, tax) =>
       `${gross} brut, ${tax === null ? "aucun impôt" : `${tax} d’impôt`} retenu`,
@@ -493,6 +570,9 @@ export const fr: Messages = {
     cash: "Espèces",
     property: "Biens",
     debts: "Dettes",
+    shortSales: "Reçu des ventes à découvert",
+    shortHint:
+      "Les espèces contiennent déjà l’argent reçu des ventes à découvert, et les positions en comptent le gain : il est retiré ici pour ne pas compter deux fois.",
     hint: (day) =>
       `Au ${day}. Le gain net et le rendement ne concernent que les positions.`,
     of: (total) => `Patrimoine net : ${total}`,
@@ -577,6 +657,8 @@ export const fr: Messages = {
       value:
         "La valeur de marché de toutes les positions, sans les espèces, les biens ni les dettes.",
     },
+    shortHint:
+      "Pour une vente à découvert, le cours est comparé au prix de vente moyen : elle gagne quand il baisse, et peut perdre plus de 100 %.",
     already:
       "La condition est déjà vraie : cette alerte ne vous préviendra qu’après avoir été fausse une fois.",
     adjusted: (price) => `Ajusté des fractionnements, saisi : ${price}`,
@@ -603,7 +685,8 @@ export const fr: Messages = {
         `il faut un cours d’après le fractionnement de ${asset} du ${date}`,
       other_currency: () =>
         "la devise de l’actif a changé, saisissez à nouveau le cours",
-      oversold: (asset) => `les ventes de ${asset} dépassent les achats`,
+      oversold: (asset) =>
+        `les transactions de ${asset} sont à corriger : elles vendent ou rachètent plus que possible`,
       overflow: () => "les nombres sont trop grands",
     },
     fired: "Alertes atteintes",
@@ -791,6 +874,10 @@ export const fr: Messages = {
       buy: "Achat",
       sell: "Vente",
       trade: "Achat, ou vente si la quantité est négative",
+      short_sell: "Vente à découvert",
+      buy_back: "Rachat à découvert",
+      borrow_fee: "Frais d’emprunt",
+      owed_dividend: "Dividende dû au prêteur",
       dividend: "Dividende",
       interest: "Intérêts",
       deposit: "Dépôt",
@@ -837,6 +924,10 @@ export const fr: Messages = {
       day_taken: () => "Il y en a déjà un autre ce jour-là.",
       oversell: () =>
         "Plus d’unités seraient vendues que le compte n’en détient, ce jour-là ou après.",
+      over_buy_back: () =>
+        "Plus d’unités seraient rachetées que le compte n’en a vendu à découvert, ce jour-là ou après.",
+      held_and_short: () =>
+        "Le compte aurait à la fois des unités détenues et des unités vendues à découvert de cet actif.",
       mismatch: () =>
         "Le montant n’est pas la quantité multipliée par le prix. Vérifiez les colonnes, la devise et les nombres.",
       unused: (field) =>
@@ -1034,6 +1125,8 @@ export const fr: Messages = {
     problemsAfter: "À corriger après la fusion",
     twoBalances: (account, currency, date) =>
       `« ${account} » a deux soldes connus différents en ${currency} le ${date}. Corrigez ou supprimez l’un des deux dans Comptes.`,
+    heldAndShort: (asset, account, date) =>
+      `Le ${date}, « ${account} » aurait à la fois des unités détenues et des unités vendues à découvert de ${asset}. Corrigez ou supprimez une de ces transactions.`,
     twoSplits: (asset, first, second) =>
       `${asset} a le même fractionnement le ${first} et le ${second}. Si c’est un seul fractionnement saisi deux fois, supprimez l’un des deux.`,
     twoCurrencies: (asset) =>
@@ -1060,6 +1153,12 @@ export const fr: Messages = {
     },
     oversell: (asset, account, date) =>
       `Le ${date}, la vente de ${asset} dépasserait la quantité détenue dans « ${account} ». Ajoutez l’achat ou le fractionnement qui manque, ou corrigez ou supprimez une vente.`,
+    over_buy_back: (asset, account, date) =>
+      `Le ${date}, le rachat de ${asset} dépasserait la quantité vendue à découvert dans « ${account} ». Ajoutez la vente à découvert ou le fractionnement qui manque, ou corrigez ou supprimez un rachat.`,
+    buy_while_short: (asset, account, date) =>
+      `Le ${date}, ${asset} est vendu à découvert dans « ${account} ». Pour rendre ces unités, choisissez « Rachat à découvert ». Un achat n’est possible qu’une fois tout racheté.`,
+    short_while_held: (asset, account, date) =>
+      `Le ${date}, « ${account} » détient déjà ${asset}. Pour vendre ce que vous détenez, choisissez « Vente ». Une vente à découvert n’est possible qu’une fois tout vendu.`,
     missingData: "Il manque des cours ou des taux de change.",
     notFound: "Cet élément n’existe plus.",
     accountInUse:

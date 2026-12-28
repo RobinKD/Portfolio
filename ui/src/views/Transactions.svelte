@@ -23,6 +23,8 @@
     dateText,
     momentText,
     entities,
+    hasShortSales,
+    isCost,
     t,
   } from "../lib/state.svelte";
 
@@ -125,8 +127,9 @@
     );
   }
 
-  function amounts({ gross, tax, currency }: Income): string {
+  function amounts({ kind, gross, tax, currency }: Income): string {
     const money = (value: string) => formatPrice(value, currency, language());
+    if (isCost(kind)) return t().income.paid(money(gross));
     return t().income.amounts(money(gross), isSome(tax) ? money(tax) : null);
   }
 
@@ -233,7 +236,7 @@
       disabled={entities.accounts.length === 0}
       onclick={() => (editingIncome = { income: null })}
     >
-      {t().income.add}
+      {hasShortSales() ? t().income.addAny : t().income.add}
     </button>
     <button
       class="primary"
@@ -296,7 +299,9 @@
             disabled={entities.accounts.length === 0}
             onclick={() => (editingIncome = { income: null, date: day })}
           >
-            {t().calendar.addIncome}
+            {hasShortSales()
+              ? t().calendar.addAnyIncome
+              : t().calendar.addIncome}
           </button>
           <button
             disabled={!ready}
@@ -351,7 +356,7 @@
   {const { income } = $derived(entry)}
   <DeleteDialog
     title={income ? t().income.delete : t().transactions.delete}
-    text={income?.kind === "dividend"
+    text={income?.kind === "dividend" || income?.kind === "owed_dividend"
       ? `${describe(entry)}. ${t().income.staysDeleted}`
       : describe(entry)}
     remove={() =>

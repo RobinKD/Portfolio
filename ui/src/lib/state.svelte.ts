@@ -6,6 +6,7 @@ import {
   type Asset,
   type CashEntry,
   type Income,
+  type IncomeKind,
   type KnownItem,
   type Links,
   type Listing,
@@ -38,6 +39,14 @@ export const entities: Entities = $state({
   items: [],
   links: {},
 });
+
+/** Whether anything was sold short: without, nothing about it is shown before it is chosen. */
+export const hasShortSales = () =>
+  entities.transactions.some(({ kind }) => kind === "short_sell");
+
+/** Whether it is paid for units sold short, unlike a dividend or interest, which is received. */
+export const isCost = (kind: IncomeKind) =>
+  kind === "borrow_fee" || kind === "owed_dividend";
 
 /** Reads everything again, after a change, and checks the alerts. */
 export async function reload(): Promise<void> {

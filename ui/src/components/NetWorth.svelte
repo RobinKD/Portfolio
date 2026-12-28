@@ -25,6 +25,7 @@
           ...[
             { label: texts.property, value: worth.worth.manualAssets },
             { label: texts.debts, value: worth.worth.debts },
+            { label: texts.shortSales, value: worth.worth.shortSales },
           ].filter(({ value }) => isSome(value)),
         ]
       : [],
@@ -50,6 +51,9 @@
       {/each}
     </dl>
     <p class="hint">{texts.hint(day)}</p>
+    {#if isSome(worth.worth.shortSales)}
+      <p class="hint">{texts.shortHint}</p>
+    {/if}
     {#if worth.worth.estimated}
       <p class="hint">{t().cash.estimated}</p>
     {/if}

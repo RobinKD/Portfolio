@@ -218,6 +218,7 @@ describe("days without a recent price", () => {
   const amounts = {
     marketValue: "100",
     investedCapital: "80",
+    soldShort: "0",
     netGain: "20",
     returnPercent: "25",
   };

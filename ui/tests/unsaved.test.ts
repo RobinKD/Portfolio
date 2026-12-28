@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import App from "../src/App.svelte";
 import { settings } from "../src/lib/settings.svelte";
 import { startUpdate, update } from "../src/lib/update.svelte";
+import { NO_SHORT } from "./short";
 
 const ACCOUNT = { id: "a1", name: "Broker", currency: "EUR" };
 const ALERT = {
@@ -76,6 +77,7 @@ const PERFORMANCE = {
   income: "0",
   incomeTax: "0",
   averageUnitCost: "1200",
+  short: NO_SHORT,
   unrealisedPercent: "25",
   oldRates: [],
 };
@@ -90,6 +92,7 @@ const OVERVIEW = {
       asset: "s1",
       quantity: "1.5",
       price: { date: "2024-06-28", old: false },
+      short: false,
       parts: null,
       outcome: { performance: PERFORMANCE },
     },

@@ -47,6 +47,7 @@
 
   const describe = ({ asset, account, exDate }: ProposedDividend) =>
     texts.found(assetName(asset), accountName(account), dateText(exDate));
+  const hasOwed = (some: ProposedDividend[]) => some.some(({ owed }) => owed);
 
   function amounts(dividend: ProposedDividend): string {
     const { gross, quantity, amount, currency, adjusted } = dividend;
@@ -85,10 +86,11 @@
     await (answer === "ignore"
       ? api.ignoreDividends(chosen)
       : api.confirmDividends(
-          chosen.map(({ account, asset, exDate, gross, currency }) => ({
+          chosen.map(({ account, asset, exDate, owed, gross, currency }) => ({
             account,
             asset,
             exDate,
+            owed,
             date: exDate,
             gross,
             tax: "0",
@@ -119,6 +121,7 @@
             <span>
               {describe(dividend)}
               <small>{amounts(dividend)}</small>
+              {#if dividend.owed}<small>{texts.owed}</small>{/if}
               {#if dividend.entered !== null}
                 <small>{texts.entered(dateText(dividend.entered))}</small>
               {/if}
@@ -185,6 +188,7 @@
     onclose={() => (all = null)}
   >
     <p>{isConfirming ? texts.allText(all.chosen.length) : texts.ignoreText}</p>
+    {#if isConfirming && hasOwed(all.chosen)}<p>{texts.someOwed}</p>{/if}
     {#if all.left > 0}<p>{texts.left(all.left)}</p>{/if}
   </FormDialog>
 {/if}

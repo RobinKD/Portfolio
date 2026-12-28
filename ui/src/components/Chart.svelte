@@ -12,9 +12,10 @@
   import LineKey from "./LineKey.svelte";
   import Pages from "./Pages.svelte";
   import Plot from "./Plot.svelte";
+  import TradeMark from "./TradeMark.svelte";
   import ZoomBar from "./ZoomBar.svelte";
 
-  /** One or two lines with the same unit, the values of a day, and the same as a table. */
+  /** One to three lines with the same unit, the values of a day, and the same as a table. */
   interface Props {
     label: string;
     /** These values are about to be replaced, so they are hidden. */
@@ -118,6 +119,16 @@
   const isShown = $derived(({ date }: { date: string }) => {
     const day = dayNumber(date);
     return day >= zoom.view.first && day <= zoom.view.last;
+  });
+  /** What the legend explains: purchases and sales, unless everything was sold short. */
+  const tradeKinds = $derived.by(() => {
+    const isShort = ({ kind }: Trade) =>
+      kind === "short_sell" || kind === "buy_back";
+    const all = trades ?? [];
+    return [
+      ...(all.every(isShort) ? [] : (["buy", "sell"] as const)),
+      ...(all.some(isShort) ? (["short_sell", "buy_back"] as const) : []),
+    ];
   });
   const shownTrades = $derived((trades ?? []).filter(isShown));
   const shownMarks = $derived(marks.filter(isShown));
@@ -292,14 +303,10 @@
             </span>
           {/if}
           {#if trades?.length}
-            {#each ["buy", "sell"] as const as kind (kind)}
+            {#each tradeKinds as kind (kind)}
               <span class="legend">
                 <svg class="key" width="14" height="14" aria-hidden="true">
-                  <path
-                    class="trade"
-                    transform="translate(7 7)"
-                    d={kind === "buy" ? "M0 -6L6 5H-6Z" : "M0 6L6 -5H-6Z"}
-                  />
+                  <TradeMark {kind} x={7} y={7} />
                 </svg>
                 {t().transactions.kinds[kind]}
               </span>

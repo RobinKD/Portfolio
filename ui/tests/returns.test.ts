@@ -8,6 +8,7 @@ import App from "../src/App.svelte";
 import type { OldRate, PeriodKind } from "../src/lib/api";
 import { settings } from "../src/lib/settings.svelte";
 import { update } from "../src/lib/update.svelte";
+import { NO_SHORT } from "./short";
 
 const COIN = {
   id: "s1",
@@ -28,6 +29,7 @@ const PERFORMANCE = {
   income: "0",
   incomeTax: "0",
   averageUnitCost: "105698.97",
+  short: NO_SHORT,
   oldRates: [] as OldRate[],
 };
 const PARTS = {

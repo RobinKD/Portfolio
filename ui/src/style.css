@@ -14,6 +14,7 @@
   --error-surface: #fdeceb;
   --series-1: #007ea3;
   --series-2: #bf5316;
+  --series-3: #7a4bb0;
 }
 
 :root[data-theme="dark"] {
@@ -32,6 +33,7 @@
   --error-surface: #3a2120;
   --series-1: #1fa2b8;
   --series-2: #e2752f;
+  --series-3: #c3a0ee;
 }
 
 * {
@@ -496,6 +498,10 @@ dd {
   --series: var(--series-2);
 }
 
+.series-3 {
+  --series: var(--series-3);
+}
+
 .line {
   fill: none;
   stroke: var(--series);
@@ -520,6 +526,11 @@ dd {
 
 .trade {
   fill: var(--series-2);
+}
+
+.trade.short {
+  fill: var(--surface);
+  stroke: var(--series-2);
 }
 
 /* Hollow, unlike the point being read. */
@@ -1324,19 +1335,23 @@ dialog h3 {
   stroke: none;
 }
 
-.calendar .mark.buy {
+.calendar .mark.buy,
+.calendar .mark.buy_back {
   fill: var(--mark-buy);
 }
 
-.calendar .mark.sell {
+.calendar .mark.sell,
+.calendar .mark.short_sell {
   fill: var(--mark-sell);
 }
 
-.calendar .mark.dividend {
+.calendar .mark.dividend,
+.calendar .mark.owed_dividend {
   fill: var(--mark-dividend);
 }
 
-.calendar .mark.interest {
+.calendar .mark.interest,
+.calendar .mark.borrow_fee {
   fill: var(--mark-interest);
 }
 

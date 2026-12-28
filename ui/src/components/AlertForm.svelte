@@ -65,6 +65,12 @@
   const currency = $derived(
     entities.assets.find(({ id }) => id === draft.asset)?.currency ?? "EUR",
   );
+  const isShortGain = $derived(
+    draft.kind === "gain" &&
+      entities.transactions.some(
+        ({ kind, asset }) => kind === "short_sell" && asset === draft.asset,
+      ),
+  );
   const field = $derived(
     draft.kind === "price" || draft.kind === "value" ? draft.kind : "percent",
   );
@@ -176,4 +182,5 @@
   </label>
   <p class="hint" role="status">{now}</p>
   <p class="hint">{texts.hints[draft.kind]}</p>
+  {#if isShortGain}<p class="hint">{texts.shortHint}</p>{/if}
 </FormDialog>

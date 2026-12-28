@@ -13,6 +13,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../src/App.svelte";
 import { settings } from "../src/lib/settings.svelte";
 import { startUpdate, update } from "../src/lib/update.svelte";
+import { NO_SHORT } from "./short";
 
 const ACCOUNT = { id: "a1", name: "Broker", currency: "EUR" };
 const ASSET = {
@@ -59,6 +60,7 @@ const PERFORMANCE = {
   income: "0",
   incomeTax: "0",
   averageUnitCost: "1234.5",
+  short: NO_SHORT,
   unrealisedPercent: "25",
   oldRates: [],
 };
@@ -67,6 +69,7 @@ const HOLDING = {
   asset: "s1",
   quantity: "3.3333333333333333333333333333",
   price: { date: "2024-06-28", old: false },
+  short: false,
   parts: null,
   outcome: { performance: PERFORMANCE },
 };
@@ -423,6 +426,7 @@ describe("cash", () => {
       total: "1918.504",
       holdings: "1500",
       cash: "418.504",
+      shortSales: "0",
       oldRates: [],
       estimated: false,
     },
@@ -739,6 +743,7 @@ describe("dividends and interest", () => {
     asset: "s1",
     exDate: "2024-05-06",
     quantity: "25",
+    owed: false,
     adjusted: false,
     amount: "0.341",
     gross: "8.53",
@@ -867,7 +872,7 @@ describe("dividends and interest", () => {
     await click("Confirm");
     const { account, asset, exDate, currency } = PROPOSED;
     const received = {
-      ...{ account, asset, exDate, currency },
+      ...{ account, asset, exDate, owed: false, currency },
       ...{ date: "2024-05-20", gross: "8.5", tax: "1.28", note: "" },
     };
     expect(calls).toEqual([["confirm_dividends", { dividends: [received] }]]);
@@ -900,7 +905,7 @@ describe("dividends and interest", () => {
     await click("Confirm", screen.getByRole("dialog"));
     const { account, asset, gross, currency } = PROPOSED;
     const received = ["2024-03-05", "2024-02-05", "2024-01-05"].map((day) => ({
-      ...{ account, asset, gross, currency },
+      ...{ account, asset, owed: false, gross, currency },
       ...{ exDate: day, date: day, tax: "0", note: null },
     }));
     expect(calls).toEqual([["confirm_dividends", { dividends: received }]]);
@@ -1190,6 +1195,7 @@ describe("sources", () => {
     const split = {
       ...{ asset: "s1", date: "2024-06-10", numerator: "10" },
       ...{ denominator: "1", heldBefore: "10", heldAfter: "100" },
+      ...{ owedBefore: "0", owedAfter: "0" },
     };
     const holding = { ...HOLDING, price: { date: "2024-01-05", old: true } };
     await open({
@@ -1214,6 +1220,7 @@ describe("sources", () => {
     const split = {
       ...{ asset: "s1", date: "2024-06-10", numerator: "10" },
       ...{ denominator: "1", heldBefore: "10", heldAfter: "100" },
+      ...{ owedBefore: "0", owedAfter: "0" },
     };
     const next = { ...split, date: "2024-06-20" };
     const answers: unknown[] = [];
@@ -1350,7 +1357,7 @@ describe("market data", () => {
   });
 
   it("fills in the quantity held when selling", async () => {
-    await open({ held_quantity: () => "2.5" });
+    await open({ held_units: () => ({ quantity: "2.5", short: false }) });
     await click("Transactions");
     await click("Add");
     await userEvent.selectOptions(screen.getByLabelText("Type"), "Sale");

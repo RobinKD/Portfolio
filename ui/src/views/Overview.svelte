@@ -21,7 +21,7 @@
     type Overview,
   } from "../lib/api";
   import type { MissingData } from "../lib/errors";
-  import { formatHeld, isSome } from "../lib/format";
+  import { formatHeld, formatMoney, isSome } from "../lib/format";
   import { latest } from "../lib/latest.svelte";
   import { oldItemNotes, oldRateNotes, worthNotes } from "../lib/notes";
   import { language, saveSettings, settings } from "../lib/settings.svelte";
@@ -35,6 +35,7 @@
   import { afterUpdates, updateRates } from "../lib/update.svelte";
 
   let opened = $state.raw<Holding | null>(null);
+  /** What is left to sell, or to buy back. */
   let sale = $state.raw<(Holding & { quantity: string; date: string }) | null>(
     null,
   );
@@ -68,7 +69,9 @@
     const { holdings, portfolio } = loaded.value;
     return (
       holdings.length > 0 ||
-      ("performance" in portfolio && isSome(portfolio.performance.income))
+      ("performance" in portfolio &&
+        (isSome(portfolio.performance.income) ||
+          isSome(portfolio.performance.short.costs)))
     );
   });
 
@@ -142,6 +145,7 @@
   ): string[] {
     const day = price && dateText(price.date);
     return [
+      ...shortNotes(outcome),
       day && (price.old ? texts.oldPrice(day) : texts.priceOf(day)),
       oldOpening && texts.oldOpening(dateText(oldOpening)),
       ...ratesOf(outcome),
@@ -157,10 +161,22 @@
       : [];
   }
 
-  function detail({ account, quantity }: Holding): string {
+  function detail({ account, quantity, short }: Holding): string {
     const name = accountName(account);
     if (quantity === null) return name;
-    return `${name}, ${formatHeld(quantity, language())}`;
+    const units = formatHeld(quantity, language());
+    return `${name}, ${short ? texts.owedUnits(units) : units}`;
+  }
+
+  /** What was sold short is no invested capital: it is told under the name. */
+  function shortNotes(outcome: Outcome): string[] {
+    if ("error" in outcome) return [];
+    const { sold, buyBackCost } = outcome.performance.short;
+    const money = (value: string) =>
+      formatMoney(value, settings.currency, language());
+    return isSome(sold)
+      ? [texts.shortNote(money(sold), money(buyBackCost))]
+      : [];
   }
 </script>
 
@@ -261,6 +277,7 @@
           rows={holdings.map((holding) => ({
             key: `${holding.account} ${holding.asset}`,
             name: assetName(holding.asset),
+            badge: holding.short ? texts.short : undefined,
             detail: detail(holding),
             notes: notes(holding, overview),
             outcome: holding.outcome,
@@ -279,6 +296,7 @@
             key: account,
             name: accountName(account),
             notes: [
+              ...shortNotes(outcome),
               ...totalNotes(
                 overview,
                 holdings.filter((holding) => holding.account === account),

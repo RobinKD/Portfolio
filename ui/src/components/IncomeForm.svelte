@@ -14,6 +14,8 @@
     assetName,
     dateText,
     entities,
+    hasShortSales,
+    isCost,
     readDecimal,
     reload,
     t,
@@ -50,7 +52,11 @@
     id: income?.id ?? newId(),
     kind:
       income?.kind ??
-      (known || entities.assets.length > 0 ? "dividend" : "interest"),
+      (proposed?.owed
+        ? "owed_dividend"
+        : known || entities.assets.length > 0
+          ? "dividend"
+          : "interest"),
     account: known?.account ?? entities.accounts[0]?.id ?? "",
     // Empty for interest that is not of an asset.
     asset: known ? (known.asset ?? "") : (entities.assets[0]?.id ?? ""),
@@ -71,6 +77,13 @@
   );
   const texts = $derived(t().income);
   const reported = $derived(t().reportedDividend);
+  const isPaid = $derived(isCost(draft.kind));
+  // Without a short sale, there is nothing to pay for one.
+  const kinds = $derived(
+    INCOME_KINDS.filter(
+      (kind) => !isCost(kind) || hasShortSales() || kind === income?.kind,
+    ),
+  );
 
   const named = (items: { id: string; name: string }[]) =>
     items.map(({ id, name }) => ({ value: id, label: name }));
@@ -79,14 +92,15 @@
     const entered = {
       ...draft,
       gross: readDecimal(draft.gross, "gross"),
-      tax: readDecimal(draft.tax, "tax"),
+      // Nothing is withheld from what is paid.
+      tax: isPaid ? "0" : readDecimal(draft.tax, "tax"),
       currency,
     };
     if (proposed) {
-      const { account, asset, exDate } = proposed;
+      const { account, asset, exDate, owed } = proposed;
       const { date, gross, tax, note } = entered;
       await api.confirmDividends([
-        { account, asset, exDate, date, gross, tax, currency, note },
+        { account, asset, exDate, owed, date, gross, tax, currency, note },
       ]);
     } else {
       await api.saveIncome({ ...entered, asset: draft.asset || null }, isNew);
@@ -103,8 +117,12 @@
   title={proposed
     ? reported.confirmTitle
     : income
-      ? texts.edit
-      : texts.addTitle}
+      ? isCost(income.kind)
+        ? texts.editCost
+        : texts.edit
+      : hasShortSales()
+        ? texts.addAnyTitle
+        : texts.addTitle}
   submitLabel={proposed ? reported.save : t().actions.save}
   {submit}
   onclose={() => {
@@ -120,24 +138,25 @@
         dateText(proposed.exDate),
       )}
     </p>
+    {#if proposed.owed}<p>{reported.owed}</p>{/if}
   {:else}
     <Choice
       label={t().fields.kind}
       bind:value={draft.kind}
-      options={INCOME_KINDS.map((kind) => ({
+      options={kinds.map((kind) => ({
         value: kind,
         label: texts.kinds[kind],
       }))}
       onchange={() => {
-        // A dividend always has an asset; interest rarely does.
-        draft.asset =
-          draft.kind === "dividend" ? (entities.assets[0]?.id ?? "") : "";
+        // Interest rarely has an asset; everything else always does.
+        if (draft.kind === "interest") draft.asset = "";
+        else draft.asset ||= entities.assets[0]?.id ?? "";
       }}
     />
     <Choice
-      label={draft.kind === "dividend"
-        ? t().fields.asset
-        : t().optional(t().fields.asset)}
+      label={draft.kind === "interest"
+        ? t().optional(t().fields.asset)
+        : t().fields.asset}
       bind:value={draft.asset}
       options={[
         ...(draft.kind === "interest"
@@ -157,20 +176,28 @@
     <input type="date" bind:value={draft.date} required />
   </label>
   <AmountField
-    label={t().fields.gross}
+    label={isPaid ? t().fields.amount : t().fields.gross}
     bind:value={draft.gross}
     bind:currency={() => currency, (code) => (chosen = code)}
   />
-  <label>
-    {t().withUnit(t().fields.tax, currency)}
-    <input bind:value={draft.tax} inputmode="decimal" autocomplete="off" />
-  </label>
+  {#if !isPaid}
+    <label>
+      {t().withUnit(t().fields.tax, currency)}
+      <input bind:value={draft.tax} inputmode="decimal" autocomplete="off" />
+    </label>
+  {/if}
   <label>
     {t().optional(t().fields.note)}
     <input bind:value={draft.note} autocomplete="off" />
   </label>
   <p class="hint">
-    {proposed ? reported.dateHint : texts.hint}
+    {proposed
+      ? reported.dateHint
+      : isPaid
+        ? texts.costHints[
+            draft.kind === "borrow_fee" ? "borrow_fee" : "owed_dividend"
+          ]
+        : texts.hint}
     {#if proposed?.usualTax}{reported.usualTax}{/if}
   </p>
 </FormDialog>

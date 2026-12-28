@@ -14,6 +14,8 @@
   interface Row {
     key: string;
     name: string;
+    /** Next to the name. */
+    badge?: string | undefined;
     detail?: string;
     /** What to know about the result, such as an old price. */
     notes?: string[];
@@ -97,6 +99,7 @@
       <tr>
         <th scope="row">
           {row.name}
+          {#if row.badge}<span class="badge">{row.badge}</span>{/if}
           {#if row.detail}<small>{row.detail}</small>{/if}
           {#each row.notes ?? [] as note (note)}<small>{note}</small>{/each}
         </th>
@@ -112,7 +115,7 @@
             <button
               aria-label={t().actions.of(
                 t().actions.details,
-                [row.name, row.detail].join(", "),
+                [row.name, row.badge, row.detail].filter(Boolean).join(", "),
               )}
               onclick={row.onopen}
             >

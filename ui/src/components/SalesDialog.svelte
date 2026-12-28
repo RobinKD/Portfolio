@@ -5,7 +5,8 @@
     type Change,
     type NewQuantity,
   } from "../lib/api";
-  import { FormError, isAppError, OversellError } from "../lib/errors";
+  import { blockedTexts, excessOf } from "../lib/blocked";
+  import { FormError, isAppError } from "../lib/errors";
   import {
     editDecimal,
     formatPrice,
@@ -25,7 +26,7 @@
   import FormDialog from "./FormDialog.svelte";
   import Pages from "./Pages.svelte";
 
-  /** Shows the sales that block a change, with quantities that do not, and saves everything. */
+  /** Shows the sales or buy backs that block a change, with quantities that do not, and saves everything. */
   interface Props {
     change: Change;
     /** What blocks it, without any new quantity. */
@@ -101,10 +102,7 @@
       throw new FormError("outdated");
     for (const row of rows) row.held = held.get(row.sale.id) ?? null;
     const [first] = sales;
-    if (first) {
-      const { account, asset, date } = first.sale;
-      throw new OversellError(account, asset, date);
-    }
+    if (first) throw excessOf(first.sale);
   }
 
   /** While typing goes on elsewhere: saving checks again, and says what fails. */
@@ -121,15 +119,19 @@
     lastCheck += 1;
     const { own, sales } = await api.blockers(change, []);
     // Only the form behind this dialog can correct it.
-    if (own !== null && change.kind === "save") {
-      const { account, asset, date } = change.transaction;
-      throw new OversellError(account, asset, date);
-    }
+    if (own !== null && change.kind === "save")
+      throw excessOf(change.transaction);
     shown = sales;
     rows = rowsOf(sales);
     renewed = true;
     shownAt = performance.now();
   }
+
+  /** One kind, except for a split of an asset held in an account and sold short in another. */
+  const texts = $derived([
+    ...new Set(rows.map(({ sale }) => blockedTexts(sale.kind))),
+  ]);
+  const [firstTexts] = $derived(texts);
 
   /** It can be above the visible part of a long list. */
   function reveal(message: HTMLElement) {
@@ -157,7 +159,7 @@
 </script>
 
 <FormDialog
-  title={t().blocked.title}
+  title={(firstTexts ?? t().blocked).title}
   submitLabel={t().blocked.save}
   cancelLabel={t().actions.back}
   committed
@@ -166,11 +168,9 @@
     onclose(saved);
   }}
 >
-  {#if rows.length > 0}
-    <p>
-      {change.kind === "correct" ? t().blocked.correctText : t().blocked.text}
-    </p>
-  {/if}
+  {#each texts as { title, text, correctText } (title)}
+    <p>{change.kind === "correct" ? correctText : text}</p>
+  {/each}
   {#if renewed}
     <p class="error" role="alert" {@attach reveal}>
       {rows.length > 0 ? t().blocked.renewed : t().blocked.unblocked}
@@ -187,7 +187,7 @@
               <strong>{momentText(sale.date, sale.time)}</strong>
               <span>{assetName(sale.asset)}, {accountName(sale.account)}</span>
               <span>
-                {t().blocked.sale(
+                {blockedTexts(sale.kind).sale(
                   formatQuantity(sale.quantity, language()),
                   formatPrice(sale.unitPrice, sale.priceCurrency, language()),
                 )}
@@ -208,9 +208,11 @@
               {#if row.error !== null}
                 {errorText(row.error)}
               {:else if row.held !== null}
-                {t().blocked.tooMuch(formatQuantity(row.held, language()))}
+                {blockedTexts(sale.kind).tooMuch(
+                  formatQuantity(row.held, language()),
+                )}
               {:else if isDeleted(row)}
-                {t().blocked.deleted}
+                {blockedTexts(sale.kind).deleted}
               {/if}
             </p>
           </li>

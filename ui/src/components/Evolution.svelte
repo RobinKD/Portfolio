@@ -8,7 +8,12 @@
     type Visible,
     type Worth,
   } from "../lib/api";
-  import { formatGain, formatMoney, formatPercent } from "../lib/format";
+  import {
+    formatGain,
+    formatMoney,
+    formatPercent,
+    isSome,
+  } from "../lib/format";
   import { latest } from "../lib/latest.svelte";
   import { language, settings } from "../lib/settings.svelte";
   import {
@@ -176,6 +181,13 @@
     })}
     {const values = $derived(points.map((point) => point.value))}
     {#if measure === "value"}
+      {const hasShort = $derived(
+        values.some((value) => isSome(value?.soldShort ?? "0")),
+      )}
+      {const isOnlyShort = $derived(
+        hasShort &&
+          !values.some((value) => isSome(value?.investedCapital ?? "0")),
+      )}
       <Chart
         {...common}
         unit={currency}
@@ -188,11 +200,24 @@
             dashed,
             stepped: false,
           },
-          {
-            name: texts.investedCapital,
-            values: values.map((value) => value?.investedCapital ?? null),
-            stepped: true,
-          },
+          ...(isOnlyShort
+            ? []
+            : [
+                {
+                  name: texts.investedCapital,
+                  values: values.map((value) => value?.investedCapital ?? null),
+                  stepped: true,
+                },
+              ]),
+          ...(hasShort
+            ? [
+                {
+                  name: texts.soldShort,
+                  values: values.map((value) => value?.soldShort ?? null),
+                  stepped: true,
+                },
+              ]
+            : []),
         ]}
       />
     {:else if measure === "worth"}
