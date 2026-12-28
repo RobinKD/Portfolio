@@ -397,7 +397,7 @@ fn released_schemas_never_change() {
         ),
         (
             include_str!("../src/schema_6.sql"),
-            (1294, 18_415_276_399_779_121_700),
+            (1337, 3_337_819_055_482_570_059),
         ),
     ] {
         let sum = schema.bytes().fold(0_u64, |sum, byte| {

@@ -2,7 +2,8 @@
 
 -- What the user wants to be told. The kind and the side say what the threshold is: a price or a
 -- value in the currency, or a percentage without one. Only the value of the portfolio has no asset.
--- A price counts in the units of the day it was entered: later splits adjust it.
+-- A price is as of the day in entered_on, the one of the latest price known when it was entered:
+-- later splits adjust it.
 CREATE TABLE alert (
     id TEXT PRIMARY KEY,
     kind TEXT NOT NULL,
