@@ -1,6 +1,7 @@
 <script lang="ts" generics="T extends { date: string }">
   import { tick } from "svelte";
 
+  import type { Change } from "../lib/api";
   import { dateText, t } from "../lib/state.svelte";
   import DeleteDialog from "./DeleteDialog.svelte";
   import Pages from "./Pages.svelte";
@@ -17,6 +18,10 @@
     onadd: () => void;
     onedit: (item: T) => void;
     remove: (item: T) => Promise<unknown>;
+    /** The same deletion, if sales can block it. */
+    change?: (item: T) => Change;
+    /** Called once one is deleted. */
+    onremoved?: () => Promise<unknown>;
     /** What to know before deleting one. */
     warning?: string;
     /** Most items to show at once. */
@@ -36,6 +41,8 @@
     onadd,
     onedit,
     remove,
+    change,
+    onremoved,
     warning = "",
     size,
     isGone = () => false,
@@ -116,6 +123,8 @@
     title={t().market.delete}
     text={warning ? `${describe(item)}. ${warning}` : describe(item)}
     remove={() => remove(item)}
+    change={change?.(item)}
+    {onremoved}
     onclose={closeDialog}
   />
 {/if}

@@ -27,11 +27,11 @@ use entries::cash;
 use items::{add_item, item, value};
 use jiff::Timestamp;
 use portfolio_core::{
-    AutomaticBackups, Backup, Effect, Entity, Error, Kind, Merge, NoBalance, Period, PriceHistory,
-    Problem, Reason, ReceivedDividend, Recorded, Result, Scope, Store,
+    AutomaticBackups, Backup, BlockedSale, Edit, Effect, Entity, Error, Kind, Merge, NoBalance,
+    Period, PriceHistory, Problem, Reason, ReceivedDividend, Recorded, Result, Scope, Store,
     domain::{
-        Account, Amount, Asset, AssetId, Currency, ItemKind, Listing, Name, Origin, Payment, Side,
-        Source,
+        Account, Amount, Asset, AssetId, Currency, ItemKind, Listing, Name, Origin, Payment,
+        Quantity, Side, Source,
     },
 };
 use received::{dividend, interest};
@@ -1038,10 +1038,30 @@ fn a_history_that_sells_too_much_is_kept_and_can_be_corrected() {
     let restored = Store::restore(&folder.path().join("a.db"), &a.backup(), clock()).unwrap();
     assert_eq!(restored.transactions(Scope::Portfolio).unwrap().len(), 4);
 
+    // The one that is too large can be corrected in one step.
+    let correction = Edit::Correct(account.id, asset.id);
+    let proposal = a.store.blockers(correction, &[]).unwrap();
+    let blocked = BlockedSale {
+        sale: sales[1].clone(),
+        held: dec("2"),
+    };
+    assert_eq!(
+        (proposal.own, proposal.sales),
+        (None, vec![blocked.clone()])
+    );
+    let mut corrected = restored;
+    let two = Quantity::new(dec("2")).unwrap();
+    corrected
+        .edit_with_sales(correction, &[blocked], &[(sales[1].id, Some(two))])
+        .unwrap();
+    corrected
+        .performance(Scope::Portfolio, period(), Currency::Eur)
+        .unwrap();
+
     // Any step towards a correction is accepted, even one that is not enough.
     let store = a.at(START + 30);
     let mut smaller = sales[1].clone();
-    smaller.quantity = portfolio_core::domain::Quantity::new(dec("5")).unwrap();
+    smaller.quantity = Quantity::new(dec("5")).unwrap();
     store.update_transaction(&smaller).unwrap();
     // Not in another holding.
     let error = store.add_transaction(&sell(&other, &asset, "2024-06-07", "2", "1"));

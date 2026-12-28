@@ -308,6 +308,7 @@
         sale = { ...current, quantity, date: loaded.value.end };
       opened = null;
     }}
+    oncorrected={refresh}
     onclose={() => (opened = null)}
   />
 {/if}

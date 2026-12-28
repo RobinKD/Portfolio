@@ -9,6 +9,7 @@ mod android;
 pub mod background;
 mod backup_commands;
 mod commands;
+mod correction_commands;
 mod data;
 mod demo;
 mod error;
@@ -141,6 +142,8 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::delete_cash,
         commands::cash_balances,
         commands::cash_gap,
+        correction_commands::blockers,
+        correction_commands::save_with_sales,
         manual_commands::manual_items,
         manual_commands::add_manual_item,
         manual_commands::update_manual_item,

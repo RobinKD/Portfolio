@@ -17,6 +17,7 @@ use crate::{
     alert::Watched,
     backup::{replace_content, write_copy},
     cash::{CashBalance, CashGap, Ledger},
+    correction::Edit,
     dividend::{DividendAnswer, ReportedDividend},
     domain::{
         Account, AccountId, Alert, Amount, Asset, AssetId, CashEntry, CashEntryId, CashKind,
@@ -93,7 +94,7 @@ impl Scope {
 ///
 /// Every change is atomic: a refused change leaves the file as it was. A change that would make any
 /// sale exceed the units held at that moment, in its account, is refused with
-/// [`Error::Oversell`].
+/// [`Error::Oversell`]; see [`edit_with_sales`](Self::edit_with_sales).
 pub struct Store {
     pub(crate) connection: Connection,
     clock: Clock,
@@ -271,32 +272,15 @@ impl Store {
     }
 
     pub fn add_transaction(&mut self, transaction: &Transaction) -> Result<()> {
-        let holding = Scope::Holding(transaction.account, transaction.asset);
-        self.write(|db, now| {
-            require_scope(db, holding)?;
-            keep_covered(db, &[holding], || insert(db, transaction, now))
-        })
+        self.edit(Edit::Add(transaction))
     }
 
     pub fn update_transaction(&mut self, transaction: &Transaction) -> Result<()> {
-        let holding = Scope::Holding(transaction.account, transaction.asset);
-        self.write(|db, now| {
-            let old: Transaction = select_id(db, &transaction.id.to_string())?;
-            require_scope(db, holding)?;
-            let old = Scope::Holding(old.account, old.asset);
-            keep_covered(db, &[old, holding], || update(db, transaction, now))
-        })
+        self.edit(Edit::Update(transaction))
     }
 
     pub fn delete_transaction(&mut self, transaction: TransactionId) -> Result<()> {
-        let id = transaction.to_string();
-        self.write(|db, now| {
-            let old: Transaction = select_id(db, &id)?;
-            keep_covered(db, &[Scope::Holding(old.account, old.asset)], || {
-                tombstone::<Transaction>(db, "id = ?2", &[now, &id])?;
-                Ok(())
-            })
-        })
+        self.edit(Edit::Delete(transaction))
     }
 
     pub fn transaction(&self, transaction: TransactionId) -> Result<Transaction> {
@@ -448,33 +432,17 @@ impl Store {
 
     /// Records a split, replacing one of the same asset and date.
     pub fn set_split(&mut self, split: &Split) -> Result<()> {
-        self.write(|db, now| {
-            require_scope(db, Scope::Asset(split.asset))?;
-            keep_covered(db, &[Scope::Asset(split.asset)], || upsert(db, split, now))
-        })
+        self.edit(Edit::SetSplit(split))
     }
 
     /// Replaces the split of the same asset on `old_date`, for example to correct its date. Refused
     /// with [`Error::DateTaken`] if the asset has another split on the new date.
     pub fn update_split(&mut self, old_date: Date, split: &Split) -> Result<()> {
-        self.write(|db, now| {
-            keep_covered(db, &[Scope::Asset(split.asset)], || {
-                delete_dated::<Split>(db, split.asset, old_date, now)?;
-                let others: Vec<Split> = read_dated(db, split.asset)?;
-                if others.iter().any(|other| other.date == split.date) {
-                    return Err(Error::DateTaken(split.date));
-                }
-                upsert(db, split, now)
-            })
-        })
+        self.edit(Edit::UpdateSplit(old_date, split))
     }
 
     pub fn delete_split(&mut self, asset: AssetId, date: Date) -> Result<()> {
-        self.write(|db, now| {
-            keep_covered(db, &[Scope::Asset(asset)], || {
-                delete_dated::<Split>(db, asset, date, now)
-            })
-        })
+        self.edit(Edit::DeleteSplit(asset, date))
     }
 
     pub fn splits(&self, asset: AssetId) -> Result<Vec<Split>> {
@@ -705,31 +673,6 @@ pub(crate) fn require_scope(db: &Connection, scope: Scope) -> Result<()> {
     Ok(())
 }
 
-/// Makes a change, and refuses it if a holding of the scopes then sells more than it has. Only a
-/// [merge](Store::merge) leaves such a holding: every change of it is accepted, because correcting
-/// it can take several.
-pub(crate) fn keep_covered(
-    db: &Connection,
-    scopes: &[Scope],
-    change: impl FnOnce() -> Result<()>,
-) -> Result<()> {
-    let errors = || -> Result<BTreeMap<_, _>> {
-        let errors = scopes.iter().map(|&scope| holding_errors(db, scope));
-        Ok(errors
-            .collect::<Result<Vec<_>>>()?
-            .into_iter()
-            .flatten()
-            .collect())
-    };
-    let before = errors()?;
-    change()?;
-    let mut after = errors()?.into_iter();
-    match after.find(|(holding, _)| !before.contains_key(holding)) {
-        Some((_, error)) => Err(error),
-        None => Ok(()),
-    }
-}
-
 /// Holdings of the scope whose units cannot be counted, usually because a sale exceeds the units
 /// held at that moment in its account.
 pub(crate) fn holding_errors(
@@ -752,11 +695,6 @@ pub(crate) fn holding_errors(
         }
     }
     Ok(errors)
-}
-
-fn delete_dated<T: Record>(db: &Connection, asset: AssetId, date: Date, now: &str) -> Result<()> {
-    let values = [now, &asset.to_string(), &date.to_string()];
-    require_change::<T>(tombstone::<T>(db, "asset_id = ?2 AND date = ?3", &values)?)
 }
 
 /// What an asset has on some days, such as splits or prices, by date.

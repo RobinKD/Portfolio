@@ -358,6 +358,7 @@
       entry.income
         ? api.deleteIncome(entry.income.id)
         : api.deleteTransaction(entry.transaction.id)}
+    change={entry.transaction && { kind: "delete", id: entry.transaction.id }}
     onclose={() => {
       deleting = null;
       void keepFocus();

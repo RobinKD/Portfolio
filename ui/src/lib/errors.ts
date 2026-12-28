@@ -52,6 +52,19 @@ export class FormError extends Error {
   }
 }
 
+/** Thrown by a form for a sale of more than what is held, like the commands do. */
+export class OversellError extends Error {
+  readonly code = "oversell";
+
+  constructor(
+    readonly account: string,
+    readonly asset: string,
+    readonly date: string,
+  ) {
+    super("oversell");
+  }
+}
+
 export interface Names {
   account: (id: string) => string;
   asset: (id: string) => string;

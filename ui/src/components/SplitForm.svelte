@@ -1,8 +1,12 @@
 <script lang="ts">
-  import { api, type Split } from "../lib/api";
+  import { tick } from "svelte";
+
+  import { api, type BlockedSale, type Change, type Split } from "../lib/api";
+  import { blockersOf } from "../lib/blocked";
   import { today } from "../lib/format";
-  import { readDecimal, t } from "../lib/state.svelte";
+  import { readDecimal, reload, t } from "../lib/state.svelte";
   import FormDialog from "./FormDialog.svelte";
+  import SalesDialog from "./SalesDialog.svelte";
 
   interface Props {
     asset: string;
@@ -25,6 +29,13 @@
   // svelte-ignore state_referenced_locally
   let savedDate = split?.date ?? null;
 
+  /** The change that sales block, and these. */
+  let blocked = $state.raw<{
+    change: Change;
+    sales: BlockedSale[];
+    date: string;
+  } | null>(null);
+
   async function submit() {
     const { numerator, denominator } = draft;
     const read = {
@@ -32,10 +43,30 @@
       numerator: readDecimal(numerator, "numerator"),
       denominator: readDecimal(denominator, "denominator"),
     };
-    await api.saveSplit(read, savedDate);
+    try {
+      await api.saveSplit(read, savedDate);
+    } catch (error) {
+      const change: Change = {
+        kind: "save_split",
+        split: read,
+        oldDate: savedDate,
+      };
+      const blockers = await blockersOf(change, error);
+      if (!blockers) throw error;
+      blocked = { change, sales: blockers.sales, date: read.date };
+      return;
+    }
+    await finish(read.date);
+  }
+
+  async function finish(date: string) {
     // If only the refresh fails, saving again must change this entry.
-    savedDate = draft.date;
+    savedDate = date;
     await onsaved();
+    // The sales changed with it.
+    if (blocked) await reload();
+    blocked = null;
+    await tick();
     onclose();
   }
 </script>
@@ -67,3 +98,16 @@
   </label>
   <p class="hint">{t().market.splitHint}</p>
 </FormDialog>
+
+{#if blocked}
+  {const { change, sales, date } = $derived(blocked)}
+  <SalesDialog
+    {change}
+    {sales}
+    onsaved={() => finish(date)}
+    onclose={(saved: boolean) => {
+      blocked = null;
+      if (saved) onclose();
+    }}
+  />
+{/if}
