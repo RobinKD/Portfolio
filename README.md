@@ -200,6 +200,8 @@ Le fichier [`docs/exemples/courtier.csv`](docs/exemples/courtier.csv), fictif, p
 | CSV, virgule décimale | Le même tableau avec des points-virgules, pour un tableur français |
 | JSON | Les mêmes événements, et les comptes, actifs et biens qui n'en ont aucun |
 
+Pour une version de l'application qui ne connaît pas encore la vente à découvert, préférez le JSON : elle refuse alors le fichier entier. D'un CSV, elle n'écarte que ces lignes et propose d'ajouter les autres, donc l'import serait incomplet.
+
 Les deux tableaux sont en UTF-8. Leurs colonnes ont toujours ces noms, dans les deux langues :
 
 | Colonne | Contenu |
