@@ -129,6 +129,11 @@ impl Portfolio {
         (self.now)()
     }
 
+    #[cfg(target_os = "linux")]
+    pub(crate) fn clock(&self) -> fn() -> ZonedDateTime {
+        self.now
+    }
+
     pub(crate) fn today(&self) -> Date {
         self.now().date()
     }
@@ -239,6 +244,21 @@ impl Portfolio {
         lock(&self.import)
     }
 
+    /// Whether a file to import, to restore or to merge is open, until the user decides or closes it.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn is_receiving(&self) -> bool {
+        let is_prepared = !matches!(
+            &*lock(&self.pending),
+            Pending::Nothing | Pending::Merged(..)
+        );
+        is_prepared || self.import().is_some()
+    }
+
+    /// How often a backup replaced the portfolio. It only changes while the store is locked.
+    pub(crate) fn restores(&self) -> u32 {
+        self.restores.load(Ordering::Relaxed)
+    }
+
     pub(crate) fn forget_prepared(&self) {
         *lock(&self.pending) = Pending::Nothing;
     }
@@ -311,7 +331,7 @@ impl Portfolio {
     pub(crate) fn copy_to(&self, target: &Path) -> Result<u32> {
         self.with(|store| {
             store.back_up(target)?;
-            Ok(self.restores.load(Ordering::Relaxed))
+            Ok(self.restores())
         })
     }
 
@@ -320,7 +340,7 @@ impl Portfolio {
     pub(crate) fn merge_received(&self, backup: &Backup, restores: u32) -> Result<u32> {
         let database = store_file::database(self.folder()?);
         let merge = self.with(|store| {
-            if self.restores.load(Ordering::Relaxed) != restores {
+            if self.restores() != restores {
                 return Err(ApiError::ReplacedMeanwhile);
             }
             store

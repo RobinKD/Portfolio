@@ -175,6 +175,12 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         alert_commands::dismiss_alert,
         alert_commands::can_schedule_checks,
         alert_commands::set_background_checks,
+        #[cfg(target_os = "linux")]
+        linux::open::follow_checks,
+        #[cfg(target_os = "linux")]
+        linux::open::begin_update,
+        #[cfg(target_os = "linux")]
+        linux::open::end_update,
         evolution::evolution,
         evolution::net_worth_evolution,
         evolution::price_evolution,
@@ -242,6 +248,8 @@ fn setup(app: &App, demo_folder: Option<&Path>) -> tauri::Result<()> {
     app.manage(Client::default());
     app.manage(Synchroniser::new(portfolio_sync::Settings::default()));
     sync::start(app.handle());
+    #[cfg(target_os = "linux")]
+    linux::open::start(app.handle(), linux::Application::new(app.config()));
     app.manage(Files(Box::new(SystemChooser(app.handle().clone()))));
 
     for window in &app.config().app.windows {

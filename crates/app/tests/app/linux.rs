@@ -39,11 +39,11 @@ use tempfile::TempDir;
 use crate::common::{App, now};
 
 const RELEASE: &str = "io.github.robinkd.portfolio";
-const DESKTOP: &str = "org.freedesktop.Notifications";
+pub const DESKTOP: &str = "org.freedesktop.Notifications";
 const SYSTEMD: &str = "org.freedesktop.systemd1";
 
 /// A private D-Bus. Dropping it ends it.
-struct Bus {
+pub struct Bus {
     daemon: Child,
     address: String,
     is_over: Arc<AtomicBool>,
@@ -54,7 +54,7 @@ struct Bus {
 }
 
 impl Bus {
-    fn new(names: &[&'static str]) -> Self {
+    pub fn new(names: &[&'static str]) -> Self {
         let folder = tempfile::tempdir().unwrap();
         let config = folder.path().join("bus.conf");
         let policy = r#"<allow send_destination="*"/><allow receive_sender="*"/><allow own="*"/>"#;
@@ -119,7 +119,7 @@ impl Bus {
     }
 
     /// What was called since the last time.
-    fn calls(&self) -> Vec<String> {
+    pub fn calls(&self) -> Vec<String> {
         std::mem::take(&mut *self.calls.lock().unwrap())
     }
 }
@@ -157,7 +157,7 @@ fn program(path: impl Into<PathBuf>) -> Option<Program> {
     })
 }
 
-fn timer(config: &Path, bus: Option<&Bus>) -> Timer {
+pub fn timer(config: &Path, bus: Option<&Bus>) -> Timer {
     let bus = bus.map(|bus| bus.address.clone());
     let program = program("/opt/portfolio");
     Timer::new(application(RELEASE), config, bus, program)
@@ -183,7 +183,7 @@ fn files(folder: &Path) -> Vec<String> {
 }
 
 /// A portfolio with an alert above 120 euros on an asset that no source knows: nothing is asked.
-struct Data {
+pub struct Data {
     folder: PathBuf,
     store: Store,
     asset: AssetId,
@@ -192,7 +192,7 @@ struct Data {
 
 impl Data {
     /// Checks are on, and the alert waits for a price.
-    fn new(folder: &Path, today: Date) -> Self {
+    pub fn new(folder: &Path, today: Date) -> Self {
         fs::create_dir_all(folder).unwrap();
         let path = folder.join("portfolio.db");
         let mut store = Store::open(path, Box::new(Timestamp::now)).unwrap();
@@ -240,7 +240,7 @@ impl Data {
         self.store.add_alert(&alert).unwrap();
     }
 
-    fn price(&mut self, price: &str) {
+    pub fn price(&mut self, price: &str) {
         let price = PricePoint {
             asset: self.asset,
             date: self.today,
@@ -250,7 +250,7 @@ impl Data {
         self.store.set_price(&price).unwrap();
     }
 
-    fn unseen(&self) -> usize {
+    pub fn unseen(&self) -> usize {
         let statuses = self.store.alert_statuses(self.today).unwrap();
         statuses
             .iter()

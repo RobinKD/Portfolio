@@ -186,6 +186,13 @@ impl Synchroniser {
         }
     }
 
+    /// Whether a synchronisation is under way.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn is_busy(&self) -> bool {
+        let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        state.activity.is_some()
+    }
+
     /// Changes the state, then tells the interface.
     fn update<T>(&self, change: impl FnOnce(&mut State) -> T) -> T {
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
