@@ -29,7 +29,7 @@ use std::{
 };
 
 pub use address::{DEFAULT_PORTS, Reach, parse_address};
-pub use code::{CodeError, PairingCode};
+pub use code::{CodeError, PairingCode, QrImage};
 pub use endpoint::{Endpoint, Paired, Stage};
 pub use key::{DeviceKey, Identity, KEY_LENGTH};
 pub use listener::{Event, Listener, PairingEnd};
