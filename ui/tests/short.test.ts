@@ -324,6 +324,25 @@ describe("the forms", () => {
     expect(saved).toMatchObject([["save_income", { income }]]);
   });
 
+  it("propose a cost for what was sold short", async () => {
+    const named = (id: string, name: string) => ({ id, name, currency: "EUR" });
+    answers["accounts"] = () => [named("a0", "Bank"), named("a1", "Broker")];
+    answers["assets"] = () =>
+      [named("s0", "Alpha"), named("s1", "World")].map((asset) => ({
+        ...asset,
+        symbol: null,
+        kind: "etf",
+      }));
+    await open("Transactions");
+    await click("Add income or a cost");
+    await choose("Type", "Borrowing fee");
+    expect(optionsOf("Asset")).toEqual(["World"]);
+    await type("Amount", "4.25");
+    await click("Save", front());
+    const income = { kind: "borrow_fee", account: "a1", asset: "s1" };
+    expect(saved).toMatchObject([["save_income", { income }]]);
+  });
+
   it("confirm a dividend owed to the lender as a cost", async () => {
     answers["overview"] = () => ({ ...overview(), dividends: [PROPOSED] });
     await open();

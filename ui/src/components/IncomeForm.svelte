@@ -6,6 +6,7 @@
     INCOME_KINDS,
     newId,
     type ProposedDividend,
+    type Transaction,
   } from "../lib/api";
   import { editDecimal, today } from "../lib/format";
   import { language } from "../lib/settings.svelte";
@@ -85,6 +86,32 @@
     ),
   );
 
+  const shortSales = $derived(
+    entities.transactions.filter(({ kind }) => kind === "short_sell"),
+  );
+  /** A cost is one of an asset sold short. */
+  const assets = $derived(
+    isPaid
+      ? entities.assets.filter(
+          ({ id }) =>
+            id === income?.asset ||
+            shortSales.some(({ asset }) => asset === id),
+        )
+      : entities.assets,
+  );
+
+  /** The asset and the account of the last short sale, unless those chosen have one. */
+  function chooseShort() {
+    const isChosen = ({ account, asset }: Transaction) =>
+      account === draft.account && asset === draft.asset;
+    if (shortSales.some(isChosen)) return;
+    const last = shortSales.reduce<Transaction | null>(
+      (latest, sale) => (latest && latest.date >= sale.date ? latest : sale),
+      null,
+    );
+    if (last) ({ account: draft.account, asset: draft.asset } = last);
+  }
+
   const named = (items: { id: string; name: string }[]) =>
     items.map(({ id, name }) => ({ value: id, label: name }));
 
@@ -150,6 +177,7 @@
       onchange={() => {
         // Interest rarely has an asset; everything else always does.
         if (draft.kind === "interest") draft.asset = "";
+        else if (isCost(draft.kind)) chooseShort();
         else draft.asset ||= entities.assets[0]?.id ?? "";
       }}
     />
@@ -162,7 +190,7 @@
         ...(draft.kind === "interest"
           ? [{ value: "", label: texts.noAsset }]
           : []),
-        ...named(entities.assets),
+        ...named(assets),
       ]}
     />
     <Choice
