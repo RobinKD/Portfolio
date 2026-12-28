@@ -374,7 +374,7 @@ pub fn price_evolution(
 }
 
 /// Assets the scope holds or owes on this day.
-fn held(store: &Store, scope: Scope, day: Date) -> Result<BTreeSet<AssetId>> {
+pub fn held(store: &Store, scope: Scope, day: Date) -> Result<BTreeSet<AssetId>> {
     let mut held = BTreeSet::new();
     let transactions = store.transactions(scope)?.into_iter();
     let holdings: BTreeSet<_> = transactions.map(|t| (t.account, t.asset)).collect();
@@ -393,7 +393,11 @@ fn is_open(store: &Store, holding: (AccountId, AssetId), day: Date) -> Result<bo
 }
 
 /// Those whose last price of the period is old, from the oldest price.
-fn old_prices(store: &Store, assets: BTreeSet<AssetId>, period: Period) -> Result<Vec<OldPrice>> {
+pub fn old_prices(
+    store: &Store,
+    assets: BTreeSet<AssetId>,
+    period: Period,
+) -> Result<Vec<OldPrice>> {
     let mut old = OldPrices::new();
     for asset in assets {
         let price = store.price_on(asset, period.end())?;
@@ -414,7 +418,7 @@ fn by_age(old: OldPrices) -> Vec<OldPrice> {
 }
 
 /// Whether a split waits for the user on an asset the scope held during the period.
-fn is_uncertain(store: &Store, scope: Scope, period: Period) -> Result<bool> {
+pub fn is_uncertain(store: &Store, scope: Scope, period: Period) -> Result<bool> {
     let pending = store.pending_splits()?.into_iter();
     let assets: BTreeSet<_> = pending.map(|pending| pending.split.asset).collect();
     if assets.is_empty() {

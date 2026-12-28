@@ -640,6 +640,7 @@ pub fn number<T>(
     new(value).map_err(|error| match error {
         Error::NotPositive(_) => ApiError::NotPositive { field },
         Error::Negative(_) => ApiError::Negative { field },
+        Error::OutOfRange(_) => ApiError::Invalid { field },
         other => other.into(),
     })
 }
