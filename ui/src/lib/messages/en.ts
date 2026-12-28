@@ -303,6 +303,9 @@ export const en = {
     nothing: "Nothing to update. Link an asset to a source to get its prices.",
     last: (time: string) => `Last update: ${time}`,
     incomplete: (time: string) => `Last update: ${time}, incomplete`,
+    checked: (time: string) => `Prices for the alerts: ${time}`,
+    hourly:
+      "While the window is open, even minimised, the application also asks them about every hour for the prices that your active alerts need, if the update above is on or if the alerts are checked in the background.",
     automatic:
       "Update when the application opens, at most every 15 minutes, and propose the price of a new transaction",
     choices: {
@@ -656,7 +659,7 @@ export const en = {
     delays:
       "Android chooses the moment and can delay a check, above all with the battery saver, or prevent them all if its settings restrict the battery use of the application.",
     session:
-      "A timer of your session (systemd) starts each check, only while you are logged in, the computer is awake and the window is closed, not just minimised. The notification comes from your desktop, which can show it on a locked screen. Turning the checks off removes this timer.",
+      "A timer of your session (systemd) starts each check, only while you are logged in, the computer is awake and the window is closed. While the window is open, even minimised, the application checks by itself about every hour, and only notifies you if you are using another window: otherwise, the overview tells you. The notification comes from your desktop, which can show it on a locked screen. Turning the checks off removes this timer.",
     accept: "Check in the background",
     decline: "Not now",
   },

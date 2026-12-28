@@ -936,6 +936,19 @@ export const api = {
     invoke<null>("dismiss_alert", { id, firedOn }),
   /** Whether the application can start checks without a window itself, on Linux. */
   canScheduleChecks: () => invoke<boolean>("can_schedule_checks"),
+  /**
+   * On Linux, the core checks the alerts every hour while the window is open, if the updates are
+   * automatic or the checks without a window are on. Calls this when it has something new, with
+   * whether it fetched prices.
+   */
+  followChecks: (automatic: boolean, follow: (prices: boolean) => void) =>
+    invoke<null>("follow_checks", {
+      automatic,
+      interface: new Channel(follow),
+    }),
+  /** Holds these checks during an update of the prices. */
+  beginUpdate: () => invoke<null>("begin_update"),
+  endUpdate: (whole: boolean) => invoke<null>("end_update", { whole }),
   /** What the checks of the alerts without a window cannot read from the page. */
   setBackgroundChecks: (on: boolean, language: Language) =>
     invoke<null>("set_background_checks", { on, language }),

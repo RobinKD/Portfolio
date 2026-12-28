@@ -1,4 +1,5 @@
 /** The alerts of the user. The core decides which fire, when this asks it to check them. */
+import { isAndroid } from "./android";
 import { type AlertStatus, api } from "./api";
 
 interface Alerts {
@@ -19,9 +20,18 @@ let isHeld = false;
 let isLeft = false;
 let last = 0;
 
-/** During an update, only some of the prices are new: an alert could fire for a value that never was. */
-export function holdAlerts(held: boolean): void {
+/**
+ * During an update, only some of the prices are new: an alert could fire for a value that never was.
+ * On Linux, this also holds the checks of the core. `whole` says that everything was updated.
+ */
+export async function holdAlerts(held: boolean, whole = false): Promise<void> {
   isHeld = held;
+  if (isAndroid()) return;
+  try {
+    await (held ? api.beginUpdate() : api.endUpdate(whole));
+  } catch {
+    // The update goes on without.
+  }
 }
 
 /**

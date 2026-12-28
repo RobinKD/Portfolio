@@ -18,6 +18,7 @@
   } from "./lib/background.svelte";
   import { isUnopened } from "./lib/errors";
   import { type Section, SECTIONS } from "./lib/sections";
+  import { followHourly } from "./lib/hourly";
   import { language, settings } from "./lib/settings.svelte";
   import {
     canChooseAccount,
@@ -73,6 +74,7 @@
   });
 
   $effect(applyBackground);
+  $effect(followHourly);
 
   // What `MainActivity` tells the page.
   $effect(() => {

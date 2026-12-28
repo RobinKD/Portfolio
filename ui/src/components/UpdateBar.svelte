@@ -54,6 +54,9 @@
           timeText(settings.updated),
         )}
       {/if}
+      {#if !update.running && update.pricesChecked > settings.updated}
+        <br />{texts.checked(timeText(update.pricesChecked))}
+      {/if}
     </p>
     <button disabled={update.running} onclick={() => startUpdate()}>
       {texts.start}
