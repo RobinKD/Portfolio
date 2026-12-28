@@ -71,7 +71,8 @@ class AlertJob : JobService() {
     if (ended != run) return
     // Unless the user has just opened the application and may have turned the checks on.
     if (told == "" && !isStopped) cancel(this)
-    running = null
+    // Another job can have started since Android stopped this one, and the page must still stop it.
+    if (running === this) running = null
     parameters?.let { jobFinished(it, false) }
     parameters = null
   }
