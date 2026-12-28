@@ -5,6 +5,8 @@
 
 mod automatic;
 mod backup;
+mod cash;
+mod dividend;
 pub mod domain;
 mod error;
 mod fault;
@@ -19,9 +21,12 @@ mod record;
 mod report;
 mod series;
 mod store;
+mod worth;
 
 pub use automatic::{AutomaticBackup, AutomaticBackups, Reason};
 pub use backup::{Backup, Summary};
+pub use cash::{CashBalance, CashGap, NoBalance};
+pub use dividend::{DividendKey, ProposedDividend, ReceivedDividend};
 pub use error::{Error, Missing, Result};
 pub use file::replace_file;
 pub use market::{PendingSplit, PriceHistory, PriceRequest, RateRequest, Recorded};
@@ -29,3 +34,4 @@ pub use performance::{Performance, Period};
 pub use report::Report;
 pub use series::{Series, SeriesInput, Trade};
 pub use store::{Clock, Scope, Store};
+pub use worth::NetWorth;

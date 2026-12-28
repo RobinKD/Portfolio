@@ -46,6 +46,62 @@ export interface Transaction {
   note: string | null;
 }
 
+export const INCOME_KINDS = ["dividend", "interest"] as const;
+export type IncomeKind = (typeof INCOME_KINDS)[number];
+
+/** A dividend or interest received. */
+export interface Income {
+  id: string;
+  account: string;
+  /** Always for a dividend, and possible for interest. */
+  asset: string | null;
+  kind: IncomeKind;
+  date: string;
+  gross: string;
+  /** Part of the gross amount. */
+  tax: string;
+  /** Of both amounts. */
+  currency: Currency;
+  note: string | null;
+}
+
+export const CASH_KINDS = ["balance", "deposit", "withdrawal"] as const;
+export type CashKind = (typeof CASH_KINDS)[number];
+
+/** What the user knows of the cash of an account. */
+export interface CashEntry {
+  id: string;
+  account: string;
+  kind: CashKind;
+  date: string;
+  /** Above zero, except for a balance. */
+  amount: string;
+  currency: Currency;
+  note: string | null;
+}
+
+/** Cash of an account in one currency, at the close of a day. */
+export interface CashBalance {
+  account: string;
+  currency: Currency;
+  /** `null` if an exchange rate is missing or an amount is too large. */
+  amount: string | null;
+  tooLarge: boolean;
+  negative: boolean;
+  /** Whether amounts in the other currency were converted since the known balance. */
+  estimated: boolean;
+  /** Day of the known balance it starts from. */
+  known: string;
+}
+
+/** A known balance compared with the computed one. */
+export interface CashGap {
+  computed: string;
+  /** Known balance - computed balance. */
+  difference: string;
+  estimated: boolean;
+}
+
 /** Price of an asset at a moment, to check before it is saved. */
 export interface Proposal {
   price: string;
@@ -110,6 +166,38 @@ export interface PendingSplit extends Split {
   heldAfter: string;
 }
 
+/** A dividend of one account that the source of an asset reports. */
+export interface DividendKey {
+  account: string;
+  asset: string;
+  /** First day on which a purchase no longer gives it. The payment comes later. */
+  exDate: string;
+}
+
+export interface ProposedDividend extends DividendKey {
+  /** Units held the day before, counted in the units of today. */
+  quantity: string;
+  /** Whether a later split changed this number. */
+  adjusted: boolean;
+  /** For one of these units. */
+  amount: string;
+  gross: string;
+  currency: Currency;
+  /** At the rate of the last dividend of the holding. */
+  usualTax: string | null;
+  /** Date of a dividend entered by hand that may be the same. */
+  entered: string | null;
+}
+
+/** A proposed dividend as the user confirms it. */
+export interface ReceivedDividend extends DividendKey {
+  date: string;
+  gross: string;
+  tax: string;
+  currency: Currency;
+  note: string | null;
+}
+
 export type UpdateStep =
   { kind: "prices"; asset: string } | { kind: "coins" | "rates" };
 
@@ -145,10 +233,26 @@ export interface Performance {
   realisedGain: string;
   unrealisedGain: string;
   fees: string;
+  /** Dividends and interest net of tax, part of the net gain. */
+  income: string;
+  incomeTax: string;
   averageUnitCost: string | null;
 }
 
 export type Outcome = { performance: Performance } | { error: AppError };
+
+/** Holdings and cash at the end of the period. */
+export type NetWorth =
+  | {
+      worth: {
+        total: string;
+        holdings: string;
+        cash: string;
+        /** Whether some of the cash is an estimate. */
+        estimated: boolean;
+      };
+    }
+  | { error: AppError };
 
 export interface Holding {
   account: string;
@@ -159,13 +263,25 @@ export interface Holding {
   outcome: Outcome;
 }
 
+export interface AccountResult {
+  account: string;
+  outcome: Outcome;
+  /** At the end of the period, in the currencies with a known balance by then. */
+  cash: CashBalance[];
+  netWorth: NetWorth | null;
+}
+
 export interface Overview {
   start: string;
   end: string;
   portfolio: Outcome;
-  accounts: { account: string; outcome: Outcome }[];
+  /** `null` if there is nothing else than holdings. */
+  netWorth: NetWorth | null;
+  accounts: AccountResult[];
   holdings: Holding[];
   splits: PendingSplit[];
+  /** Of any date. No result counts them. */
+  dividends: ProposedDividend[];
 }
 
 /** The figures of the overview for the period from its first day to one day. */
@@ -174,6 +290,12 @@ export interface Result {
   investedCapital: string;
   netGain: string;
   returnPercent: string | null;
+}
+
+/** Holdings and cash on one day. */
+export interface Worth {
+  netWorth: string;
+  estimated: boolean;
 }
 
 /** Days of a chart: the first one, then one every `step` days, and the last one. */
@@ -227,6 +349,8 @@ export interface Summary {
   accounts: number;
   assets: number;
   transactions: number;
+  incomes: number;
+  cashEntries: number;
   /** UTC time. */
   lastChange: string | null;
 }
@@ -262,6 +386,30 @@ export const api = {
   saveTransaction: (transaction: Transaction, isNew: boolean) =>
     invoke<null>("save_transaction", { transaction, isNew }),
   deleteTransaction: (id: string) => invoke<null>("delete_transaction", { id }),
+  incomes: () => invoke<Income[]>("incomes"),
+  saveIncome: (income: Income, isNew: boolean) =>
+    invoke<null>("save_income", { income, isNew }),
+  deleteIncome: (id: string) => invoke<null>("delete_income", { id }),
+  cashEntries: () => invoke<CashEntry[]>("cash_entries"),
+  /** All of them or none. */
+  saveCash: (entries: CashEntry[], isNew: boolean) =>
+    invoke<null>("save_cash", { entries, isNew }),
+  deleteCash: (id: string) => invoke<null>("delete_cash", { id }),
+  /** Today. */
+  cashBalances: () => invoke<CashBalance[]>("cash_balances"),
+  /** `null` for the first known balance, or without an exchange rate. */
+  cashGap: (entry: CashEntry) => invoke<CashGap | null>("cash_gap", { entry }),
+  /** All of them or none. */
+  confirmDividends: (dividends: ReceivedDividend[]) =>
+    invoke<null>("confirm_dividends", { dividends }),
+  ignoreDividends: (dividends: DividendKey[]) =>
+    invoke<null>("ignore_dividends", {
+      dividends: dividends.map(({ account, asset, exDate }) => ({
+        account,
+        asset,
+        exDate,
+      })),
+    }),
   heldQuantity: (account: string, asset: string, date: string) =>
     invoke<string>("held_quantity", { account, asset, date }),
   splits: (asset: string) => invoke<Split[]>("splits", { asset }),
@@ -315,6 +463,19 @@ export const api = {
   ) =>
     invoke<Series<Result>>("evolution", {
       ...scope,
+      period,
+      currency,
+      visible,
+    }),
+  /** Like `evolution`, for the portfolio or an account. */
+  netWorthEvolution: (
+    { account }: Scope,
+    period: PeriodChoice,
+    currency: Currency,
+    visible?: Visible,
+  ) =>
+    invoke<Series<Worth>>("net_worth_evolution", {
+      account,
       period,
       currency,
       visible,

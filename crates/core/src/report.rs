@@ -7,11 +7,13 @@ use rusqlite::Connection;
 
 use crate::{
     Error, Performance, Result, Scope,
-    domain::{AssetId, Currency, PricePoint, Transaction},
+    cash::Ledger,
+    domain::{AssetId, CashEntry, Currency, Income, PricePoint, Transaction},
     performance::{AssetData, Computed, Holding, compute, opening_day},
     rates::Rates,
     record::{select_first_of_each, select_id},
-    store::{read_dated, read_transactions},
+    store::{read_cash, read_dated, read_incomes, read_transactions},
+    worth::{NetWorth, NetWorths, net_worths},
 };
 
 /// The portfolio as it was at one moment, to compute the performance of many scopes over the same
@@ -19,6 +21,8 @@ use crate::{
 #[derive(Debug)]
 pub struct Report {
     transactions: Vec<Transaction>,
+    incomes: Vec<Income>,
+    cash: Vec<CashEntry>,
     assets: BTreeMap<AssetId, AssetData>,
     rates: Rates,
     start: Date,
@@ -37,6 +41,8 @@ impl Report {
         currency: Currency,
     ) -> Result<Self> {
         let transactions = read_transactions(db, scope)?;
+        let incomes = read_incomes(db, scope)?;
+        let cash = read_cash(db, scope)?;
         let asset_ids: BTreeSet<_> = transactions.iter().map(|t| t.asset).collect();
         let mut assets = BTreeMap::new();
         for asset in asset_ids {
@@ -44,6 +50,9 @@ impl Report {
         }
         let rates = if transactions.iter().any(|t| t.needs_rate(currency))
             || assets.values().any(|data| data.asset.currency != currency)
+            || incomes.iter().any(|income| income.currency != currency)
+            // The other currency can come from anything that changes a balance.
+            || cash.iter().any(CashEntry::is_balance)
         {
             Rates::read(db)?
         } else {
@@ -51,6 +60,8 @@ impl Report {
         };
         Ok(Self {
             transactions,
+            incomes,
+            cash,
             assets,
             rates,
             start,
@@ -69,9 +80,52 @@ impl Report {
 
     /// The performance from the start to each end.
     pub(crate) fn compute(&self, scope: Scope) -> Result<Computed> {
+        let holdings = self.holdings(scope);
+        let incomes = self.incomes.iter();
+        let incomes: Vec<_> = incomes
+            .filter(|income| scope.covers(income.account, income.kind.asset()))
+            .collect();
+        compute(
+            &holdings,
+            &incomes,
+            &self.rates,
+            self.start,
+            &self.ends,
+            self.currency,
+            scope.asset().is_some(),
+        )
+    }
+
+    /// What the scope is worth at the last end, or `None` if it has nothing else than holdings
+    /// then. Data it needs and does not find is listed in [`Error::MissingData`].
+    pub fn net_worth(&self, scope: Scope) -> Result<Option<NetWorth>> {
+        let worths = self.net_worths(scope)?;
+        if !worths.beyond_holdings {
+            return Ok(None);
+        }
+        let last = worths.days?.pop().flatten();
+        let missing = || Error::MissingData(worths.missing.into_iter().collect());
+        last.ok_or_else(missing).map(Some)
+    }
+
+    /// What the scope is worth at each end.
+    pub(crate) fn net_worths(&self, scope: Scope) -> Result<NetWorths> {
+        let entries = self.cash.iter();
+        let entries = entries.filter(|entry| scope.covers(entry.account, None));
+        net_worths(
+            &self.holdings(scope),
+            &Ledger::of_accounts(entries, &self.transactions, &self.incomes)?,
+            &self.rates,
+            &self.ends,
+            self.currency,
+        )
+    }
+
+    /// The transactions of the scope, by account and asset.
+    fn holdings(&self, scope: Scope) -> Vec<Holding<'_>> {
         let mut holdings = BTreeMap::new();
         for transaction in &self.transactions {
-            if scope.covers(transaction)
+            if scope.covers(transaction.account, Some(transaction.asset))
                 && let Some(data) = self.assets.get(&transaction.asset)
             {
                 holdings
@@ -84,15 +138,7 @@ impl Report {
                     .push(transaction);
             }
         }
-        let holdings: Vec<_> = holdings.into_values().collect();
-        compute(
-            &holdings,
-            &self.rates,
-            self.start,
-            &self.ends,
-            self.currency,
-            scope.asset().is_some(),
-        )
+        holdings.into_values().collect()
     }
 
     /// The price that values an asset with transactions at the end of the period.

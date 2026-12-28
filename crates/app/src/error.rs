@@ -22,6 +22,8 @@ pub enum ApiError {
     Negative {
         field: &'static str,
     },
+    /// More tax withheld than the gross amount.
+    TaxAboveGross,
     InvalidPeriod,
     Overflow,
     Oversell {
@@ -39,6 +41,10 @@ pub enum ApiError {
         entity: &'static str,
     },
     DateTaken {
+        date: String,
+    },
+    /// The account has another known balance of this day and currency.
+    BalanceTaken {
         date: String,
     },
     /// No source can be reached, for example without a network.
@@ -149,6 +155,7 @@ impl From<Error> for ApiError {
             // `data` names the field itself; these only cover values it does not build.
             Error::NotPositive(_) => Self::NotPositive { field: "amount" },
             Error::Negative(_) => Self::Negative { field: "amount" },
+            Error::TaxAboveGross => Self::TaxAboveGross,
             Error::InvalidPeriod => Self::InvalidPeriod,
             Error::Overflow => Self::Overflow,
             Error::Oversell {
@@ -166,6 +173,9 @@ impl From<Error> for ApiError {
             Error::NotFound(entity) => Self::NotFound { entity },
             Error::InUse(entity) => Self::InUse { entity },
             Error::DateTaken(date) => Self::DateTaken {
+                date: date.to_string(),
+            },
+            Error::BalanceTaken(date) => Self::BalanceTaken {
                 date: date.to_string(),
             },
             Error::CurrencyLinked => Self::CurrencyLinked,

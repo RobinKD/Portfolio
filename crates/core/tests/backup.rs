@@ -2,6 +2,10 @@
 #![cfg(test)]
 
 mod common;
+#[path = "common/cash.rs"]
+mod entries;
+#[path = "common/received.rs"]
+mod received;
 
 use std::{
     fs::{self, File},
@@ -11,12 +15,14 @@ use std::{
 };
 
 use common::{account, add_holding, asset, buy, clock, date, price, rate, sell, split};
+use entries::cash;
 use jiff::Timestamp;
 use portfolio_core::{
-    AutomaticBackups, Backup, Clock, Error, Period, PriceHistory, Reason, Recorded, Result, Scope,
-    Store, Summary,
+    AutomaticBackups, Backup, Clock, Error, Period, PriceHistory, Reason, ReceivedDividend,
+    Recorded, Result, Scope, Store, Summary,
     domain::{Amount, Currency, Listing, Name, Source},
 };
+use received::{dividend, interest};
 use rusqlite::Connection;
 use tempfile::TempDir;
 
@@ -42,6 +48,22 @@ impl Fixture {
             store.add_transaction(transaction).unwrap();
         }
         store.delete_transaction(deleted.id).unwrap();
+        let deleted = interest(&broker, "2024-01-15", "1", "0");
+        for income in [
+            &dividend(&broker, &share, "2024-02-05", "1.50", "0.225"),
+            &deleted,
+        ] {
+            store.add_income(income).unwrap();
+        }
+        store.delete_income(deleted.id).unwrap();
+        let entries = [
+            ("balance", "2024-01-03", "-1.50 USD"),
+            ("deposit", "2024-02-06", "20 USD"),
+            ("withdrawal", "2024-02-07", "3 EUR"),
+        ];
+        let entries = entries.map(|(kind, day, amount)| cash(&broker, kind, day, amount));
+        store.add_cash(&entries).unwrap();
+        store.delete_cash(entries[2].id).unwrap();
         store.set_price(&price(&share, "2024-01-02", "3")).unwrap();
         store.set_exchange_rate(&rate("2024-01-02", "1.1")).unwrap();
         let listing = Listing {
@@ -54,9 +76,28 @@ impl Fixture {
         let history = PriceHistory {
             closes: [(day, Amount::new(3.into()).unwrap())].into(),
             splits: vec![split(&share, "2024-01-30", 5, 1)],
+            dividends: ["2024-01-25", "2024-01-26"]
+                .map(|day| (date(day), Amount::new(1.into()).unwrap()))
+                .into(),
         };
         let recorded = store.record_prices(&request, &history).unwrap();
         assert_eq!(recorded, Recorded::Saved);
+        store
+            .ignore_reported_split(share.id, date("2024-01-30"))
+            .unwrap();
+        let [first, second] = store.proposed_dividends().unwrap()[..] else {
+            panic!("two dividends expected");
+        };
+        store.ignore_dividends(&[first.key]).unwrap();
+        let payment = dividend(&broker, &share, "2024-02-05", "21", "3").payment;
+        let received = ReceivedDividend {
+            key: second.key,
+            date: date("2024-02-20"),
+            payment,
+            currency: Currency::Usd,
+            note: None,
+        };
+        store.confirm_dividends(&[received]).unwrap();
         let unused = asset("Unused", Currency::Eur);
         store.add_asset(&unused).unwrap();
         store.set_price(&price(&unused, "2024-01-02", "3")).unwrap();
@@ -105,7 +146,14 @@ impl Fixture {
 /// Every row of every table, as text.
 fn dump(path: &Path) -> Vec<String> {
     let mut columns = VERSION_1.map(|(table, _)| (table, "*")).to_vec();
-    columns.extend([("market_link", "*"), ("reported_split", "*")]);
+    columns.extend([
+        ("market_link", "*"),
+        ("reported_split", "*"),
+        ("income", "*"),
+        ("cash_entry", "*"),
+        ("reported_dividend", "*"),
+        ("dividend_answer", "*"),
+    ]);
     dump_columns(path, &columns)
 }
 
@@ -141,6 +189,12 @@ const VERSION_2: [(&str, &str); 4] = [
         "asset_id, date, numerator, denominator, ignored, updated_at, deleted_at",
     ),
 ];
+
+/// Columns that version 3 added.
+const VERSION_3: [(&str, &str); 1] = [(
+    "transaction",
+    "id, time, price_currency, fee_currency, updated_at",
+)];
 
 fn dump_columns(path: &Path, tables: &[(&str, &str)]) -> Vec<String> {
     let db = Connection::open(path).unwrap();
@@ -258,7 +312,7 @@ fn a_file_of_the_first_pre_release_keeps_its_rows_and_results() {
         db.pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap()
     };
-    assert_eq!((version(&kept), version(&path)), (1, 3));
+    assert_eq!((version(&kept), version(&path)), (1, 4));
 
     // A backup made by the pre-release can be read too.
     let old = Backup::read(&content[..], folder.path()).unwrap();
@@ -341,6 +395,62 @@ fn a_file_of_the_second_schema_keeps_its_rows_and_results() {
     assert_eq!(currencies(&restored), expected);
 }
 
+/// Files with transactions in the other currency, with a time, and an asset no longer linked.
+#[test]
+fn a_file_of_the_third_schema_keeps_its_rows_and_results() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("portfolio.db");
+    let written = Connection::open(&path).unwrap();
+    for sql in [
+        "PRAGMA foreign_keys = OFF",
+        include_str!("../src/schema.sql"),
+        include_str!("../src/schema_2.sql"),
+        include_str!("../src/schema_3.sql"),
+        include_str!("files/written-by-schema-3.sql"),
+        "PRAGMA user_version = 3",
+    ] {
+        written.execute_batch(sql).unwrap();
+    }
+    drop(written);
+    let content = fs::read(&path).unwrap();
+    let columns = [&VERSION_1[..], &VERSION_2[..], &VERSION_3[..]].concat();
+    let rows = dump_columns(&path, &columns);
+    let results = |store: &Store| {
+        for (start, currency, expected) in [
+            (
+                "2025-02-03",
+                Currency::Eur,
+                "6467.107058551239247082871987 740.05260558353350736967574469 13.06272602830895775201706339",
+            ),
+            (
+                "2025-07-01",
+                Currency::Usd,
+                "7593.03039744501 1354.09433286501 20.346771407920137343379622458",
+            ),
+        ] {
+            assert_eq!(figures(store, start, "2025-12-31", currency), expected);
+        }
+    };
+    results(&Store::open(&path, clock()).unwrap());
+    assert_eq!(dump_columns(&path, &columns), rows);
+
+    let old = Backup::read(&content[..], folder.path()).unwrap();
+    let restored = folder.path().join("restored.db");
+    results(&Store::restore(&restored, &old, clock()).unwrap());
+    assert_eq!(dump_columns(&restored, &columns), rows);
+}
+
+/// Market value, net gain and return of the portfolio, with every digit.
+fn figures(store: &Store, start: &str, end: &str, currency: Currency) -> String {
+    let period = Period::new(date(start), date(end)).unwrap();
+    let result = store
+        .performance(Scope::Portfolio, period, currency)
+        .unwrap();
+    let percent = result.return_percent.unwrap().normalize();
+    let (value, gain) = (result.market_value.normalize(), result.net_gain.normalize());
+    format!("{value} {gain} {percent}")
+}
+
 #[test]
 fn a_round_trip_keeps_every_row() {
     let fixture = Fixture::new();
@@ -361,6 +471,8 @@ fn a_round_trip_keeps_every_row() {
         accounts: 1,
         assets: 1,
         transactions: 2,
+        incomes: 2,
+        cash_entries: 2,
         last_change: fixture.store.summary().unwrap().last_change,
     };
     assert!(summary.last_change.is_some());
@@ -510,6 +622,23 @@ fn values_the_application_cannot_write_are_refused() {
         "UPDATE \"transaction\" SET time = '09:30:00'",
         "UPDATE \"transaction\" SET price_currency = 'GBP'",
         "UPDATE \"transaction\" SET fee_currency = 'eur' WHERE deleted_at IS NOT NULL",
+        "UPDATE income SET kind = 'gift'",
+        "UPDATE income SET gross = '0', tax = '0'",
+        "UPDATE income SET tax = '1.51'",
+        "UPDATE income SET tax = '-0.1'",
+        "UPDATE income SET currency = ''",
+        // A dividend without an asset.
+        "UPDATE income SET asset_id = NULL",
+        "UPDATE cash_entry SET kind = 'gift'",
+        "UPDATE cash_entry SET amount = '-20' WHERE kind = 'deposit'",
+        "UPDATE cash_entry SET amount = '0' WHERE kind = 'withdrawal'",
+        "UPDATE cash_entry SET amount = 'NaN' WHERE kind = 'balance'",
+        "UPDATE cash_entry SET currency = 'GBP'",
+        "UPDATE cash_entry SET date = '2024-1-3'",
+        "UPDATE reported_dividend SET amount = '-1'",
+        "UPDATE reported_dividend SET date = '' WHERE date = '2024-01-25'",
+        "UPDATE dividend_answer SET income_id = 'x'",
+        "UPDATE market_link SET with_dividends = 2",
         "UPDATE split SET denominator = 0",
         "UPDATE price SET price = ''",
         "UPDATE exchange_rate SET usd_per_eur = '0'",
@@ -525,8 +654,13 @@ fn values_the_application_cannot_write_are_refused() {
         // In use, yet deleted.
         "UPDATE account SET deleted_at = updated_at",
         "UPDATE asset SET deleted_at = updated_at",
-        "DELETE FROM \"transaction\"; DELETE FROM price; DELETE FROM split; DELETE FROM reported_split;
-         UPDATE asset SET deleted_at = updated_at",
+        "DELETE FROM dividend_answer; DELETE FROM income; DELETE FROM \"transaction\";
+         DELETE FROM price; DELETE FROM split; DELETE FROM reported_split; UPDATE asset SET deleted_at = updated_at",
+        "DELETE FROM cash_entry; DELETE FROM \"transaction\"; UPDATE account SET deleted_at = updated_at",
+        "DELETE FROM \"transaction\"; DELETE FROM dividend_answer WHERE income_id IS NOT NULL;
+         DELETE FROM income; DELETE FROM cash_entry; UPDATE account SET deleted_at = updated_at",
+        "DELETE FROM \"transaction\"; DELETE FROM dividend_answer; DELETE FROM income;
+         UPDATE account SET deleted_at = updated_at",
     ] {
         let error = fixture.refused(sql);
         assert!(matches!(error, Error::Corrupt { .. }), "{sql}: {error}");

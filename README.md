@@ -67,14 +67,14 @@ Installée ainsi, l'application est la même que celle des pre-releases : **Port
 
 Tout se trouve dans *Réglages > Sauvegarde*.
 
-**Une sauvegarde contient tout le portefeuille** : comptes, actifs, transactions, fractionnements, cours et taux de change, ainsi que les éléments supprimés et les dates de modification, utiles à la future synchronisation. Elle ne contient pas la langue ni le thème.
+**Une sauvegarde contient tout le portefeuille** : comptes, actifs, transactions, dividendes et intérêts, espèces, fractionnements, cours et taux de change, ainsi que les éléments supprimés et les dates de modification, utiles à la future synchronisation. Elle ne contient pas la langue ni le thème.
 
 | Pour | Faire |
 |---|---|
 | Sauvegarder | *Exporter une sauvegarde*, puis choisir où écrire le fichier `.portfolio-backup`. Gardez-le sur un autre appareil. |
 | Restaurer | *Importer une sauvegarde*. L'application compare le fichier au portefeuille actuel et demande une confirmation. |
 | Passer de Portfolio à Portfolio Dev | Sous Linux, dans Portfolio Dev : *Copier les données de Portfolio*, qui ne modifie pas Portfolio. Sous Android : exporter depuis l'une, importer dans l'autre. |
-| Revenir à Portfolio | Exporter depuis Portfolio Dev, importer dans Portfolio. Une version plus ancienne refuse une sauvegarde dont le format est plus récent : le format a changé avec M2.1 et M2.3. |
+| Revenir à Portfolio | Exporter depuis Portfolio Dev, importer dans Portfolio. Une version plus ancienne refuse une sauvegarde dont le format est plus récent : le format a changé avec M2.1, M2.3 et M2.5. |
 | Changer de téléphone | Exporter sur l'ancien, copier le fichier sur le nouveau, puis l'y importer. Android ne transfère pas les données de l'application. |
 
 - **Importer remplace tout** : les deux portefeuilles ne sont pas fusionnés.
@@ -90,6 +90,8 @@ Sous Linux, les données sont dans `~/.local/share/io.github.robinkd.portfolio`,
 - Recherche d'un actif par nom, symbole ou ISIN, puis cours et taux de change automatiques, à l'ouverture et à la demande ; une valeur saisie à la main n'est jamais remplacée
 - Correction d'un cours depuis le graphique de l'actif, et retour au cours automatique
 - Prix unitaire proposé pour la date et l'heure d'un achat ou d'une vente ; prix et frais saisis chacun en euros ou en dollars, quelle que soit la devise de l'actif
+- Dividendes et intérêts, avec l'impôt retenu ; ceux que la source du cours signale sont proposés, à confirmer
+- Espèces des comptes, facultatives, à partir d'un solde connu, et patrimoine net : positions et espèces, à part du gain net et du rendement
 - Vue d'ensemble du portefeuille, des comptes et des positions, en euros ou en dollars, sur la période choisie avec les boutons du graphique : un mois, année en cours, un an, cinq ans, tout, ou des dates au choix
 - Signalement des cours et des taux manquants ou anciens, et des fractionnements à confirmer
 - Sauvegarde, restauration et échange du portefeuille complet
@@ -124,10 +126,38 @@ Seuls les cours saisis ou supprimés à la main sont en liste ; tous les autres 
 
 | Source | Contenu | Limites |
 |---|---|---|
-| Yahoo Finance | Actions, ETF, fonds, principales cryptomonnaies, taux EUR/USD | Service non officiel, qui peut changer ou s'arrêter |
+| Yahoo Finance | Actions, ETF, fonds et leurs dividendes, principales cryptomonnaies, taux EUR/USD | Service non officiel, qui peut changer ou s'arrêter |
 | CoinGecko : [Data provided by CoinGecko](https://www.coingecko.com/en/api) | Cryptomonnaies | Un an d'historique, peu de demandes par minute |
 
 Seules les cotations en euros ou en dollars sont utilisables. Les cours sont les clôtures ajustées des fractionnements, pas des dividendes. Si la source signale un fractionnement que vous n'avez pas saisi, l'application montre son effet et vous demande de l'appliquer ou de l'ignorer.
+
+### Dividendes et intérêts
+
+Ils se saisissent dans *Transactions*, avec *Ajouter un revenu* : le montant brut et l'impôt retenu, en euros ou en dollars. Des intérêts peuvent être ceux d'un compte, sans actif.
+
+Pour un actif associé à Yahoo Finance, l'application propose dans la vue d'ensemble les dividendes des unités que vous déteniez la veille du détachement, y compris les anciens. **Aucun ne compte avant votre réponse.**
+
+| Réponse | Effet |
+|---|---|
+| *Confirmer…* | Vous corrigez la date, le montant brut et l'impôt d'après le relevé de votre courtier. La date proposée est celle du détachement : la source ne donne pas celle du paiement. L'impôt est proposé au taux du dernier dividende du même actif dans le même compte, s'il y en a un. |
+| *Tout confirmer* | Les montants bruts sont enregistrés **sans impôt**, à corriger ensuite un par un. Les dividendes sans doute déjà saisis à la main sont laissés de côté. |
+| *Ignorer* | Le dividende n'est plus proposé. |
+
+Un dividende confirmé ne change plus tout seul et n'est plus proposé, même si vous le supprimez : saisissez-le alors à la main. Si un fractionnement de l'actif attend votre réponse, ses dividendes sont proposés après celle-ci.
+
+### Espèces et patrimoine net
+
+Dans *Comptes*, *Ajouter des espèces* est **facultatif** : sans solde connu, rien ne change.
+
+| Entrée | Effet |
+|---|---|
+| Solde connu | Ce que le compte contient à la fin d'un jour, dans une devise. Le suivi commence là, et un nouveau solde connu remplace le solde calculé ; le formulaire montre la différence. |
+| Dépôt, retrait | S'ajoute au solde ou s'en retire. **Un dépôt seul ne démarre pas le suivi.** |
+| Virement ou change | Crée un retrait et un dépôt d'un coup. Ils se modifient ensuite séparément. |
+
+Après un solde connu, les ventes, revenus nets, achats et frais du compte modifient ce solde tout seuls, dès le lendemain. Un montant va au solde de sa devise. Si seule l'autre devise est suivie, il est converti au taux de son jour : l'application indique alors que c'est une estimation.
+
+Le **patrimoine net** est la valeur des positions plus les espèces, au dernier jour de la période. Il n'apparaît qu'avec un solde connu et ne change ni le gain net, ni le rendement, ni le capital investi. Son graphique est la mesure *Patrimoine net* : il monte d'un coup le jour du premier solde connu, car les espèces ne comptent pas avant. S'il manque un cours ou un taux, l'application dit lequel au lieu d'afficher un total incomplet.
 
 ### Prix proposé pour une transaction
 
@@ -147,6 +177,8 @@ Sans heure, c'est la clôture du jour, ou le dernier cours si c'est aujourd'hui.
 
 - Plusieurs comptes et plusieurs actifs : actions, ETF, cryptomonnaies et autres
 - Achats et ventes avec leur date, leur prix et leurs frais, chacun en euros ou en dollars ; un montant déjà dans la devise des résultats est repris tel quel, un autre est converti au taux de son jour
+- Dividendes et intérêts, nets d'impôt, convertis au taux de leur jour
+- Espèces par compte et par devise, et patrimoine net de chaque jour
 - Fractionnements d'actions (splits)
 - Performance par position, actif, compte ou portefeuille, sur la période choisie
 - Graphiques d'évolution sur la même période : valeur et capital investi, gain net ou rendement, pour le portefeuille, un compte ou une position ; cours d'un actif avec ses achats et ses ventes. Chaque graphique existe aussi en tableau
@@ -156,11 +188,11 @@ Sans heure, c'est la clôture du jour, ou le dernier cours si c'est aujourd'hui.
 - **Capital investi** : coût d'achat des unités encore détenues, au coût moyen pondéré et sans les frais, quelle que soit la période choisie.
 - **Gain latent** : valeur de marché moins capital investi, donc le gain depuis l'achat.
 - **Gain réalisé** : ventes de la période moins le coût d'achat des unités vendues.
-- **Gain net** : gain de la période seulement, frais déduits. Les unités déjà détenues comptent à partir de leur valeur au début de la période.
+- **Gain net** : gain de la période seulement, frais déduits, avec les dividendes et intérêts nets d'impôt reçus pendant la période. Les unités déjà détenues comptent à partir de leur valeur au début de la période.
 - **Rendement** : gain net divisé par le capital moyen des jours où une position était ouverte. Ce capital part lui aussi de la valeur au début de la période.
 - **Graphiques** : chaque point donne les chiffres de la période allant de son premier jour à ce jour-là, donc le dernier point est égal à la vue d'ensemble. Une longue période montre au plus 400 jours, à intervalles réguliers ; le zoom en montre davantage. Un jour sans cours ou sans taux de change reprend le dernier connu, comme la vue d'ensemble ; s'il n'en existe aucun avant, le graphique laisse un trou, jamais une estimation.
 
-Les gains réalisé et latent, moins les frais, ne donnent donc le gain net que si la période commence avant le premier achat. Convertir un ancien achat demande le taux de change de sa date : s'il manque, l'application propose de le saisir.
+Les gains réalisé et latent, moins les frais, plus les dividendes et intérêts nets, ne donnent donc le gain net que si la période commence avant le premier achat. Convertir un ancien achat demande le taux de change de sa date : s'il manque, l'application propose de le saisir.
 
 ## Données et vie privée
 

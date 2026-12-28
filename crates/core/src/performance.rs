@@ -7,7 +7,7 @@ use rust_decimal::Decimal;
 
 use crate::{
     Error, Missing, Result,
-    domain::{Asset, Currency, PricePoint, Split, Transaction},
+    domain::{Asset, Currency, Income, PricePoint, Split, Transaction},
     math::{add, div, mul, sub},
     position::{Event, Position, timeline},
     rates::Rates,
@@ -48,8 +48,8 @@ impl Period {
 /// - `realised_gain` and `unrealised_gain` compare with the purchase prices, whenever the units
 ///   were bought. `market_value - invested_capital == unrealised_gain` always holds.
 ///
-/// So `realised_gain + unrealised_gain - fees == net_gain` holds (up to the last decimal) only if
-/// nothing was held when the period starts, for instance if it covers the whole history. Otherwise,
+/// So `realised_gain + unrealised_gain - fees + income == net_gain` holds (up to the last decimal)
+/// only if nothing was held when the period starts, for instance if it covers the whole history. Otherwise,
 /// the first two include what the units held had gained before.
 ///
 /// # Return on average invested capital
@@ -62,7 +62,9 @@ impl Period {
 ///   cost of units sold leaves the capital on the next day;
 /// - the day of the first purchase and the day of the last sale therefore both count, and a
 ///   position bought and sold on the same day counts for one day;
-/// - days without any open position do not count.
+/// - days without any open position do not count;
+/// - what was received does not change the capital, and its day does not count for itself: income
+///   without any open position counts in the net gain, but has no return.
 ///
 /// For a group, the capital of a day is the sum over its holdings, and a day counts once if any
 /// holding is open.
@@ -95,7 +97,11 @@ pub struct Performance {
     pub unrealised_gain: Decimal,
     /// Fees of the period's purchases and sales.
     pub fees: Decimal,
-    /// Market value - start value - purchases + sales - fees.
+    /// Dividends and interest received in the period, after the tax withheld.
+    pub income: Decimal,
+    /// Tax withheld from them. The net gain does not count it: it was never received.
+    pub income_tax: Decimal,
+    /// Market value - start value - purchases + sales - fees + income.
     pub net_gain: Decimal,
     /// Return on average invested capital, in percent; `None` if no capital was invested.
     pub return_percent: Option<Decimal>,
@@ -118,6 +124,22 @@ pub(crate) struct AssetData {
     pub(crate) closing_prices: Vec<Option<PricePoint>>,
 }
 
+impl AssetData {
+    /// Value of a position on a day, in the currency of the asset. Prices are adjusted for all
+    /// splits, so the units are too, with the later splits.
+    pub(crate) fn value(
+        &self,
+        mut position: Position,
+        point: PricePoint,
+        date: Date,
+    ) -> Result<Decimal> {
+        for split in self.splits.iter().filter(|split| split.date > date) {
+            position.split(split)?;
+        }
+        position.value(point.price)
+    }
+}
+
 /// One holding: an asset and its transactions in one account.
 #[derive(Debug)]
 pub(crate) struct Holding<'a> {
@@ -133,13 +155,14 @@ pub(crate) struct Computed {
     pub(crate) missing: BTreeSet<Missing>,
 }
 
-/// Computes the performance of a group of holdings from `start` to each of the `ends`, which are
-/// sorted, in one pass over the events. `single_asset` tells whether adding up the quantities of the
+/// Computes the performance of a group of holdings, with the income of this group, from `start` to
+/// each of the `ends`, which are sorted, in one pass over the events. `single_asset` tells whether adding up the quantities of the
 /// holdings makes sense.
 ///
 /// Decimal additions round, so their order matters: each end adds up exactly what it would alone.
 pub(crate) fn compute(
     holdings: &[Holding<'_>],
+    incomes: &[&Income],
     rates: &Rates,
     start: Date,
     ends: &[Date],
@@ -158,6 +181,9 @@ pub(crate) fn compute(
     };
     for holding in holdings {
         calculation.add_holding(holding)?;
+    }
+    for income in incomes {
+        calculation.add_income(income)?;
     }
     let open_days = merge(calculation.open_days);
     let performance = |(totals, &end): (Totals, &Date)| {
@@ -224,6 +250,26 @@ impl Calculation<'_> {
             self.run_day(&mut state, day, date, next_end)?;
         }
         self.close_ends(&state, data, next_end, |_| true)?;
+        Ok(())
+    }
+
+    /// Counts what was received for the ends from its day on.
+    fn add_income(&mut self, income: &Income) -> Result<()> {
+        if income.date < self.start {
+            return Ok(());
+        }
+        let first_end = self.ends.partition_point(|&end| end < income.date);
+        let ends = first_end..self.ends.len();
+        if ends.is_empty() {
+            return Ok(());
+        }
+        let (payment, currency) = (income.payment, income.currency);
+        let net = self.convert(payment.net()?, currency, income.date, ends.clone())?;
+        let tax = self.convert(payment.tax().get(), currency, income.date, ends)?;
+        for totals in self.totals.iter_mut().skip(first_end) {
+            totals.income = add(totals.income, net)?;
+            totals.income_tax = add(totals.income_tax, tax)?;
+        }
         Ok(())
     }
 
@@ -366,11 +412,10 @@ impl Calculation<'_> {
         Ok((position, cost))
     }
 
-    /// Value of a position on a day. Prices are adjusted for all splits, so the units are too, with
-    /// the later splits.
+    /// Value of a position on a day, in the reporting currency.
     fn value(
         &mut self,
-        mut position: Position,
+        position: Position,
         data: &AssetData,
         price: Option<PricePoint>,
         date: Date,
@@ -385,10 +430,7 @@ impl Calculation<'_> {
             // Report a missing rate of the same day in the same go.
             return self.convert(Decimal::ONE, data.asset.currency, date, ends);
         };
-        for split in data.splits.iter().filter(|split| split.date > date) {
-            position.split(split)?;
-        }
-        let value = position.value(point.price)?;
+        let value = data.value(position, point, date)?;
         self.convert(value, data.asset.currency, date, ends)
     }
 
@@ -442,6 +484,8 @@ struct Totals {
     sells: Decimal,
     realised_gain: Decimal,
     fees: Decimal,
+    income: Decimal,
+    income_tax: Decimal,
     /// Sum over days of the capital of each day.
     capital_days: Decimal,
     /// Whether data was missing.
@@ -459,7 +503,7 @@ impl Totals {
             add(self.end_value, self.sells)?,
             add(self.start_value, self.buys)?,
         )?;
-        let net_gain = sub(gross_gain, self.fees)?;
+        let net_gain = add(sub(gross_gain, self.fees)?, self.income)?;
         let average_invested_capital = match open_days {
             0 => None,
             days => Some(div(self.capital_days, days.into())?),
@@ -488,6 +532,8 @@ impl Totals {
             realised_gain: self.realised_gain,
             unrealised_gain: sub(self.end_value, self.purchase_cost)?,
             fees: self.fees,
+            income: self.income,
+            income_tax: self.income_tax,
             net_gain,
             return_percent,
         })

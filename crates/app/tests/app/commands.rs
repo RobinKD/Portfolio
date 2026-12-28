@@ -1,7 +1,7 @@
 //! The commands, called through Tauri's message layer as the interface calls them.
 
 use crate::common::{App, id_of};
-use serde_json::json;
+use serde_json::{Value, json};
 
 fn transaction(app: &App, kind: &str, date: &str, quantity: &str) -> serde_json::Value {
     json!({
@@ -95,6 +95,162 @@ fn creates_edits_and_deletes_a_transaction() {
 
     app.ok("delete_transaction", json!({ "id": id_of(&saved) }));
     assert_eq!(app.ok("transactions", json!({})), json!([]));
+}
+
+fn dividend(app: &App) -> serde_json::Value {
+    json!({
+        "account": id_of(&app.ok("accounts", json!({}))[0]),
+        "asset": id_of(&app.ok("assets", json!({}))[0]),
+        "kind": "dividend",
+        "date": "2024-01-10",
+        "gross": "12.50",
+        "tax": "0",
+        "currency": "USD",
+        "note": " ",
+    })
+}
+
+#[test]
+fn creates_edits_and_deletes_a_dividend() {
+    let app = App::with_holding();
+    app.ok("save_income", json!({ "income": dividend(&app) }));
+    let mut saved = app.ok("incomes", json!({}))[0].clone();
+    assert_eq!(
+        (&saved["gross"], &saved["note"]),
+        (&json!("12.5"), &json!(null))
+    );
+    for (key, entity) in [("account", "accounts"), ("asset", "assets")] {
+        let id = app.ok(entity, json!({}))[0]["id"].clone();
+        let error = app.err(&format!("delete_{key}"), json!({ "id": id }));
+        assert_eq!(error, json!({ "code": "in_use", "entity": key }));
+    }
+
+    saved["kind"] = json!("interest");
+    saved["asset"] = json!(null);
+    saved["tax"] = json!("12.5");
+    saved["note"] = json!("Savings");
+    app.ok("save_income", json!({ "income": saved }));
+    assert_eq!(app.ok("incomes", json!({})), json!([saved]));
+
+    app.ok("delete_income", json!({ "id": id_of(&saved) }));
+    assert_eq!(app.ok("incomes", json!({})), json!([]));
+}
+
+#[test]
+fn refuses_an_impossible_dividend() {
+    let app = App::with_holding();
+    for (field, value, code, reported) in [
+        ("gross", "0", "not_positive", "gross"),
+        ("gross", "-1", "negative", "gross"),
+        ("gross", "", "invalid", "gross"),
+        ("tax", "-1", "negative", "tax"),
+        ("asset", "", "invalid", "asset"),
+        ("kind", "gift", "invalid", "kind"),
+        ("currency", "GBP", "invalid", "currency"),
+        ("date", "", "invalid", "date"),
+    ] {
+        let mut data = dividend(&app);
+        data[field] = json!(value);
+        assert_eq!(
+            app.err("save_income", json!({ "income": data })),
+            json!({ "code": code, "field": reported }),
+            "{field} = {value:?}"
+        );
+    }
+    let mut data = dividend(&app);
+    data["tax"] = json!("12.51");
+    let error = app.err("save_income", json!({ "income": data }));
+    assert_eq!(error, json!({ "code": "tax_above_gross" }));
+}
+
+#[test]
+fn records_known_balances_deposits_and_withdrawals() {
+    let app = App::with_holding();
+    let account = app.ok("accounts", json!({}))[0]["id"].clone();
+    let entry = |number: u32, kind: &str, amount: &str, currency: &str| {
+        json!({
+            "id": format!("00000000-0000-4000-8000-{number:012}"), "account": account,
+            "kind": kind, "date": "2025-01-10", "amount": amount, "currency": currency,
+            "note": null,
+        })
+    };
+    let save = |entries: Value| json!({ "entries": entries, "isNew": true });
+    // An exchange is saved in one go. Its answer can be lost, and it is then saved again.
+    let exchange = json!([
+        entry(1, "withdrawal", "100", "EUR"),
+        entry(2, "deposit", "103.25", "USD"),
+    ]);
+    for _ in 0..2 {
+        app.ok("save_cash", save(exchange.clone()));
+        assert_eq!(app.ok("cash_entries", json!({})), exchange);
+    }
+    let error = app.err(
+        "save_cash",
+        save(json!([entry(1, "deposit", "100", "EUR")])),
+    );
+    assert_eq!(error, json!({ "code": "id_taken" }));
+
+    let mut balance = entry(3, "balance", "-1.50", "EUR");
+    balance["date"] = json!("2025-01-11");
+    assert_eq!(app.ok("cash_gap", json!({ "entry": balance })), Value::Null);
+    app.ok("save_cash", save(json!([balance])));
+    let mut second = entry(4, "balance", "10", "EUR");
+    second["date"] = json!("2025-01-11");
+    let error = app.err("save_cash", save(json!([second])));
+    assert_eq!(
+        error,
+        json!({ "code": "balance_taken", "date": "2025-01-11" })
+    );
+    second["date"] = json!("2025-01-12");
+    let gap = json!({ "computed": "-1.5", "difference": "11.5", "estimated": false });
+    assert_eq!(app.ok("cash_gap", json!({ "entry": second })), gap);
+
+    balance["note"] = json!(" statement ");
+    app.ok("save_cash", json!({ "entries": [balance], "isNew": false }));
+    let entries = app.ok("cash_entries", json!({}));
+    assert_eq!(entries[2]["note"], "statement");
+    let error = app.err("delete_account", json!({ "id": account }));
+    assert_eq!(error, json!({ "code": "in_use", "entity": "account" }));
+    for entry in entries.as_array().unwrap() {
+        app.ok("delete_cash", json!({ "id": entry["id"] }));
+    }
+    assert_eq!(app.ok("cash_entries", json!({})), json!([]));
+
+    for (kind, amount, currency, error) in [
+        (
+            "deposit",
+            "0",
+            "EUR",
+            json!({ "code": "not_positive", "field": "amount" }),
+        ),
+        (
+            "withdrawal",
+            "-5",
+            "EUR",
+            json!({ "code": "not_positive", "field": "amount" }),
+        ),
+        (
+            "balance",
+            "1,5",
+            "EUR",
+            json!({ "code": "invalid", "field": "amount" }),
+        ),
+        (
+            "gift",
+            "1",
+            "EUR",
+            json!({ "code": "invalid", "field": "kind" }),
+        ),
+        (
+            "deposit",
+            "1",
+            "GBP",
+            json!({ "code": "invalid", "field": "currency" }),
+        ),
+    ] {
+        let refused = save(json!([entry(9, kind, amount, currency)]));
+        assert_eq!(app.err("save_cash", refused), error, "{kind} {amount}");
+    }
 }
 
 #[test]
@@ -281,7 +437,10 @@ fn saving_a_new_entry_again_neither_duplicates_nor_replaces() {
     buy["id"] = json!("11111111-1111-4111-8111-111111111111");
     let account = json!({ "id": buy["account"], "name": "Broker", "currency": "EUR" });
     let asset = app.ok("assets", json!({}))[0].clone();
+    let mut income = dividend(&app);
+    income["id"] = buy["id"].clone();
     for (command, list, key, entity) in [
+        ("save_income", "incomes", "income", income),
         ("save_transaction", "transactions", "transaction", buy),
         ("save_account", "accounts", "account", account),
         ("save_asset", "assets", "asset", asset),
@@ -296,13 +455,14 @@ fn saving_a_new_entry_again_neither_duplicates_nor_replaces() {
         assert_eq!(saved.as_array().unwrap().len(), 1);
 
         let mut other = entity.clone();
-        let field = if key == "transaction" { "note" } else { "name" };
+        let has_name = ["account", "asset"].contains(&key);
+        let field = if has_name { "name" } else { "note" };
         other[field] = json!("Something else");
         assert_eq!(save(&other), Err(json!({ "code": "id_taken" })));
         assert_eq!(app.ok(list, json!({})), saved);
 
-        if key == "transaction" {
-            app.ok("delete_transaction", json!({ "id": id_of(&entity) }));
+        if !has_name {
+            app.ok(&format!("delete_{key}"), json!({ "id": id_of(&entity) }));
             assert_eq!(save(&entity), Err(json!({ "code": "id_taken" })));
             assert_eq!(app.ok(list, json!({})), json!([]));
         }

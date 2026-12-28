@@ -13,6 +13,7 @@ use crate::{
     record::select_id,
     report::{Report, latest_prices},
     store::{read_dated, read_transactions},
+    worth::NetWorth,
 };
 
 /// More points than a chart can show side by side only take time.
@@ -80,6 +81,13 @@ impl SeriesInput {
     /// The performance from the start of the period to each day of the series.
     pub fn compute(self) -> Result<Series<Performance>> {
         let values = self.report.compute(self.scope)?.performances;
+        Ok(Series::new(self.step, self.days, values))
+    }
+
+    /// What the portfolio or an account is worth on each day of the series. Until the first known
+    /// balance of an account, only its holdings count.
+    pub fn compute_net_worth(self) -> Result<Series<NetWorth>> {
+        let values = self.report.net_worths(self.scope)?.days?;
         Ok(Series::new(self.step, self.days, values))
     }
 }

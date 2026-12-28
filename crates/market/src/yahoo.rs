@@ -12,6 +12,7 @@ use portfolio_core::{
     PriceHistory, PriceRequest,
     domain::{Amount, AssetKind, Currency, Listing, Name, Rate, Source, Split},
 };
+use rust_decimal::Decimal;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -112,6 +113,9 @@ struct DatedSplit {
 struct Events {
     #[serde(default)]
     splits: BTreeMap<String, SplitEvent>,
+    /// Read one by one: an odd dividend must not cost the prices that come with it.
+    #[serde(default)]
+    dividends: Value,
 }
 
 #[derive(Deserialize)]
@@ -119,6 +123,13 @@ struct SplitEvent {
     date: i64,
     numerator: f64,
     denominator: f64,
+}
+
+/// Adjusted for later splits, like the closes. `date` is on the ex-dividend date.
+#[derive(Deserialize)]
+struct DividendEvent {
+    date: i64,
+    amount: f64,
 }
 
 #[derive(Deserialize)]
@@ -235,7 +246,8 @@ pub(crate) fn check(server: &Server, symbol: &str, currency: Currency) -> Result
 pub(crate) fn prices(server: &Server, request: &PriceRequest) -> Result<PriceHistory> {
     let symbol = request.listing.symbol.as_str();
     let (from, today) = (request.from(), request.today);
-    let result = history(server, symbol, request.currency, from, today)?;
+    let events = "div,split";
+    let result = history(server, symbol, request.currency, (from, today), events)?;
     let zone = zone(&result.meta)?;
     let splits = splits(&result, &zone)?.into_iter();
     let splits = splits.map(|split| Split {
@@ -249,7 +261,33 @@ pub(crate) fn prices(server: &Server, request: &PriceRequest) -> Result<PriceHis
     Ok(PriceHistory {
         closes: closes(&result, &zone, from, today)?,
         splits,
+        dividends: dividends(&result, &zone, from),
     })
+}
+
+/// Two dividends of the same day are paid together. What makes no sense is left out.
+fn dividends(result: &ChartResult, zone: &TimeZone, from: Date) -> BTreeMap<Date, Amount> {
+    let mut dividends = BTreeMap::new();
+    let events = result.events.dividends.as_object().into_iter().flatten();
+    let read = |event: &Value| {
+        let event = DividendEvent::deserialize(event).ok()?;
+        let amount = price(event.amount).ok()??;
+        Some((day(event.date, zone).ok()?, amount))
+    };
+    for (date, amount) in events.filter_map(|(_, event)| read(event)) {
+        if date < from {
+            continue;
+        }
+        let other = dividends
+            .get(&date)
+            .copied()
+            .map_or(Decimal::ZERO, Amount::get);
+        let sum = other.checked_add(amount.get()).map(Amount::new);
+        if let Some(Ok(sum)) = sum {
+            dividends.insert(date, sum);
+        }
+    }
+    dividends
 }
 
 fn splits(result: &ChartResult, zone: &TimeZone) -> Result<Vec<DatedSplit>> {
@@ -265,7 +303,7 @@ fn splits(result: &ChartResult, zone: &TimeZone) -> Result<Vec<DatedSplit>> {
 }
 
 pub(crate) fn rates(server: &Server, from: Date, today: Date) -> Result<BTreeMap<Date, Rate>> {
-    let result = history(server, EUR_USD, Currency::Usd, from, today)?;
+    let result = history(server, EUR_USD, Currency::Usd, (from, today), "split")?;
     let closes = closes(&result, &zone(&result.meta)?, from, today)?;
     let rates = closes.into_iter().map(|(date, price)| {
         let rate = Rate::new(price.get()).map_err(|_| Error::Unexpected)?;
@@ -278,8 +316,8 @@ fn history(
     server: &Server,
     symbol: &str,
     currency: Currency,
-    from: Date,
-    today: Date,
+    (from, today): (Date, Date),
+    events: &str,
 ) -> Result<ChartResult> {
     // A day starts up to 14 hours earlier or 12 hours later elsewhere than in UTC. What is too
     // much is left out below.
@@ -294,7 +332,7 @@ fn history(
         ("period1", &*start),
         ("period2", &*end),
         ("interval", DAILY),
-        ("events", "split"),
+        ("events", events),
     ];
     chart(server, symbol, currency, &query)
 }

@@ -6,6 +6,8 @@
     label: string;
     value: string;
     currency: Currency;
+    /** Whether it can be below zero: many number keyboards of phones have no minus. */
+    signed?: boolean;
     /** Called when the user types, not when the value changes otherwise. */
     ontype?: () => void;
   }
@@ -14,6 +16,7 @@
     label,
     value = $bindable(),
     currency = $bindable(),
+    signed = false,
     ontype,
   }: Props = $props();
 </script>
@@ -21,7 +24,12 @@
 <div class="amount">
   <label>
     {label}
-    <input bind:value oninput={ontype} inputmode="decimal" autocomplete="off" />
+    <input
+      bind:value
+      oninput={ontype}
+      inputmode={signed ? "text" : "decimal"}
+      autocomplete="off"
+    />
   </label>
   <select
     aria-label={t().actions.of(t().fields.currency, label)}

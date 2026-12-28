@@ -1,6 +1,11 @@
 <script lang="ts">
   import type { Currency, Outcome } from "../lib/api";
-  import { formatGain, formatMoney, formatPercent } from "../lib/format";
+  import {
+    formatGain,
+    formatMoney,
+    formatPercent,
+    isSome,
+  } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import { errorText, t } from "../lib/state.svelte";
   import Gain from "./Gain.svelte";
@@ -28,6 +33,14 @@
   const money = (value: string) => formatMoney(value, currency, language());
   const gain = (value: string) => formatGain(value, currency, language());
 
+  /** Without any, the column would only take space. */
+  const withIncome = $derived(
+    rows.some(
+      ({ outcome }) =>
+        "performance" in outcome && isSome(outcome.performance.income),
+    ),
+  );
+
   /** Columns after the name, in the order of the header. */
   const columns = $derived([
     texts.marketValue,
@@ -37,6 +50,7 @@
     texts.realisedGain,
     texts.unrealisedGain,
     texts.fees,
+    ...(withIncome ? [texts.income] : []),
   ]);
 
   function cells(outcome: Outcome): string[] | null {
@@ -52,6 +66,7 @@
       gain(p.realisedGain),
       gain(p.unrealisedGain),
       money(p.fees),
+      ...(withIncome ? [money(p.income)] : []),
     ];
   }
 

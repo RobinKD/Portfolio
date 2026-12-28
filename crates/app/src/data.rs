@@ -5,10 +5,12 @@ use std::num::NonZeroU32;
 
 use jiff::civil::Date;
 use portfolio_core::{
-    AutomaticBackup, Error, Summary,
+    AutomaticBackup, CashBalance, CashGap, DividendKey, Error, NoBalance, ProposedDividend,
+    ReceivedDividend, Summary,
     domain::{
-        Account, Amount, Asset, AssetKind, Currency, ExchangeRate, Minute, Name, Origin,
-        PricePoint, Quantity, Rate, Split, Transaction, TransactionKind,
+        Account, Amount, Asset, AssetKind, CashEntry, CashKind, Currency, ExchangeRate, Income,
+        IncomeKind, Minute, Name, Origin, Payment, PricePoint, Quantity, Rate, Split, Transaction,
+        TransactionKind,
     },
 };
 use rust_decimal::Decimal;
@@ -144,6 +146,245 @@ impl TryFrom<TransactionData> for Transaction {
     }
 }
 
+/// A dividend or interest received. The interface chooses the `id` of a new one.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct IncomeData {
+    id: String,
+    account: String,
+    asset: Option<String>,
+    kind: String,
+    date: String,
+    gross: String,
+    /// Part of the gross amount.
+    tax: String,
+    currency: String,
+    note: Option<String>,
+}
+
+impl From<Income> for IncomeData {
+    fn from(income: Income) -> Self {
+        Self {
+            id: income.id.to_string(),
+            account: income.account.to_string(),
+            asset: income.kind.asset().map(|asset| asset.to_string()),
+            kind: income.kind.code().to_owned(),
+            date: income.date.to_string(),
+            gross: decimal_text(income.payment.gross().get()),
+            tax: decimal_text(income.payment.tax().get()),
+            currency: income.currency.code().to_owned(),
+            note: income.note,
+        }
+    }
+}
+
+impl TryFrom<IncomeData> for Income {
+    type Error = ApiError;
+
+    fn try_from(data: IncomeData) -> Result<Self> {
+        let asset = filled(data.asset).map(|asset| parse(&asset, "asset"));
+        let kind = match (data.kind.as_str(), asset.transpose()?) {
+            ("dividend", None) => return Err(ApiError::Invalid { field: "asset" }),
+            (kind, asset) => IncomeKind::from_code(kind, asset),
+        };
+        Ok(Self {
+            id: parse(&data.id, "income")?,
+            account: parse(&data.account, "account")?,
+            kind: kind.ok_or(ApiError::Invalid { field: "kind" })?,
+            date: date(&data.date)?,
+            payment: payment(&data.gross, &data.tax)?,
+            currency: currency(&data.currency)?,
+            note: filled(data.note),
+        })
+    }
+}
+
+/// A known balance, a deposit or a withdrawal. The interface chooses the `id` of a new one.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct CashEntryData {
+    id: String,
+    account: String,
+    kind: String,
+    date: String,
+    /// Above zero, except for a balance.
+    amount: String,
+    currency: String,
+    note: Option<String>,
+}
+
+impl From<CashEntry> for CashEntryData {
+    fn from(entry: CashEntry) -> Self {
+        Self {
+            id: entry.id.to_string(),
+            account: entry.account.to_string(),
+            kind: entry.kind.code().to_owned(),
+            date: entry.date.to_string(),
+            amount: decimal_text(entry.kind.amount()),
+            currency: entry.currency.code().to_owned(),
+            note: entry.note,
+        }
+    }
+}
+
+impl TryFrom<CashEntryData> for CashEntry {
+    type Error = ApiError;
+
+    fn try_from(data: CashEntryData) -> Result<Self> {
+        let amount = number(&data.amount, "amount", Ok)?;
+        Ok(Self {
+            id: parse(&data.id, "cash")?,
+            account: parse(&data.account, "account")?,
+            kind: CashKind::from_code(&data.kind, amount)?
+                .ok_or(ApiError::Invalid { field: "kind" })?,
+            date: date(&data.date)?,
+            currency: currency(&data.currency)?,
+            note: filled(data.note),
+        })
+    }
+}
+
+/// Cash of an account in one currency, at the close of a day.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CashBalanceData {
+    pub account: String,
+    currency: &'static str,
+    /// `None` if an exchange rate is missing or an amount is too large.
+    amount: Option<String>,
+    too_large: bool,
+    /// Below zero once rounded to cents, unlike what a calculation leaves behind.
+    negative: bool,
+    /// Amounts in the other currency were converted since the known balance.
+    estimated: bool,
+    /// Day of the known balance it starts from.
+    known: String,
+}
+
+impl From<CashBalance> for CashBalanceData {
+    fn from(balance: CashBalance) -> Self {
+        let too_large = balance.amount == Err(NoBalance::Overflow);
+        let amount = balance.amount.ok();
+        Self {
+            too_large,
+            account: balance.account.to_string(),
+            currency: balance.currency.code(),
+            negative: amount.is_some_and(|amount| amount.round_dp(2) < Decimal::ZERO),
+            amount: amount.map(decimal_text),
+            estimated: balance.estimated,
+            known: balance.known.to_string(),
+        }
+    }
+}
+
+/// How far a known balance is from the computed one.
+#[derive(Debug, Serialize)]
+pub struct CashGapData {
+    computed: String,
+    difference: String,
+    estimated: bool,
+}
+
+impl From<CashGap> for CashGapData {
+    fn from(gap: CashGap) -> Self {
+        Self {
+            computed: decimal_text(gap.computed),
+            difference: decimal_text(gap.difference),
+            estimated: gap.estimated,
+        }
+    }
+}
+
+/// Names a reported dividend of one account.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DividendKeyData {
+    account: String,
+    asset: String,
+    ex_date: String,
+}
+
+impl From<DividendKey> for DividendKeyData {
+    fn from(key: DividendKey) -> Self {
+        Self {
+            account: key.account.to_string(),
+            asset: key.asset.to_string(),
+            ex_date: key.ex_date.to_string(),
+        }
+    }
+}
+
+impl TryFrom<DividendKeyData> for DividendKey {
+    type Error = ApiError;
+
+    fn try_from(data: DividendKeyData) -> Result<Self> {
+        Ok(Self {
+            account: parse(&data.account, "account")?,
+            asset: parse(&data.asset, "asset")?,
+            ex_date: date(&data.ex_date)?,
+        })
+    }
+}
+
+/// A reported dividend to confirm or ignore.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProposedDividendData {
+    #[serde(flatten)]
+    key: DividendKeyData,
+    /// Units held then, in the units of today.
+    quantity: String,
+    /// Whether a later split changed this number.
+    adjusted: bool,
+    /// For one of these units.
+    amount: String,
+    gross: String,
+    currency: &'static str,
+    /// At the rate of the last dividend of the holding, if it had any tax.
+    usual_tax: Option<String>,
+    /// Date of a dividend entered by hand that may be the same.
+    entered: Option<String>,
+}
+
+impl From<ProposedDividend> for ProposedDividendData {
+    fn from(proposed: ProposedDividend) -> Self {
+        Self {
+            key: proposed.key.into(),
+            quantity: decimal_text(proposed.quantity),
+            adjusted: proposed.adjusted,
+            amount: decimal_text(proposed.amount.get()),
+            gross: decimal_text(proposed.gross),
+            currency: proposed.currency.code(),
+            usual_tax: proposed.usual_tax.map(decimal_text),
+            entered: proposed.entered.map(|date| date.to_string()),
+        }
+    }
+}
+
+/// A proposed dividend as the user confirms it.
+#[derive(Debug, Deserialize)]
+pub struct ReceivedDividendData {
+    #[serde(flatten)]
+    key: DividendKeyData,
+    date: String,
+    gross: String,
+    tax: String,
+    currency: String,
+    note: Option<String>,
+}
+
+impl TryFrom<ReceivedDividendData> for ReceivedDividend {
+    type Error = ApiError;
+
+    fn try_from(data: ReceivedDividendData) -> Result<Self> {
+        Ok(Self {
+            key: data.key.try_into()?,
+            date: date(&data.date)?,
+            payment: payment(&data.gross, &data.tax)?,
+            currency: currency(&data.currency)?,
+            note: filled(data.note),
+        })
+    }
+}
+
 /// A split: `denominator` units become `numerator` units.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct SplitData {
@@ -251,6 +492,8 @@ pub struct SummaryData {
     accounts: i64,
     assets: i64,
     transactions: i64,
+    incomes: i64,
+    cash_entries: i64,
     /// UTC time, such as `2024-01-31T12:00:00Z`.
     last_change: Option<String>,
 }
@@ -261,6 +504,8 @@ impl From<Summary> for SummaryData {
             accounts: summary.accounts,
             assets: summary.assets,
             transactions: summary.transactions,
+            incomes: summary.incomes,
+            cash_entries: summary.cash_entries,
             last_change: summary.last_change.map(|time| time.to_string()),
         }
     }
@@ -327,6 +572,14 @@ pub fn time(text: Option<String>) -> Result<Option<Minute>> {
 
 pub fn parse<T: std::str::FromStr>(text: &str, field: &'static str) -> Result<T> {
     text.parse().map_err(|_| ApiError::Invalid { field })
+}
+
+pub fn payment(gross: &str, tax: &str) -> Result<Payment> {
+    let gross = number(gross, "gross", Amount::new)?;
+    if gross.get().is_zero() {
+        return Err(ApiError::NotPositive { field: "gross" });
+    }
+    Ok(Payment::new(gross, number(tax, "tax", Amount::new)?)?)
 }
 
 /// Parses a decimal and checks it with the constructor of its type.

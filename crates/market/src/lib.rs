@@ -111,7 +111,7 @@ impl Client {
         }
     }
 
-    /// Closing prices and splits of a listing.
+    /// Closing prices, splits and dividends of a listing. CoinGecko reports only prices.
     pub fn prices(&self, request: &PriceRequest) -> Result<PriceHistory> {
         let history = match request.listing.source {
             Source::Yahoo => yahoo::prices(&self.yahoo, request),

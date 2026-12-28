@@ -77,7 +77,7 @@ pub(crate) fn quote(
 ) -> Result<Quote> {
     let from = moment.date.saturating_sub(LAST_CLOSES.days());
     let today = TimeZone::UTC.to_datetime(moment.now).date();
-    let daily = history(server, symbol, currency, from, today)?;
+    let daily = history(server, symbol, currency, (from, today), "split")?;
     let zone = zone(&daily.meta)?;
     let limit = moment.limit();
 

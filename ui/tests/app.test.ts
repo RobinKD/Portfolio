@@ -35,6 +35,17 @@ const TRANSACTION = {
   feeCurrency: "EUR",
   note: null,
 };
+const INCOME = {
+  id: "i1",
+  account: "a1",
+  asset: "s1",
+  kind: "dividend",
+  date: "2024-02-01",
+  gross: "12",
+  tax: "1.80",
+  currency: "USD",
+  note: null,
+};
 
 const PERFORMANCE = {
   marketValue: "1500",
@@ -44,6 +55,8 @@ const PERFORMANCE = {
   realisedGain: "0",
   unrealisedGain: "300",
   fees: "2.5",
+  income: "0",
+  incomeTax: "0",
   averageUnitCost: "1234.5",
 };
 const HOLDING = {
@@ -57,9 +70,13 @@ const OVERVIEW = {
   start: "2024-01-02",
   end: "2024-06-30",
   portfolio: HOLDING.outcome,
-  accounts: [{ account: "a1", outcome: HOLDING.outcome }],
+  netWorth: null,
+  accounts: [
+    { account: "a1", outcome: HOLDING.outcome, cash: [], netWorth: null },
+  ],
   holdings: [HOLDING],
   splits: [],
+  dividends: [],
 };
 
 const SERIES = {
@@ -73,6 +90,8 @@ const SUMMARY = {
   accounts: 2,
   assets: 7,
   transactions: 31,
+  incomes: 12,
+  cashEntries: 5,
   lastChange: "2024-06-30T12:00:00Z",
 };
 const COMPARISON = {
@@ -96,6 +115,10 @@ async function open(handlers: Record<string, Handler> = {}) {
     accounts: () => [ACCOUNT],
     assets: () => [ASSET],
     transactions: () => [TRANSACTION],
+    incomes: () => [],
+    cash_entries: () => [],
+    cash_balances: () => [],
+    net_worth_evolution: () => SERIES,
     overview: () => OVERVIEW,
     evolution: () => SERIES,
     price_evolution: () => ({
@@ -112,7 +135,7 @@ async function open(handlers: Record<string, Handler> = {}) {
     ...handlers,
   };
   mockIPC((command, args) => {
-    if (/^(save|delete|set|restore|forget)_/.test(command))
+    if (/^(save|delete|set|restore|forget|confirm|ignore)_/.test(command))
       calls.push([command, args]);
     return answers[command]?.(args as Record<string, unknown>) ?? null;
   });
@@ -278,6 +301,512 @@ describe("transactions", () => {
     expect(screen.getByText(/Add an account and an asset/)).toBeTruthy();
     const add = screen.getByRole("button", { name: "Add" });
     expect(add).toHaveProperty("disabled", true);
+  });
+});
+
+describe("cash", () => {
+  const SAVINGS = { id: "a2", name: "Savings", currency: "USD" };
+  const KNOWN = {
+    id: "c1",
+    account: "a1",
+    kind: "balance",
+    date: "2024-01-05",
+    amount: "398",
+    currency: "EUR",
+    note: "Statement",
+  };
+  const DEPOSIT = {
+    ...KNOWN,
+    id: "c2",
+    kind: "deposit",
+    date: "2024-02-01",
+    amount: "20.5",
+    note: null,
+  };
+  const BALANCE = {
+    account: "a1",
+    currency: "EUR",
+    amount: "418.504",
+    tooLarge: false,
+    negative: false,
+    estimated: false,
+    known: "2024-01-05",
+  };
+  const NET_WORTH = {
+    worth: {
+      total: "1918.504",
+      holdings: "1500",
+      cash: "418.504",
+      estimated: false,
+    },
+  };
+  const WITH_CASH = {
+    ...OVERVIEW,
+    netWorth: NET_WORTH,
+    accounts: [
+      {
+        ...OVERVIEW.accounts[0],
+        cash: [
+          BALANCE,
+          {
+            ...BALANCE,
+            currency: "USD",
+            amount: "-7",
+            negative: true,
+            estimated: true,
+          },
+        ],
+        netWorth: NET_WORTH,
+      },
+    ],
+  };
+  const texts = (role: string) =>
+    screen.getAllByRole(role).map((element) => element.textContent);
+  const sent = () =>
+    calls.map(([, args]) => args as { entries: object[]; isNew: boolean });
+
+  it("starts with a known balance, which can be negative", async () => {
+    await open();
+    await click("Accounts");
+    expect(screen.queryByText("Cash today")).toBeNull();
+    await click("Add cash");
+    await type("Date", "2024-03-05");
+    // The number keyboard of a phone may have no minus.
+    expect(screen.getByLabelText("Balance")).toHaveProperty(
+      "inputMode",
+      "text",
+    );
+    await type("Balance", "-12.50");
+    await click("Save");
+    const entry = {
+      ...KNOWN,
+      id: ID,
+      date: "2024-03-05",
+      amount: "-12.50",
+      note: "",
+    };
+    expect(calls).toEqual([["save_cash", { entries: [entry], isNew: true }]]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("compares a balance with the computed one", async () => {
+    const asked: unknown[] = [];
+    await open({
+      cash_entries: () => [KNOWN],
+      cash_balances: () => [BALANCE],
+      cash_gap: (args) => (
+        asked.push(args),
+        { computed: "410", difference: "-12", estimated: true }
+      ),
+    });
+    await click("Accounts");
+    await click("Edit: Known balance, €398.00, Broker, Jan 5, 2024");
+    await screen.findByText(
+      /Computed balance on this day: €410.00, an estimate. Difference: -€12.00/,
+    );
+    expect(asked).toEqual([{ entry: KNOWN }]);
+    await type("Balance", "x");
+    expect(screen.queryByText(/Computed balance/)).toBeNull();
+    // An entry is edited alone: it cannot become a transfer.
+    const kinds = within(screen.getByLabelText("Type"));
+    expect(kinds.queryByRole("option", { name: /Transfer/ })).toBeNull();
+  });
+
+  it("says that a deposit alone is not followed", async () => {
+    await open();
+    await click("Accounts");
+    await click("Add cash");
+    expect(screen.queryByText(/its cash is not followed/)).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText("Type"), "deposit");
+    expect(screen.getByText(/its cash is not followed/)).toBeTruthy();
+  });
+
+  it("starts each account with a known balance", async () => {
+    await open({
+      accounts: () => [ACCOUNT, SAVINGS],
+      cash_entries: () => [KNOWN],
+    });
+    await click("Accounts");
+    await click("Add cash");
+    const kind = screen.getByLabelText("Type");
+    expect(kind).toHaveProperty("value", "deposit");
+    const account = screen.getByLabelText("Account", { selector: "dialog *" });
+    await userEvent.selectOptions(account, "Savings");
+    expect(kind).toHaveProperty("value", "balance");
+    // What the user chose stays.
+    await userEvent.selectOptions(kind, "withdrawal");
+    await userEvent.selectOptions(account, "Broker");
+    expect(kind).toHaveProperty("value", "withdrawal");
+  });
+
+  it("saves both halves of an exchange together", async () => {
+    let refreshed = true;
+    await open({
+      accounts: () => [ACCOUNT, SAVINGS],
+      cash_entries: () => [KNOWN],
+      links: () => {
+        if (calls.length === 1 && refreshed) {
+          refreshed = false;
+          fail({ code: "database" })();
+        }
+        return {};
+      },
+    });
+    await click("Accounts");
+    await click("Add cash");
+    await userEvent.selectOptions(screen.getByLabelText("Type"), "transfer");
+    await type("Date", "2024-03-05");
+    await type("Amount", "100");
+    // The other account is in dollars: only the user knows what arrived.
+    expect(screen.getByLabelText("Amount received")).toHaveProperty(
+      "value",
+      "",
+    );
+    const to = screen.getByLabelText("To the account");
+    await userEvent.selectOptions(to, "Broker");
+    expect(screen.getByLabelText("Amount received")).toHaveProperty(
+      "value",
+      "100",
+    );
+    await click("Save");
+    expect(screen.getByRole("alert").textContent).toContain("Choose another");
+    await userEvent.selectOptions(to, "Savings");
+    await type("Amount received", "103.25");
+    await click("Save");
+    // Another type would leave the other half behind.
+    expect(
+      texts("option").filter((text) => /Deposit|Transfer/.test(text)),
+    ).toEqual(["Transfer or exchange"]);
+    await click("Save");
+    const half = { date: "2024-03-05", note: "" };
+    const [first, second] = sent();
+    expect(first).toMatchObject({
+      isNew: true,
+      entries: [
+        { ...half, account: "a1", kind: "withdrawal", currency: "EUR" },
+        {
+          ...half,
+          account: "a2",
+          kind: "deposit",
+          amount: "103.25",
+          currency: "USD",
+        },
+      ],
+    });
+    // Only the refresh failed: saving again changes the same entries.
+    expect(second).toEqual({ entries: first?.entries, isNew: false });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("shows the balances of the accounts and their entries", async () => {
+    await open({
+      accounts: () => [ACCOUNT, SAVINGS],
+      cash_entries: () => [KNOWN, DEPOSIT],
+      cash_balances: () => [
+        { ...BALANCE, amount: "-3", negative: true, estimated: true },
+        { ...BALANCE, currency: "USD", amount: null },
+      ],
+      delete_cash: () => null,
+    });
+    await click("Accounts");
+    const row = await screen.findByText(/-€3.00/);
+    expect(row.textContent).toContain("Known balance of Jan 5, 2024");
+    expect(screen.getByText(/a deposit may be missing/)).toBeTruthy();
+    expect(screen.getByText(/Cash is an estimate/)).toBeTruthy();
+    expect(screen.getByText(/USD: an exchange rate is missing/)).toBeTruthy();
+
+    const list = screen.getByRole("table", { name: "Cash" });
+    const names = within(list).getAllByRole("rowheader");
+    expect(names.map((name) => name.textContent.trim())).toEqual([
+      "Deposit",
+      "Known balance Statement",
+    ]);
+    await click("Delete: Deposit, €20.50, Broker, Feb 1, 2024");
+    await click("Delete", screen.getByRole("dialog"));
+    expect(calls).toEqual([["delete_cash", { id: "c2" }]]);
+  });
+
+  it("tells a balance that is too large from one without a rate", async () => {
+    const [row] = WITH_CASH.accounts;
+    const cash = [{ ...BALANCE, amount: null, tooLarge: true }];
+    const netWorth = { error: { code: "overflow" } };
+    const accounts = [{ ...row, cash, netWorth }];
+    await open({ overview: () => ({ ...WITH_CASH, accounts }) });
+    await screen.findByText(
+      "Cash: EUR: an amount is too large to calculate with",
+    );
+  });
+
+  it("explains a second balance of the same day", async () => {
+    await open({
+      save_cash: fail({ code: "balance_taken", date: "2024-01-05" }),
+    });
+    await click("Accounts");
+    await click("Add cash");
+    await type("Balance", "1");
+    await click("Save");
+    expect(screen.getByRole("alert").textContent).toContain(
+      "already has a known balance in this currency on Jan 5, 2024",
+    );
+  });
+
+  it("shows the net worth apart from the results", async () => {
+    const asked: unknown[] = [];
+    await open({
+      overview: () => WITH_CASH,
+      net_worth_evolution: (args) => (
+        asked.push(args),
+        {
+          ...SERIES,
+          points: [
+            {
+              date: "2024-06-30",
+              value: { netWorth: "1918.504", estimated: true },
+            },
+          ],
+        }
+      ),
+    });
+    await screen.findByRole("heading", { name: "Net worth" });
+    expect(texts("definition").slice(-3)).toEqual([
+      "€1,918.50",
+      "€1,500.00",
+      "€418.50",
+    ]);
+    expect(screen.getByText("Cash: €418.50, -$7.00 (estimate)")).toBeTruthy();
+    // Explained once, next to the total or the chart it concerns.
+    expect(screen.queryByText(/Cash is an estimate/)).toBeNull();
+    expect(screen.getByText("Net worth: €1,918.50")).toBeTruthy();
+    expect(screen.getByText(/a deposit may be missing/)).toBeTruthy();
+
+    const measure = await screen.findByLabelText("Chart");
+    expect(measure).toHaveProperty("value", "value");
+    await userEvent.selectOptions(measure, "worth");
+    await screen.findByText(/only from its first known balance on/);
+    expect(screen.getByText(/Cash is an estimate/)).toBeTruthy();
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatchObject({ currency: "EUR" });
+  });
+
+  it("starts the chart with the net worth without any holding", async () => {
+    await open({
+      overview: () => ({ ...WITH_CASH, holdings: [] }),
+    });
+    const measure = await screen.findByLabelText("Chart");
+    expect(measure).toHaveProperty("value", "worth");
+  });
+
+  it("names what the net worth lacks", async () => {
+    const missing = [{ kind: "exchange_rate", date: "2024-03-20" }];
+    const netWorth = { error: { code: "missing_data", missing } };
+    await open({ overview: () => ({ ...WITH_CASH, netWorth }) });
+    await screen.findByText("Data missing");
+    expect(screen.getByText(/EUR\/USD.*Mar 20, 2024/)).toBeTruthy();
+  });
+
+  it("shows nothing of it without a known balance", async () => {
+    await open();
+    await screen.findByLabelText("Chart");
+    expect(screen.queryByText(/net worth/i)).toBeNull();
+    expect(screen.queryByText(/cash/i)).toBeNull();
+  });
+});
+
+describe("dividends and interest", () => {
+  const INTEREST = {
+    ...INCOME,
+    id: "i2",
+    asset: null,
+    kind: "interest",
+    date: "2023-12-31",
+    gross: "4.2",
+    tax: "0",
+    currency: "EUR",
+  };
+  const PROPOSED = {
+    account: "a1",
+    asset: "s1",
+    exDate: "2024-05-06",
+    quantity: "25",
+    adjusted: false,
+    amount: "0.341",
+    gross: "8.53",
+    currency: "USD",
+    usualTax: "1.28",
+    entered: null,
+  };
+  const named = (day: string) => `World, Broker, ex-dividend date ${day}`;
+  const names = () =>
+    screen
+      .getAllByRole("button", { name: /^Edit: / })
+      .map((button) => button.getAttribute("aria-label"));
+
+  it("are listed by date with the transactions, or alone", async () => {
+    await open({ incomes: () => [INTEREST, INCOME] });
+    await click("Transactions");
+    const dividend = "Edit: Dividend, World, Feb 1, 2024";
+    const interest = "Edit: Interest, Broker, Dec 31, 2023";
+    const purchase = "Edit: Purchase, 1.5 × World, Jan 2, 2024";
+    expect(names()).toEqual([dividend, purchase, interest]);
+    expect(
+      screen.getByText("$12.00 gross, $1.80 of tax withheld"),
+    ).toBeTruthy();
+    expect(screen.getByText("€4.20 gross, no tax withheld")).toBeTruthy();
+    const show = screen.getByLabelText("Show");
+    await userEvent.selectOptions(show, "Dividends and interest");
+    expect(names()).toEqual([dividend, interest]);
+    await userEvent.selectOptions(show, "Purchases and sales");
+    expect(names()).toEqual([purchase]);
+  });
+
+  it("are entered, corrected and deleted", async () => {
+    await open({ incomes: () => [INCOME] });
+    await click("Transactions");
+    await click("Add income");
+    await userEvent.selectOptions(screen.getByLabelText("Type"), "Interest");
+    await type("Date", "2024-03-05");
+    await type("Gross amount", "4.2");
+    await click("Save");
+    await click("Edit: Dividend, World, Feb 1, 2024");
+    await type("Tax withheld (USD)", "1,234");
+    await click("Save");
+    expect(screen.getByRole("alert").textContent).toContain("Tax withheld");
+    await type("Tax withheld (USD)", "2");
+    await click("Save");
+    await click("Delete: Dividend, World, Feb 1, 2024");
+    expect(screen.getByText(/will not be proposed again/)).toBeTruthy();
+    await click("Delete", screen.getByRole("dialog"));
+    const interest = { ...INTEREST, id: ID, date: "2024-03-05", note: "" };
+    expect(calls).toEqual([
+      ["save_income", { income: interest, isNew: true }],
+      [
+        "save_income",
+        { income: { ...INCOME, tax: "2", note: "" }, isNew: false },
+      ],
+      ["delete_income", { id: "i1" }],
+    ]);
+  });
+
+  it("need only an account for interest", async () => {
+    await open({ assets: () => [], transactions: () => [] });
+    await click("Transactions");
+    await click("Add income");
+    expect(screen.getByLabelText("Type")).toHaveProperty("value", "interest");
+    await type("Gross amount", "1");
+    await click("Save");
+    expect(calls[0]?.[1]).toMatchObject({
+      income: { asset: null, kind: "interest", currency: "EUR" },
+    });
+  });
+
+  it("show in the results only if there are some", async () => {
+    const outcome = {
+      performance: { ...PERFORMANCE, income: "10.2", incomeTax: "1.8" },
+    };
+    const total = "Dividends and interest, net";
+    await open();
+    await screen.findByRole("row", { name: /World/ });
+    expect(screen.queryByText(total)).toBeNull();
+    expect(screen.queryByText("Tax withheld on income")).toBeNull();
+    cleanup();
+    await open({
+      overview: () => ({
+        ...OVERVIEW,
+        portfolio: outcome,
+        holdings: [{ ...HOLDING, outcome }],
+      }),
+    });
+    const row = await screen.findByRole("row", { name: /World/ });
+    expect(within(row).getByText("€10.20")).toBeTruthy();
+    expect(screen.getByText("€1.80")).toBeTruthy();
+    // The total and the column of the holdings, but not that of the account without any.
+    expect(screen.getAllByText(total)).toHaveLength(2);
+  });
+
+  it("have a chart without any holding", async () => {
+    const outcome = { performance: { ...PERFORMANCE, income: "4.2" } };
+    await open({
+      overview: () => ({ ...OVERVIEW, portfolio: outcome, holdings: [] }),
+    });
+    expect(await screen.findByLabelText("Zoom in")).toBeTruthy();
+    expect(screen.queryByText(/Nothing to draw/)).toBeNull();
+  });
+
+  it("are confirmed one by one from what the source reports", async () => {
+    let dividends = [PROPOSED];
+    await open({
+      overview: () => ({ ...OVERVIEW, dividends }),
+      confirm_dividends: () => ((dividends = []), null),
+    });
+    await screen.findByText("Dividends to confirm");
+    expect(screen.getByText("$8.53 gross: 25 × $0.341")).toBeTruthy();
+    expect(screen.queryByText(/^Confirm all/)).toBeNull();
+    const confirm = `Confirm…: ${named("May 6, 2024")}`;
+    await click(confirm);
+    expect(screen.getByText(/payment date is not known/)).toBeTruthy();
+    expect(screen.getByLabelText("Tax withheld (USD)")).toHaveProperty(
+      "value",
+      "1.28",
+    );
+    await click("Cancel");
+    expect(document.activeElement?.ariaLabel).toBe(confirm);
+    await click(confirm);
+    await type("Date", "2024-05-20");
+    await type("Gross amount", "8.5");
+    await click("Confirm");
+    const { account, asset, exDate, currency } = PROPOSED;
+    const received = {
+      ...{ account, asset, exDate, currency },
+      ...{ date: "2024-05-20", gross: "8.5", tax: "1.28", note: "" },
+    };
+    expect(calls).toEqual([["confirm_dividends", { dividends: [received] }]]);
+    await waitFor(() => {
+      expect(screen.queryByText("Dividends to confirm")).toBeNull();
+    });
+  });
+
+  it("are confirmed or ignored together, except doubtful ones", async () => {
+    const days = ["2024-01-05", "2024-02-05", "2024-03-05", "2024-04-05"];
+    let dividends = days.map((exDate) => ({
+      ...PROPOSED,
+      exDate,
+      entered: exDate === "2024-04-05" ? "2024-04-12" : null,
+    }));
+    await open({
+      overview: () => ({ ...OVERVIEW, dividends }),
+      ignore_dividends: ({ dividends: gone }) => {
+        const ignored = (gone as { exDate: string }[]).map((g) => g.exDate);
+        dividends = dividends.filter(({ exDate }) => !ignored.includes(exDate));
+        return null;
+      },
+    });
+    await screen.findByText(/already entered: a dividend on Apr 12, 2024/);
+    // From the newest, a few at a time.
+    expect(screen.queryByText(new RegExp(named("Jan 5, 2024")))).toBeNull();
+    await click("Confirm all (3)");
+    expect(screen.getByText(/^3 dividends .* no tax withheld/)).toBeTruthy();
+    expect(screen.getByText(/already entered: 1\./)).toBeTruthy();
+    await click("Confirm", screen.getByRole("dialog"));
+    const { account, asset, gross, currency } = PROPOSED;
+    const received = ["2024-03-05", "2024-02-05", "2024-01-05"].map((day) => ({
+      ...{ account, asset, gross, currency },
+      ...{ exDate: day, date: day, tax: "0", note: null },
+    }));
+    expect(calls).toEqual([["confirm_dividends", { dividends: received }]]);
+    calls = [];
+    await click(`Ignore: ${named("Apr 5, 2024")}`);
+    await screen.findByText("Ignore all (3)");
+    // The others can still be answered, and the keyboard is still there.
+    expect(document.activeElement).toBe(
+      screen.getByRole("region", { name: "Dividends to confirm" }),
+    );
+    await click("Ignore all (3)");
+    await click("Ignore", screen.getByRole("dialog"));
+    const key = (exDate: string) => ({ account, asset, exDate });
+    expect(calls).toEqual([
+      ["ignore_dividends", { dividends: [key("2024-04-05")] }],
+      ["ignore_dividends", { dividends: days.slice(0, 3).map(key) }],
+    ]);
   });
 });
 
@@ -568,6 +1097,41 @@ describe("sources", () => {
     const answer = { asset: "s1", date: "2024-06-10", apply: false };
     expect(calls).toEqual([["answer", answer]]);
     expect(settings.updated).not.toBe("");
+  });
+
+  it("asks about the next split after an answer", async () => {
+    const split = {
+      ...{ asset: "s1", date: "2024-06-10", numerator: "10" },
+      ...{ denominator: "1", heldBefore: "10", heldAfter: "100" },
+    };
+    const next = { ...split, date: "2024-06-20" };
+    const answers: unknown[] = [];
+    let refresh: (value: unknown) => void = () => undefined;
+    await open({
+      overview: () =>
+        answers.length === 0
+          ? { ...OVERVIEW, splits: [split, next] }
+          : new Promise((resolve) => (refresh = resolve)),
+      answer_reported_split: (args) => (answers.push(args), null),
+    });
+    const button = (action: string, day: number) =>
+      screen.getByRole<HTMLButtonElement>("button", {
+        name: `${action}: World: split 10 for 1 on Jun ${String(day)}, 2024.`,
+      });
+    await screen.findByText(/on Jun 10/);
+    await userEvent.click(button("Apply", 10));
+    // A second answer about the same split would be refused.
+    expect(button("Apply", 10).disabled).toBe(true);
+    expect(button("Ignore", 10).disabled).toBe(true);
+    refresh({ ...OVERVIEW, splits: [next] });
+    await vi.waitFor(() => {
+      expect(screen.queryByText(/on Jun 10/)).toBeNull();
+    });
+    await userEvent.click(button("Ignore", 20));
+    expect(answers).toEqual([
+      { asset: "s1", date: "2024-06-10", apply: true },
+      { asset: "s1", date: "2024-06-20", apply: false },
+    ]);
   });
 
   it("updates every asset linked during an update", async () => {

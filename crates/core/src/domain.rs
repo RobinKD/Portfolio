@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use crate::{
     Error, Result,
-    math::{div, mul},
+    math::{div, mul, sub},
 };
 
 macro_rules! id_type {
@@ -55,6 +55,28 @@ id_type!(
     /// Identifies a [`Transaction`].
     TransactionId
 );
+id_type!(
+    /// Identifies an [`Income`].
+    IncomeId
+);
+
+id_type!(
+    /// Identifies a [`CashEntry`].
+    CashEntryId
+);
+
+impl IncomeId {
+    /// The same on every device, so that a dividend confirmed on two of them is one income.
+    pub(crate) fn of_dividend(account: AccountId, asset: AssetId, ex_date: Date) -> Self {
+        let day = i32::from(ex_date.year()) * 10_000
+            + i32::from(ex_date.month()) * 100
+            + i32::from(ex_date.day());
+        // Both identifiers are random, so what they are mixed to is too. The day goes to the last
+        // bytes, because the version and the variant take some bits of the others.
+        let mixed = account.0.as_u128() ^ asset.0.as_u128() ^ u128::from(day.unsigned_abs());
+        Self(uuid::Builder::from_custom_bytes(mixed.to_be_bytes()).into_uuid())
+    }
+}
 
 /// An enum stored and exchanged as a fixed text code.
 macro_rules! code_enum {
@@ -173,6 +195,13 @@ decimal_type!(
     Error::Negative
 );
 decimal_type!(
+    /// Money that goes somewhere, greater than zero.
+    Sum,
+    "an amount of money",
+    |value| value <= Decimal::ZERO,
+    Error::NotPositive
+);
+decimal_type!(
     /// Exchange rate, greater than zero.
     Rate,
     "an exchange rate",
@@ -270,6 +299,153 @@ impl Transaction {
         amounts
             .iter()
             .any(|(amount, currency)| *currency != results && !amount.get().is_zero())
+    }
+}
+
+/// What was paid, and by what.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IncomeKind {
+    /// Paid by an asset.
+    Dividend(AssetId),
+    /// Paid by an asset, or for the money of the account.
+    Interest(Option<AssetId>),
+}
+
+impl IncomeKind {
+    /// Stable text code of the kind.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Dividend(_) => "dividend",
+            Self::Interest(_) => "interest",
+        }
+    }
+
+    /// `None` if the code is unknown, or for a dividend without an asset.
+    #[must_use]
+    pub fn from_code(code: &str, asset: Option<AssetId>) -> Option<Self> {
+        match code {
+            "dividend" => asset.map(Self::Dividend),
+            "interest" => Some(Self::Interest(asset)),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn asset(self) -> Option<AssetId> {
+        match self {
+            Self::Dividend(asset) => Some(asset),
+            Self::Interest(asset) => asset,
+        }
+    }
+}
+
+/// Money received: a gross amount above zero, and the part of it withheld as tax.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Payment {
+    gross: Amount,
+    tax: Amount,
+}
+
+impl Payment {
+    pub fn new(gross: Amount, tax: Amount) -> Result<Self> {
+        if gross.get().is_zero() {
+            return Err(Error::NotPositive("a gross amount"));
+        }
+        if tax > gross {
+            return Err(Error::TaxAboveGross);
+        }
+        Ok(Self { gross, tax })
+    }
+
+    #[must_use]
+    pub const fn gross(self) -> Amount {
+        self.gross
+    }
+
+    #[must_use]
+    pub const fn tax(self) -> Amount {
+        self.tax
+    }
+
+    /// What is left after the tax.
+    pub(crate) fn net(self) -> Result<Decimal> {
+        sub(self.gross.get(), self.tax.get())
+    }
+}
+
+/// A dividend or interest received, exactly as the user entered it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Income {
+    pub id: IncomeId,
+    pub account: AccountId,
+    pub kind: IncomeKind,
+    /// Day of the payment. Its exchange rate is the one that converts the amounts.
+    pub date: Date,
+    pub payment: Payment,
+    /// Of the gross amount and the tax.
+    pub currency: Currency,
+    pub note: Option<String>,
+}
+
+/// What the user knows about the cash of an account.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CashKind {
+    /// What the account held at the close of the day, with everything of that day. It can be
+    /// negative, for example with a broker that lends money.
+    Balance(Decimal),
+    Deposit(Sum),
+    Withdrawal(Sum),
+}
+
+impl CashKind {
+    /// Stable text code of the kind.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Balance(_) => "balance",
+            Self::Deposit(_) => "deposit",
+            Self::Withdrawal(_) => "withdrawal",
+        }
+    }
+
+    /// `None` if the code is unknown. Only a balance can be zero or negative.
+    pub fn from_code(code: &str, amount: Decimal) -> Result<Option<Self>> {
+        Ok(Some(match code {
+            "balance" => Self::Balance(amount),
+            "deposit" => Self::Deposit(Sum::new(amount)?),
+            "withdrawal" => Self::Withdrawal(Sum::new(amount)?),
+            _ => return Ok(None),
+        }))
+    }
+
+    /// The amount as the user entered it: a withdrawal is above zero.
+    #[must_use]
+    pub const fn amount(self) -> Decimal {
+        match self {
+            Self::Balance(amount) => amount,
+            Self::Deposit(sum) | Self::Withdrawal(sum) => sum.get(),
+        }
+    }
+}
+
+/// A known balance, a deposit or a withdrawal of an account, exactly as the user entered it.
+///
+/// The cash of an account counts from its first known balance on, for each currency. A transfer or
+/// a currency exchange is a withdrawal and a deposit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CashEntry {
+    pub id: CashEntryId,
+    pub account: AccountId,
+    pub kind: CashKind,
+    pub date: Date,
+    pub currency: Currency,
+    pub note: Option<String>,
+}
+
+impl CashEntry {
+    pub(crate) const fn is_balance(&self) -> bool {
+        matches!(self.kind, CashKind::Balance(_))
     }
 }
 

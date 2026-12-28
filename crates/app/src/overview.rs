@@ -3,12 +3,15 @@
 use std::collections::BTreeSet;
 
 use jiff::{ToSpan, civil::Date};
-use portfolio_core::{Performance, Period, Report, Scope, Store, domain::Currency};
+use portfolio_core::{
+    NetWorth, Performance, Period, Report, Scope, Store,
+    domain::{CashKind, Currency},
+};
 use serde::{Deserialize, Serialize};
 
 use crate::{
     ApiError,
-    data::{SplitData, date, decimal_text},
+    data::{CashBalanceData, ProposedDividendData, SplitData, date, decimal_text},
 };
 
 type Result<T> = std::result::Result<T, ApiError>;
@@ -22,7 +25,7 @@ pub enum PeriodChoice {
     YearToDate,
     Year,
     FiveYears,
-    /// Since the first transaction.
+    /// Since the first transaction, dividend, interest or known balance.
     All,
     Custom {
         start: String,
@@ -31,14 +34,19 @@ pub enum PeriodChoice {
 }
 
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Overview {
     start: String,
     end: String,
     portfolio: Outcome,
+    /// `None` if there is nothing else than holdings.
+    net_worth: Option<Worth>,
     accounts: Vec<AccountResult>,
     holdings: Vec<HoldingResult>,
     /// Splits to apply or ignore. The results of their assets are uncertain until then.
     splits: Vec<PendingSplitData>,
+    /// Reported dividends to confirm or ignore, of any date. No result counts them.
+    dividends: Vec<ProposedDividendData>,
 }
 
 #[derive(Debug, Serialize)]
@@ -59,9 +67,13 @@ struct PriceDay {
 }
 
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct AccountResult {
     account: String,
     outcome: Outcome,
+    /// At the end of the period, in the currencies with a known balance by then.
+    cash: Vec<CashBalanceData>,
+    net_worth: Option<Worth>,
 }
 
 #[derive(Debug, Serialize)]
@@ -83,6 +95,35 @@ enum Outcome {
     Error(ApiError),
 }
 
+/// The net worth, or why it cannot be computed.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Worth {
+    Worth(NetWorthData),
+    Error(ApiError),
+}
+
+/// At the end of the period.
+#[derive(Debug, Serialize)]
+struct NetWorthData {
+    total: String,
+    holdings: String,
+    cash: String,
+    /// Some of the cash is an estimate.
+    estimated: bool,
+}
+
+impl From<NetWorth> for NetWorthData {
+    fn from(worth: NetWorth) -> Self {
+        Self {
+            total: decimal_text(worth.total),
+            holdings: decimal_text(worth.holdings),
+            cash: decimal_text(worth.cash),
+            estimated: worth.estimated,
+        }
+    }
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct PerformanceData {
@@ -93,6 +134,9 @@ struct PerformanceData {
     realised_gain: String,
     unrealised_gain: String,
     fees: String,
+    /// Dividends and interest of the period, net of tax. Part of the net gain.
+    income: String,
+    income_tax: String,
     average_unit_cost: Option<String>,
 }
 
@@ -106,12 +150,30 @@ impl From<Performance> for PerformanceData {
             realised_gain: decimal_text(performance.realised_gain),
             unrealised_gain: decimal_text(performance.unrealised_gain),
             fees: decimal_text(performance.fees),
+            income: decimal_text(performance.income),
+            income_tax: decimal_text(performance.income_tax),
             average_unit_cost: performance.average_unit_cost.map(decimal_text),
         }
     }
 }
 
-/// Holdings closed before the period, or opened after it, are left out.
+/// The first day something happened in the portfolio.
+pub fn first_day(store: &Store) -> Result<Option<Date>> {
+    let transactions = store.transactions(Scope::Portfolio)?;
+    let incomes = store.incomes(Scope::Portfolio)?;
+    // Deposits before it count nowhere.
+    let cash = store.cash_entries(Scope::Portfolio)?.into_iter();
+    let mut known = cash.filter(|entry| matches!(entry.kind, CashKind::Balance(_)));
+    let first = [
+        transactions.first().map(|transaction| transaction.date),
+        incomes.first().map(|income| income.date),
+        known.next().map(|entry| entry.date),
+    ];
+    Ok(first.into_iter().flatten().min())
+}
+
+/// Holdings closed before the period, or opened after it, are left out, unless they still paid
+/// something during the period.
 pub fn overview_of(
     store: &Store,
     choice: &PeriodChoice,
@@ -119,35 +181,50 @@ pub fn overview_of(
     today: Date,
 ) -> Result<Overview> {
     let transactions = store.transactions(Scope::Portfolio)?;
-    let period = period_of(choice, today, transactions.first().map(|t| t.date))?;
+    let period = period_of(choice, today, first_day(store)?)?;
     let report = store.report(period, currency)?;
     let outcome = |scope| outcome(&report, scope);
 
+    // With a transaction before the end of the period, and with something in the period.
     let mut traded = BTreeSet::new();
-    let mut traded_in_period = BTreeSet::new();
+    let mut active = BTreeSet::new();
     for transaction in transactions.iter().filter(|t| t.date <= period.end()) {
         let holding = (transaction.account, transaction.asset);
         traded.insert(holding);
         if transaction.date >= period.start() {
-            traded_in_period.insert(holding);
+            active.insert(holding);
+        }
+    }
+    for income in store.incomes(Scope::Portfolio)? {
+        if let Some(asset) = income.kind.asset()
+            && (period.start()..=period.end()).contains(&income.date)
+        {
+            active.insert((income.account, asset));
         }
     }
 
     let assets = store.assets()?;
+    let cash = store.cash_balances(period.end())?;
     let mut accounts = Vec::new();
     let mut holdings = Vec::new();
     for account in store.accounts()? {
         accounts.push(AccountResult {
             account: account.id.to_string(),
             outcome: outcome(Scope::Account(account.id))?,
+            cash: cash
+                .iter()
+                .filter(|balance| balance.account == account.id)
+                .map(|balance| balance.clone().into())
+                .collect(),
+            net_worth: worth(&report, Scope::Account(account.id))?,
         });
         for asset in &assets {
             let holding = (account.id, asset.id);
-            if !traded.contains(&holding) {
+            if !traded.contains(&holding) && !active.contains(&holding) {
                 continue;
             }
             let quantity = store.held_quantity(account.id, asset.id, period.end())?;
-            if quantity.is_zero() && !traded_in_period.contains(&holding) {
+            if quantity.is_zero() && !active.contains(&holding) {
                 continue;
             }
             let price = report.closing_price(asset.id);
@@ -169,13 +246,16 @@ pub fn overview_of(
         held_before: decimal_text(pending.held_before),
         held_after: decimal_text(pending.held_after),
     });
+    let dividends = store.proposed_dividends()?.into_iter();
     Ok(Overview {
         start: period.start().to_string(),
         end: period.end().to_string(),
         portfolio: outcome(Scope::Portfolio)?,
+        net_worth: worth(&report, Scope::Portfolio)?,
         accounts,
         holdings,
         splits: splits.collect(),
+        dividends: dividends.map(Into::into).collect(),
     })
 }
 
@@ -185,21 +265,29 @@ pub fn is_old(price: Date, period: Period) -> bool {
 }
 
 fn outcome(report: &Report, scope: Scope) -> Result<Outcome> {
-    match report.performance(scope).map_err(ApiError::from) {
-        Ok(performance) => Ok(Outcome::Performance(performance.into())),
-        // These concern only this scope; anything else fails the whole overview.
-        Err(error @ (ApiError::MissingData { .. } | ApiError::Overflow)) => {
-            Ok(Outcome::Error(error))
-        }
+    Ok(match of_scope(report.performance(scope))? {
+        Ok(performance) => Outcome::Performance(performance.into()),
+        Err(error) => Outcome::Error(error),
+    })
+}
+
+fn worth(report: &Report, scope: Scope) -> Result<Option<Worth>> {
+    Ok(match of_scope(report.net_worth(scope))? {
+        Ok(worth) => worth.map(|worth| Worth::Worth(worth.into())),
+        Err(error) => Some(Worth::Error(error)),
+    })
+}
+
+/// Separates the errors that concern only one scope. Anything else fails the whole overview.
+fn of_scope<T>(result: portfolio_core::Result<T>) -> Result<Result<T>> {
+    match result.map_err(ApiError::from) {
+        Err(error @ (ApiError::MissingData { .. } | ApiError::Overflow)) => Ok(Err(error)),
         Err(error) => Err(error),
+        Ok(value) => Ok(Ok(value)),
     }
 }
 
-pub fn period_of(
-    choice: &PeriodChoice,
-    today: Date,
-    first_transaction: Option<Date>,
-) -> Result<Period> {
+pub fn period_of(choice: &PeriodChoice, today: Date, first_day: Option<Date>) -> Result<Period> {
     let since = |span| {
         // The gain is measured from the close of that day, so the period starts on the next one.
         let day = today.checked_sub(span).and_then(Date::tomorrow);
@@ -210,8 +298,8 @@ pub fn period_of(
         PeriodChoice::YearToDate => (today.first_of_year(), today),
         PeriodChoice::Year => (since(1.year())?, today),
         PeriodChoice::FiveYears => (since(5.years())?, today),
-        // A first transaction in the future leaves a period of today, without any holding.
-        PeriodChoice::All => (first_transaction.unwrap_or(today).min(today), today),
+        // A first day in the future leaves a period of today, without any holding.
+        PeriodChoice::All => (first_day.unwrap_or(today).min(today), today),
         PeriodChoice::Custom { start, end } => (date(start)?, date(end)?),
     };
     Ok(Period::new(start, end)?)

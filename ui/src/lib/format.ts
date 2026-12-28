@@ -114,6 +114,11 @@ export function formatPrice(
   });
 }
 
+/** Whether an amount is not zero. */
+export function isSome(value: string): boolean {
+  return /[1-9]/.test(value);
+}
+
 /** Unit of the vertical axis of a chart. */
 export type Unit = Currency | "percent";
 

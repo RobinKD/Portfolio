@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use jiff::civil::Date;
 use portfolio_core::{
-    Performance, Period, Scope, Series, Store, Trade,
+    NetWorth, Performance, Period, Scope, Series, SeriesInput, Store, Trade,
     domain::{Amount, AssetId},
 };
 use serde::{Deserialize, Serialize};
@@ -13,7 +13,7 @@ use tauri::{State, command};
 use crate::{
     ApiError, Portfolio,
     data::{currency as parse_currency, date as parse_date, decimal_text, parse, rounded},
-    overview::{PeriodChoice, is_old, period_of},
+    overview::{PeriodChoice, first_day, is_old, period_of},
 };
 
 type Result<T> = std::result::Result<T, ApiError>;
@@ -66,6 +66,23 @@ pub struct ResultData {
     invested_capital: String,
     net_gain: String,
     return_percent: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NetWorthPoint {
+    net_worth: String,
+    /// Some of the cash is an estimate.
+    estimated: bool,
+}
+
+impl From<NetWorth> for NetWorthPoint {
+    fn from(worth: NetWorth) -> Self {
+        Self {
+            net_worth: decimal_text(worth.total),
+            estimated: worth.estimated,
+        }
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -163,20 +180,48 @@ pub fn evolution(
         (None, Some(asset)) => Scope::Asset(asset),
         (Some(account), Some(asset)) => Scope::Holding(account, asset),
     };
-    let currency = parse_currency(currency)?;
-    let today = portfolio.today();
-    let (input, uncertain, old) = portfolio.with(|store| {
-        // The same period as the overview, even for an account that opened later.
-        let first = store.transactions(Scope::Portfolio)?;
-        let period = period_of(&period, today, first.first().map(|t| t.date))?;
-        let window = window(visible.as_ref(), period)?;
-        let input = store.series_input(scope, period, window, currency)?;
-        let old = old_prices(store, held(store, scope, period.end())?, period)?;
-        Ok((input, is_uncertain(store, scope, period)?, old))
-    })?;
+    let (input, uncertain, old) =
+        read_series(&portfolio, scope, &period, visible.as_ref(), currency)?;
     // The other commands do not wait for the calculation.
     let series = input.compute()?;
     Ok(SeriesData::new(series, uncertain, old, ResultData::from))
+}
+
+/// Evolution of what the portfolio or an account is worth: holdings and cash.
+#[command(async)]
+pub fn net_worth_evolution(
+    portfolio: State<'_, Portfolio>,
+    account: Option<&str>,
+    period: PeriodChoice,
+    visible: Option<Visible>,
+    currency: &str,
+) -> Result<SeriesData<NetWorthPoint>> {
+    let account = account.map(|id| parse(id, "account")).transpose()?;
+    let scope = account.map_or(Scope::Portfolio, Scope::Account);
+    let (input, uncertain, old) =
+        read_series(&portfolio, scope, &period, visible.as_ref(), currency)?;
+    let series = input.compute_net_worth()?;
+    Ok(SeriesData::new(series, uncertain, old, NetWorthPoint::from))
+}
+
+/// What a series needs, whether it is uncertain, and its old prices.
+fn read_series(
+    portfolio: &Portfolio,
+    scope: Scope,
+    period: &PeriodChoice,
+    visible: Option<&Visible>,
+    currency: &str,
+) -> Result<(SeriesInput, bool, Vec<OldPrice>)> {
+    let currency = parse_currency(currency)?;
+    let today = portfolio.today();
+    portfolio.with(|store| {
+        // The same period as the overview, even for an account that opened later.
+        let period = period_of(period, today, first_day(store)?)?;
+        let window = window(visible, period)?;
+        let input = store.series_input(scope, period, window, currency)?;
+        let old = old_prices(store, held(store, scope, period.end())?, period)?;
+        Ok((input, is_uncertain(store, scope, period)?, old))
+    })
 }
 
 /// Evolution of the price of an asset, in its currency, with its purchases and sales.

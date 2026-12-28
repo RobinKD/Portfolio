@@ -299,6 +299,64 @@ fn a_listing_found_is_linked_and_its_split_applied() {
 }
 
 #[test]
+fn a_reported_dividend_is_proposed_then_confirmed_or_ignored() {
+    let fake = Fake::new(|path| {
+        assert!(path.contains("events=div%2Csplit"), "{path}");
+        ok(
+            r#"{"chart":{"result":[{"meta":{"currency":"EUR","symbol":"SHR",
+            "exchangeTimezoneName":"UTC","dataGranularity":"1d"},"timestamp":[1743163200],
+            "events":{"dividends":{"x":{"date":1743336000,"amount":2.5},
+            "y":{"date":1743422400,"amount":0.5}}},
+            "indicators":{"quote":[{"close":[100]}]}}]}}"#,
+        )
+    });
+    let app = linked(&[(Source::Yahoo, "SHR", Currency::Eur)], &fake);
+    buy(&app, "SHR");
+    assert_eq!(update(&app), [] as [Value; 0]);
+    let overview = || {
+        app.ok(
+            "overview",
+            json!({ "period": { "kind": "all" }, "currency": "EUR" }),
+        )
+    };
+    let first = overview();
+    let account = app.ok("accounts", json!({}))[0]["id"].clone();
+    let proposed = |day: &str, amount: &str| {
+        json!({
+            "account": account, "asset": asset(&app, "SHR"), "exDate": day, "quantity": "1",
+            "adjusted": false, "amount": amount, "gross": amount, "currency": "EUR",
+            "usualTax": null, "entered": null,
+        })
+    };
+    let both = [proposed("2025-03-30", "2.5"), proposed("2025-03-31", "0.5")];
+    assert_eq!(first["dividends"], json!(both));
+    assert_eq!(first["portfolio"]["performance"]["income"], "0");
+
+    let mut received = both[0].clone();
+    received["date"] = json!("2025-03-31");
+    received["tax"] = json!("0.75");
+    received["note"] = json!(null);
+    let mut wrong = received.clone();
+    wrong["tax"] = json!("2.51");
+    let error = app.err("confirm_dividends", json!({ "dividends": [wrong] }));
+    assert_eq!(error, json!({ "code": "tax_above_gross" }));
+    app.ok("confirm_dividends", json!({ "dividends": [received] }));
+    let confirmed = overview();
+    assert_eq!(confirmed["portfolio"]["performance"]["income"], "1.75");
+    let mut left = both[1].clone();
+    left["usualTax"] = json!("0.15");
+    assert_eq!(confirmed["dividends"], json!([left]));
+    assert_eq!(app.ok("incomes", json!({}))[0]["date"], "2025-03-31");
+
+    let gone = json!({ "code": "not_found", "entity": "reported_dividend" });
+    received["tax"] = json!("0");
+    let error = app.err("confirm_dividends", json!({ "dividends": [received] }));
+    assert_eq!(error, gone);
+    app.ok("ignore_dividends", json!({ "dividends": [left] }));
+    assert_eq!(overview()["dividends"], json!([]));
+}
+
+#[test]
 fn a_proposed_price_is_converted_and_stores_nothing() {
     let fake = Fake::new(|path| match path {
         _ if path.contains("EURUSD") => chart("EURUSD=X", "USD"),

@@ -6,9 +6,9 @@ use jiff::{Timestamp, ToSpan, civil::Date};
 use portfolio_core::{
     PriceHistory, Store,
     domain::{
-        Account, AccountId, Amount, Asset, AssetId, AssetKind, Currency, ExchangeRate, Listing,
-        Name, Origin, PricePoint, Quantity, Rate, Source, Split, Transaction, TransactionId,
-        TransactionKind,
+        Account, AccountId, Amount, Asset, AssetId, AssetKind, CashEntry, CashEntryId, CashKind,
+        Currency, ExchangeRate, Income, IncomeId, IncomeKind, Listing, Name, Origin, Payment,
+        PricePoint, Quantity, Rate, Source, Split, Transaction, TransactionId, TransactionKind,
     },
 };
 use rust_decimal::Decimal;
@@ -53,6 +53,7 @@ pub fn store(today: Date) -> Result<Store> {
             (1, 10240),
             (0, 10480),
         ],
+        &[],
     )?;
     demo.store.set_price(&PricePoint {
         asset: fund,
@@ -68,6 +69,7 @@ pub fn store(today: Date) -> Result<Store> {
     demo.prices(
         share,
         &[(24, 5000), (12, 6150), (6, 5480), (1, 4890), (0, 4720)],
+        &[(1, 34)],
     )?;
     // 200 dollars, which the broker charged in euros.
     let mut purchase = demo.transaction(TransactionKind::Buy, broker, share, 24, (10, 0), 18182)?;
@@ -86,8 +88,29 @@ pub fn store(today: Date) -> Result<Store> {
     demo.prices(
         coin,
         &[(12, 210_000), (6, 268_000), (1, 251_000), (0, 259_500)],
+        &[],
     )?;
     demo.trade(TransactionKind::Buy, wallet, coin, 12, (75, 2), 210_000)?;
+
+    // 40 and 25 shares at 30 and 32 cents, then 55.5 units of the fund at 1.10 euros.
+    let dividend = IncomeKind::Dividend;
+    demo.receive(broker, dividend(share), 12, (1200, 180), Currency::Usd)?;
+    demo.receive(broker, dividend(share), 4, (800, 120), Currency::Usd)?;
+    demo.receive(broker, dividend(fund), 5, (6105, 0), Currency::Eur)?;
+    let interest = IncomeKind::Interest(None);
+    demo.receive(broker, interest, 3, (420, 126), Currency::Eur)?;
+
+    // The broker keeps euros only: the sale and the dividends in dollars are converted, which the
+    // second balance corrects by about two euros.
+    for (kind, months, cents) in [
+        ("balance", 11, 150_000),
+        ("deposit", 8, 30_000),
+        ("withdrawal", 4, 50_000),
+        ("balance", 2, 210_000),
+        ("deposit", 1, 20_000),
+    ] {
+        demo.cash(broker, kind, months, cents)?;
+    }
     Ok(demo.store)
 }
 
@@ -127,11 +150,21 @@ impl Demo {
         Ok(id)
     }
 
-    /// Records them as if a source had given them. The demo then has none, so it asks for nothing.
-    fn prices(&mut self, asset: AssetId, prices: &[(i32, i64)]) -> Result<()> {
+    /// Records prices and dividends of one unit as if a source had given them. The demo then has
+    /// none, so it asks for nothing.
+    fn prices(
+        &mut self,
+        asset: AssetId,
+        prices: &[(i32, i64)],
+        dividends: &[(i32, i64)],
+    ) -> Result<()> {
         let mut history = PriceHistory::default();
         for (date, cents) in self.history(prices, 4)? {
             history.closes.insert(date, cents_amount(cents)?);
+        }
+        for &(months, cents) in dividends {
+            let amount = cents_amount(cents)?;
+            history.dividends.insert(self.ago(months)?, amount);
         }
         let listing = Listing {
             source: Source::Yahoo,
@@ -168,6 +201,39 @@ impl Demo {
             history.push((self.ago(months)?, value));
         }
         Ok(history)
+    }
+
+    /// Gross amount and tax in cents.
+    fn receive(
+        &mut self,
+        account: AccountId,
+        kind: IncomeKind,
+        months: i32,
+        (gross, tax): (i64, i64),
+        currency: Currency,
+    ) -> Result<()> {
+        Ok(self.store.add_income(&Income {
+            id: IncomeId::random(),
+            account,
+            kind,
+            date: self.ago(months)?,
+            payment: Payment::new(cents_amount(gross)?, cents_amount(tax)?)?,
+            currency,
+            note: None,
+        })?)
+    }
+
+    /// In euros.
+    fn cash(&mut self, account: AccountId, kind: &str, months: i32, cents: i64) -> Result<()> {
+        let kind = CashKind::from_code(kind, Decimal::new(cents, 2))?;
+        Ok(self.store.add_cash(&[CashEntry {
+            id: CashEntryId::random(),
+            account,
+            kind: kind.ok_or(ApiError::Invalid { field: "kind" })?,
+            date: self.ago(months)?,
+            currency: Currency::Eur,
+            note: None,
+        }])?)
     }
 
     fn trade(

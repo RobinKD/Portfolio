@@ -1,5 +1,6 @@
 //! The overview command. Today is 2025-03-31.
 
+use portfolio_core::domain::AccountId;
 use serde_json::{Value, json};
 
 use crate::common::{App, id_of};
@@ -50,6 +51,8 @@ fn reports_the_portfolio_its_accounts_and_its_holdings() {
         "realisedGain": "20",
         "unrealisedGain": "30",
         "fees": "2",
+        "income": "0",
+        "incomeTax": "0",
         "averageUnitCost": null,
     });
     assert_eq!(result["start"], "2025-03-01");
@@ -80,6 +83,8 @@ fn compares_with_the_purchase_price_in_a_short_period() {
         "realisedGain": "0",
         "unrealisedGain": "100",
         "fees": "0",
+        "income": "0",
+        "incomeTax": "0",
         "averageUnitCost": null,
     });
     let result = overview(&app, "month");
@@ -170,6 +175,140 @@ fn leaves_out_holdings_closed_before_the_period() {
 }
 
 #[test]
+fn counts_dividends_and_interest() {
+    let app = App::with_holding();
+    let asset = app.ok("assets", json!({}))[0].clone();
+    trade(&app, "buy", &asset, "2024-01-01", "1", "10");
+    trade(&app, "sell", &asset, "2024-02-01", "1", "12");
+    let account = app.ok("accounts", json!({}))[0]["id"].clone();
+    for (kind, asset, date, gross, tax) in [
+        ("dividend", &asset["id"], "2025-03-10", "5.00", "1.5"),
+        ("interest", &json!(null), "2023-12-25", "2", "0"),
+    ] {
+        let income = json!({
+            "account": account, "asset": asset, "kind": kind, "date": date, "gross": gross,
+            "tax": tax, "currency": "EUR", "note": null,
+        });
+        app.ok("save_income", json!({ "income": income }));
+    }
+
+    // The dividend came long after the sale: the holding is back for this period.
+    let month = overview(&app, "month");
+    let holding = &month["holdings"][0];
+    assert_eq!(holding["quantity"], "0");
+    let performance = &holding["outcome"]["performance"];
+    let figures = ["income", "incomeTax", "netGain"].map(|name| performance[name].clone());
+    assert_eq!(figures, ["3.5", "1.5", "3.5"]);
+    assert_eq!(performance["returnPercent"], json!(null));
+    assert_eq!(month["portfolio"], holding["outcome"]);
+
+    // Everything starts with the interest, a week before the purchase. 2 - 2 of fees + 5.5.
+    let all = overview(&app, "all");
+    assert_eq!(all["start"], "2023-12-25");
+    assert_eq!(all["portfolio"]["performance"]["netGain"], "5.5");
+    let evolution = app.ok(
+        "evolution",
+        json!({ "period": { "kind": "all" }, "currency": "EUR" }),
+    );
+    let points = evolution["points"].as_array().unwrap();
+    assert_eq!(points[0]["date"], "2023-12-25");
+    assert_eq!(points[0]["value"]["netGain"], "2");
+    assert_eq!(points[points.len() - 1]["value"]["netGain"], "5.5");
+}
+
+#[test]
+fn adds_the_cash_to_the_net_worth() {
+    let app = App::with_holding();
+    let asset = app.ok("assets", json!({}))[0].clone();
+    trade(&app, "buy", &asset, "2025-03-10", "10", "20");
+    set_price(&app, &asset, "2025-03-10", "25");
+    let before = overview(&app, "all");
+    assert_eq!(before["netWorth"], json!(null));
+    assert_eq!(before["accounts"][0]["netWorth"], json!(null));
+    assert_eq!(before["accounts"][0]["cash"], json!([]));
+
+    let account = app.ok("accounts", json!({}))[0]["id"].clone();
+    save_cash(&app, &account, "balance", "2025-03-05", "150.50 EUR");
+    let after = overview(&app, "all");
+    // The period now starts with it, and the results do not change.
+    assert_eq!(after["start"], "2025-03-05");
+    assert_eq!(after["portfolio"], before["portfolio"]);
+    // 150.5 - 200 - 1 of fee.
+    let worth = json!({ "worth": {
+        "total": "199.5", "holdings": "250", "cash": "-50.5", "estimated": false,
+    } });
+    assert_eq!(after["netWorth"], worth);
+    assert_eq!(after["accounts"][0]["netWorth"], worth);
+    let cash = json!([{
+        "account": account, "currency": "EUR", "amount": "-50.5", "tooLarge": false,
+        "negative": true, "estimated": false, "known": "2025-03-05",
+    }]);
+    assert_eq!(after["accounts"][0]["cash"], cash);
+    assert_eq!(app.ok("cash_balances", json!({})), cash);
+
+    let arguments = json!({ "period": { "kind": "all" }, "currency": "EUR" });
+    let evolution = app.ok("net_worth_evolution", arguments);
+    let points = evolution["points"].as_array().unwrap();
+    assert_eq!(points.len(), 27);
+    let value = |index: usize| points[index]["value"]["netWorth"].clone();
+    assert_eq!((value(0), value(4)), (json!("150.5"), json!("150.5")));
+    assert_eq!((value(5), value(26)), (json!("199.5"), json!("199.5")));
+    assert_eq!(evolution["old"].as_array().unwrap().len(), 1);
+
+    // Without a rate, the cash is not shown as zero, and the results stay.
+    save_cash(&app, &account, "withdrawal", "2025-03-20", "5 USD");
+    let after = overview(&app, "all");
+    assert_eq!(after["portfolio"], before["portfolio"]);
+    let missing = json!([{ "kind": "exchange_rate", "date": "2025-03-20" }]);
+    assert_eq!(after["netWorth"]["error"]["missing"], missing);
+    assert_eq!(after["accounts"][0]["cash"][0]["amount"], json!(null));
+}
+
+#[test]
+fn cash_that_is_too_large_concerns_only_its_account() {
+    let app = App::with_holding();
+    let asset = app.ok("assets", json!({}))[0].clone();
+    set_price(&app, &asset, "2025-03-10", "1");
+    let broker = app.ok("accounts", json!({}))[0]["id"].clone();
+    let savings = json!("00000000-0000-4000-8000-00000000000a");
+    let account = json!({ "id": savings, "name": "Savings", "currency": "EUR" });
+    app.ok("save_account", json!({ "account": account, "isNew": true }));
+    let huge = "100000000000000000000";
+    trade(&app, "buy", &asset, "2025-03-10", huge, huge);
+    // Without cash, there is no net worth to fail.
+    let result = overview(&app, "all");
+    assert_eq!(result["netWorth"], Value::Null);
+    assert_eq!(result["accounts"][0]["netWorth"], Value::Null);
+
+    save_cash(&app, &broker, "balance", "2025-03-05", "1 EUR");
+    save_cash(&app, &savings, "balance", "2025-03-05", "500 EUR");
+    let result = overview(&app, "all");
+    let error = json!({ "code": "overflow" });
+    assert_eq!(result["netWorth"]["error"], error);
+    assert_eq!(result["accounts"][0]["netWorth"]["error"], error);
+    assert_eq!(result["accounts"][0]["cash"][0]["tooLarge"], true);
+    assert_eq!(result["accounts"][1]["netWorth"]["worth"]["total"], "500");
+    let balances = app.ok("cash_balances", json!({}));
+    let mut balances = balances.as_array().unwrap().iter();
+    let balance = balances.find(|balance| balance["account"] == savings);
+    assert_eq!(balance.unwrap()["amount"], "500");
+
+    // A known balance no longer needs what came before it.
+    save_cash(&app, &broker, "balance", "2025-03-20", "2 EUR");
+    let result = overview(&app, "all");
+    assert_eq!(result["accounts"][0]["cash"][0]["amount"], "2");
+}
+
+fn save_cash(app: &App, account: &Value, kind: &str, date: &str, amount: &str) {
+    let (amount, currency) = amount.split_once(' ').unwrap();
+    let entry = json!({
+        "id": AccountId::random().to_string(), "account": account, "kind": kind,
+        "date": date, "amount": amount, "currency": currency, "note": null,
+    });
+    app.ok("save_cash", json!({ "entries": [entry], "isNew": true }));
+}
+
+#[test]
 fn sells_everything_with_the_reported_quantity() {
     let app = App::with_holding();
     let asset = app.ok("assets", json!({}))[0].clone();
@@ -202,6 +341,7 @@ fn the_demo_computes_every_period_in_both_currencies() {
             let result = app.ok("overview", arguments);
             assert!(result["portfolio"]["performance"].is_object(), "{result}");
             assert_eq!(result["holdings"].as_array().unwrap().len(), 3);
+            assert!(result["netWorth"]["worth"].is_object(), "{result}");
         }
     }
 }
@@ -229,6 +369,11 @@ fn an_evolution_ends_with_the_figures_of_the_overview() {
                 }
                 assert_eq!(evolution["uncertain"], false);
             };
+            let worths = app.ok("net_worth_evolution", filters.clone());
+            let last = worths["points"].as_array().unwrap().last().unwrap();
+            assert_eq!(last["date"], overview["end"]);
+            let total = &overview["netWorth"]["worth"]["total"];
+            assert_eq!(last["value"]["netWorth"], *total);
             check(
                 evolution(&Value::Null, &Value::Null),
                 &overview["portfolio"],

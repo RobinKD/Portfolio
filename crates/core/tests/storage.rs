@@ -109,15 +109,15 @@ fn newer_schema_is_refused_and_left_unchanged() {
     let path = directory.path().join("portfolio.db");
     drop(Store::open(&path, clock()).unwrap());
     let raw = Connection::open(&path).unwrap();
-    raw.pragma_update(None, "user_version", 4).unwrap();
+    raw.pragma_update(None, "user_version", 5).unwrap();
     let before = std::fs::read(&path).unwrap();
 
     let error = Store::open(&path, clock()).unwrap_err();
     assert!(matches!(
         error,
         Error::NewerSchema {
-            found: 4,
-            supported: 3
+            found: 5,
+            supported: 4
         }
     ));
     assert_eq!(std::fs::read(&path).unwrap(), before);
@@ -382,6 +382,10 @@ fn released_schemas_never_change() {
         (
             include_str!("../src/schema_2.sql"),
             (1053, 8_541_899_962_368_926_801),
+        ),
+        (
+            include_str!("../src/schema_3.sql"),
+            (1475, 5_193_557_810_099_026_730),
         ),
     ] {
         let sum = schema.bytes().fold(0_u64, |sum, byte| {

@@ -29,6 +29,26 @@ const TRANSACTION = {
   feeCurrency: "EUR",
   note: null,
 };
+const INCOME = {
+  id: "i1",
+  account: "a1",
+  asset: null,
+  kind: "interest",
+  date: "2024-01-05",
+  gross: "5",
+  tax: "1",
+  currency: "EUR",
+  note: null,
+};
+const CASH = {
+  id: "c1",
+  account: "a1",
+  kind: "balance",
+  date: "2024-01-05",
+  amount: "398",
+  currency: "EUR",
+  note: null,
+};
 const PERFORMANCE = {
   marketValue: "1500",
   investedCapital: "1200",
@@ -37,6 +57,8 @@ const PERFORMANCE = {
   realisedGain: "0",
   unrealisedGain: "300",
   fees: "0",
+  income: "0",
+  incomeTax: "0",
   averageUnitCost: "1200",
 };
 const OVERVIEW = {
@@ -54,7 +76,24 @@ const OVERVIEW = {
     },
   ],
   splits: [],
+  dividends: ["2024-03-05", "2024-06-05"].map((exDate) => ({
+    account: "a1",
+    asset: "s1",
+    exDate,
+    quantity: "1.5",
+    adjusted: false,
+    amount: "2",
+    gross: "3",
+    currency: "USD",
+    usualTax: "0.45",
+    entered: null,
+  })),
 };
+/** Names of its dividends. */
+const DIVIDENDS = [
+  "World, Broker, ex-dividend date Mar 5, 2024",
+  "World, Broker, ex-dividend date Jun 5, 2024",
+] as const;
 const SERIES = {
   step: 1,
   points: [{ date: "2024-06-30", value: PERFORMANCE }],
@@ -80,6 +119,9 @@ async function show(section: string, answers: Record<string, unknown> = {}) {
     accounts: [ACCOUNT],
     assets: [ASSET],
     transactions: [TRANSACTION],
+    incomes: [INCOME],
+    cash_entries: [CASH],
+    cash_balances: [],
     overview: OVERVIEW,
     evolution: SERIES,
     automatic_backups: [],
@@ -139,6 +181,12 @@ describe.each(Object.entries(WAYS))("leaving with %s", (_, leave) => {
     ["Accounts", "Edit: Broker"],
     ["Transactions", "Add"],
     ["Transactions", "Edit: Sale, 1.5 × World, Jan 2, 2024"],
+    ["Transactions", "Add income"],
+    ["Transactions", "Edit: Interest, Broker, Jan 5, 2024"],
+    ["Overview", `Confirm…: ${DIVIDENDS[0]}`],
+    ["Overview", "Confirm all (2)"],
+    ["Accounts", "Add cash"],
+    ["Accounts", "Edit: Known balance, €398.00, Broker, Jan 5, 2024"],
     ["Assets", "Add"],
     ["Assets", "Edit: World"],
     ["Exchange rates", "Add"],
@@ -183,6 +231,30 @@ const FORMS: [string, string, string, () => Promise<void>][] = [
     "Edit: Sale, 1.5 × World, Jan 2, 2024",
     "Type",
     () => user.selectOptions(field("Type"), "Purchase"),
+  ],
+  [
+    "Transactions",
+    "Add income",
+    "Gross amount",
+    () => user.type(field("Gross amount"), "4"),
+  ],
+  [
+    "Overview",
+    `Confirm…: ${DIVIDENDS[0]}`,
+    "Tax withheld (USD)",
+    () => user.type(field("Tax withheld (USD)"), "1"),
+  ],
+  [
+    "Accounts",
+    "Add cash",
+    "Type",
+    () => user.selectOptions(field("Type"), "transfer"),
+  ],
+  [
+    "Accounts",
+    "Edit: Known balance, €398.00, Broker, Jan 5, 2024",
+    "Balance",
+    () => user.type(field("Balance"), "0"),
   ],
   ["Assets", "Edit: World", "Name", () => user.type(field("Name"), "!")],
   [

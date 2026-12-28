@@ -45,6 +45,7 @@ export const en = {
     date: "Date",
     denominator: "Units before",
     fee: "Fee",
+    gross: "Gross amount",
     kind: "Type",
     name: "Name",
     note: "Note",
@@ -54,7 +55,9 @@ export const en = {
     price: "Price",
     quantity: "Quantity",
     rate: "Dollars for one euro",
+    received: "Amount received",
     symbol: "Symbol",
+    tax: "Tax withheld",
     time: "Time",
     transaction: "Transaction",
     unit_price: "Unit price",
@@ -75,7 +78,7 @@ export const en = {
       year_to_date: "Year to date, since January 1",
       year: "One year",
       five_years: "Five years",
-      all: "All, since the first transaction",
+      all: "All, since the first transaction, income or known balance",
       custom: "Dates of your choice",
     },
     /** On the buttons, whose full names are above. */
@@ -101,6 +104,8 @@ export const en = {
     realisedGain: "Realised gain",
     unrealisedGain: "Unrealised gain (since purchase)",
     fees: "Fees",
+    income: "Dividends and interest, net",
+    incomeTax: "Tax withheld on income",
     averageUnitCost: "Average unit cost",
     sellAll: "Sell all",
     incomplete: "Data missing",
@@ -123,7 +128,12 @@ export const en = {
     title: "Evolution",
     measure: "Chart",
     none: "Nothing to draw for this period.",
-    measures: { value: "Value", gain: "Net gain", return: "Return" },
+    measures: {
+      value: "Value",
+      gain: "Net gain",
+      return: "Return",
+      worth: "Net worth",
+    },
     shown: "Shown",
     whole: "Whole portfolio",
     price: "Price",
@@ -131,6 +141,9 @@ export const en = {
     investedCapital: "Invested capital",
     netGain: "Net gain since the start of the period",
     returnPercent: "Return since the start of the period",
+    netWorth: "Net worth",
+    worthHint:
+      "The cash of an account counts only from its first known balance on.",
     range: (name: string, low: string, high: string) =>
       `${name}: from ${low} to ${high}.`,
     keys: "Use the arrow keys to read each day, + and − to zoom.",
@@ -228,7 +241,7 @@ export const en = {
     },
     privacy: [
       "Yahoo Finance and CoinGecko receive what you type in the asset search, the symbols of the linked assets, the dates and times asked for, such as those of a new transaction, and, like any website, your IP address. They never receive your quantities, amounts, accounts or notes.",
-      "Yahoo Finance gives the prices of shares, funds and coins, and the exchange rates. Its service is unofficial and may stop working.",
+      "Yahoo Finance gives the prices of shares, funds and coins, the dividends and the exchange rates. Its service is unofficial and may stop working.",
       "Data provided by CoinGecko (www.coingecko.com/en/api), only for the coins linked to it. It gives one year of history.",
     ],
   },
@@ -266,6 +279,35 @@ export const en = {
     ignore: "Ignore",
     hint: "Ignore it if the quantities you entered already count this split. Until you answer, the results of this asset are uncertain, and so are the totals that include it.",
   },
+  reportedDividend: {
+    title: "Dividends to confirm",
+    found: (asset: string, account: string, date: string) =>
+      `${asset}, ${account}, ex-dividend date ${date}`,
+    amounts: (gross: string, quantity: string, amount: string) =>
+      `${gross} gross: ${quantity} × ${amount}`,
+    adjusted: "in units of today, after a split",
+    entered: (date: string) =>
+      `Probably already entered: a dividend on ${date}.`,
+    confirm: "Confirm…",
+    confirmTitle: "Confirm the dividend",
+    save: "Confirm",
+    ignore: "Ignore",
+    hint: "Reported by the source of the price, before tax. They count in the results only once confirmed.",
+    dateHint:
+      "The payment date is not known: this is the first day without the dividend. Correct it, and the amounts, from the statement of your broker.",
+    usualTax:
+      "The tax is proposed at the rate of the last dividend of this asset in this account.",
+    all: (count: number) => `Confirm all (${String(count)})`,
+    allTitle: "Confirm all these dividends?",
+    allText: (count: number) =>
+      `${count === 1 ? "One dividend is" : `${String(count)} dividends are`} added at the gross amount, on the ex-dividend date, with no tax withheld (0). You can correct each one later in Transactions.`,
+    left: (count: number) =>
+      `Left out, because probably already entered: ${String(count)}. Confirm or ignore them one by one.`,
+    ignoreAll: (count: number) => `Ignore all (${String(count)})`,
+    ignoreAllTitle: "Ignore all these dividends?",
+    ignoreText:
+      "They will not be proposed again. You can still enter a dividend by hand in Transactions.",
+  },
   assets: {
     empty: "No asset yet. Add the shares, funds or coins you hold.",
     add: "New asset",
@@ -294,6 +336,78 @@ export const en = {
       `${kind}, ${quantity} × ${asset}, ${date}`,
     kinds: { buy: "Purchase", sell: "Sale" },
     hint: "Enter the price and the quantity as they were on that day, even if a split followed.",
+  },
+  income: {
+    show: "Show",
+    filters: {
+      all: "Everything",
+      trades: "Purchases and sales",
+      incomes: "Dividends and interest",
+    },
+    title: "Dividends and interest",
+    add: "Add income",
+    addTitle: "New dividend or interest",
+    edit: "Edit the dividend or interest",
+    delete: "Delete this entry?",
+    deleteText: (name: string, asset: string, date: string) =>
+      asset ? `${name}, ${asset}, ${date}` : `${name}, ${date}`,
+    staysDeleted:
+      "If this dividend was proposed by the source, it will not be proposed again.",
+    kinds: { dividend: "Dividend", interest: "Interest" },
+    noAsset: "None",
+    amounts: (gross: string, tax: string | null) =>
+      `${gross} gross, ${tax === null ? "no tax" : `${tax} of tax`} withheld`,
+    hint: "The date of the payment. The tax is the part of the gross amount that you did not receive: 0 if none.",
+  },
+  cash: {
+    title: "Cash",
+    explained:
+      "Optional. An account is followed from a known balance on: what it holds at the end of a day. Its sales, income, purchases and fees then change this balance by themselves.",
+    today: "Cash today",
+    allAccounts: "All",
+    add: "Add cash",
+    addTitle: "New cash entry",
+    edit: "Edit cash entry",
+    delete: "Delete this entry?",
+    kinds: {
+      balance: "Known balance",
+      deposit: "Deposit",
+      withdrawal: "Withdrawal",
+    },
+    transfer: "Transfer or exchange",
+    balance: "Balance",
+    from: "From the account",
+    to: "To the account",
+    entry: (kind: string, amount: string, account: string, date: string) =>
+      `${kind}, ${amount}, ${account}, ${date}`,
+    balanceHint:
+      "The balance at the end of this day, with everything of this day. It can be negative.",
+    moveHint:
+      "Counts only after a known balance of the account, which already includes everything until the end of its day.",
+    notFollowed:
+      "For now, a chosen account has no known balance: its cash is not followed.",
+    gap: (computed: string, difference: string, estimated: boolean) =>
+      `Computed balance on this day: ${computed}${estimated ? ", an estimate" : ""}. Difference: ${difference}. The balance you enter replaces the computed one.`,
+    of: (amounts: string) => `Cash: ${amounts}`,
+    since: (date: string) => `Known balance of ${date}`,
+    negative:
+      "The computed balance is negative: a deposit may be missing. A new known balance corrects it.",
+    estimated:
+      "Cash is an estimate: amounts in the other currency are converted with the rate of their day. A new known balance corrects them.",
+    estimate: (amount: string) => `${amount} (estimate)`,
+    missingRate: (currency: string) =>
+      `${currency}: an exchange rate is missing, see the overview`,
+    tooLarge: (currency: string) =>
+      `${currency}: an amount is too large to calculate with`,
+  },
+  worth: {
+    title: "Net worth",
+    total: "Total",
+    holdings: "Holdings",
+    cash: "Cash",
+    hint: (day: string) =>
+      `On ${day}. The net gain and the return are only about the holdings.`,
+    of: (total: string) => `Net worth: ${total}`,
   },
   proposal: {
     ask: "Propose a price",
@@ -375,9 +489,13 @@ export const en = {
       `On ${date}, more ${asset} would be sold than “${account}” holds.`,
     missingData: "Prices or exchange rates are missing.",
     notFound: "This item no longer exists.",
-    accountInUse: "This account has transactions. Delete them first.",
-    assetInUse: "This asset has transactions. Delete them first.",
+    accountInUse:
+      "This account has transactions, dividends, interest or cash. Delete them first.",
+    assetInUse:
+      "This asset has transactions, dividends or interest. Delete them first.",
     dateTaken: (date: string) => `There is already a split on ${date}.`,
+    balanceTaken: (date: string) =>
+      `This account already has a known balance in this currency on ${date}. Edit it instead.`,
     listingCurrency: (currency: string) =>
       `The prices of this source are in ${currency}, not in the currency of the asset. Choose another listing.`,
     simple: {
@@ -397,6 +515,7 @@ export const en = {
       no_prices: "The source has no recent price for this asset.",
       empty_name: "Enter a name.",
       invalid_period: "The period ends before it starts.",
+      tax_above_gross: "The tax withheld is more than the gross amount.",
       overflow: "These numbers are too large to calculate with.",
       currency_in_use: "This asset has recorded amounts.",
       currency_linked:
@@ -421,6 +540,8 @@ export const en = {
       wrong_password: "This password is not the right one.",
       id_taken:
         "Another entry has the same identifier. Close this window and enter it again.",
+      same_cash:
+        "Choose another account or another currency for the money received.",
       passwords_differ: "The two passwords are not the same.",
       file_unreadable:
         "The file can’t be read. Check that it still exists, and that there is free space on this device.",

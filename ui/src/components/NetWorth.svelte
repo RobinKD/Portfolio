@@ -1,0 +1,53 @@
+<script lang="ts">
+  import type { Currency, NetWorth } from "../lib/api";
+  import { formatMoney } from "../lib/format";
+  import { language } from "../lib/settings.svelte";
+  import { errorText, t } from "../lib/state.svelte";
+
+  interface Props {
+    worth: NetWorth;
+    currency: Currency;
+    /** The last day of the period, as text. */
+    day: string;
+    /** What to know about the value of the holdings. */
+    notes: string[];
+  }
+
+  let { worth, currency, day, notes }: Props = $props();
+
+  const texts = $derived(t().worth);
+  const figures = $derived(
+    "worth" in worth
+      ? [
+          { label: texts.total, value: worth.worth.total },
+          { label: texts.holdings, value: worth.worth.holdings },
+          { label: texts.cash, value: worth.worth.cash },
+        ]
+      : [],
+  );
+</script>
+
+<section>
+  <header><h2>{texts.title}</h2></header>
+  {#if "error" in worth}
+    <p class={worth.error.code === "missing_data" ? "hint" : "error"}>
+      {worth.error.code === "missing_data"
+        ? t().overview.incomplete
+        : errorText(worth.error)}
+    </p>
+  {:else}
+    {#each notes as note (note)}<p class="hint">{note}</p>{/each}
+    <dl class="figures">
+      {#each figures as { label, value } (label)}
+        <div>
+          <dt>{label}</dt>
+          <dd>{formatMoney(value, currency, language())}</dd>
+        </div>
+      {/each}
+    </dl>
+    <p class="hint">{texts.hint(day)}</p>
+    {#if worth.worth.estimated}
+      <p class="hint">{t().cash.estimated}</p>
+    {/if}
+  {/if}
+</section>
