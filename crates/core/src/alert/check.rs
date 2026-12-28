@@ -155,7 +155,7 @@ impl<'a> Market<'a> {
         if report.held_assets()?.is_empty() {
             return Err(Unchecked::NothingHeld.into());
         }
-        let point = self.latest_price(id)?;
+        let point = self.price_of_units(id)?;
         let held = report.performance(scope)?;
         if held.invested_capital.is_zero() {
             return Err(Unchecked::NoCost.into());
@@ -196,7 +196,7 @@ impl<'a> Market<'a> {
             return Err(Unchecked::NothingHeld.into());
         }
         for asset in held {
-            self.latest_price(asset)?;
+            self.price_of_units(asset)?;
         }
         Ok(report.market_value()?)
     }
@@ -216,6 +216,17 @@ impl<'a> Market<'a> {
         match splits.iter().find(after) {
             Some(split) => Err(Unchecked::Split(asset, split.date).into()),
             None => Ok(latest),
+        }
+    }
+
+    /// The latest price, if it is one of the units a report counts: it applies a recorded split that
+    /// is still to come, but no price does.
+    fn price_of_units(&mut self, asset: AssetId) -> Checked<PricePoint> {
+        let price = self.latest_price(asset)?;
+        let splits: Vec<Split> = read_dated(self.db, asset)?;
+        match splits.iter().find(|split| split.date > self.today) {
+            Some(split) => Err(Unchecked::Split(asset, split.date).into()),
+            None => Ok(price),
         }
     }
 

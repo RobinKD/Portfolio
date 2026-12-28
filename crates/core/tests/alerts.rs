@@ -489,6 +489,32 @@ fn a_reported_split_stops_the_alert_until_the_user_answers() {
     }
 }
 
+/// Until its day, the units held already count it and the price does not: ten units at 100 would be
+/// worth a third.
+#[test]
+fn a_split_to_come_is_no_loss() {
+    let (mut store, _, asset) = holding();
+    set_prices(&mut store, &asset, &[(FRIDAY, "100")]);
+    let rules = [
+        gain_rule(&asset, Below, "50"),
+        value_rule(Below, "500", Currency::Eur),
+    ];
+    for rule in rules {
+        store.add_alert(&alert(rule)).unwrap();
+        assert!(!found(&store, rule, FRIDAY).1);
+    }
+    check(&mut store, FRIDAY);
+    store.set_split(&split(&asset, MONDAY, 1, 3)).unwrap();
+    for rule in rules {
+        let uncertain = Err(Unchecked::Split(asset.id, date(MONDAY)));
+        assert_eq!(read(&store, rule, FRIDAY), uncertain);
+    }
+    assert_eq!(check(&mut store, FRIDAY), [""; 0]);
+    set_prices(&mut store, &asset, &[(MONDAY, "300")]);
+    assert_eq!(check(&mut store, MONDAY), [""; 0]);
+    assert_eq!(found(&store, rules[1], MONDAY), ("1000".into(), false));
+}
+
 /// Nobody is asked about its splits, because no quantity depends on them.
 #[test]
 fn a_split_of_an_asset_that_was_never_held_adjusts_the_threshold_too() {
