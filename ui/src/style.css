@@ -124,8 +124,16 @@ button.danger {
 }
 
 /* The sections go under it rather than pushing it to a second line. */
-@media (width < 86rem) {
+@media (width < 68rem) {
   .bar:has(> .bubble) > nav {
+    order: 1;
+    width: 100%;
+  }
+}
+
+/* The same with the mark of the demo. */
+@media (width < 100rem) {
+  .bar:has(> .bubble):has(> .badge) > nav {
     order: 1;
     width: 100%;
   }
@@ -177,8 +185,13 @@ main > header {
   margin-bottom: 1rem;
 }
 
-/* Every section fits on one line from the narrowest window with this navigation on. */
-@media (width < 68rem) {
+/* Every section fits on one line from the narrowest window with this navigation on, and next to
+   the account shown from 68rem on. */
+@media (width < 86rem) {
+  .bar {
+    column-gap: 0.75rem;
+  }
+
   nav {
     margin-left: -0.375rem;
   }
