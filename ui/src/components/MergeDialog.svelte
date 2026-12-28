@@ -97,6 +97,10 @@
           dateText(second),
         );
       }
+      case "two_currencies":
+        return texts.twoCurrencies(problem.asset);
+      case "twice":
+        return texts.twice[problem.entries](problem.account, problem.count);
     }
   }
 </script>

@@ -439,7 +439,15 @@ export type MergeEffect = "added" | "replaced" | "deleted" | "brought_back";
 export type MergeProblem =
   | { kind: "oversell"; account: string; asset: string; date: string }
   | { kind: "two_balances"; account: string; date: string; currency: Currency }
-  | { kind: "two_splits"; asset: string; dates: [string, string] };
+  | { kind: "two_splits"; asset: string; dates: [string, string] }
+  | { kind: "two_currencies"; asset: string }
+  | {
+      /** Entered on each side, exactly alike. */
+      kind: "twice";
+      entries: "transaction" | "income" | "cash";
+      account: string;
+      count: number;
+    };
 
 /** What merging a backup would change, or changed. */
 export interface Merge {

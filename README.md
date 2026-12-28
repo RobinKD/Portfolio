@@ -111,6 +111,7 @@ Sous Linux, *Fusionner les données de Portfolio* remplace les étapes 1 et 2.
 | L'horloge de l'autre appareil était en avance | L'application vous prévient. |
 
 - **Commencez un nouvel appareil par un import**, pas par une fusion. Deux portefeuilles commencés séparément gardent leurs comptes et leurs actifs en double, même s'ils ont le même nom. L'application vous prévient alors avant de fusionner.
+- **Saisissez ou importez chaque opération sur un seul appareil**, puis fusionnez. La même opération saisie, ou le même fichier CSV importé, des deux côtés compte deux fois : l'application signale celles qui sont exactement pareilles, sans les supprimer.
 - **Après une fusion**, la mise à jour suivante peut télécharger à nouveau tout l'historique des cours. Jusque-là, d'anciens cours automatiques des deux côtés peuvent se mélanger si l'actif a changé de source ou de fractionnement.
 - **Pour annuler**, restaurez la sauvegarde automatique *Avant une fusion*.
 

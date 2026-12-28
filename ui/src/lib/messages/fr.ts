@@ -768,6 +768,16 @@ export const fr: Messages = {
       `« ${account} » a deux soldes connus différents en ${currency} le ${date}. Corrigez ou supprimez l’un des deux dans Comptes.`,
     twoSplits: (asset, first, second) =>
       `${asset} a le même fractionnement le ${first} et le ${second}. Si c’est un seul fractionnement saisi deux fois, supprimez l’un des deux.`,
+    twoCurrencies: (asset) =>
+      `La devise de ${asset} a été changée d’un seul côté. Ses cours automatiques viennent de l’autre côté, dans l’ancienne devise, et ses résultats sont faux : vérifiez sa devise, puis choisissez à nouveau la source de ses cours.`,
+    twice: {
+      transaction: (account, count) =>
+        `« ${account} » : ${count > 1 ? `${String(count)} transactions identiques ont été saisies des deux côtés et comptent` : "une transaction identique a été saisie des deux côtés et compte"} deux fois. Supprimez ce qui est en double.`,
+      income: (account, count) =>
+        `« ${account} » : ${count > 1 ? `${String(count)} dividendes ou intérêts identiques ont été saisis des deux côtés et comptent` : "un dividende ou intérêt identique a été saisi des deux côtés et compte"} deux fois. Supprimez ce qui est en double.`,
+      cash: (account, count) =>
+        `« ${account} » : ${count > 1 ? `${String(count)} dépôts ou retraits identiques ont été saisis des deux côtés et comptent` : "un dépôt ou retrait identique a été saisi des deux côtés et compte"} deux fois. Supprimez ce qui est en double.`,
+    },
   },
   errors: {
     title: "Impossible d’ouvrir le portefeuille",

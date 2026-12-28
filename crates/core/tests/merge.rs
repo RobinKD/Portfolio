@@ -973,6 +973,71 @@ fn a_split_entered_twice_is_reported() {
 }
 
 #[test]
+fn the_same_entries_made_on_each_side_are_reported() {
+    let (mut a, mut b, account, asset) = pair();
+    for device in [&mut a, &mut b] {
+        let store = &mut device.store;
+        // Twice on one device can be meant.
+        for _ in 0..2 {
+            store
+                .add_transaction(&buy(&account, &asset, "2024-06-04", "1", "9"))
+                .unwrap();
+        }
+        store
+            .add_income(&dividend(&account, &asset, "2024-06-05", "3", "0"))
+            .unwrap();
+        let flows = ["deposit", "balance"].map(|k| cash(&account, k, "2024-06-06", "7 EUR"));
+        store.add_cash(&flows).unwrap();
+    }
+    a.store
+        .add_transaction(&buy(&account, &asset, "2024-06-04", "2", "9"))
+        .unwrap();
+    let (into_a, into_b) = exchange(&mut a, &mut b);
+    let twice = |kind, count| Problem::Twice {
+        kind,
+        account: account.name.clone(),
+        count,
+    };
+    let expected = [
+        twice(Kind::Transaction, 2),
+        twice(Kind::Income, 1),
+        twice(Kind::Cash, 1),
+    ];
+    assert_eq!(into_a.problems, expected);
+    // Once merged, nothing tells that it was not meant.
+    assert_eq!(into_b.problems, []);
+}
+
+#[test]
+fn prices_in_the_currency_before_are_reported() {
+    let (mut a, _, _, asset) = pair();
+    a.store.unlink_asset(asset.id).unwrap();
+    let mut b = a.copy();
+    let dollars = Asset {
+        currency: Currency::Usd,
+        ..asset.clone()
+    };
+    a.at(START + 10).update_asset(&dollars).unwrap();
+    b.at(START + 20)
+        .link_asset(asset.id, &listing("EURO"))
+        .unwrap();
+    fetch(&mut b.store, asset.id, &closes(&[("2024-06-04", "100")]));
+    let problem = Problem::TwoCurrencies {
+        asset: asset.name.clone(),
+    };
+    assert_eq!(a.merge(&b).problems, std::slice::from_ref(&problem));
+    // Also once the asset is not linked any more.
+    let mut c = a.copy();
+    c.at(START + 30).unlink_asset(asset.id).unwrap();
+    assert_eq!(b.merge(&c).problems, [problem]);
+    // Choosing the source again corrects it.
+    a.at(START + 40)
+        .link_asset(asset.id, &listing("DOLLAR"))
+        .unwrap();
+    assert_eq!(a.store.prices(asset.id).unwrap(), []);
+}
+
+#[test]
 fn portfolios_started_apart_are_kept_side_by_side() {
     let mut a = Device::new();
     let (_, share) = add_holding(&mut a.store, Currency::Eur);
