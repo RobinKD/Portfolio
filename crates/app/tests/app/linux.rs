@@ -408,10 +408,13 @@ fn the_program_keeps_a_path_that_lasts() {
         expected("/usr/bin/portfolio")
     );
     let extracted = |name: &str| match name {
-        "APPIMAGE_EXTRACT_AND_RUN" => Some("1".into()),
+        "APPDIR" => Some("/tmp/appimage_extracted_1".into()),
         name => image(name),
     };
-    assert!(lasting(running, &extracted).is_extracted);
+    let running = "/tmp/appimage_extracted_1/usr/bin/portfolio";
+    let extracted = lasting(running, &extracted);
+    assert!(extracted.is_extracted);
+    assert_eq!(extracted.path, Path::new("/home/a/Portfolio.AppImage"));
     // Not installed: the package stays until it is collected.
     let store = "/nix/store/x-portfolio/bin/.portfolio-wrapped";
     assert_eq!(lasting(store, &none), expected(store));

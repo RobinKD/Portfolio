@@ -23,6 +23,9 @@ use crate::{ApiError, Notices, background::Schedule};
 /// Where Nix keeps its packages, each version in its own folder.
 const NIX_STORE: &str = "/nix/store";
 
+/// How an AppImage names its temporary folder if it is not mounted.
+const EXTRACTED: &str = "appimage_extracted_";
+
 /// What the service runs, with the program, then its files and the name of the timer. A program that
 /// is gone does not come back at the same place, or the application repairs this when it is opened.
 const SCRIPT: &str = r#"if [ -x "$0" ]; then exec "$0" "$1"; fi; rm -f "$2" "$3" "$4"; systemctl --user stop "$5"; systemctl --user daemon-reload; true"#;
@@ -225,9 +228,11 @@ impl Program {
         if let (Some(image), Some(folder)) = (variable("APPIMAGE"), variable("APPDIR"))
             && running.starts_with(&folder)
         {
+            let folder = PathBuf::from(folder);
+            let name = folder.file_name().map(OsStr::to_string_lossy);
             return Self {
                 path: image.into(),
-                is_extracted: variable("APPIMAGE_EXTRACT_AND_RUN").is_some(),
+                is_extracted: name.is_some_and(|name| name.starts_with(EXTRACTED)),
             };
         }
         let path = if running.starts_with(NIX_STORE) {
