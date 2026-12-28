@@ -406,4 +406,51 @@ mod tests {
             assert_eq!(exchange_with(messages).0, Err(error), "{messages:?}");
         }
     }
+
+    /// Whatever a paired device says, in whatever order, it gets an error unless it follows the protocol.
+    #[test]
+    fn random_messages_of_a_paired_device_are_refused_or_make_sense() {
+        let run = |mut seed: u32| {
+            let mut next = |below: u32| {
+                seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                (seed >> 8) % below
+            };
+            for _ in 0..12 {
+                let mut messages = vec![hello(u64::from(next(4)))];
+                for _ in 0..next(6) {
+                    messages.push(match next(9) {
+                        0 => Message::Accept,
+                        1 => Message::Busy,
+                        2 | 3 => Message::End,
+                        4 => hello(u64::MAX),
+                        5 => Message::Introduction {
+                            port: 0,
+                            name: String::new(),
+                        },
+                        _ => Message::Data(b"a"),
+                    });
+                }
+                if messages.last() == Some(&Message::End) {
+                    messages.push(Message::Done);
+                }
+                // Else the device would wait for more.
+                messages.push(Message::Stop);
+                let (result, sink) = exchange_with(&messages);
+                if let Ok(received) = result {
+                    let count = sink.len();
+                    assert_eq!(messages[0], hello(received.length), "{messages:?}");
+                    assert_eq!(u64::try_from(count), Ok(received.length));
+                    let data = &messages[1..=count];
+                    assert!(data.iter().all(|sent| *sent == Message::Data(b"a")));
+                    let end = [Message::End, Message::Done];
+                    assert_eq!(messages[count + 1..count + 3], end);
+                }
+            }
+        };
+        thread::scope(|scope| {
+            for seed in 1..=8 {
+                scope.spawn(move || run(seed));
+            }
+        });
+    }
 }

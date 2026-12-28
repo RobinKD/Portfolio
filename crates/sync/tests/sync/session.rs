@@ -270,6 +270,38 @@ fn two_starts_at_once_give_one_session() {
     }
 }
 
+/// Starts, cancellations and drops at any moment never leave a device busy.
+#[test]
+fn a_device_is_free_again_after_any_mix_of_starts_and_cancellations() {
+    let [one, two] = paired();
+    let times = random(200);
+    for round in times.chunks(4) {
+        let run = |from: &Device, to: &Device, wait: u8, stop: u8| {
+            thread::sleep(Duration::from_millis(u64::from(wait % 40)));
+            let cancel = Cancel::default();
+            let later = cancel.clone();
+            after(u64::from(stop % 80), move || later.cancel());
+            let (key, known) = (to.endpoint.key(), [to.address()]);
+            let called = from.endpoint.connect(&key, &known, &cancel, &|_| {});
+            if stop % 2 == 0
+                && let Ok(session) = called
+            {
+                let _ = exchange_until(session, b"data", &cancel);
+            }
+        };
+        thread::scope(|scope| {
+            scope.spawn(|| run(&one, &two, round[0], round[1]));
+            run(&two, &one, round[2], round[3]);
+        });
+    }
+    // What came in is dropped by an application that does not want it.
+    while one.event_within(300).is_some() || two.event_within(300).is_some() {}
+    let [here, there] = both(&one, &two, two.address(), [b"a", b"b"]);
+    assert_eq!([here, there], [Ok(b"b".to_vec()), Ok(b"a".to_vec())]);
+    let [here, there] = both(&two, &one, one.address(), [b"a", b"b"]);
+    assert_eq!([here, there], [Ok(b"b".to_vec()), Ok(b"a".to_vec())]);
+}
+
 /// The preferred connection, of the device with the smaller key, does not get through.
 #[test]
 fn two_starts_at_once_work_through_a_firewall() {
