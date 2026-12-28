@@ -784,6 +784,41 @@ describe("sources", () => {
     expect(settings.updated).not.toBe("");
   });
 
+  it("asks about the next split after an answer", async () => {
+    const split = {
+      ...{ asset: "s1", date: "2024-06-10", numerator: "10" },
+      ...{ denominator: "1", heldBefore: "10", heldAfter: "100" },
+    };
+    const next = { ...split, date: "2024-06-20" };
+    const answers: unknown[] = [];
+    let refresh: (value: unknown) => void = () => undefined;
+    await open({
+      overview: () =>
+        answers.length === 0
+          ? { ...OVERVIEW, splits: [split, next] }
+          : new Promise((resolve) => (refresh = resolve)),
+      answer_reported_split: (args) => (answers.push(args), null),
+    });
+    const button = (action: string, day: number) =>
+      screen.getByRole<HTMLButtonElement>("button", {
+        name: `${action}: World: split 10 for 1 on Jun ${String(day)}, 2024.`,
+      });
+    await screen.findByText(/on Jun 10/);
+    await userEvent.click(button("Apply", 10));
+    // A second answer about the same split would be refused.
+    expect(button("Apply", 10).disabled).toBe(true);
+    expect(button("Ignore", 10).disabled).toBe(true);
+    refresh({ ...OVERVIEW, splits: [next] });
+    await vi.waitFor(() => {
+      expect(screen.queryByText(/on Jun 10/)).toBeNull();
+    });
+    await userEvent.click(button("Ignore", 20));
+    expect(answers).toEqual([
+      { asset: "s1", date: "2024-06-10", apply: true },
+      { asset: "s1", date: "2024-06-20", apply: false },
+    ]);
+  });
+
   it("updates every asset linked during an update", async () => {
     settings.automatic = "on";
     let finish: (value: unknown[]) => void = () => undefined;
