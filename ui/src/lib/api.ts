@@ -1,5 +1,5 @@
 /** Commands of `crates/app/src/commands.rs`. Amounts, quantities and dates are text. */
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 
 import type { AppError } from "./errors";
 
@@ -454,6 +454,49 @@ export interface Merge {
   ahead: string | null;
 }
 
+/** A device of the user that is paired with this one. */
+export interface PairedDevice {
+  id: string;
+  name: string;
+  /** Time of the last synchronisation that succeeded. */
+  synchronised: string | null;
+}
+
+/** What pairing and synchronising are doing. */
+export interface SyncState {
+  devices: PairedDevice[];
+  /** Why the other devices can't reach this one. */
+  unreachable: AppError | null;
+  /** While its dialog is open. */
+  pairing: {
+    /** One for each address of this device, the best first. Empty without a valid code. */
+    codes: { address: string; written: string }[];
+    error: AppError | null;
+    /** Another device asked with a version that does not match. */
+    isOtherVersion: boolean;
+  } | null;
+  /** Identifier of the device just paired. */
+  paired: string | null;
+  activity: {
+    device: string;
+    /** Whether the other device started it. */
+    isIncoming: boolean;
+    step: "connecting" | "searching" | "preparing" | "exchanging" | "merging";
+    percent: number | null;
+  } | null;
+  last: {
+    number: number;
+    /** Identifier and name of the device. */
+    id: string;
+    device: string;
+    isIncoming: boolean;
+    time: string;
+    /** Number of the merge, if it succeeded. */
+    merge: number | null;
+    error: AppError | null;
+  } | null;
+}
+
 interface Changed<Kind extends MergeKind, Entity, Unit = null> {
   kind: Kind;
   effect: MergeEffect;
@@ -822,6 +865,22 @@ export const api = {
     invoke<MergeChange[]>("merge_changes", { id, start }),
   /** Merges the backup of the preview. */
   mergeBackup: (id: number) => invoke<Merge>("merge_backup", { id }),
+  /** Calls this with the state of the synchronisation, now and after each change. */
+  watchSync: (follow: (state: SyncState) => void) =>
+    invoke<null>("watch_sync", { interface: new Channel(follow) }),
+  /** Shows a new code to pair with, until `closePairing`. */
+  openPairing: () => invoke<null>("open_pairing"),
+  closePairing: () => invoke<null>("close_pairing"),
+  /** Pairs with the device that shows this code. */
+  enterPairingCode: (code: string) =>
+    invoke<null>("enter_pairing_code", { code }),
+  renameDevice: (id: string, name: string) =>
+    invoke<null>("rename_device", { id, name }),
+  forgetDevice: (id: string) => invoke<null>("forget_device", { id }),
+  startSync: (id: string) => invoke<null>("start_sync", { id }),
+  cancelSync: () => invoke<null>("cancel_sync"),
+  /** What the last synchronisation changed on this device. */
+  receivedMerge: (id: number) => invoke<Merge>("received_merge", { id }),
   /** Gives up the backup read last. */
   forgetBackup: () => invoke<null>("forget_backup"),
 };
