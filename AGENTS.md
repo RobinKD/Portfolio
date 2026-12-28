@@ -46,6 +46,7 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 | Data between release and pre-release | The owner can import, export or sync the local database between the two. Plan: both install side by side with separate data, exchange a full backup file, and later sync like two devices |
 | Currencies | Euro and US dollar |
 | Return calculation | Net gain divided by the average invested capital over the days with an open position; weighted average cost (default chosen by the agent and announced to the owner) |
+| Return since the purchase | Shown next to the unrealised gain whatever the period; the return of the period is named after its period. Both stay in the displayed currency, and a holding tells the effect of the exchange rate apart; in M2.8 |
 | Invested capital | Always the purchase cost of the units held, never the value at the start of the period; no second capital amount is shown |
 | Signing key | The owner created it and keeps it; the workflow reads it from four repository secrets |
 | Back from a form with unsaved input | Ask for confirmation, in M3 |
@@ -73,7 +74,7 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 
 - **Current milestone / increment:** M4.1, alerts
 - **Done:** project setup; M1.1, calculation engine and storage; M1.2, Tauri application on Linux; M1.3, `flake.nix`, AppImage, APK and pre-releases; M1.4, backup, restore and exchange between release and pre-release; M2.1, automatic prices and asset search; M2.2, evolution charts; M2.3, entering purchases; M2.4, handier charts; M3.1, Android polish and unsaved input (ahead of the rest of M2); M2.5, dividends, interest, cash and net worth; M2.6, manual assets and debts; M2.7, import and export of data; M3.2, merging two portfolios; M3.3, pairing with a QR code or a written code and synchronising over the wifi; M3.4, covered by merging a backup, and by the direct merge on Linux
-- **Next:** M4.2, watchlist
+- **Next:** M2.8, clearer returns; then M4.2, watchlist
 - **To verify on the owner's machine:** date picker, look on a real desktop, following the system theme, keyboard use; AppImage on an older distribution; on a phone: time taken by the password check, migration to schemas 3 to 5, proposed dividends, minus sign in a cash balance, importing a file, merging a backup, pairing (QR code, camera permission, written code), synchronising over a real wifi and through the firewall, proposed price and time field, zoom with two fingers, correcting a price from the chart, bottom bar, colours of the system bars, forms with the keyboard open, back with unsaved input, large system text, TalkBack (the owner confirmed on a phone: start, display, keyboard, back button and dates with 0.1.0-dev.1; data kept after an update and backups with 0.1.0-dev.2; charts, search and automatic prices with 0.1.0-dev.4)
 - **Open follow-ups:**
   - Fetching what a change needs: a transaction or an import starts an update, but an older dividend, cash entry or manual value in the other currency, another display currency, and a synchronisation still wait for the next one
@@ -111,6 +112,7 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 - M2.5: dividends and interest, cash balances
 - M2.6: manual assets and debts
 - M2.7: CSV/JSON import and export
+- M2.8: clearer returns: return since the purchase, return named after its period, effect of the exchange rate, rates updated when the displayed currency changes, warning about an old rate
 
 ### M3: Android and sync
 - M3.1: Android interface polish, confirmation before leaving a form with unsaved input
