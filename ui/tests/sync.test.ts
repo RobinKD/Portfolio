@@ -152,9 +152,9 @@ describe("pairing", () => {
   });
 
   it("forgets a wrong code once the other device has paired", async () => {
-    // As a command fails.
-    // eslint-disable-next-line @typescript-eslint/only-throw-error
     answers["enter_pairing_code"] = () => {
+      // As a command fails.
+      // eslint-disable-next-line @typescript-eslint/only-throw-error
       throw { code: "code_incomplete" };
     };
     await open(IDLE);
