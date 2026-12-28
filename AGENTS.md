@@ -20,6 +20,7 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 | Continuous integration | `docs/standards/ci.md`, template `.github/workflows/ci.yml` |
 | Rust | `docs/languages/rust/README.md`, starter config `docs/languages/rust/starter/` |
 | TypeScript and Svelte | `docs/languages/typescript/README.md` |
+| Taking over the project, plan and briefs of M5 | `docs/plans/README.md` |
 | Archived status and decisions | `docs/history.md` |
 
 ## Agreed decisions
@@ -80,7 +81,7 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 
 - **Current milestone / increment:** M4.5, hourly check while the window stays open
 - **Done:** project setup; M1.1, calculation engine and storage; M1.2, Tauri application on Linux; M1.3, `flake.nix`, AppImage, APK and pre-releases; M1.4, backup, restore and exchange between release and pre-release; M2.1, automatic prices and asset search; M2.2, evolution charts; M2.3, entering purchases; M2.4, handier charts; M3.1, Android polish and unsaved input (ahead of the rest of M2); M2.5, dividends, interest, cash and net worth; M2.6, manual assets and debts; M2.7, import and export of data; M3.2, merging two portfolios; M3.3, pairing with a QR code or a written code and synchronising over the wifi; M3.4, covered by merging a backup, and by the direct merge on Linux; M4.1, alerts; M2.8, clearer returns; M2.9, calendar of the transactions and grouped changes; M4.3, alerts in the background on Android (to try on a phone); M4.4, alerts without a window on Linux; M2.10, short selling; M2.11, choice of the account; M4.2, watchlist
-- **Next:** M5, once the owner approves its plan
+- **Next:** M5. Its briefs are ready in `docs/plans/` (start with `docs/plans/README.md`), but nothing is started: the owner will launch it from another account
 - **To verify on the owner's machine:** date picker, look on a real desktop, following the system theme, keyboard use; AppImage on an older distribution; on a phone: time taken by the password check, migration to schemas 3 to 5, proposed dividends, minus sign in a cash balance, importing a file, merging a backup, pairing (QR code, camera permission, written code), synchronising over a real wifi and through the firewall, proposed price and time field, zoom with two fingers, correcting a price from the chart, bottom bar, colours of the system bars, forms with the keyboard open, back with unsaved input, large system text, TalkBack (the owner confirmed on a phone: start, display, keyboard, back button and dates with 0.1.0-dev.1; data kept after an update and backups with 0.1.0-dev.2; charts, search and automatic prices with 0.1.0-dev.4)
 - **Open follow-ups:**
   - Watching a listing creates a second asset if the one that exists has no link to it
@@ -142,7 +143,13 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 - M4.4: Linux: optional check without a window, with a desktop notification
 
 ### M5: Analysis
-- Allocation, treemap, benchmark, best/worst assets and streaks, X-ray, tags/notes/filters, market mood, FIRE simulator
+- M5.1: allocation by asset, type, account and currency, with a treemap
+- M5.2: best and worst assets, investment streaks (months in a row with a purchase)
+- M5.3: comparison with an index
+- M5.4: tags, notes and filters
+- M5.5: risk analysis (X-ray)
+- M5.6: FIRE simulator
+- M5.7: market mood
 
 ## Layout
 
