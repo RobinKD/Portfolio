@@ -21,10 +21,12 @@ use crate::{
     manual::{first_foreign_value, read_manual},
     math::{add, div, mul},
     position::{Position, timeline},
-    record::{Record, release, require_change, select, tombstone, upsert, upsert_fetched},
-    store::{
-        check_holdings, read_cash, read_dated, read_incomes, read_transactions, require_scope,
+    record::{
+        Record, release, require_change, select, tombstone, tombstone_fetched, upsert,
+        upsert_fetched,
     },
+    stamp::later,
+    store::{keep_covered, read_cash, read_dated, read_incomes, read_transactions, require_scope},
 };
 
 /// Days before the first transaction, so that there is a price even after several holidays.
@@ -42,7 +44,9 @@ const FIRST_RATE: Date = Date::constant(2003, 12, 1);
 pub(crate) struct Link {
     pub(crate) asset: AssetId,
     pub(crate) listing: Listing,
-    /// The fetched prices are complete from this day on, as far as the source has them.
+    /// The fetched prices are complete from this day on, as far as the source has them. It is no
+    /// change of the user, so it leaves the time of the row alone: otherwise an automatic download
+    /// would win over the listing they chose on another device.
     pub(crate) since: Option<Date>,
     /// So are the dividends. Until version 4 of the schema, they were not asked for.
     pub(crate) with_dividends: bool,
@@ -150,13 +154,16 @@ impl Store {
                         WHERE asset_id = ?1 AND source = ?2 AND symbol = ?3";
             let values = [&id, listing.source.code(), listing.symbol.as_str()];
             if db.query_row(same, values, |row| row.get::<_, i64>(0))? == 1 {
-                let revive = "UPDATE market_link SET deleted_at = NULL, updated_at = ?1
-                              WHERE asset_id = ?2 AND deleted_at IS NOT NULL";
-                db.execute(revive, [now, &id])?;
+                let stamp = later("?1", "updated_at");
+                let revive = format!(
+                    "UPDATE market_link SET deleted_at = NULL, updated_at = {stamp}
+                     WHERE asset_id = ?2 AND deleted_at IS NOT NULL"
+                );
+                db.execute(&revive, [now, &id])?;
                 return Ok(());
             }
             let values = [now, &id];
-            tombstone::<PricePoint>(db, "asset_id = ?2 AND fetched = 1", &values)?;
+            tombstone_fetched::<PricePoint>(db, "asset_id = ?2", &values)?;
             tombstone::<ReportedSplit>(db, "asset_id = ?2 AND ignored = 0", &values)?;
             tombstone::<ReportedDividend>(db, "asset_id = ?2", &values)?;
             let link = Link {
@@ -188,9 +195,9 @@ impl Store {
         self.write(|db, now| {
             let (id, date) = (asset.to_string(), date.to_string());
             release::<PricePoint>(db, "asset_id = ?2 AND date = ?3", &[now, &id, &date])?;
-            let incomplete = "UPDATE market_link SET fetched_since = NULL, updated_at = ?1
-                              WHERE asset_id = ?2 AND deleted_at IS NULL";
-            require_change::<Link>(db.execute(incomplete, [now, &id])?)
+            let incomplete = "UPDATE market_link SET fetched_since = NULL
+                              WHERE asset_id = ?1 AND deleted_at IS NULL";
+            require_change::<Link>(db.execute(incomplete, [&id])?)
         })
     }
 
@@ -247,6 +254,7 @@ impl Store {
                 })
                 .collect();
             upsert_fetched(db, &rates, now)?;
+            fill_rate_gaps(db, &rates)?;
             Ok(Recorded::Saved)
         })
     }
@@ -268,8 +276,7 @@ impl Store {
             if others.iter().any(|other| other.date == date) {
                 return Err(Error::DateTaken(date));
             }
-            upsert(db, &split, now)?;
-            check_holdings(db, Scope::Asset(asset))
+            keep_covered(db, &[Scope::Asset(asset)], || upsert(db, &split, now))
         })
     }
 
@@ -309,7 +316,14 @@ pub(crate) fn pending_splits(db: &Connection) -> Result<Vec<PendingSplit>> {
         for transactions in holdings.values() {
             let mut position = Position::EMPTY;
             for event in timeline(transactions, &earlier) {
-                position.apply(event, Decimal::ZERO)?;
+                match position.apply(event, Decimal::ZERO) {
+                    // After a merge, a sale can exceed the units held, and this split may be what
+                    // it lacks. No unit is left then.
+                    Err(Error::Oversell { .. }) => position = Position::EMPTY,
+                    applied => {
+                        applied?;
+                    }
+                }
             }
             held_before = add(held_before, position.quantity()?)?;
         }
@@ -395,13 +409,12 @@ fn record_prices(
             let kept = history.closes.contains_key(&old.date) || (keeps_older && old.date < first);
             if !kept {
                 let values = [now, &id, &old.date.to_string()];
-                tombstone::<PricePoint>(db, "asset_id = ?2 AND date = ?3", &values)?;
+                tombstone_fetched::<PricePoint>(db, "asset_id = ?2 AND date = ?3", &values)?;
             }
         }
-        let since = "UPDATE market_link
-                     SET fetched_since = ?1, with_dividends = 1, updated_at = ?2
-                     WHERE asset_id = ?3 AND (fetched_since IS NOT ?1 OR with_dividends = 0)";
-        db.execute(since, [&request.needed.to_string(), now, &id])?;
+        let since = "UPDATE market_link SET fetched_since = ?1, with_dividends = 1
+                     WHERE asset_id = ?2";
+        db.execute(since, [&request.needed.to_string(), &id])?;
     }
     let prices: Vec<_> = history
         .closes
@@ -484,7 +497,9 @@ fn rate_request(db: &Connection, displayed: Currency, today: Date) -> Result<Opt
     // The first rate can be a few days after the first one asked for.
     let from = match (newest("ASC")?, newest("DESC")?) {
         (Some(first), Some(latest)) if days_before(first, MARGIN) <= needed => {
-            days_before(latest.min(today), OVERLAP)
+            let latest = days_before(latest.min(today), OVERLAP);
+            let gap = first_rate_gap(db, needed)?.map(|known| days_before(known, OVERLAP));
+            gap.map_or(latest, |gap| gap.clamp(needed, latest.max(needed)))
         }
         _ => needed,
     };
@@ -493,6 +508,42 @@ fn rate_request(db: &Connection, displayed: Currency, today: Date) -> Result<Opt
         today,
         displayed,
     }))
+}
+
+/// The last day with a rate before the first gap that no holidays explain, after the first needed
+/// day. The rates of two devices, once merged, can leave one between them.
+fn first_rate_gap(db: &Connection, needed: Date) -> Result<Option<Date>> {
+    let sql = "SELECT min(previous) FROM (
+                   SELECT date, lag(date) OVER (ORDER BY date) AS previous FROM exchange_rate
+               ) WHERE julianday(date) - julianday(max(previous, ?1)) > ?2";
+    let values = (needed.to_string(), MARGIN);
+    let gap: Option<String> = db.query_row(sql, values, |row| row.get(0))?;
+    let read = |day: String| {
+        day.parse().map_err(|_| Error::Corrupt {
+            table: ExchangeRate::TABLE,
+            column: "date",
+        })
+    };
+    gap.map(read).transpose()
+}
+
+/// Remembers the days for which the source has no rate, as deleted rows, so that
+/// [`first_rate_gap`] does not find them again at every update. Their time is older than any other:
+/// a rate that another device has wins.
+fn fill_rate_gaps(db: &Connection, rates: &[ExchangeRate]) -> Result<()> {
+    const OLDEST: &str = "1970-01-01T00:00:00.000000Z";
+    let sql = "INSERT INTO exchange_rate (date, usd_per_eur, fetched, updated_at, deleted_at)
+               VALUES (?1, ?2, 1, ?3, ?3) ON CONFLICT DO NOTHING";
+    for pair in rates.windows(2) {
+        let [before, after] = pair else { continue };
+        let mut day = before.date.saturating_add(MARGIN.days());
+        while day < after.date {
+            let rate = before.usd_per_eur.get().to_string();
+            db.execute(sql, [&day.to_string(), &rate, OLDEST])?;
+            day = day.saturating_add(MARGIN.days());
+        }
+    }
+    Ok(())
 }
 
 fn reported_split(db: &Connection, asset: AssetId, date: Date) -> Result<ReportedSplit> {

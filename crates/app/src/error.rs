@@ -47,6 +47,10 @@ pub enum ApiError {
     BalanceTaken {
         date: String,
     },
+    /// Two different balances are known for one day, account and currency.
+    TwoBalances {
+        date: String,
+    },
     /// No source can be reached, for example without a network.
     Offline,
     Throttled,
@@ -197,6 +201,9 @@ impl From<Error> for ApiError {
                 date: date.to_string(),
             },
             Error::BalanceTaken(date) => Self::BalanceTaken {
+                date: date.to_string(),
+            },
+            Error::TwoBalances(date) => Self::TwoBalances {
                 date: date.to_string(),
             },
             Error::Outdated => Self::Outdated,

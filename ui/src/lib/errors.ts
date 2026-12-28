@@ -24,7 +24,7 @@ export type AppError =
         | "manual_item"
         | "other";
     }
-  | { code: "date_taken" | "balance_taken"; date: string }
+  | { code: "date_taken" | "balance_taken" | "two_balances"; date: string }
   | { code: "listing_currency"; currency: string }
   | { code: "malformed_table"; line: number }
   | { code: SimpleCode };
@@ -96,6 +96,8 @@ export function describeError(
       return errors.dateTaken(formatDate(error.date, language));
     case "balance_taken":
       return errors.balanceTaken(formatDate(error.date, language));
+    case "two_balances":
+      return errors.twoBalances(formatDate(error.date, language));
     case "malformed_table":
       return errors.malformedTable(String(error.line));
     case "listing_currency":

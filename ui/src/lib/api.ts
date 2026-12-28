@@ -87,9 +87,11 @@ export interface CashEntry {
 export interface CashBalance {
   account: string;
   currency: Currency;
-  /** `null` if an exchange rate is missing or an amount is too large. */
+  /** `null` if an exchange rate is missing, an amount is too large or two balances are known. */
   amount: string | null;
   tooLarge: boolean;
+  /** Day for which two different balances are known. */
+  disputed: string | null;
   negative: boolean;
   /** Whether amounts in the other currency were converted since the known balance. */
   estimated: boolean;
@@ -304,7 +306,8 @@ export type NetWorth =
 export interface Holding {
   account: string;
   asset: string;
-  quantity: string;
+  /** `null` if more is sold than was held. */
+  quantity: string | null;
   /** Last price of the period. `old` is more than a week before its end. */
   price: { date: string; old: boolean } | null;
   outcome: Outcome;
@@ -414,12 +417,81 @@ export interface Comparison {
   current: Summary | null;
 }
 
+export const MERGE_KINDS = [
+  "account",
+  "asset",
+  "transaction",
+  "income",
+  "cash",
+  "item",
+  "item_value",
+  "split",
+  "price",
+  "rate",
+  "link",
+  "answer",
+  "fetched",
+] as const;
+export type MergeKind = (typeof MERGE_KINDS)[number];
+export type MergeEffect = "added" | "replaced" | "deleted" | "brought_back";
+
+/** What the user must correct after a merge. */
+export type MergeProblem =
+  | { kind: "oversell"; account: string; asset: string; date: string }
+  | { kind: "two_balances"; account: string; date: string; currency: Currency }
+  | { kind: "two_splits"; asset: string; dates: [string, string] }
+  | { kind: "two_currencies"; asset: string }
+  | {
+      /** Entered on each side, exactly alike. */
+      kind: "twice";
+      entries: "transaction" | "income" | "cash";
+      account: string;
+      count: number;
+    };
+
+/** What merging a backup would change, or changed. */
+export interface Merge {
+  counts: { kind: MergeKind; effect: MergeEffect; count: number }[];
+  /** Number of changes to list, and how many are read at once. */
+  changes: number;
+  page: number;
+  problems: MergeProblem[];
+  /** What both sides have under the same name or listing, as different entries. */
+  lookalikes: { kind: MergeKind; name: string }[];
+  /** Last change of the backup, if it is still to come here. */
+  ahead: string | null;
+}
+
+interface Changed<Kind extends MergeKind, Entity, Unit = null> {
+  kind: Kind;
+  effect: MergeEffect;
+  old: Entity | null;
+  new: Entity | null;
+  /** The account, asset or item it belongs to. */
+  names: string[];
+  currency: Unit;
+}
+
+/** One entry that a merge replaces, deletes or brings back. */
+export type MergeChange =
+  | Changed<"account", Account>
+  | Changed<"asset", Asset>
+  | Changed<"transaction", Transaction>
+  | Changed<"income", Income>
+  | Changed<"cash", CashEntry>
+  | Changed<"item", ManualItem>
+  | Changed<"item_value", ManualValue, Currency>
+  | Changed<"split", Split, Currency>
+  | Changed<"price", Price, Currency>
+  | Changed<"rate", ExchangeRate>
+  | Changed<"link", Listing, Currency>;
+
 export interface AutomaticBackup {
   /** File name, unique. */
   name: string;
   /** UTC time. */
   time: string;
-  reason: "before-restore" | "before-update" | "before-import";
+  reason: "before-restore" | "before-update" | "before-merge" | "before-import";
 }
 
 /** What a column of a file can hold, from the most to the least common. */
@@ -751,6 +823,13 @@ export const api = {
     invoke<Comparison>("open_automatic_backup", { name }),
   /** Replaces the portfolio by the backup of the comparison with this number. */
   restoreBackup: (id: number) => invoke<null>("restore_backup", { id }),
+  /** What merging the backup of the comparison with this number would change. */
+  previewMerge: (id: number) => invoke<Merge>("preview_merge", { id }),
+  /** Some of the changes of the preview or of the merge, from this one. */
+  mergeChanges: (id: number, start: number) =>
+    invoke<MergeChange[]>("merge_changes", { id, start }),
+  /** Merges the backup of the preview. */
+  mergeBackup: (id: number) => invoke<Merge>("merge_backup", { id }),
   /** Gives up the backup read last. */
   forgetBackup: () => invoke<null>("forget_backup"),
 };

@@ -398,6 +398,8 @@ export const fr: Messages = {
       `${currency} : un taux de change manque, voir la vue d’ensemble`,
     tooLarge: (currency) =>
       `${currency} : un montant est trop grand pour le calcul`,
+    disputed: (currency, date) =>
+      `${currency} : deux soldes différents sont connus le ${date}. Corrigez ou supprimez l’un des deux.`,
   },
   worth: {
     title: "Patrimoine net",
@@ -665,7 +667,7 @@ export const fr: Messages = {
     notChosen: "Aucun fichier n’a été choisi. Rien n’a été modifié.",
     automatic: "Sauvegardes automatiques",
     automaticHint:
-      "Créées sur cet appareil avant chaque import ou restauration, et avant qu’une mise à jour change le format des données. Les 10 dernières sont gardées. Elles disparaissent avec les données de l’application : exportez aussi une sauvegarde et gardez-la ailleurs.",
+      "Créées sur cet appareil avant chaque import, fusion ou restauration, et avant qu’une mise à jour change le format des données. Les 10 dernières sont gardées. Elles disparaissent avec les données de l’application : exportez aussi une sauvegarde et gardez-la ailleurs.",
     reason: "Raison",
     restore: "Restaurer",
     confirm: "Remplacer le portefeuille ?",
@@ -692,7 +694,89 @@ export const fr: Messages = {
     reasons: {
       "before-restore": "Avant une restauration",
       "before-update": "Avant une mise à jour",
+      "before-merge": "Avant une fusion",
       "before-import": "Avant un import de données",
+    },
+  },
+  merge: {
+    file: "Fusionner une sauvegarde",
+    other: (name) => `Fusionner les données de ${name}`,
+    hint: "Fusionner une sauvegarde garde ce portefeuille et y ajoute ce que l’autre appareil ou l’autre application contient. Si le même élément a été modifié des deux côtés, la modification la plus récente gagne. Vous voyez d’abord ce qui change.",
+    title: "Fusionner cette sauvegarde ?",
+    confirm: "Fusionner",
+    comparing: "Comparaison…",
+    text: "Pour chaque élément, la modification la plus récente gagne, suppressions comprises. Le portefeuille actuel est d’abord ajouté aux sauvegardes automatiques. La sauvegarde elle-même ne change pas : pour avoir la même chose des deux côtés, fusionnez aussi dans l’autre sens.",
+    nothing: "Rien à fusionner : ce portefeuille contient déjà tout.",
+    done: "La sauvegarde est fusionnée",
+    doneText:
+      "Voici ce qui a changé. Pour revenir en arrière, restaurez la dernière sauvegarde automatique.",
+    ahead: (time) =>
+      `La dernière modification de cette sauvegarde est datée du ${time}, un moment encore à venir sur cet appareil. L’une des deux horloges est fausse : la modification qui gagne n’est donc pas forcément la plus récente. Vérifiez la date et l’heure des deux appareils.`,
+    lookalikes: (names) =>
+      `Ces éléments existent séparément des deux côtés, sans doute parce que les deux portefeuilles ont été commencés chacun de leur côté : ${names}. Ils resteront séparés et peuvent compter deux fois. Si vous voulez un seul portefeuille, annulez, puis importez plutôt la sauvegarde d’un appareil sur l’autre.`,
+    counts: {
+      account: "Comptes",
+      asset: "Actifs",
+      transaction: "Transactions",
+      income: "Dividendes et intérêts",
+      cash: "Espèces",
+      item: "Biens et dettes",
+      item_value: "Valeurs des biens et dettes",
+      split: "Fractionnements",
+      price: "Cours saisis à la main",
+      rate: "Taux de change saisis à la main",
+      link: "Liens avec une source",
+      answer: "Fractionnements ignorés, réponses sur les dividendes",
+      fetched: "Cours, taux et événements automatiques",
+    },
+    counted: {
+      added: (count) => `${String(count)} ${count > 1 ? "ajouts" : "ajout"}`,
+      replaced: (count) =>
+        `${String(count)} ${count > 1 ? "remplacements" : "remplacement"}`,
+      deleted: (count) =>
+        `${String(count)} ${count > 1 ? "suppressions" : "suppression"}`,
+      brought_back: (count) =>
+        `${String(count)} ${count > 1 ? "supprimés d’un côté mais gardés" : "supprimé d’un côté mais gardé"}`,
+    },
+    changes: "Remplacés, supprimés ou gardés",
+    kinds: {
+      account: "Compte",
+      asset: "Actif",
+      transaction: "Transaction",
+      income: "Revenu",
+      cash: "Espèces",
+      item: "Bien ou dette",
+      item_value: "Valeur",
+      split: "Fractionnement",
+      price: "Cours",
+      rate: "Taux de change",
+      link: "Lien avec une source",
+    },
+    effects: {
+      added: "Ajouté",
+      replaced: "Remplacé",
+      deleted: "Supprimé de l’autre côté",
+      brought_back:
+        "Supprimé d’un côté, mais modifié plus tard ou encore utilisé de l’autre : il reste",
+    },
+    instead: (now, before) => `${now} au lieu de ${before}`,
+    none: "rien",
+    source: "Source",
+    problems: "À corriger",
+    problemsAfter: "À corriger après la fusion",
+    twoBalances: (account, currency, date) =>
+      `« ${account} » a deux soldes connus différents en ${currency} le ${date}. Corrigez ou supprimez l’un des deux dans Comptes.`,
+    twoSplits: (asset, first, second) =>
+      `${asset} a le même fractionnement le ${first} et le ${second}. Si c’est un seul fractionnement saisi deux fois, supprimez l’un des deux.`,
+    twoCurrencies: (asset) =>
+      `La devise de ${asset} a été changée d’un seul côté. Ses cours automatiques viennent de l’autre côté, dans l’ancienne devise, et ses résultats sont faux : vérifiez sa devise, puis choisissez à nouveau la source de ses cours.`,
+    twice: {
+      transaction: (account, count) =>
+        `« ${account} » : ${count > 1 ? `${String(count)} transactions identiques ont été saisies des deux côtés et comptent` : "une transaction identique a été saisie des deux côtés et compte"} deux fois. Supprimez ce qui est en double.`,
+      income: (account, count) =>
+        `« ${account} » : ${count > 1 ? `${String(count)} dividendes ou intérêts identiques ont été saisis des deux côtés et comptent` : "un dividende ou intérêt identique a été saisi des deux côtés et compte"} deux fois. Supprimez ce qui est en double.`,
+      cash: (account, count) =>
+        `« ${account} » : ${count > 1 ? `${String(count)} dépôts ou retraits identiques ont été saisis des deux côtés et comptent` : "un dépôt ou retrait identique a été saisi des deux côtés et compte"} deux fois. Supprimez ce qui est en double.`,
     },
   },
   errors: {
@@ -707,7 +791,7 @@ export const fr: Messages = {
       negative: (field) => `${field} : saisissez zéro ou plus.`,
     },
     oversell: (asset, account, date) =>
-      `Le ${date}, la vente de ${asset} dépasserait la quantité détenue dans « ${account} ».`,
+      `Le ${date}, la vente de ${asset} dépasserait la quantité détenue dans « ${account} ». Ajoutez l’achat ou le fractionnement qui manque, ou corrigez ou supprimez une vente.`,
     missingData: "Il manque des cours ou des taux de change.",
     notFound: "Cet élément n’existe plus.",
     accountInUse:
@@ -717,6 +801,8 @@ export const fr: Messages = {
     dateTaken: (date) => `Il y a déjà un fractionnement le ${date}.`,
     balanceTaken: (date) =>
       `Ce compte a déjà un solde connu dans cette devise le ${date}. Modifiez-le plutôt.`,
+    twoBalances: (date) =>
+      `Deux soldes d’espèces différents sont connus le ${date}. Corrigez ou supprimez l’un des deux dans les comptes.`,
     malformedTable: (line) =>
       `Ce fichier ne se lit pas comme un tableau à partir de la ligne ${line} : il manque peut-être la fin d’un guillemet ou d’une ligne.`,
     listingCurrency: (currency: string) =>

@@ -118,7 +118,7 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 ## Layout
 
 ```
-crates/core/    portfolio-core: domain types, calculations, SQLite storage, backups; what market data to fetch
+crates/core/    portfolio-core: domain types, calculations, SQLite storage, backups, merges; what market data to fetch
                 and how to record it, but no interface or network code
 crates/market/  portfolio-market: asks Yahoo Finance and CoinGecko; knows nothing of the storage
 crates/sync/    portfolio-sync: pairing of two devices and encrypted exchange over the local network; knows nothing

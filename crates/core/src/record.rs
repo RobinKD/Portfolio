@@ -15,6 +15,7 @@ use crate::{
         PricePoint, Quantity, Rate, Source, Split, Transaction, TransactionKind,
     },
     market::{Link, ReportedSplit},
+    stamp::{GIVEN_BACK, Stamp, later, of_fetched, with_digits, with_parent},
 };
 
 /// A type stored as one row of a table.
@@ -40,9 +41,12 @@ pub(crate) fn upsert<T: Record>(db: &Connection, record: &T, now: &str) -> Resul
         .iter()
         .map(|column| format!("{column} = excluded.{column}, "))
         .collect();
-    let conflict = format!(
-        "ON CONFLICT DO UPDATE SET {assignments} updated_at = excluded.updated_at, deleted_at = NULL"
+    let stamp = later(
+        "excluded.updated_at",
+        &format!("\"{}\".updated_at", T::TABLE),
     );
+    let conflict =
+        format!("ON CONFLICT DO UPDATE SET {assignments} updated_at = {stamp}, deleted_at = NULL");
     execute_insert(db, record, now, &conflict)
 }
 
@@ -69,11 +73,12 @@ pub(crate) fn upsert_fetched<T: Record>(db: &Connection, records: &[T], now: &st
     let mut statement = db.prepare(&format!(
         "INSERT INTO {table} ({columns}, updated_at) VALUES ({}?)
          ON CONFLICT DO UPDATE SET ({columns}, updated_at, deleted_at)
-             = ({}, excluded.updated_at, NULL)
+             = ({}, {}, NULL)
          WHERE {table}.fetched = 1
              AND (({}) IS NOT ({}) OR {table}.deleted_at IS NOT NULL)",
         "?, ".repeat(T::COLUMNS.len()),
         list("excluded"),
+        of_fetched("excluded.updated_at", &format!("{table}.updated_at")),
         list(&table),
         list("excluded"),
     ))?;
@@ -101,8 +106,9 @@ pub(crate) fn delete_by_hand<T: Record>(
 /// Gives a value entered or deleted by hand back to its source: deleted, but not by hand, so that it
 /// can be fetched again. The parameters are those of [`tombstone`].
 pub(crate) fn release<T: Record>(db: &Connection, condition: &str, values: &[&str]) -> Result<()> {
+    let stamp = with_digits(&format!("({})", later("?1", "updated_at")), GIVEN_BACK);
     let sql = format!(
-        "UPDATE \"{}\" SET fetched = 1, deleted_at = ?1, updated_at = ?1
+        "UPDATE \"{}\" SET fetched = 1, deleted_at = {stamp}, updated_at = {stamp}
          WHERE fetched = 0 AND {condition}",
         T::TABLE
     );
@@ -131,11 +137,13 @@ pub(crate) fn copy_rows<T: Record>(from: &Connection, to: &Connection) -> Result
         })?;
         let updated: String = row.get("updated_at")?;
         let deleted: Option<String> = row.get("deleted_at")?;
-        for (column, stamp) in [
+        for (column, text) in [
             ("updated_at", Some(&updated)),
             ("deleted_at", deleted.as_ref()),
         ] {
-            if stamp.is_some_and(|stamp| parse_stamp(stamp).is_none()) {
+            // No clock gives such a time, and SQLite could not count beyond it.
+            let is_possible = |time: Timestamp| stamp(time).as_str() < "9000";
+            if text.is_some_and(|text| !parse_stamp(text).is_some_and(is_possible)) {
                 return Err(Error::Corrupt {
                     table: T::TABLE,
                     column,
@@ -153,19 +161,19 @@ pub(crate) fn stamp(time: Timestamp) -> String {
     format!("{time:.6}")
 }
 
-/// Reads what [`stamp`] writes, and nothing else.
+/// Reads the time of a [`Stamp`], if the text is one.
 pub(crate) fn parse_stamp(text: &str) -> Option<Timestamp> {
-    let time = text.parse().ok()?;
-    (stamp(time) == text).then_some(time)
+    Stamp::parse(text).map(|stamp| stamp.time)
 }
 
 /// Replaces the live row with the same `id`.
 pub(crate) fn update<T: Record>(db: &Connection, record: &T, now: &str) -> Result<()> {
     let sql = format!(
-        "UPDATE \"{}\" SET ({}, updated_at) = ({}?) WHERE id = ?1 AND deleted_at IS NULL",
+        "UPDATE \"{}\" SET ({}, updated_at) = ({}{}) WHERE id = ?1 AND deleted_at IS NULL",
         T::TABLE,
         T::COLUMNS.join(", "),
         "?, ".repeat(T::COLUMNS.len()),
+        later(&format!("?{}", T::COLUMNS.len() + 1), "updated_at"),
     );
     require_change::<T>(db.execute(&sql, params_from_iter(stamped_values(record, now)))?)
 }
@@ -184,8 +192,39 @@ pub(crate) fn tombstone<T: Record>(
     condition: &str,
     values: &[&str],
 ) -> Result<usize> {
+    delete_as::<T>(db, &later("?1", "updated_at"), condition, values)
+}
+
+/// Like [`tombstone`], for what a source does not give any more.
+pub(crate) fn tombstone_fetched<T: Record>(
+    db: &Connection,
+    condition: &str,
+    values: &[&str],
+) -> Result<()> {
+    let condition = format!("fetched = 1 AND {condition}");
+    delete_as::<T>(db, &of_fetched("?1", "updated_at"), &condition, values)?;
+    Ok(())
+}
+
+/// Deletes what goes with the account, asset or item it belongs to: a merge that keeps this one also
+/// keeps it. The parameters of the condition start at `?1`.
+pub(crate) fn tombstone_with_parent<T: Record>(
+    db: &Connection,
+    condition: &str,
+    parent: &str,
+) -> Result<()> {
+    delete_as::<T>(db, &with_parent("updated_at"), condition, &[parent])?;
+    Ok(())
+}
+
+fn delete_as<T: Record>(
+    db: &Connection,
+    stamp: &str,
+    condition: &str,
+    values: &[&str],
+) -> Result<usize> {
     let sql = format!(
-        "UPDATE \"{}\" SET deleted_at = ?1, updated_at = ?1
+        "UPDATE \"{}\" SET deleted_at = {stamp}, updated_at = {stamp}
          WHERE deleted_at IS NULL AND {condition}",
         T::TABLE
     );
@@ -234,7 +273,7 @@ fn selection<T: Record>(condition: &str) -> String {
     )
 }
 
-fn read_row<T: Record>(row: &Row<'_>) -> Result<T> {
+pub(crate) fn read_row<T: Record>(row: &Row<'_>) -> Result<T> {
     T::read(&Fields {
         row,
         table: T::TABLE,

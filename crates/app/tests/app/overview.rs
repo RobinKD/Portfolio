@@ -242,7 +242,7 @@ fn adds_the_cash_to_the_net_worth() {
     assert_eq!(after["accounts"][0]["netWorth"], worth);
     let cash = json!([{
         "account": account, "currency": "EUR", "amount": "-50.5", "tooLarge": false,
-        "negative": true, "estimated": false, "known": "2025-03-05",
+        "disputed": null, "negative": true, "estimated": false, "known": "2025-03-05",
     }]);
     assert_eq!(after["accounts"][0]["cash"], cash);
     assert_eq!(app.ok("cash_balances", json!({})), cash);

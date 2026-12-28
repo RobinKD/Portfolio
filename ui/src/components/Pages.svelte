@@ -24,6 +24,7 @@
 {@render children(items.slice(from, to))}
 {#if last > 0}
   <div class="pages">
+    <!-- Not to submit the form it can be in. -->
     <button
       type="button"
       disabled={page === 0}

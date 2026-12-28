@@ -16,7 +16,7 @@
     performance: Performance;
     currency: Currency;
     /** Units held, for a single holding. */
-    quantity?: string;
+    quantity?: string | undefined;
   }
 
   let { performance, currency, quantity }: Props = $props();

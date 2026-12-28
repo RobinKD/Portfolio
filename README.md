@@ -75,16 +75,45 @@ Tout se trouve dans *Réglages > Sauvegarde*.
 |---|---|
 | Sauvegarder | *Exporter une sauvegarde*, puis choisir où écrire le fichier `.portfolio-backup`. Gardez-le sur un autre appareil. |
 | Restaurer | *Importer une sauvegarde*. L'application compare le fichier au portefeuille actuel et demande une confirmation. |
+| Réunir deux appareils, ou Portfolio et Portfolio Dev | *Fusionner une sauvegarde*, expliqué [plus bas](#fusionner). |
 | Passer de Portfolio à Portfolio Dev | Sous Linux, dans Portfolio Dev : *Copier les données de Portfolio*, qui ne modifie pas Portfolio. Sous Android : exporter depuis l'une, importer dans l'autre. |
 | Revenir à Portfolio | Exporter depuis Portfolio Dev, importer dans Portfolio. Une version plus ancienne refuse une sauvegarde dont le format est plus récent : le format a changé avec M2.1, M2.3, M2.5 et M2.6. |
 | Changer de téléphone | Exporter sur l'ancien, copier le fichier sur le nouveau, puis l'y importer. Android ne transfère pas les données de l'application. |
 
-- **Importer remplace tout** : les deux portefeuilles ne sont pas fusionnés.
+- **Importer remplace tout** : ce que contenait le portefeuille ne se trouve plus que dans les sauvegardes automatiques. **Fusionner garde les deux.**
 - **Mot de passe** : il est facultatif. Sans lui, toute personne qui a le fichier peut le lire. **Un mot de passe perdu ne peut pas être récupéré.** Le fichier est alors au format [age](https://age-encryption.org) : `age --decrypt -o copie.portfolio-backup fichier.age` l'ouvre aussi.
-- **Sauvegardes automatiques** : l'application en crée une avant de restaurer une sauvegarde, avant un import de données et avant une mise à jour qui change le format des données. Elle garde les 10 dernières, non chiffrées, dans le dossier `backups` de ses données. Elles ne protègent pas d'une panne ni d'une désinstallation sous Android.
+- **Sauvegardes automatiques** : l'application en crée une avant de restaurer une sauvegarde, avant une fusion, avant un import de données et avant une mise à jour qui change le format des données. Elle garde les 10 dernières, non chiffrées, dans le dossier `backups` de ses données. Elles ne protègent pas d'une panne ni d'une désinstallation sous Android.
 - **Données illisibles** : l'écran d'erreur permet aussi d'importer ou de restaurer. Le fichier illisible est d'abord copié dans `backups`, et cette copie n'est jamais supprimée.
 
 Sous Linux, les données sont dans `~/.local/share/io.github.robinkd.portfolio`, avec `.dev` à la fin pour Portfolio Dev.
+
+### Fusionner
+
+*Fusionner une sauvegarde* ajoute au portefeuille ouvert ce qu'un fichier contient. L'application montre d'abord ce qui change, puis demande une confirmation. Tout reste sur l'appareil : rien n'est envoyé.
+
+Le fichier ne change pas. **Pour avoir la même chose des deux côtés, il faut donc fusionner dans les deux sens**, par exemple entre Portfolio et Portfolio Dev sur un téléphone :
+
+1. Dans Portfolio, *Exporter une sauvegarde*, puis choisir un dossier du téléphone.
+2. Dans Portfolio Dev, *Fusionner une sauvegarde*, choisir ce fichier, vérifier, puis *Fusionner*.
+3. Dans Portfolio Dev, *Exporter une sauvegarde*. Dans Portfolio, *Fusionner une sauvegarde* avec ce fichier. Une version plus ancienne le refuse si le format a changé.
+4. Supprimer les deux fichiers : sans mot de passe, ils sont lisibles.
+
+Sous Linux, *Fusionner les données de Portfolio* remplace les étapes 1 et 2.
+
+| Si | Alors |
+|---|---|
+| Le même élément a été modifié des deux côtés | La modification la plus récente gagne. |
+| Il a été supprimé d'un côté | La suppression gagne si elle est plus récente que la dernière modification de l'autre côté. |
+| Un compte, un actif ou un bien supprimé d'un côté est encore utilisé de l'autre | Il revient, avec ses fractionnements, ses cours et ses valeurs. L'application le signale. |
+| Un cours ou un taux a été saisi ou supprimé à la main | Un cours automatique ne le remplace jamais, sauf si vous êtes revenu au cours automatique. |
+| Un fractionnement ou un dividende a reçu une réponse | Elle reste. Un dividende confirmé des deux côtés ne compte qu'une fois. |
+| Les ventes réunies dépassent la quantité détenue, ou un jour a deux soldes d'espèces différents | Rien n'est perdu. Les résultats concernés affichent une erreur qui dit quoi corriger ; les autres restent affichés. |
+| L'horloge de l'autre appareil était en avance | L'application vous prévient. |
+
+- **Commencez un nouvel appareil par un import**, pas par une fusion. Deux portefeuilles commencés séparément gardent leurs comptes et leurs actifs en double, même s'ils ont le même nom. L'application vous prévient alors avant de fusionner.
+- **Saisissez ou importez chaque opération sur un seul appareil**, puis fusionnez. La même opération saisie, ou le même fichier CSV importé, des deux côtés compte deux fois : l'application signale celles qui sont exactement pareilles, sans les supprimer.
+- **Après une fusion**, la mise à jour suivante peut télécharger à nouveau tout l'historique des cours. Jusque-là, d'anciens cours automatiques des deux côtés peuvent se mélanger si l'actif a changé de source ou de fractionnement.
+- **Pour annuler**, restaurez la sauvegarde automatique *Avant une fusion*.
 
 ## Échange avec d'autres applications
 

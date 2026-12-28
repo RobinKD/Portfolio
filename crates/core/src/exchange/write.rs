@@ -14,7 +14,7 @@ use crate::{
     AutomaticBackups, Error, Reason, Result, Scope, Store,
     fault::checkpoint,
     record::{stamp, upsert},
-    store::check_holdings,
+    store::keep_covered,
 };
 
 impl Store {
@@ -48,8 +48,11 @@ impl Store {
             None => None,
         };
         checkpoint("import backed up")
-            .and_then(|()| plan.write(&transaction, &stamp(now)))
-            .and_then(|()| check_holdings(&transaction, Scope::Portfolio))
+            .and_then(|()| {
+                keep_covered(&transaction, &[Scope::Portfolio], || {
+                    plan.write(&transaction, &stamp(now))
+                })
+            })
             .and_then(|()| checkpoint("import written"))
             .inspect_err(|_| {
                 if let Some((backups, backup)) = made {

@@ -35,7 +35,7 @@
 <FormDialog
   title="{assetName(holding.asset)}, {accountName(holding.account)}"
   cancelLabel={t().actions.close}
-  submitLabel={!current || current.quantity === "0"
+  submitLabel={!current?.quantity || current.quantity === "0"
     ? null
     : t().overview.sellAll}
   submit={onsell}
@@ -47,16 +47,18 @@
       {#if "performance" in current.outcome}
         <Figures
           performance={current.outcome.performance}
-          quantity={current.quantity}
+          quantity={current.quantity ?? undefined}
           {currency}
         />
       {:else}
-        <p>
-          {t().withUnit(
-            t().fields.quantity,
-            formatHeld(current.quantity, language()),
-          )}
-        </p>
+        {#if current.quantity !== null}
+          <p>
+            {t().withUnit(
+              t().fields.quantity,
+              formatHeld(current.quantity, language()),
+            )}
+          </p>
+        {/if}
         <p>{errorText(current.outcome.error)}</p>
       {/if}
     </div>

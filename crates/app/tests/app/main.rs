@@ -9,6 +9,7 @@ mod exchange;
 #[path = "../../../market/tests/market/fake.rs"]
 mod fake;
 mod manual;
+mod merge;
 mod overview;
 mod store_file;
 mod update;

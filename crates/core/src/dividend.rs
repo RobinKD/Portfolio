@@ -15,7 +15,7 @@ use crate::{
     },
     market::{ReportedSplit, is_same, pending_splits},
     math::{div, mul},
-    position::{Position, timeline},
+    position::{Position, check, timeline},
     record::{Record, select, select_id, tombstone, upsert},
     store::{read_dated, read_incomes, read_transactions},
 };
@@ -108,7 +108,8 @@ impl Store {
     /// reports.
     ///
     /// None is proposed for an asset with a [pending split](Self::pending_splits): the number of
-    /// units is uncertain until the user has decided about it.
+    /// units is uncertain until the user has decided about it. It is the same for a holding that
+    /// sells more units than it has, which a [merge](Self::merge) can leave.
     pub fn proposed_dividends(&self) -> Result<Vec<ProposedDividend>> {
         // One read transaction, so that all queries see the same state.
         let db = self.connection.unchecked_transaction()?;
@@ -243,7 +244,12 @@ fn propose(
             income.account == account && matches!(income.kind, IncomeKind::Dividend(_))
         });
         let dividends: Vec<_> = dividends.collect();
-        let mut events = timeline(&transactions, &splits).into_iter().peekable();
+        let events = timeline(&transactions, &splits);
+        // The units are uncertain until the user corrects what a merge left. This holding shows why.
+        if check(&events).is_err() {
+            continue;
+        }
+        let mut events = events.into_iter().peekable();
         let mut position = Position::EMPTY;
         for dividend in reported {
             let ex_date = dividend.ex_date;

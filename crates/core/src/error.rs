@@ -48,6 +48,9 @@ pub enum Error {
     DateTaken(Date),
     #[error("the account already has another known balance in this currency on {0}")]
     BalanceTaken(Date),
+    /// Only a [merge](crate::Store::merge) leaves them.
+    #[error("an account has two different known balances in one currency on {0}")]
+    TwoBalances(Date),
     #[error(
         "the file uses schema version {found}, but this version of the application only supports \
          up to {supported}; update the application to open it"

@@ -4,6 +4,7 @@ use std::{
     fmt,
     fs::File,
     io::{self, Read},
+    mem,
     path::{Path, PathBuf},
     sync::{
         Mutex, MutexGuard, PoisonError,
@@ -13,12 +14,15 @@ use std::{
 
 use age::secrecy::SecretString;
 use jiff::{ZonedDateTime, civil::Date};
-use portfolio_core::{Backup, Store};
+use portfolio_core::{Backup, Change, Merge, Store};
 use serde::Deserialize;
 use tauri_plugin_dialog::FilePath;
 use tempfile::NamedTempFile;
 
-use crate::{ApiError, data::Comparison, import_commands::Import, password, store_file};
+use crate::{
+    ApiError, data::Comparison, import_commands::Import, merge_commands::MergeData, password,
+    store_file,
+};
 
 type Result<T> = std::result::Result<T, ApiError>;
 
@@ -32,6 +36,10 @@ enum Pending {
     Locked(NamedTempFile),
     /// Read and shown, it waits for the confirmation, which names its number.
     Ready(u32, Backup),
+    /// What merging it would change, for the user to look at.
+    Previewed(u32, Backup, Merge),
+    /// What merging it changed.
+    Merged(u32, Merge),
 }
 
 /// Another installation on this computer whose data can be copied.
@@ -232,7 +240,11 @@ impl Portfolio {
         let folder = self.folder()?;
         let mut pending = lock(&self.pending);
         let backup = match &*pending {
-            Pending::Ready(ready, backup) if *ready == id => backup,
+            Pending::Ready(ready, backup) | Pending::Previewed(ready, backup, _)
+                if *ready == id =>
+            {
+                backup
+            }
             _ => return Err(ApiError::NotFound { entity: "backup" }),
         };
         // Held to the end, so that no other command writes to a portfolio about to be replaced.
@@ -242,10 +254,68 @@ impl Portfolio {
         Ok(())
     }
 
+    /// What merging the prepared backup with this number would change now.
+    pub(crate) fn preview_merge(&self, id: u32) -> Result<MergeData> {
+        let mut pending = lock(&self.pending);
+        let backup = match mem::replace(&mut *pending, Pending::Nothing) {
+            Pending::Ready(ready, backup) | Pending::Previewed(ready, backup, _) if ready == id => {
+                backup
+            }
+            other => {
+                *pending = other;
+                return Err(ApiError::NotFound { entity: "backup" });
+            }
+        };
+        match self.with(|store| store.preview_merge(&backup).map_err(from_merge)) {
+            Ok(merge) => {
+                let data = (&merge).into();
+                *pending = Pending::Previewed(id, backup, merge);
+                Ok(data)
+            }
+            Err(error) => {
+                *pending = Pending::Ready(id, backup);
+                Err(error)
+            }
+        }
+    }
+
+    /// Reads the changes of the last preview or merge of the backup with this number.
+    pub(crate) fn merge_changes<T>(&self, id: u32, read: impl FnOnce(&[Change]) -> T) -> Result<T> {
+        match &*lock(&self.pending) {
+            Pending::Previewed(ready, _, merge) | Pending::Merged(ready, merge) if *ready == id => {
+                Ok(read(&merge.changes))
+            }
+            _ => Err(ApiError::NotFound { entity: "backup" }),
+        }
+    }
+
+    /// Merges the backup of the last preview into the portfolio. After a failure, both are as they
+    /// were.
+    pub(crate) fn merge(&self, id: u32) -> Result<MergeData> {
+        let database = store_file::database(self.folder()?);
+        let mut pending = lock(&self.pending);
+        let backup = match &*pending {
+            Pending::Previewed(ready, backup, _) if *ready == id => backup,
+            _ => return Err(ApiError::NotFound { entity: "backup" }),
+        };
+        let merge = self.with(|store| store.merge(&database, backup).map_err(from_merge))?;
+        let data = (&merge).into();
+        *pending = Pending::Merged(id, merge);
+        Ok(data)
+    }
+
     /// Private folder for temporary copies.
     pub(crate) fn workspace(&self) -> Result<PathBuf> {
         let workspace = store_file::workspace(self.folder()?);
         workspace.map_err(|_| ApiError::StoreUnavailable)
+    }
+}
+
+/// The open portfolio was already read: only the backup can hold what no application writes.
+fn from_merge(error: portfolio_core::Error) -> ApiError {
+    match error {
+        portfolio_core::Error::Corrupt { .. } => ApiError::BackupDamaged,
+        error => error.into(),
     }
 }
 
