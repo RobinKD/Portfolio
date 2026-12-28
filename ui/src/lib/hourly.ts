@@ -7,17 +7,39 @@ import { update } from "./update.svelte";
 
 /** How long what is on screen can take to be computed again. */
 const SETTLED_MS = 3000;
+/** How long after a movement of the pointer or a key the user may still be about to press something. */
+const STILL_MS = 2000;
+
+/** Time of the last one. */
+let touched = -Infinity;
+const touch = () => (touched = performance.now());
 
 /** Tells the core what the user wants. To call again when it changes. */
-export function followHourly(): void {
+export function followHourly(): (() => void) | undefined {
   if (!update.available || isAndroid()) return;
   // Without an answer, nothing is checked by itself: the page still checks after each change.
   const follow = (hasPrices: boolean) => void show(hasPrices);
   api.followChecks(settings.automatic === "on", follow).catch(() => undefined);
+  const events = ["pointermove", "pointerdown", "keydown"];
+  touched = -Infinity;
+  for (const event of events) addEventListener(event, touch);
+  return () => {
+    for (const event of events) removeEventListener(event, touch);
+  };
+}
+
+/** At the top of the page, an alert pushes down what the user may be about to press. */
+async function waitForUser(): Promise<void> {
+  while (scrollY === 0 && !document.querySelector("dialog[open]")) {
+    const wait = touched + STILL_MS - performance.now();
+    if (wait <= 0) return;
+    await new Promise((resolve) => setTimeout(resolve, wait));
+  }
 }
 
 /** Shows what is new everywhere. Forms keep what is typed in them. */
 async function show(hasPrices: boolean): Promise<void> {
+  await waitForUser();
   keepPlace();
   if (hasPrices) update.pricesChecked = new Date().toISOString();
   await reload().catch(() => undefined);

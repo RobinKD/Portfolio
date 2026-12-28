@@ -114,9 +114,11 @@ it("leaves a form that is being filled in as it is", async () => {
   await click("Alerts");
   await click("Add");
   const field = screen.getByLabelText("Value");
+  const before = update.checked;
   await userEvent.type(field, "12");
   tell(true);
   await settle();
+  expect(update.checked).toBeGreaterThan(before);
   await userEvent.keyboard("34");
   expect(screen.getByLabelText("Value")).toBe(field);
   expect(field).toHaveProperty("value", "1234");
@@ -150,6 +152,26 @@ it("follows the setting of the automatic updates, and explains it", async () => 
   expect(calls).toEqual(["follow true", "follow false"]);
 });
 
+it("moves nothing at the top of the page while the user is about to press something", async () => {
+  const reached = () =>
+    screen.queryByRole("region", { name: "Alerts reached" });
+  let time = 10_000;
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => time);
+  await open();
+  await settle();
+  list = [FIRED];
+  await userEvent.pointer({ target: document.body });
+  time += 1960;
+  tell(true);
+  await settle();
+  expect(reached()).toBeNull();
+  time += 40;
+  await waitFor(() => {
+    expect(reached()).toBeTruthy();
+  });
+  clock.mockRestore();
+});
+
 it("keeps what is read in its place when an alert appears above it", async () => {
   let resized: () => void = () => undefined;
   vi.stubGlobal(
@@ -175,6 +197,7 @@ it("keeps what is read in its place when an alert appears above it", async () =>
   // At the top, the alert is shown.
   vi.stubGlobal("scrollY", 300);
   tell(true);
+  await settle();
   top = 90;
   resized();
   expect(scrollBy.mock.calls).toEqual([[0, 80]]);
