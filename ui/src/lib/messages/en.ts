@@ -76,6 +76,20 @@ export const en = {
     edit: "Edit account",
     delete: "Delete account?",
     deleteText: (name: string) => `“${name}” will be deleted.`,
+    all: "All accounts",
+    allHint: "Together, with property and debts.",
+    shown: "Account shown",
+    shownAs: (name: string) => `Account shown: ${name}`,
+    choiceHint:
+      "The overview and the transactions show only the account chosen here.",
+    elsewhereHint:
+      "This choice applies to the overview and the transactions. The section you are in does not depend on it.",
+    titleOf: (title: string, name: string) => `${title}: ${name}`,
+    only: (name: string) => `Only the account “${name}” is shown.`,
+    noEntry: (name: string) => `No transaction in “${name}”.`,
+    savedElsewhere: (saved: string, shown: string) =>
+      `Saved in “${saved}”. It is not in this list, which only shows “${shown}”.`,
+    showSaved: "Show this account",
   },
   overview: {
     period: "Period",
@@ -176,8 +190,6 @@ export const en = {
       value: "Value",
       worth: "Net worth",
     },
-    shown: "Shown",
-    whole: "Whole portfolio",
     price: "Price",
     marketValue: "Market value",
     investedCapital: "Invested capital",
@@ -338,6 +350,8 @@ export const en = {
       `If you apply it, ${before} units become ${after}.`,
     owedEffect: (before: string, after: string) =>
       `If you apply it, ${before} units to buy back become ${after}.`,
+    everywhere:
+      "These units and your answer are for all accounts together, not only the one shown.",
     apply: "Apply",
     ignore: "Ignore",
     hint: "Ignore it if the quantities you entered already count this split. Until you answer, the results of this asset are uncertain, and so are the totals that include it.",
@@ -585,6 +599,8 @@ export const en = {
     hint: (day: string) =>
       `On ${day}. The net gain and the return are only about the holdings.`,
     of: (total: string) => `Net worth: ${total}`,
+    withoutItems:
+      "Property and debts belong to no account: they count only with all accounts.",
   },
   /** Checks of the alerts while the application is closed. */
   background: {

@@ -114,6 +114,44 @@ button.danger {
   background: var(--surface);
 }
 
+/* At the right end of the bar, on its first line with room for a few letters. */
+.bubble {
+  display: flex;
+  flex: 1 1 8rem;
+  justify-content: flex-end;
+  min-width: 0;
+  min-height: 2.75rem;
+}
+
+/* The sections go under it rather than pushing it to a second line. */
+@media (width < 86rem) {
+  .bar:has(> .bubble) > nav {
+    order: 1;
+    width: 100%;
+  }
+}
+
+/* All of its height can be touched, but it looks smaller. */
+.bubble > button {
+  display: flex;
+  align-items: center;
+  min-width: 2.75rem;
+  max-width: min(100%, 16rem);
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.bubble > button > span {
+  overflow: hidden;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--control);
+  border-radius: 1rem;
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 nav {
   display: flex;
   flex-wrap: wrap;
@@ -329,6 +367,24 @@ dd {
   display: flex;
   gap: 0.75rem;
   align-items: center;
+}
+
+/* With very large texts, the mark goes under the name instead of breaking its words. */
+.choices button {
+  flex-wrap: wrap;
+}
+
+.choices span {
+  flex: 1 1 6rem;
+  min-width: 0;
+}
+
+/* Under the bubble that opens it, where there is room. */
+@media (width >= 48rem) and (height >= 30rem) {
+  dialog:has(.choices) {
+    width: 24rem;
+    margin: 3.75rem 1rem auto auto;
+  }
 }
 
 .periods button[aria-pressed="true"],
@@ -966,6 +1022,15 @@ dialog h3 {
 
 .summary dd {
   font-size: 1rem;
+}
+
+/* The account shown. */
+.check:has(> input[type="radio"]) > span {
+  min-width: 0;
+}
+
+.check:has(> input[type="radio"]:checked) > span {
+  font-weight: 700;
 }
 
 /* A phone, upright or on its side: the same limits as in App.svelte. */

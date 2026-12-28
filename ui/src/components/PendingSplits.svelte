@@ -6,10 +6,12 @@
 
   interface Props {
     splits: PendingSplit[];
+    /** Whether a single account is shown, while a split is about all of them. */
+    ofAccount: boolean;
     onsaved: () => void;
   }
 
-  let { splits, onsaved }: Props = $props();
+  let { splits, ofAccount, onsaved }: Props = $props();
 
   const texts = $derived(t().reportedSplit);
   let error = $state.raw<unknown>(null);
@@ -73,5 +75,6 @@
       </li>
     {/each}
   </ul>
+  {#if ofAccount}<p class="hint">{texts.everywhere}</p>{/if}
   <p class="hint">{texts.hint}</p>
 </div>

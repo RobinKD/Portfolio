@@ -15,6 +15,7 @@
   import { editDecimal, formatQuantity, isSome, today } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import {
+    accountOfNew,
     entities,
     errorText,
     readDecimal,
@@ -41,7 +42,7 @@
     /** Day of a new transaction, instead of today. */
     date?: string | undefined;
     /** Called as soon as it is saved, even if the refresh then fails. */
-    onsaved?: (date: string) => void;
+    onsaved?: (date: string, account: string) => void;
     onclose: () => void;
   }
 
@@ -51,8 +52,7 @@
   // svelte-ignore state_referenced_locally
   const draft = $state({
     id: transaction?.id ?? newId(),
-    account:
-      transaction?.account ?? sale?.account ?? entities.accounts[0]?.id ?? "",
+    account: transaction?.account ?? sale?.account ?? accountOfNew(),
     asset: transaction?.asset ?? sale?.asset ?? entities.assets[0]?.id ?? "",
     kind:
       transaction?.kind ?? (sale ? (sale.short ? "buy_back" : "sell") : "buy"),
@@ -164,7 +164,7 @@
   async function finish(date: string) {
     // If only the refresh fails, saving again must change this entry.
     isNew = false;
-    onsaved?.(date);
+    onsaved?.(date, draft.account);
     await reload();
     if (needsPrices()) updateAfterChange(draft.asset);
     blocked = null;

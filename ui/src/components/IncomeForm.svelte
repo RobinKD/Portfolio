@@ -11,6 +11,7 @@
   import { language } from "../lib/settings.svelte";
   import {
     accountName,
+    accountOfNew,
     assetName,
     dateText,
     entities,
@@ -32,7 +33,7 @@
     /** Day of a new entry, instead of today. */
     date?: string | undefined;
     /** Called as soon as it is saved, even if the refresh then fails. */
-    onsaved?: (date: string) => void;
+    onsaved?: (date: string, account: string) => void;
     onclose: (saved: boolean) => void;
   }
 
@@ -57,7 +58,7 @@
         : known || entities.assets.length > 0
           ? "dividend"
           : "interest"),
-    account: known?.account ?? entities.accounts[0]?.id ?? "",
+    account: known?.account ?? accountOfNew(),
     // Empty for interest that is not of an asset.
     asset: known ? (known.asset ?? "") : (entities.assets[0]?.id ?? ""),
     date: income?.date ?? proposed?.exDate ?? date ?? today(),
@@ -107,7 +108,7 @@
     }
     // If only the refresh fails, saving again must change this entry.
     isNew = false;
-    onsaved?.(entered.date);
+    onsaved?.(entered.date, entered.account);
     await reload();
     onclose(true);
   }
