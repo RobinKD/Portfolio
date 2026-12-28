@@ -1,6 +1,7 @@
 //! Tests of the application as one program, so that they share one set of helpers.
 #![cfg(test)]
 
+mod alerts;
 mod android;
 mod backup;
 mod commands;

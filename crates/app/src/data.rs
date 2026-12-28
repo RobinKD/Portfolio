@@ -502,6 +502,8 @@ pub struct SummaryData {
     incomes: i64,
     cash_entries: i64,
     manual_items: i64,
+    alerts: i64,
+    watched: i64,
     /// UTC time, such as `2024-01-31T12:00:00Z`.
     last_change: Option<String>,
 }
@@ -515,6 +517,8 @@ impl From<Summary> for SummaryData {
             incomes: summary.incomes,
             cash_entries: summary.cash_entries,
             manual_items: summary.manual_items,
+            alerts: summary.alerts,
+            watched: summary.watched,
             last_change: summary.last_change.map(|time| time.to_string()),
         }
     }

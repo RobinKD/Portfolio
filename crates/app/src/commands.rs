@@ -357,7 +357,10 @@ pub fn overview(
 
 /// Whether a new entry was already saved, for example by a first try whose answer was lost. An entry
 /// that differs is another one, which must not be replaced.
-fn was_added<T: PartialEq>(existing: portfolio_core::Result<T>, new: &T) -> Result<bool> {
+pub(crate) fn was_added<T: PartialEq>(
+    existing: portfolio_core::Result<T>,
+    new: &T,
+) -> Result<bool> {
     match existing {
         Ok(existing) if existing == *new => Ok(true),
         Ok(_) => Err(ApiError::IdTaken),
