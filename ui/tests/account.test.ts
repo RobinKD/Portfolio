@@ -47,7 +47,7 @@ const worth = (total: string, more = {}) => ({
     estimated: false,
     manualAssets: "0",
     debts: "0",
-    shortSales: "0",
+    shortExchange: "0",
     oldRates: [],
     ...more,
   },
@@ -156,6 +156,8 @@ let trades: Entry[];
 let incomes: Entry[];
 let overview: object;
 let calls: [string, Record<string, unknown>][];
+/** Accounts that owe units, whatever the day. */
+let owing: string[];
 
 const user = userEvent.setup();
 const button = (name: string | RegExp, inside: HTMLElement = document.body) =>
@@ -185,6 +187,10 @@ async function open(isPhone = false) {
     overview: () => overview,
     evolution: () => new Promise(() => undefined),
     net_worth_evolution: () => new Promise(() => undefined),
+    held_units: ({ account }: { account: string }) => {
+      const short = owing.includes(account);
+      return { quantity: short ? "2" : "0", short };
+    },
     save_transaction: ({ transaction }: { transaction: Entry }) => {
       trades = save(trades, transaction);
       return null;
@@ -248,6 +254,7 @@ beforeEach(() => {
   ];
   incomes = [income("i1", "a1", "2024-01-09")];
   overview = OVERVIEW;
+  owing = [];
   calls = [];
 });
 
@@ -457,6 +464,31 @@ describe("the overview", () => {
     expect(screen.queryByRole("heading", { name: /^Net worth/ })).toBeNull();
   });
 
+  it("tells the exchange rate on short sales only where it counts", async () => {
+    const own = worth("162", { shortExchange: "-7" });
+    const [pea, broker] = OVERVIEW.accounts;
+    overview = {
+      ...OVERVIEW,
+      netWorth: worth("9000", { shortExchange: "-7" }),
+      accounts: [
+        { ...pea, netWorth: own },
+        { ...broker, netWorth: worth("30") },
+      ],
+    };
+    const line = "Exchange rate on short sales";
+    await open();
+    expect(await figures("Net worth")).toMatchObject({ [line]: "-€7.00" });
+    await choose("PEA");
+    expect(await figures("Net worth: PEA")).toMatchObject({
+      Total: "€162.00",
+      [line]: "-€7.00",
+    });
+    expect(screen.getByText(/gained or lost/)).toBeTruthy();
+    await choose(LONG);
+    expect(await figures(`Net worth: ${LONG}`)).not.toHaveProperty([line]);
+    expect(screen.queryByText(/gained or lost/)).toBeNull();
+  });
+
   it("keeps the failure of one account away from the others", async () => {
     const [first, second] = OVERVIEW.accounts;
     const [world, motors] = OVERVIEW.holdings;
@@ -627,5 +659,26 @@ describe("the cash", () => {
     await user.selectOptions(field("Type"), "transfer");
     expect(field("From the account").value).toBe("a2");
     expect(field("To the account").value).toBe("a1");
+  });
+
+  it("says what a balance leaves out for the account of the form", async () => {
+    settings.account = "a2";
+    owing = ["a2"];
+    trades = ["a1", "a2"].map((account) => ({
+      ...trade(`t-${account}`, account, "2024-01-02"),
+      kind: "short_sell",
+    }));
+    await open();
+    await goTo("Accounts");
+    await click("Add cash");
+    const hint = /without the money received from it/;
+    await screen.findByText(hint);
+    const account = screen.getByLabelText("Account", { selector: "dialog *" });
+    await user.selectOptions(account, "a1");
+    await waitFor(() => {
+      expect(screen.queryByText(hint)).toBeNull();
+    });
+    await user.selectOptions(account, "a2");
+    await screen.findByText(hint);
   });
 });

@@ -225,7 +225,7 @@ describe("a position sold short", () => {
     // No capital was invested: a dash, not zero.
     within(row).getByText("–");
     screen.getByText("Exchange rate on short sales");
-    screen.getByText(/this line is the difference/);
+    screen.getByText(/gained or lost/);
 
     await user.click(details);
     const dialog = front();
@@ -454,7 +454,7 @@ describe("the cash next to a short sale", () => {
     await open();
     await screen.findByText("Net worth", { selector: "h2" });
     expect(screen.queryByText("Exchange rate on short sales")).toBeNull();
-    expect(screen.queryByText(/this line is the difference/)).toBeNull();
+    expect(screen.queryByText(/gained or lost/)).toBeNull();
   });
 
   it("says what a balance leaves out while units are owed on its day", async () => {

@@ -592,7 +592,7 @@ export const fr: Messages = {
     debts: "Dettes",
     shortExchange: "Effet du change sur les ventes à découvert",
     shortHint:
-      "Votre courtier garde l’argent des ventes à découvert jusqu’au rachat. Les positions le comptent au taux de change du jour de chaque vente, mais il vaut ce que donne le taux d’aujourd’hui : cette ligne est la différence.",
+      "Votre courtier garde l’argent de vos ventes à découvert jusqu’au rachat. Le taux de change a varié depuis ces ventes : cette ligne montre ce que cet argent y a gagné ou perdu.",
     hint: (day) =>
       `Au ${day}. Le gain net et le rendement ne concernent que les positions.`,
     of: (total) => `Patrimoine net : ${total}`,

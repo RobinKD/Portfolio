@@ -603,7 +603,7 @@ export const en = {
     debts: "Debts",
     shortExchange: "Exchange rate on short sales",
     shortHint:
-      "Your broker keeps the money of short sales until you buy back. The holdings count it at the exchange rate of the day of each sale, but it is worth what the rate of today makes of it: this line is the difference.",
+      "Your broker keeps the money of your short sales until you buy back. The exchange rate has changed since these sales: this line is what that money has gained or lost from it.",
     hint: (day: string) =>
       `On ${day}. The net gain and the return are only about the holdings.`,
     of: (total: string) => `Net worth: ${total}`,
