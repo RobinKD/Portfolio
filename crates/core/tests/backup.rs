@@ -440,6 +440,74 @@ fn a_file_of_the_third_schema_keeps_its_rows_and_results() {
     assert_eq!(dump_columns(&restored, &columns), rows);
 }
 
+/// Columns that version 4 added.
+const VERSION_4: [(&str, &str); 5] = [
+    ("income", "*"),
+    ("cash_entry", "*"),
+    ("reported_dividend", "*"),
+    ("dividend_answer", "*"),
+    ("market_link", "asset_id, with_dividends"),
+];
+
+/// A file with income, cash and answers to reported dividends.
+#[test]
+fn a_file_of_the_fourth_schema_keeps_its_rows_and_results() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("portfolio.db");
+    let written = Connection::open(&path).unwrap();
+    for sql in [
+        "PRAGMA foreign_keys = OFF",
+        include_str!("../src/schema.sql"),
+        include_str!("../src/schema_2.sql"),
+        include_str!("../src/schema_3.sql"),
+        include_str!("../src/schema_4.sql"),
+        include_str!("files/written-by-schema-4.sql"),
+        "PRAGMA user_version = 4",
+    ] {
+        written.execute_batch(sql).unwrap();
+    }
+    drop(written);
+    let content = fs::read(&path).unwrap();
+    let columns = [
+        &VERSION_1[..],
+        &VERSION_2[..],
+        &VERSION_3[..],
+        &VERSION_4[..],
+    ]
+    .concat();
+    let rows = dump_columns(&path, &columns);
+    let results = |store: &Store| {
+        for (start, currency, expected) in [
+            (
+                "2025-02-03",
+                Currency::Eur,
+                "6467.107058551239247082871987 747.06783260457448189902236706 13.186552345398931977961594824 785.05865347479051496536959862 7252.1657120260297620482415856",
+            ),
+            (
+                "2025-07-01",
+                Currency::Usd,
+                "7593.03039744501 1357.80420786501 20.402516400528774703417233984 921.7373650447515436208404457 8514.767762489761543620840446",
+            ),
+        ] {
+            let end = "2025-12-31";
+            let worth = store.net_worth(Scope::Portfolio, date(end), currency);
+            let worth = worth.unwrap().unwrap();
+            assert_eq!(worth.holdings + worth.cash, worth.total);
+            let (cash, total) = (worth.cash.normalize(), worth.total.normalize());
+            let found = format!("{} {cash} {total}", figures(store, start, end, currency));
+            assert_eq!(found, expected);
+        }
+        assert_eq!(store.proposed_dividends().unwrap().len(), 2);
+    };
+    results(&Store::open(&path, clock()).unwrap());
+    assert_eq!(dump_columns(&path, &columns), rows);
+
+    let old = Backup::read(&content[..], folder.path()).unwrap();
+    let restored = folder.path().join("restored.db");
+    results(&Store::restore(&restored, &old, clock()).unwrap());
+    assert_eq!(dump_columns(&restored, &columns), rows);
+}
+
 /// Market value, net gain and return of the portfolio, with every digit.
 fn figures(store: &Store, start: &str, end: &str, currency: Currency) -> String {
     let period = Period::new(date(start), date(end)).unwrap();
