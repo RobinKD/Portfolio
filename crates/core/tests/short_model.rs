@@ -1,0 +1,603 @@
+//! Random histories that mix units held and sold short, against a model that shares nothing with the
+//! calculation: it keeps every lot in the units of today, adds up the money that moved, and goes
+//! through each day.
+
+#[cfg(test)]
+mod common;
+#[cfg(test)]
+#[path = "common/costs.rs"]
+mod costs;
+#[cfg(test)]
+#[path = "common/cash.rs"]
+mod entries;
+#[cfg(test)]
+#[path = "common/short.rs"]
+mod short;
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use common::{account, add_holding, asset, buy, clock, dec, price, rate, sell, split};
+use costs::paid;
+use entries::cash;
+use jiff::{ToSpan, civil::Date};
+use portfolio_core::{
+    Performance, Period, Scope, Store,
+    domain::{
+        Account, AccountId, Amount, Asset, AssetId, CashKind, Currency, Income, IncomeKind,
+        Transaction, TransactionKind,
+    },
+};
+use rust_decimal::Decimal;
+use short::{buy_back, short_sell};
+
+const FIRST_DAY: Date = Date::constant(2023, 1, 1);
+const DAYS: usize = 50;
+const CURRENCIES: [Currency; 2] = [Currency::Eur, Currency::Usd];
+
+/// Numbers that look random and are the same in every run (xorshift).
+struct Numbers(u64);
+
+#[cfg(test)]
+impl Numbers {
+    fn below(&mut self, limit: usize) -> usize {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        usize::try_from(self.0 % u64::try_from(limit).unwrap()).unwrap()
+    }
+
+    fn amount(&mut self, digits: usize) -> Decimal {
+        Decimal::new((1 + self.below(digits)).try_into().unwrap(), 2)
+    }
+}
+
+/// Everything the store has, by day.
+struct World {
+    store: Store,
+    accounts: Vec<Account>,
+    assets: Vec<Asset>,
+    trades: Vec<Transaction>,
+    costs: Vec<Income>,
+    /// Dollars per euro.
+    rates: Vec<Decimal>,
+    prices: BTreeMap<AssetId, Vec<Decimal>>,
+    splits: Vec<(AssetId, usize, Decimal)>,
+    /// Day of the known balance of the first account, whose other account has none.
+    known: usize,
+}
+
+/// Some units bought or sold short together.
+#[derive(Clone)]
+struct Lot {
+    units: Decimal,
+    /// What they cost, or were sold for.
+    amount: Decimal,
+    /// The same, or their price when the period starts.
+    capital: Decimal,
+}
+
+/// What a holding is at a moment, in the reporting currency. Lots are all held or all owed.
+#[derive(Default)]
+struct Side {
+    lots: Vec<Lot>,
+    owed: bool,
+}
+
+#[cfg(test)]
+impl Side {
+    fn units(&self) -> Decimal {
+        self.lots.iter().map(|lot| lot.units).sum()
+    }
+
+    fn amount(&self) -> Decimal {
+        self.lots.iter().map(|lot| lot.amount).sum()
+    }
+
+    fn capital(&self) -> Decimal {
+        self.lots.iter().map(|lot| lot.capital).sum()
+    }
+
+    /// Each lot loses the same part.
+    fn close(&mut self, units: Decimal) {
+        let left = Decimal::ONE - units / self.units();
+        if left.round_dp(18).is_zero() {
+            self.lots.clear();
+        }
+        for lot in &mut self.lots {
+            lot.units *= left;
+            lot.amount *= left;
+            lot.capital *= left;
+        }
+    }
+}
+
+#[cfg(test)]
+fn day(index: usize) -> Date {
+    FIRST_DAY + i64::try_from(index).unwrap().days()
+}
+
+#[cfg(test)]
+fn index(day: Date) -> usize {
+    let days = FIRST_DAY.duration_until(day).as_hours() / 24;
+    days.try_into().unwrap()
+}
+
+#[cfg(test)]
+impl World {
+    fn new(seed: u64) -> Self {
+        let mut numbers = Numbers((seed + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15));
+        let mut store = Store::open_in_memory(clock()).unwrap();
+        let (first, euros) = add_holding(&mut store, Currency::Eur);
+        let (accounts, dollars) = (
+            vec![first, account("Second")],
+            asset("Dollars", Currency::Usd),
+        );
+        store.add_account(&accounts[1]).unwrap();
+        store.add_asset(&dollars).unwrap();
+        let assets = vec![euros, dollars];
+        let mut world = Self {
+            rates: Vec::new(),
+            prices: BTreeMap::new(),
+            splits: Vec::new(),
+            trades: Vec::new(),
+            costs: Vec::new(),
+            known: numbers.below(DAYS),
+            accounts,
+            assets: assets.clone(),
+            store,
+        };
+        for index in 0..DAYS {
+            if index == 0 || numbers.below(3) == 0 {
+                let usd_per_eur = dec("0.9") + numbers.amount(40);
+                let known = rate(&day(index).to_string(), &usd_per_eur.to_string());
+                world.store.set_exchange_rate(&known).unwrap();
+                world.rates.push(usd_per_eur);
+            } else {
+                world.rates.push(world.rates[index - 1]);
+            }
+        }
+        for asset in &assets {
+            let mut closes: Vec<Decimal> = Vec::new();
+            for index in 0..DAYS {
+                if index == 0 || numbers.below(2) == 0 {
+                    let close = numbers.amount(9_000);
+                    let known = price(asset, &day(index).to_string(), &close.to_string());
+                    world.store.set_price(&known).unwrap();
+                    closes.push(close);
+                } else {
+                    closes.push(closes[index - 1]);
+                }
+            }
+            world.prices.insert(asset.id, closes);
+            if numbers.below(2) == 0 {
+                let (on, factor) = (1 + numbers.below(DAYS - 1), 2 + numbers.below(2));
+                let units = u32::try_from(factor).unwrap();
+                let known = split(asset, &day(on).to_string(), units, 1);
+                world.store.set_split(&known).unwrap();
+                world.splits.push((asset.id, on, Decimal::from(units)));
+            }
+        }
+        world.trade(&mut numbers);
+        for currency in ["EUR", "USD"] {
+            let known = numbers.amount(900_000).to_string();
+            let known = format!("{known} {currency}");
+            let on = day(world.known).to_string();
+            let known = cash(&world.accounts[0], "balance", &on, &known);
+            world.store.add_cash(&[known]).unwrap();
+        }
+        world
+    }
+
+    /// Adds transactions that can happen, and costs of units sold short. A day can close everything
+    /// and open the other side.
+    fn trade(&mut self, numbers: &mut Numbers) {
+        for account in self.accounts.clone() {
+            for asset in self.assets.clone() {
+                // Units of the day, below zero if they are owed.
+                let mut units = Decimal::ZERO;
+                let mut on = numbers.below(10);
+                while on < DAYS {
+                    let factor = self.factor(asset.id, |split| split == on);
+                    units *= factor;
+                    let mut todo = Vec::new();
+                    if units.is_zero() || numbers.below(3) == 0 {
+                        let more = numbers.amount(5_000);
+                        let owed = if units.is_zero() {
+                            numbers.below(2) == 0
+                        } else {
+                            units < Decimal::ZERO
+                        };
+                        todo.push(if owed { -more } else { more });
+                    }
+                    if numbers.below(3) == 0 {
+                        // A part of what is there, or all of it and the other side.
+                        let there: Decimal = units + todo.iter().sum::<Decimal>();
+                        if numbers.below(2) == 0 {
+                            todo.push(-(there * dec("0.4")).round_dp(3));
+                        } else {
+                            todo.push(-there);
+                            if numbers.below(2) == 0 {
+                                let more = numbers.amount(5_000);
+                                let was_held = there > Decimal::ZERO;
+                                todo.push(if was_held { -more } else { more });
+                            }
+                        }
+                    }
+                    for change in todo.into_iter().filter(|change| !change.is_zero()) {
+                        self.add(numbers, (&account, &asset), on, units, change);
+                        units += change;
+                    }
+                    if numbers.below(4) == 0 {
+                        self.cost(numbers, &account, &asset, on);
+                    }
+                    let next = on + 1 + numbers.below(12);
+                    for later in on + 1..next {
+                        units *= self.factor(asset.id, |split| split == later);
+                    }
+                    on = next;
+                }
+            }
+        }
+    }
+
+    fn add(
+        &mut self,
+        numbers: &mut Numbers,
+        (account, asset): (&Account, &Asset),
+        on: usize,
+        units: Decimal,
+        change: Decimal,
+    ) {
+        let make = match (units < Decimal::ZERO, change < Decimal::ZERO) {
+            (true, false) => buy_back,
+            (false, false) => buy,
+            (_, true) if units > Decimal::ZERO => sell,
+            _ => short_sell,
+        };
+        let quantity = change.abs().to_string();
+        let price = numbers.amount(9_000).to_string();
+        let mut trade = make(account, asset, &day(on).to_string(), &quantity, &price);
+        trade.price_currency = CURRENCIES[numbers.below(2)];
+        trade.fee_currency = CURRENCIES[numbers.below(2)];
+        trade.fee = Amount::new(numbers.amount(500)).unwrap();
+        self.store.add_transaction(&trade).unwrap();
+        self.trades.push(trade);
+    }
+
+    fn cost(&mut self, numbers: &mut Numbers, account: &Account, asset: &Asset, on: usize) {
+        let kind = match numbers.below(3) {
+            0 => IncomeKind::Dividend(asset.id),
+            1 => IncomeKind::OwedDividend(asset.id),
+            _ => IncomeKind::BorrowFee(asset.id),
+        };
+        let amount = numbers.amount(2_000).to_string();
+        let mut cost = paid(account, kind, &day(on).to_string(), &amount);
+        cost.currency = CURRENCIES[numbers.below(2)];
+        self.store.add_income(&cost).unwrap();
+        self.costs.push(cost);
+    }
+
+    /// What the splits of the chosen days multiply the units with.
+    fn factor(&self, asset: AssetId, chosen: impl Fn(usize) -> bool) -> Decimal {
+        let splits = self.splits.iter();
+        let splits = splits.filter(|(of, on, _)| *of == asset && chosen(*on));
+        splits.map(|(_, _, factor)| factor).product()
+    }
+
+    fn convert(&self, amount: Decimal, from: Currency, to: Currency, on: usize) -> Decimal {
+        match (from, to) {
+            (Currency::Eur, Currency::Usd) => amount * self.rates[on],
+            (Currency::Usd, Currency::Eur) => amount / self.rates[on],
+            _ => amount,
+        }
+    }
+
+    /// Price of a unit of today at a close.
+    fn close(&self, asset: &Asset, currency: Currency, on: usize) -> Decimal {
+        self.convert(self.prices[&asset.id][on], asset.currency, currency, on)
+    }
+
+    /// Goes through the days of one holding, up to and with the last one.
+    fn follow(
+        &self,
+        (account, asset): (AccountId, &Asset),
+        (start, end): (usize, usize),
+        currency: Currency,
+        figures: &mut Figures,
+    ) {
+        let mut side = Side::default();
+        for on in 0..=end {
+            if on == start && start > 0 {
+                let close = self.close(asset, currency, start - 1);
+                for lot in &mut side.lots {
+                    lot.capital = lot.units * close;
+                }
+                figures.net -= Self::signed(&side, close);
+            }
+            let mut capital = side.capital();
+            let mut open = !side.lots.is_empty();
+            for trade in &self.trades {
+                if (trade.account, trade.asset, index(trade.date)) != (account, asset.id, on) {
+                    continue;
+                }
+                let later = self.factor(asset.id, |split| split > on);
+                let units = trade.quantity.get() * later;
+                let amount = trade.quantity.get() * trade.unit_price.get();
+                let amount = self.convert(amount, trade.price_currency, currency, on);
+                let is_owed = matches!(
+                    trade.kind,
+                    TransactionKind::ShortSell | TransactionKind::BuyBack
+                );
+                let before = side.amount();
+                if matches!(
+                    trade.kind,
+                    TransactionKind::Buy | TransactionKind::ShortSell
+                ) {
+                    side.owed = is_owed;
+                    side.lots.push(Lot {
+                        units,
+                        amount,
+                        capital: amount,
+                    });
+                    capital += amount;
+                    open = true;
+                } else {
+                    side.close(units);
+                    if on >= start {
+                        let part = before - side.amount();
+                        let gain = if is_owed {
+                            part - amount
+                        } else {
+                            amount - part
+                        };
+                        figures.realised += gain;
+                    }
+                }
+                if on >= start {
+                    let comes_in = matches!(
+                        trade.kind,
+                        TransactionKind::Sell | TransactionKind::ShortSell
+                    );
+                    figures.net += if comes_in { amount } else { -amount };
+                    figures.net -= self.convert(trade.fee.get(), trade.fee_currency, currency, on);
+                }
+            }
+            if on >= start && open {
+                figures.capital_days += capital;
+                figures.open_days.insert(on);
+            }
+        }
+        let close = self.close(asset, currency, end);
+        let signed = Self::signed(&side, close);
+        figures.net += signed;
+        if side.owed {
+            figures.sold += side.amount();
+            figures.value += side.amount() + signed;
+        } else {
+            figures.invested += side.amount();
+            figures.value += signed;
+        }
+    }
+
+    /// What closing everything would bring, below zero for what it would cost.
+    fn signed(side: &Side, close: Decimal) -> Decimal {
+        let value = side.units() * close;
+        if side.owed { -value } else { value }
+    }
+
+    fn figures(&self, scope: Scope, days: (usize, usize), currency: Currency) -> Figures {
+        let mut figures = Figures::default();
+        let (of_account, of_asset) = match scope {
+            Scope::Portfolio => (None, None),
+            Scope::Account(account) => (Some(account), None),
+            Scope::Asset(asset) => (None, Some(asset)),
+            Scope::Holding(account, asset) => (Some(account), Some(asset)),
+        };
+        let is_in = |account: AccountId, asset: AssetId| {
+            of_account.is_none_or(|of| of == account) && of_asset.is_none_or(|of| of == asset)
+        };
+        for account in &self.accounts {
+            for asset in &self.assets {
+                if is_in(account.id, asset.id) {
+                    self.follow((account.id, asset), days, currency, &mut figures);
+                }
+            }
+        }
+        for cost in &self.costs {
+            let on = index(cost.date);
+            if is_in(cost.account, cost.kind.asset().unwrap()) && (days.0..=days.1).contains(&on) {
+                let amount = cost.payment.gross().get();
+                let amount = self.convert(amount, cost.currency, currency, on);
+                figures.net += match cost.kind {
+                    IncomeKind::Dividend(_) => amount,
+                    _ => -amount,
+                };
+            }
+        }
+        figures
+    }
+
+    /// What the first account has at the end of a day, from its known balances on.
+    fn cash(&self, currency: Currency, end: usize) -> Decimal {
+        let account = &self.accounts[0];
+        let mut total = Decimal::ZERO;
+        for entry in self.store.cash_entries(Scope::Portfolio).unwrap() {
+            let CashKind::Balance(balance) = entry.kind else {
+                panic!("only balances");
+            };
+            let mut amount = balance;
+            for trade in self
+                .trades
+                .iter()
+                .filter(|trade| trade.account == account.id)
+            {
+                if !(self.known + 1..=end).contains(&index(trade.date)) {
+                    continue;
+                }
+                let paid = trade.quantity.get() * trade.unit_price.get();
+                if trade.price_currency == entry.currency {
+                    amount += match trade.kind {
+                        TransactionKind::Sell | TransactionKind::ShortSell => paid,
+                        TransactionKind::Buy | TransactionKind::BuyBack => -paid,
+                    };
+                }
+                if trade.fee_currency == entry.currency {
+                    amount -= trade.fee.get();
+                }
+            }
+            for cost in self.costs.iter().filter(|cost| cost.account == account.id) {
+                let is_counted = (self.known + 1..=end).contains(&index(cost.date));
+                if is_counted && cost.currency == entry.currency {
+                    let gross = cost.payment.gross().get();
+                    let is_received = matches!(cost.kind, IncomeKind::Dividend(_));
+                    amount += if is_received { gross } else { -gross };
+                }
+            }
+            total += self.convert(amount, entry.currency, currency, end);
+        }
+        total
+    }
+}
+
+#[derive(Default)]
+struct Figures {
+    net: Decimal,
+    realised: Decimal,
+    value: Decimal,
+    invested: Decimal,
+    sold: Decimal,
+    capital_days: Decimal,
+    open_days: BTreeSet<usize>,
+}
+
+#[cfg(test)]
+fn is_close(found: Decimal, expected: Decimal, what: &str) {
+    let margin = dec("0.000000001") * (Decimal::ONE + expected.abs());
+    assert!(
+        (found - expected).abs() < margin,
+        "{what}: {found}, not {expected}"
+    );
+}
+
+#[cfg(test)]
+fn compare(found: &Performance, expected: &Figures, what: &str) {
+    is_close(found.net_gain, expected.net, &format!("{what} net"));
+    is_close(
+        found.realised_gain,
+        expected.realised,
+        &format!("{what} realised"),
+    );
+    is_close(found.market_value, expected.value, &format!("{what} value"));
+    is_close(
+        found.invested_capital,
+        expected.invested,
+        &format!("{what} invested"),
+    );
+    is_close(
+        found.short.sold,
+        expected.sold,
+        &format!("{what} sold short"),
+    );
+    let unrealised = expected.value - expected.invested;
+    is_close(
+        found.unrealised_gain,
+        unrealised,
+        &format!("{what} unrealised"),
+    );
+    let days = Decimal::from(expected.open_days.len());
+    let capital = expected.capital_days.checked_div(days);
+    assert_eq!(found.return_percent.is_some(), capital.is_some(), "{what}");
+    if let (Some(found), Some(capital)) = (found.return_percent, capital) {
+        let percent = expected.net * Decimal::ONE_HUNDRED / capital;
+        is_close(found, percent, &format!("{what} return"));
+    }
+    let committed = expected.invested + expected.sold;
+    if committed > dec("0.000001") {
+        let percent = unrealised * Decimal::ONE_HUNDRED / committed;
+        is_close(
+            found.unrealised_percent().unwrap(),
+            percent,
+            &format!("{what} since opening"),
+        );
+    }
+}
+
+#[test]
+fn random_histories_match_an_independent_model() {
+    let (mut short, mut turned) = (0, 0);
+    for seed in 0..60 {
+        let world = World::new(seed);
+        let mut numbers = Numbers(seed + 77);
+        let kinds: BTreeSet<_> = world.trades.iter().map(|t| t.kind.code()).collect();
+        turned += usize::from(kinds.len() == 4);
+        let mut scopes = vec![Scope::Portfolio];
+        scopes.extend(
+            world
+                .accounts
+                .iter()
+                .map(|account| Scope::Account(account.id)),
+        );
+        scopes.extend(world.assets.iter().map(|asset| Scope::Asset(asset.id)));
+        scopes.push(Scope::Holding(world.accounts[0].id, world.assets[1].id));
+        for _ in 0..4 {
+            let (a, b) = (numbers.below(DAYS), numbers.below(DAYS));
+            let (start, end) = (a.min(b), a.max(b));
+            let period = Period::new(day(start), day(end)).unwrap();
+            for currency in CURRENCIES {
+                for &scope in &scopes {
+                    let what = format!("seed {seed}, {start}..{end}, {currency:?}, {scope:?}");
+                    let found = world.store.performance(scope, period, currency).unwrap();
+                    let expected = world.figures(scope, (start, end), currency);
+                    short += usize::from(!expected.sold.is_zero());
+                    compare(&found, &expected, &what);
+                }
+                // The first account counts what closing everything would leave in cash.
+                let worth = world.store.net_worth(Scope::Portfolio, day(end), currency);
+                let Some(worth) = worth.unwrap() else {
+                    assert!(end < world.known);
+                    continue;
+                };
+                assert!(end >= world.known);
+                let [first, second] = [0, 1].map(|number| {
+                    let scope = Scope::Account(world.accounts[number].id);
+                    world.figures(scope, (end, end), currency)
+                });
+                let cash = world.cash(currency, end);
+                is_close(worth.cash, cash, "cash");
+                let total = cash + first.value - first.sold + second.value;
+                is_close(
+                    worth.total,
+                    total,
+                    &format!("seed {seed}, day {end}, net worth"),
+                );
+            }
+        }
+    }
+    assert!(short > 500 && turned > 30, "{short} {turned}");
+}
+
+#[test]
+fn every_day_of_an_evolution_is_the_figure_of_its_period() {
+    for seed in 0..15 {
+        let world = World::new(100 + u64::try_from(seed).unwrap());
+        let period = Period::new(day(seed), day(DAYS - 1)).unwrap();
+        for scope in [Scope::Portfolio, Scope::Account(world.accounts[0].id)] {
+            let input = world
+                .store
+                .series_input(scope, period, period, Currency::Eur);
+            for (end, found) in input.unwrap().compute().unwrap().points {
+                let until = Period::new(period.start(), end).unwrap();
+                let expected = world.store.performance(scope, until, Currency::Eur);
+                assert_eq!(found.unwrap(), expected.unwrap());
+            }
+            let input = world
+                .store
+                .series_input(scope, period, period, Currency::Eur);
+            for (end, found) in input.unwrap().compute_net_worth().unwrap().points {
+                if let Some(expected) = world.store.net_worth(scope, end, Currency::Eur).unwrap() {
+                    assert_eq!(found.unwrap(), expected);
+                }
+            }
+        }
+    }
+}
