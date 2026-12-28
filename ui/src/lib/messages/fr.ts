@@ -667,7 +667,7 @@ export const fr: Messages = {
     notChosen: "Aucun fichier n’a été choisi. Rien n’a été modifié.",
     automatic: "Sauvegardes automatiques",
     automaticHint:
-      "Créées sur cet appareil avant chaque import, fusion ou restauration, et avant qu’une mise à jour change le format des données. Les 10 dernières sont gardées. Elles disparaissent avec les données de l’application : exportez aussi une sauvegarde et gardez-la ailleurs.",
+      "Créées sur cet appareil avant chaque import, fusion ou restauration, et avant qu’une mise à jour change le format des données. 10 sont gardées : les plus récentes, avec toujours les 2 dernières de chaque raison. Elles disparaissent avec les données de l’application : exportez aussi une sauvegarde et gardez-la ailleurs.",
     reason: "Raison",
     restore: "Restaurer",
     confirm: "Remplacer le portefeuille ?",
@@ -697,6 +697,65 @@ export const fr: Messages = {
       "before-merge": "Avant une fusion",
       "before-import": "Avant un import de données",
     },
+  },
+  sync: {
+    title: "Synchronisation",
+    demo: "La démo n’est jamais synchronisée.",
+    hint: "Gardez le même portefeuille sur votre téléphone et votre ordinateur, par votre propre wifi. Les données vont directement d’un appareil à l’autre, chiffrées : ni serveur, ni compte. Associez-les une fois, puis un seul bouton suffit.",
+    device: "Appareil",
+    last: "Dernière synchronisation",
+    never: "Jamais",
+    start: "Synchroniser",
+    with: (device) => `Synchroniser avec ${device}`,
+    keepOpen:
+      "Les deux appareils doivent être sur le même wifi avec l’application ouverte, et au premier plan sur un téléphone.",
+    unreachable:
+      "Vos autres appareils ne peuvent pas lancer de synchronisation avec celui-ci.",
+    rename: "Renommer cet appareil",
+    forget: "Oublier cet appareil ?",
+    forgetLabel: "Oublier",
+    forgetText: (device) =>
+      `« ${device} » n’aura plus accès à celui-ci. Ce qu’il a déjà reçu y reste. Pour synchroniser à nouveau, il faudra associer encore les deux appareils.`,
+    pair: "Associer un appareil",
+    pairHint:
+      "Sur l’autre appareil, sur le même wifi, ouvrez Réglages > Synchronisation > Associer un appareil. Saisissez ensuite le code de l’un sur l’autre, dans le sens le plus pratique.",
+    code: "Code de cet appareil, valable 10 minutes",
+    newCode: "Afficher un nouveau code",
+    address: "Adresse de cet appareil, à changer si l’autre ne le trouve pas",
+    otherCode: "Ou le code affiché par l’autre appareil",
+    enter: "Associer",
+    otherVersion:
+      "Un autre appareil a essayé avec une version qui ne correspond pas. Installez la même version de l’application sur les deux.",
+    paired: (device) => `Associé à ${device}`,
+    pairedText: "Les deux appareils se reconnaissent maintenant.",
+    pairedMerge:
+      "La synchronisation réunit ce que contient chacun. Si les deux portefeuilles ont été commencés séparément, les comptes et les actifs de même nom seront en double : importez plutôt d’abord une sauvegarde de l’un sur l’autre.",
+    notYours:
+      "Si cet appareil n’est pas le vôtre, oubliez-le dans Réglages > Synchronisation.",
+    now: "Synchroniser maintenant",
+    later: "Plus tard",
+    running: (device) => `Synchronisation avec ${device}.`,
+    asked: (device) => `${device} se synchronise avec cet appareil.`,
+    steps: {
+      connecting: "Connexion…",
+      searching: "Recherche sur le réseau…",
+      preparing: "Préparation des données…",
+      exchanging: "Envoi et réception…",
+      merging: "Fusion…",
+    },
+    done: (device) => `Synchronisé avec ${device}`,
+    changed: (counts) => `Reçu sur cet appareil : ${counts}.`,
+    onlyPrices: "Seuls des cours et des taux automatiques ont été reçus.",
+    nothing: "Cet appareil avait déjà tout.",
+    problems: (count) =>
+      count > 1
+        ? `${String(count)} points à corriger sont dans les détails.`
+        : "Un point à corriger est dans les détails.",
+    failed: (device) => `La synchronisation avec ${device} s’est arrêtée.`,
+    received:
+      "Voici ce que cet appareil a reçu. Pour revenir en arrière, restaurez la sauvegarde automatique « Avant une fusion » de ce moment. La synchronisation suivante le ramènerait : corrigez d’abord sur l’autre appareil ce dont vous ne voulez pas.",
+    lookalikes: (names) =>
+      `Ces éléments existent en double, sans doute parce que les deux portefeuilles ont été commencés séparément : ${names}. Ils peuvent compter deux fois. Gardez-en un de chaque et supprimez l’autre, ou annulez la synchronisation puis importez la sauvegarde d’un appareil sur l’autre.`,
   },
   merge: {
     file: "Fusionner une sauvegarde",
@@ -807,6 +866,8 @@ export const fr: Messages = {
       `Ce fichier ne se lit pas comme un tableau à partir de la ligne ${line} : il manque peut-être la fin d’un guillemet ou d’une ligne.`,
     listingCurrency: (currency: string) =>
       `Les cours de cette source sont en ${currency}, pas dans la devise de l’actif. Choisissez une autre cotation.`,
+    clocksDiffer: (minutes, isAhead) =>
+      `L’horloge de l’autre appareil a ${String(minutes)} minutes ${isAhead ? "d’avance" : "de retard"} sur celle-ci : la modification la plus récente pourrait perdre. Réglez la date et l’heure automatiques sur les deux, puis réessayez. Rien n’a changé.`,
     simple: {
       offline:
         "La source est injoignable. Vérifiez la connexion à Internet. Les cours connus restent utilisés.",
@@ -872,6 +933,48 @@ export const fr: Messages = {
         "L’autre application a été arrêtée au milieu d’une modification. Ouvrez-la une fois pour qu’elle répare ses données, puis réessayez.",
       file_not_written:
         "Le fichier n’a pas pu être enregistré. Choisissez un autre dossier, ou vérifiez l’espace libre.",
+      no_network:
+        "Cet appareil n’a pas de réseau local utilisable. Connectez-le à votre wifi. Un réseau en IPv6 seulement ne convient pas.",
+      ports_taken:
+        "Les ports réseau de la synchronisation sont déjà pris sur cet appareil. Fermez l’autre instance de l’application, puis réessayez.",
+      device_not_found:
+        "L’autre appareil ne répond pas. Vérifiez que les deux sont sur le même wifi, pas un réseau invité, et que l’application y est ouverte. Un pare-feu peut bloquer un des deux sens : essayez depuis l’autre appareil. Si cela ne suffit pas, mettez à jour l’application sur les deux, ou associez-les à nouveau : l’autre a peut-être oublié celui-ci.",
+      code_refused:
+        "L’autre appareil a refusé ce code. Il a peut-être expiré : saisissez celui qu’il affiche maintenant.",
+      code_incomplete: "Ce code n’est pas complet.",
+      code_mistyped:
+        "Ce code contient une faute de frappe. Comparez-le à celui qui est affiché.",
+      not_a_code: "Ce n’est pas un code d’association.",
+      code_other_version:
+        "Ce code vient d’une autre version. Installez la même version de l’application sur les deux appareils.",
+      same_device:
+        "C’est le code de cet appareil. Saisissez-le sur l’autre, ou saisissez ici celui que l’autre affiche.",
+      pairing_expired: "Le code a expiré.",
+      pairing_attempts:
+        "Trop de codes erronés ont été essayés : celui-ci n’est plus valable.",
+      pairing_interrupted:
+        "La connexion a été interrompue pendant l’association.",
+      device_forgotten:
+        "L’autre appareil ne reconnaît plus celui-ci. Associez-les à nouveau.",
+      sync_busy: "Une synchronisation est déjà en cours sur cet appareil.",
+      peer_busy: "L’autre appareil est occupé. Réessayez dans un instant.",
+      peer_stopped:
+        "Elle a été arrêtée sur l’autre appareil. Rien n’a changé sur celui-ci.",
+      sync_cancelled: "Annulé. Rien n’a changé sur cet appareil.",
+      sync_interrupted:
+        "La connexion a été interrompue. Rien n’a changé sur cet appareil. Réessayez : cela complète aussi l’autre.",
+      update_this_device:
+        "L’application de cet appareil est plus ancienne. Mettez-la à jour, puis réessayez. Rien n’a changé.",
+      update_other_device:
+        "L’application de l’autre appareil est plus ancienne. Mettez-la à jour, puis réessayez. Rien n’a changé.",
+      update_both_devices:
+        "Les deux versions de l’application ne correspondent pas. Mettez à jour les deux, puis réessayez. Rien n’a changé.",
+      peer_data:
+        "Ce que l’autre appareil a envoyé est inutilisable. Rien n’a changé sur celui-ci.",
+      replaced_meanwhile:
+        "Une sauvegarde a été restaurée pendant la synchronisation : rien n’a été fusionné sur cet appareil. Réessayez.",
+      sync_failed:
+        "La synchronisation a échoué. Rien n’a changé sur cet appareil.",
     },
   },
 };

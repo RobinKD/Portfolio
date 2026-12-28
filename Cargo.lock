@@ -3053,9 +3053,11 @@ name = "portfolio-app"
 version = "0.1.0"
 dependencies = [
  "age",
+ "flate2",
  "jiff",
  "portfolio-core",
  "portfolio-market",
+ "portfolio-sync",
  "rusqlite",
  "rust_decimal",
  "serde",

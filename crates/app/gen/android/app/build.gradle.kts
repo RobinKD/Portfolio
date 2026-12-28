@@ -30,7 +30,10 @@ android {
         // overridden on Android, because it is also the package of MainActivity.
         applicationId = "io.github.robinkd." + productName.lowercase().replace(' ', '.')
         minSdk = 24
-        targetSdk = 37
+        // From 37 on, Android 17 blocks the local network without a permission asked at run time
+        // (ACCESS_LOCAL_NETWORK, shown as "nearby devices"). Raising it breaks the synchronisation
+        // unless the application asks for it.
+        targetSdk = 36
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }

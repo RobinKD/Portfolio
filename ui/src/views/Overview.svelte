@@ -9,6 +9,7 @@
   import PendingSplits from "../components/PendingSplits.svelte";
   import Results from "../components/Results.svelte";
   import TransactionForm from "../components/TransactionForm.svelte";
+  import SyncButtons from "../components/SyncButtons.svelte";
   import UpdateBar from "../components/UpdateBar.svelte";
   import { api, CURRENCIES, type Holding, type Overview } from "../lib/api";
   import type { MissingData } from "../lib/errors";
@@ -145,6 +146,7 @@
   <h1>{t().nav.overview}</h1>
 </header>
 <UpdateBar />
+<SyncButtons />
 <div class="filters">
   <Choice
     label={t().fields.currency}

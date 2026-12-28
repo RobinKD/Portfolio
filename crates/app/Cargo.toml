@@ -25,10 +25,13 @@ tauri-build.workspace = true
 [dependencies]
 # Backups with a password, which the standard age tool can open too.
 age.workspace = true
+# Compresses what is synchronised. Already there for the images and the network.
+flate2.workspace = true
 # The time zone of the system tells which day it is. Android keeps its time zones concatenated.
 jiff = { workspace = true, features = ["tz-system", "tzdb-concatenated", "tzdb-zoneinfo"] }
 portfolio-core.workspace = true
 portfolio-market.workspace = true
+portfolio-sync.workspace = true
 rusqlite.workspace = true
 rust_decimal.workspace = true
 serde.workspace = true

@@ -22,11 +22,13 @@ export type AppError =
         | "income"
         | "cash_entry"
         | "manual_item"
+        | "device"
         | "other";
     }
   | { code: "date_taken" | "balance_taken" | "two_balances"; date: string }
   | { code: "listing_currency"; currency: string }
   | { code: "malformed_table"; line: number }
+  | { code: "clocks_differ"; minutes: number }
   | { code: SimpleCode };
 
 type SimpleCode = keyof Messages["errors"]["simple"];
@@ -102,6 +104,8 @@ export function describeError(
       return errors.malformedTable(String(error.line));
     case "listing_currency":
       return errors.listingCurrency(error.currency);
+    case "clocks_differ":
+      return errors.clocksDiffer(Math.abs(error.minutes), error.minutes > 0);
     default:
       return errors.simple[error.code] || errors.unexpected;
   }

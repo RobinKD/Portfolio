@@ -16,12 +16,14 @@
   interface Props {
     /** Number of the backup. */
     id: number;
+    /** What a synchronisation already merged: there is nothing left to confirm. */
+    received?: { merge: Merge; title: string } | undefined;
     /** Called when the dialog closes after a merge. */
     onmerged: () => void;
     onclose: () => void;
   }
 
-  let { id, onmerged, onclose }: Props = $props();
+  let { id, received, onmerged, onclose }: Props = $props();
 
   /** Longer lists of names are cut. */
   const MAX_NAMES = 5;
@@ -35,6 +37,11 @@
   const isEmpty = $derived(merge?.counts.length === 0);
 
   onMount(async () => {
+    if (received) {
+      merge = received.merge;
+      done = true;
+      return;
+    }
     try {
       merge = await api.previewMerge(id);
     } catch (error) {
@@ -51,6 +58,7 @@
 
   const message = $derived.by(() => {
     if (!merge) return texts.comparing;
+    if (received) return t().sync.received;
     if (done) return texts.doneText;
     return isEmpty ? texts.nothing : texts.text;
   });
@@ -106,7 +114,7 @@
 </script>
 
 <FormDialog
-  title={done ? texts.done : texts.title}
+  title={received?.title ?? (done ? texts.done : texts.title)}
   submitLabel={merge && !done && !isEmpty ? texts.confirm : null}
   cancelLabel={done || isEmpty ? t().actions.close : t().actions.cancel}
   {submit}
@@ -125,8 +133,10 @@
     {#if merge.ahead !== null}
       <p class="error">{texts.ahead(timeText(merge.ahead))}</p>
     {/if}
-    {#if merge.lookalikes.length > 0 && !done}
-      <p class="error">{texts.lookalikes(alike)}</p>
+    {#if merge.lookalikes.length > 0 && (received || !done)}
+      <p class="error">
+        {(received ? t().sync : texts).lookalikes(alike)}
+      </p>
     {/if}
     {#if summary.length > 0}
       <dl class="summary">

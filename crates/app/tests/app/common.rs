@@ -3,17 +3,22 @@
 use std::{
     ops::Deref,
     path::{Path, PathBuf},
+    sync::{Arc, Mutex},
     time::Duration,
 };
 
 use jiff::{Timestamp, ZonedDateTime, tz::TimeZone};
-use portfolio_app::{ApiError, FileChooser, Files, OtherInstallation, Portfolio, with_commands};
+use portfolio_app::{
+    ApiError, FileChooser, Files, OtherInstallation, Portfolio, Synchroniser, set_in_front,
+    start_synchroniser, with_commands,
+};
 use portfolio_core::{Store, domain::AccountId};
 use portfolio_market::Client;
+use portfolio_sync::{Reach, Settings};
 use serde_json::{Value, json};
 use tauri::{
     WebviewWindow, WebviewWindowBuilder,
-    ipc::{CallbackFn, InvokeBody},
+    ipc::{CallbackFn, InvokeBody, InvokeResponseBody},
     test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder, mock_context, noop_assets},
     webview::InvokeRequest,
 };
@@ -45,7 +50,9 @@ impl FileChooser for Chooser {
 
 pub struct App {
     pub window: Window,
-    _app: tauri::App<MockRuntime>,
+    /// The last thing sent through a channel.
+    pub told: Arc<Mutex<Value>>,
+    app: tauri::App<MockRuntime>,
 }
 
 /// What calls the commands, from any thread.
@@ -97,19 +104,49 @@ impl App {
     }
 
     pub fn asking(client: Client, portfolio: Portfolio, file: Option<PathBuf>) -> Self {
+        Self::on_ports(&[], client, portfolio, file)
+    }
+
+    /// With the database of this folder, for other devices on the loopback.
+    pub fn synchronising(folder: &Path, ports: &[u16], file: Option<PathBuf>) -> Self {
+        let portfolio = Portfolio::in_folder(folder.to_owned(), now);
+        Self::on_ports(ports, Client::default(), portfolio, file)
+    }
+
+    pub fn on_ports(
+        ports: &[u16],
+        client: Client,
+        portfolio: Portfolio,
+        file: Option<PathBuf>,
+    ) -> Self {
+        let settings = Settings {
+            reach: Reach::Loopback,
+            ports: ports.to_vec(),
+            ..Settings::default()
+        };
+        let told = Arc::new(Mutex::new(Value::Null));
+        let last = Arc::clone(&told);
         let mut context = mock_context(noop_assets());
         context.package_info_mut().name = "Test build".to_owned();
         let app = with_commands(mock_builder())
             .manage(portfolio)
             .manage(client)
+            .manage(Synchroniser::new(settings))
+            .channel_interceptor(move |_, _, _, body| {
+                if let InvokeResponseBody::Json(text) = body {
+                    *last.lock().unwrap() = serde_json::from_str(text).unwrap();
+                }
+                true
+            })
             .manage(Files(Box::new(Chooser { file })))
             .build(context)
             .unwrap();
         let window = WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default())
             .build()
             .unwrap();
+        start_synchroniser(app.handle());
         let window = Window(window);
-        Self { window, _app: app }
+        Self { window, told, app }
     }
 
     pub fn in_memory() -> Self {
@@ -117,6 +154,11 @@ impl App {
             Timestamp::UNIX_EPOCH
         }))
         .unwrap()))
+    }
+
+    /// What Android tells when the user goes to another application and comes back.
+    pub fn set_in_front(&self, is_in_front: bool) {
+        set_in_front(self.app.handle(), is_in_front);
     }
 
     /// With one account and one asset, both in euros.

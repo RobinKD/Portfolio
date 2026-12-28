@@ -666,7 +666,7 @@ export const en = {
     notChosen: "No file was chosen. Nothing was changed.",
     automatic: "Automatic backups",
     automaticHint:
-      "Made on this device before each import, merge or restoration, and before an update changes the format of the data. The last 10 are kept. They disappear with the data of the application: also export a backup and keep it elsewhere.",
+      "Made on this device before each import, merge or restoration, and before an update changes the format of the data. 10 are kept: the latest ones, always with the last 2 of each reason. They disappear with the data of the application: also export a backup and keep it elsewhere.",
     reason: "Reason",
     restore: "Restore",
     confirm: "Replace the portfolio?",
@@ -695,6 +695,66 @@ export const en = {
       "before-merge": "Before a merge",
       "before-import": "Before an import of data",
     },
+  },
+  sync: {
+    title: "Synchronisation",
+    demo: "The demo is never synchronised.",
+    hint: "Keep the same portfolio on your phone and your computer, over your own wifi. The data goes directly from one device to the other, encrypted: no server, no account. Pair them once, then one button is enough.",
+    device: "Device",
+    last: "Last synchronisation",
+    never: "Never",
+    start: "Synchronise",
+    with: (device: string) => `Synchronise with ${device}`,
+    keepOpen:
+      "Both devices must be on the same wifi with the application open, and in front on a phone.",
+    unreachable:
+      "Your other devices can’t start a synchronisation with this one.",
+    rename: "Rename this device",
+    forget: "Forget this device?",
+    forgetLabel: "Forget",
+    forgetText: (device: string) =>
+      `“${device}” will no longer have access to this one. What it already received stays on it. To synchronise again, pair both devices again.`,
+    pair: "Pair a device",
+    pairHint:
+      "On the other device, on the same wifi, open Settings > Synchronisation > Pair a device. Then type the code of one of them into the other, whichever is easier.",
+    code: "Code of this device, valid for 10 minutes",
+    newCode: "Show a new code",
+    address:
+      "Address of this device, to change if the other one does not find it",
+    otherCode: "Or the code that the other device shows",
+    enter: "Pair",
+    otherVersion:
+      "Another device tried with a version that does not match. Install the same version of the application on both.",
+    paired: (device: string) => `Paired with ${device}`,
+    pairedText: "Both devices now recognise each other.",
+    pairedMerge:
+      "Synchronising brings together what each one contains. If both portfolios were started separately, accounts and assets with the same name will be there twice: rather import a backup of one device into the other first.",
+    notYours:
+      "If this device is not yours, forget it in Settings > Synchronisation.",
+    now: "Synchronise now",
+    later: "Later",
+    running: (device: string) => `Synchronising with ${device}.`,
+    asked: (device: string) => `${device} is synchronising with this device.`,
+    steps: {
+      connecting: "Connecting…",
+      searching: "Searching for it on the network…",
+      preparing: "Preparing the data…",
+      exchanging: "Sending and receiving…",
+      merging: "Merging…",
+    },
+    done: (device: string) => `Synchronised with ${device}`,
+    changed: (counts: string) => `Received on this device: ${counts}.`,
+    onlyPrices: "Only automatic prices and rates were received.",
+    nothing: "This device already had everything.",
+    problems: (count: number) =>
+      count > 1
+        ? `${String(count)} points to correct are in the details.`
+        : "One point to correct is in the details.",
+    failed: (device: string) => `Synchronisation with ${device} stopped.`,
+    received:
+      "Here is what this device received. To undo it, restore the automatic backup “Before a merge” of this moment. The next synchronisation would bring it back: first correct on the other device what you do not want.",
+    lookalikes: (names: string) =>
+      `These exist as two separate entries, probably because the two portfolios were started separately: ${names}. They can count twice. Keep one of each and delete the other, or undo the synchronisation and import a backup of one device into the other.`,
   },
   merge: {
     file: "Merge a backup",
@@ -802,6 +862,8 @@ export const en = {
       `This file cannot be read as a table from line ${line}: a quote or a row may be missing its end.`,
     listingCurrency: (currency: string) =>
       `The prices of this source are in ${currency}, not in the currency of the asset. Choose another listing.`,
+    clocksDiffer: (minutes: number, isAhead: boolean) =>
+      `The clock of the other device is ${String(minutes)} minutes ${isAhead ? "ahead of" : "behind"} this one, so the latest change could lose. Set date and time to automatic on both, then try again. Nothing changed.`,
     simple: {
       offline:
         "The source can’t be reached. Check the internet connection. The known prices are still used.",
@@ -864,6 +926,47 @@ export const en = {
         "The other application was stopped in the middle of a change. Open it once so that it repairs its data, then try again.",
       file_not_written:
         "The file could not be saved. Choose another folder, or check the free space.",
+      no_network:
+        "This device has no usable local network. Connect it to your wifi. A network with IPv6 only does not work.",
+      ports_taken:
+        "The network ports of the synchronisation are taken on this device. Close the other instance of the application, then try again.",
+      device_not_found:
+        "The other device does not answer. Check that both are on the same wifi, not a guest network, and that the application is open on it. A firewall can block one direction: try again from the other device. If it still fails, update the application on both, or pair them again: the other one may have forgotten this one.",
+      code_refused:
+        "The other device refused this code. It may have expired: type the one it shows now.",
+      code_incomplete: "This code is not complete.",
+      code_mistyped:
+        "This code has a typing mistake. Compare it with the one shown.",
+      not_a_code: "This is not a pairing code.",
+      code_other_version:
+        "This code comes from another version. Install the same version of the application on both devices.",
+      same_device:
+        "This is the code of this device. Type it into the other one, or type here the code the other one shows.",
+      pairing_expired: "The code has expired.",
+      pairing_attempts:
+        "Too many wrong codes were tried, so this one is no longer valid.",
+      pairing_interrupted: "The connection was interrupted during the pairing.",
+      device_forgotten:
+        "The other device no longer recognises this one. Pair them again.",
+      sync_busy: "A synchronisation is already under way on this device.",
+      peer_busy: "The other device is busy. Try again in a moment.",
+      peer_stopped:
+        "It was stopped on the other device. Nothing changed on this one.",
+      sync_cancelled: "Cancelled. Nothing changed on this device.",
+      sync_interrupted:
+        "The connection was interrupted. Nothing changed on this device. Try again: that also completes the other one.",
+      update_this_device:
+        "The application on this device is older. Update it, then try again. Nothing changed.",
+      update_other_device:
+        "The application on the other device is older. Update it there, then try again. Nothing changed.",
+      update_both_devices:
+        "The two versions of the application do not match. Update both, then try again. Nothing changed.",
+      peer_data:
+        "What the other device sent can’t be used. Nothing changed on this one.",
+      replaced_meanwhile:
+        "A backup was restored during the synchronisation, so nothing was merged on this device. Try again.",
+      sync_failed:
+        "The synchronisation failed. Nothing changed on this device.",
     },
   },
 };

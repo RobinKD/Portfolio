@@ -18,10 +18,12 @@ export const update = $state({
   failures: [] as UpdateFailure[],
   /** Number of updates since the application opened. */
   revision: 0,
+  /** Number of merges received from another device. */
+  merged: 0,
 });
 
-/** Makes what calls it run again after each update. */
-export const afterUpdates = () => update.revision;
+/** Makes what calls it run again after each update, and after each merge from another device. */
+export const afterUpdates = () => update.revision + update.merged;
 
 const now = () => new Date(Date.now()).toISOString();
 

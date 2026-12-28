@@ -2,6 +2,7 @@
   import { MediaQuery } from "svelte/reactivity";
 
   import Backups from "./components/Backups.svelte";
+  import SyncNotice from "./components/SyncNotice.svelte";
   import Tabs from "./components/Tabs.svelte";
   import { showSystemBars } from "./lib/android";
   import { api } from "./lib/api";
@@ -10,6 +11,7 @@
   import { type Section, SECTIONS } from "./lib/sections";
   import { language, settings } from "./lib/settings.svelte";
   import { errorText, reload, t } from "./lib/state.svelte";
+  import { dismissSync, followSync } from "./lib/sync.svelte";
   import { update, updateOnOpening } from "./lib/update.svelte";
   import Accounts from "./views/Accounts.svelte";
   import Assets from "./views/Assets.svelte";
@@ -71,6 +73,7 @@
     update.available = !demo;
     await reload();
     updateOnOpening();
+    if (!demo) followSync();
   }
 
   /** Android keeps the application in the background for days: coming back opens it again. */
@@ -89,6 +92,7 @@
   function restart() {
     settings.updated = "";
     update.failures = [];
+    dismissSync();
     section = "overview";
     loading = load();
   }
@@ -121,6 +125,7 @@
     {/if}
   </div>
   <main>
+    <SyncNotice />
     {#if View}
       <View />
     {:else}
