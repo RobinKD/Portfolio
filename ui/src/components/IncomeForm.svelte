@@ -27,10 +27,20 @@
     income?: Income | null;
     /** Reported dividend to confirm, whose account and asset are known. */
     proposed?: ProposedDividend | null;
+    /** Day of a new entry, instead of today. */
+    date?: string | undefined;
+    /** Called as soon as it is saved, even if the refresh then fails. */
+    onsaved?: (date: string) => void;
     onclose: (saved: boolean) => void;
   }
 
-  let { income = null, proposed = null, onclose }: Props = $props();
+  let {
+    income = null,
+    proposed = null,
+    date,
+    onsaved,
+    onclose,
+  }: Props = $props();
 
   // The dialog is created anew for each entry.
   // svelte-ignore state_referenced_locally
@@ -44,7 +54,7 @@
     account: known?.account ?? entities.accounts[0]?.id ?? "",
     // Empty for interest that is not of an asset.
     asset: known ? (known.asset ?? "") : (entities.assets[0]?.id ?? ""),
-    date: income?.date ?? proposed?.exDate ?? today(),
+    date: income?.date ?? proposed?.exDate ?? date ?? today(),
     gross: editDecimal(known?.gross ?? "", language()),
     tax: editDecimal(income?.tax ?? proposed?.usualTax ?? "0", language()),
     note: income?.note ?? "",
@@ -83,6 +93,7 @@
     }
     // If only the refresh fails, saving again must change this entry.
     isNew = false;
+    onsaved?.(entered.date);
     await reload();
     onclose(true);
   }
