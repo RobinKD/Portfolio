@@ -1,6 +1,7 @@
 /** Commands of `crates/app/src/commands.rs`. Amounts, quantities and dates are text. */
 import { Channel, invoke } from "@tauri-apps/api/core";
 
+import type { Allocation, Base } from "./allocation";
 import type { AppError } from "./errors";
 import type { Language } from "./format";
 
@@ -1038,6 +1039,9 @@ export const api = {
     invoke<UpdateFailure[]>("run_update_step", { step, currency }),
   overview: (period: PeriodChoice, currency: Currency) =>
     invoke<Overview>("overview", { period, currency }),
+  /** What the portfolio or an account is made of today. */
+  allocation: ({ account }: Scope, base: Base, currency: Currency) =>
+    invoke<Allocation>("allocation", { account, base, currency }),
   /** With `visible`, only for these days, whose figures still are those of the period. */
   evolution: (
     scope: Scope,

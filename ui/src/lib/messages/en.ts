@@ -26,6 +26,54 @@ export const en = {
     close: "Close",
     of: (action: string, name: string) => `${action}: ${name}`,
   },
+  allocation: {
+    title: "Allocation",
+    hint: (day: string) =>
+      `At the prices of ${day}, whatever the period of the overview.`,
+    grouping: "Group by",
+    groupings: {
+      asset: "Asset",
+      kind: "Type",
+      account: "Account",
+      currency: "Currency",
+    },
+    base: "Of what",
+    bases: { holdings: "Holdings", net_worth: "Net worth" },
+    currencies: { EUR: "Euro", USD: "US dollar" },
+    currencyHint:
+      "The currency is that of the price, not of what a fund holds: a world ETF listed in euros counts as euros.",
+    others: (count: number) => `Others (${String(count)})`,
+    showAll: (count: number) => `Show all ${String(count)}`,
+    showLess: "Show fewer",
+    noShare: "no share",
+    empty: "Nothing to share out: no units are held.",
+    emptyWorth: "Nothing to share out: no units, cash or property.",
+    leftOut: (names: string) =>
+      `Left out, because their value is not known: ${names}. The totals and the shares are incomplete.`,
+    openAccount: "See the transactions of this account",
+    chooseAccount: (name: string) => `${name}: which account?`,
+    apart: "Total and what has no share",
+    apartHint:
+      "Shares are only of what is owned. What is owed is told here, so that the last line is the total of the overview.",
+    counted: "Total shared out",
+    shortOf: (asset: string, account: string) =>
+      `${asset}, sold short (${account})`,
+    buyBack: (cost: string) => `Gain or loss. Cost to buy back: ${cost}`,
+    overdrawn: "Cash below zero",
+    map: "Map",
+    mapLabel: "Map of the shares",
+    mapHint:
+      "The area of a rectangle is its value, its colour the return since the purchase. Touch one, or use the arrow keys, to read it.",
+    noReturn: "no known return",
+    returnOf: (percent: string) => `${percent} since the purchase`,
+    steps: {
+      "loss-2": "−10% or less",
+      "loss-1": "below 0",
+      flat: "0 or none",
+      "gain-1": "above 0",
+      "gain-2": "+10% or more",
+    },
+  },
   unsaved: {
     title: "Discard what you entered?",
     text: "It has not been saved.",
@@ -82,7 +130,7 @@ export const en = {
     shown: "Account shown",
     shownAs: (name: string) => `Account shown: ${name}`,
     choiceHint:
-      "The overview and the transactions show only the account chosen here.",
+      "The overview, the transactions and the analysis show only the account chosen here.",
     elsewhereHint:
       "This choice applies to the overview, the transactions and the analysis. The section you are in does not depend on it.",
     titleOf: (title: string, name: string) => `${title}: ${name}`,

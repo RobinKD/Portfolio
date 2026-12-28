@@ -27,6 +27,53 @@ export const fr: Messages = {
     close: "Fermer",
     of: (action, name) => `${action} : ${name}`,
   },
+  allocation: {
+    title: "Répartition",
+    hint: (day) =>
+      `Aux cours du ${day}, quelle que soit la période de la vue d’ensemble.`,
+    grouping: "Regrouper par",
+    groupings: {
+      asset: "Actif",
+      kind: "Type",
+      account: "Compte",
+      currency: "Devise",
+    },
+    base: "De quoi",
+    bases: { holdings: "Positions", net_worth: "Patrimoine net" },
+    currencies: { EUR: "Euro", USD: "Dollar américain" },
+    currencyHint:
+      "La devise est celle du cours, pas de ce qu’un fonds contient : un ETF monde coté en euros compte en euros.",
+    others: (count) => `Autres (${String(count)})`,
+    showAll: (count) => `Afficher les ${String(count)}`,
+    showLess: "Afficher moins",
+    noShare: "sans part",
+    empty: "Rien à répartir : aucune unité n’est détenue.",
+    emptyWorth: "Rien à répartir : ni unités, ni espèces, ni biens.",
+    leftOut: (names) =>
+      `Laissés de côté, car leur valeur n’est pas connue : ${names}. Les totaux et les parts sont incomplets.`,
+    openAccount: "Voir les transactions de ce compte",
+    chooseAccount: (name) => `${name} : quel compte ?`,
+    apart: "Total et ce qui n’a pas de part",
+    apartHint:
+      "Les parts ne concernent que ce qui est possédé. Ce qui est dû est indiqué ici, pour que la dernière ligne soit le total de la vue d’ensemble.",
+    counted: "Total réparti",
+    shortOf: (asset, account) => `${asset}, vendu à découvert (${account})`,
+    buyBack: (cost) => `Gain ou perte. Coût du rachat : ${cost}`,
+    overdrawn: "Espèces négatives",
+    map: "Carte",
+    mapLabel: "Carte des parts",
+    mapHint:
+      "La surface d’un rectangle est sa valeur, sa couleur le rendement depuis l’achat. Touchez-en un, ou utilisez les flèches du clavier, pour le lire.",
+    noReturn: "sans rendement connu",
+    returnOf: (percent) => `${percent} depuis l’achat`,
+    steps: {
+      "loss-2": "−10 % ou moins",
+      "loss-1": "sous 0",
+      flat: "0 ou aucun",
+      "gain-1": "au-dessus de 0",
+      "gain-2": "+10 % ou plus",
+    },
+  },
   unsaved: {
     title: "Abandonner votre saisie ?",
     text: "Elle n’a pas été enregistrée.",
@@ -84,7 +131,7 @@ export const fr: Messages = {
     shown: "Compte affiché",
     shownAs: (name) => `Compte affiché : ${name}`,
     choiceHint:
-      "La vue d’ensemble et les transactions ne montrent que le compte choisi ici.",
+      "La vue d’ensemble, les transactions et l’analyse ne montrent que le compte choisi ici.",
     elsewhereHint:
       "Ce choix s’applique à la vue d’ensemble, aux transactions et à l’analyse. La rubrique où vous êtes n’en dépend pas.",
     titleOf: (title, name) => `${title} : ${name}`,

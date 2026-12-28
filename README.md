@@ -38,6 +38,7 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M4.3 | Alertes en arrière-plan sur Android | Terminé, à essayer sur un téléphone |
 | M4.4 | Alertes sans fenêtre sur Linux | Terminé |
 | M4.5 | Alertes vérifiées chaque heure quand la fenêtre reste ouverte sur Linux | Terminé |
+| M5.1 | Répartition par actif, type, compte et devise, avec une carte | Terminé |
 | M5 | Répartition, comparaison avec un indice, analyse des risques, simulateur FIRE | Prévu |
 
 ## Installation
@@ -236,14 +237,15 @@ Le fichier JSON contient `format` (`portfolio-exchange`), `version` (`1`, ou `2`
 - Biens sans cours de marché (logement, livret, véhicule) et dettes, facultatifs, avec les valeurs que vous saisissez
 - [Alertes](#alertes) sur un cours, sa variation du jour, le gain depuis l'achat ou la valeur du portefeuille, vérifiées quand l'application est ouverte et, si vous le voulez, [environ toutes les heures](#alertes-en-arrière-plan) quand elle est fermée
 - [Actifs suivis](#actifs-suivis) sans les détenir, avec leur dernier cours et sa variation du jour
-- [Choix du compte affiché](#choisir-le-compte-affiché), ou de tous les comptes, dans la vue d'ensemble et les transactions
+- [Choix du compte affiché](#choisir-le-compte-affiché), ou de tous les comptes, dans la vue d'ensemble, les transactions et l'analyse
+- [Répartition](#répartition) des positions ou du patrimoine net par actif, type, compte ou devise, en liste et en carte
 - Vue d'ensemble du portefeuille, des comptes et des positions, en euros ou en dollars, sur la période choisie avec les boutons du graphique : un mois, année en cours, un an, cinq ans, tout, ou des dates au choix
 - Signalement des cours et des taux manquants ou anciens, et des fractionnements à confirmer
 - Sauvegarde, restauration et échange du portefeuille complet
 - [Synchronisation chiffrée](#synchroniser-deux-appareils) entre un téléphone et un ordinateur par wifi
 - [Import de fichiers CSV, export en CSV ou en JSON](#échange-avec-dautres-applications)
 - Question avant de quitter un formulaire dont la saisie n'est pas enregistrée, y compris avec le bouton retour d'Android ; fermer la fenêtre sous Linux ne la pose pas encore
-- Sur téléphone, navigation en bas de l'écran ; les alertes, les biens et dettes, les taux de change et les réglages sont dans *Plus*
+- Sur téléphone, navigation en bas de l'écran ; l'analyse, les alertes, les biens et dettes, les taux de change et les réglages sont dans *Plus*
 - Mode démo sur des données fictives
 - Français et anglais, thème clair ou sombre, au choix ou selon le système
 
@@ -397,13 +399,29 @@ Tant que la fenêtre est ouverte, même réduite, l'application vérifie elle-m�
 - **Après une veille** : une seule vérification, dans la minute qui suit le réveil. Sans réseau à ce moment, les cours attendent la suivante.
 - **Plus tard** : pendant une mise à jour, une synchronisation, ou tant qu'un fichier à importer, à restaurer ou à fusionner est ouvert, la vérification attend la fin.
 
+### Répartition
+
+*Analyse* montre de quoi le portefeuille est fait aujourd'hui, regroupé par actif, type, compte ou devise. Une liste donne la part et le montant de chaque groupe, du plus grand au plus petit ; au-delà de dix, les plus petits sont réunis dans *Autres*, et un bouton les affiche tous. Une ligne ouvre la position, ou les transactions du compte.
+
+| | |
+|---|---|
+| Positions (par défaut) | La valeur de marché des unités détenues. |
+| Patrimoine net | Aussi les espèces et les biens. |
+| Sans part | Ventes à découvert, dettes et espèces négatives : elles sont indiquées à côté, et l'addition donne le total de la vue d'ensemble au même jour. |
+| Devise | Celle du cours, pas de ce qu'un fonds contient : un ETF monde coté en euros compte en euros. |
+| Cours ou taux manquant | L'actif est nommé et laissé de côté ; le total et les parts sont alors incomplets. |
+| Carte | La surface d'un rectangle est sa valeur, sa couleur le rendement depuis l'achat, avec son signe. Un toucher, la souris ou les flèches du clavier donnent le détail. Un groupe qui contient des espèces ou des biens n'a pas de rendement. |
+
+Tout est calculé sur l'appareil : rien n'est demandé ni envoyé. Ceci n'est pas un conseil en investissement.
+
 ### Choisir le compte affiché
 
-Avec au moins deux comptes, la vue d'ensemble et les transactions montrent **tous les comptes**, ou un seul. Le choix se fait dans *Comptes*, ou depuis les autres rubriques avec la bulle en haut à droite, qui porte le nom du compte affiché. Il est gardé sur cet appareil et n'est ni sauvegardé ni synchronisé. Si le compte choisi est supprimé, tous les comptes sont affichés.
+Avec au moins deux comptes, la vue d'ensemble, les transactions et l'analyse montrent **tous les comptes**, ou un seul. Le choix se fait dans *Comptes*, ou depuis les autres rubriques avec la bulle en haut à droite, qui porte le nom du compte affiché. Il est gardé sur cet appareil et n'est ni sauvegardé ni synchronisé. Si le compte choisi est supprimé, tous les comptes sont affichés.
 
 | Avec un seul compte | |
 |---|---|
 | Vue d'ensemble | Total, espèces, patrimoine net, graphique, positions, cours manquants et dividendes à confirmer de ce compte. Les chiffres sont ceux de sa ligne dans le tableau *Par compte*, qui n'apparaît qu'avec tous les comptes. |
+| Analyse | Répartition de ce compte seul, sans le regroupement par compte. |
 | Biens et dettes | Ils n'appartiennent à aucun compte : ils ne comptent qu'avec tous les comptes. |
 | Fractionnements à confirmer | Ceux des actifs du compte. Les unités et la réponse valent pour tous les comptes. |
 | Alertes atteintes | Toujours affichées, quel que soit le compte. |
