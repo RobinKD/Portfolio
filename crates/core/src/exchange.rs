@@ -5,16 +5,18 @@
 
 mod choices;
 mod entry;
-#[expect(dead_code, reason = "for the next change")]
 mod event;
 mod export;
+mod known;
 mod moment;
 mod number;
+mod party;
+mod plan;
 mod sheet;
 mod source;
 mod text;
-#[cfg_attr(not(test), expect(dead_code, reason = "for the next change"))]
 mod words;
+mod write;
 
 pub use choices::{Choices, Meaning, Target};
 pub use entry::{EventKind, Field};
@@ -22,6 +24,7 @@ pub use event::{Cause, Refusal};
 pub use export::Format;
 pub use moment::{DateError, DateOrder, read_date, read_time};
 pub use number::{DecimalSign, WrittenNumber};
+pub use plan::{KindFound, PartyFound, Plan, ShownRow, Status};
 pub use sheet::{Encoding, Layout, Line, Sheet, receive};
 pub use source::ImportFile;
 
@@ -36,7 +39,6 @@ pub enum Detected<T> {
 }
 
 impl<T> Detected<T> {
-    #[expect(dead_code, reason = "for the next change")]
     fn sure(self) -> Option<T> {
         match self {
             Self::Sure(value) => Some(value),

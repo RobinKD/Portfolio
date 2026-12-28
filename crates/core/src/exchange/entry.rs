@@ -100,6 +100,17 @@ code_enum!(
     }
 );
 
+impl EventKind {
+    pub(super) const fn has_account(self) -> bool {
+        !matches!(self, Self::Value | Self::Split)
+    }
+
+    /// Whether it can have an asset. That of a value is a manual item.
+    pub(super) const fn has_asset(self) -> bool {
+        !matches!(self, Self::Deposit | Self::Withdrawal | Self::Balance)
+    }
+}
+
 /// The texts of one event. A field without text is absent.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct Entry(BTreeMap<Field, String>);
@@ -107,6 +118,12 @@ pub(super) struct Entry(BTreeMap<Field, String>);
 impl Entry {
     pub(super) fn get(&self, field: Field) -> Option<&str> {
         self.0.get(&field).map(String::as_str)
+    }
+
+    /// Whether it says which asset it is about, other than by a name.
+    pub(super) fn has_asset_code(&self) -> bool {
+        let codes = [Field::AssetId, Field::Isin, Field::Symbol];
+        codes.iter().any(|field| self.0.contains_key(field))
     }
 
     /// An empty text leaves the field as it was.

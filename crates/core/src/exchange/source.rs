@@ -21,13 +21,11 @@ pub struct ImportFile(pub(super) Content);
 #[derive(Debug)]
 pub(super) enum Content {
     Table(Sheet),
-    #[expect(dead_code, reason = "for the next change")]
     Export(Export),
 }
 
 /// What a JSON file of this application holds.
 #[derive(Debug)]
-#[expect(dead_code, reason = "for the next change")]
 pub(super) struct Export {
     /// Also those without any event.
     pub(super) accounts: Vec<Entry>,

@@ -8,6 +8,7 @@ use serde::Serialize;
 
 use super::{
     entry::{Entry, EventKind, Field},
+    event::{Event, Place},
     text::guard,
 };
 use crate::{
@@ -166,6 +167,47 @@ fn quoted(text: &str) -> String {
         text.to_owned()
     } else {
         format!("\"{}\"", text.replace('"', "\"\""))
+    }
+}
+
+/// The texts of an event without the names of its account and asset, and which these are.
+pub(super) fn entry_of(of: &Event) -> (Entry, Place) {
+    let place = Place::default();
+    match of {
+        Event::Trade(it) => {
+            let (account, asset) = (Some(it.account), Some(it.asset));
+            (
+                trade(it),
+                Place {
+                    account,
+                    asset,
+                    ..place
+                },
+            )
+        }
+        Event::Income(it) => {
+            let (account, asset) = (Some(it.account), it.kind.asset());
+            (
+                income(it),
+                Place {
+                    account,
+                    asset,
+                    ..place
+                },
+            )
+        }
+        Event::Cash(it) => {
+            let account = Some(it.account);
+            (cash(it), Place { account, ..place })
+        }
+        Event::Value(it) => {
+            let item = Some(it.item);
+            (value(it), Place { item, ..place })
+        }
+        Event::Split(it) => {
+            let asset = Some(it.asset);
+            (split(it), Place { asset, ..place })
+        }
     }
 }
 
