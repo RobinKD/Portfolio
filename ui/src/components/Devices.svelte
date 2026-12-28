@@ -58,6 +58,7 @@
                   name={device.name}
                   onedit={() => (renaming = device)}
                   ondelete={() => (forgetting = device)}
+                  deleteLabel={texts.forgetLabel}
                 />
               </td>
             </tr>

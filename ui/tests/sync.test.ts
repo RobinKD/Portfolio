@@ -184,7 +184,7 @@ describe("devices", () => {
       "rename_device",
       { id: "d1", name: "My phone" },
     ]);
-    await click("Delete: Phone");
+    await click("Forget: Phone");
     await click("Forget", screen.getByRole("dialog"));
     expect(calls.at(-1)).toEqual(["forget_device", { id: "d1" }]);
   });

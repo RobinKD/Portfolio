@@ -123,7 +123,7 @@ crates/market/  portfolio-market: asks Yahoo Finance and CoinGecko; knows nothin
 crates/sync/    portfolio-sync: pairing of two devices and encrypted exchange over the local network; knows nothing
                 of the storage nor of what it carries
 crates/app/     portfolio-app: Tauri application; thin commands around portfolio-core, database file, window,
-                file dialogs, passwords of backups
+                file dialogs, passwords of backups, paired devices and their synchronisation (sync/)
                 tauri.dev*.conf.json: name and identifier of the pre-releases, "Portfolio Dev", and the
                 installation they can copy data from
                 gen/android/: Android project, generated once by `tauri android init`, then edited

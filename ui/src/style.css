@@ -540,6 +540,10 @@ dd {
   overflow-wrap: anywhere;
 }
 
+.notice strong {
+  display: block;
+}
+
 .notice progress {
   width: 100%;
   accent-color: var(--accent);
@@ -547,6 +551,7 @@ dd {
 
 .code {
   display: grid;
+  grid-column: 1 / -1;
   gap: 0.25rem;
 }
 

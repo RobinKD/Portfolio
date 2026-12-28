@@ -76,8 +76,7 @@
   {onclose}
 >
   {#if paired}
-    <p role="status">{texts.pairedText}</p>
-    <p>{texts.pairedMerge}</p>
+    <p role="status">{texts.pairedText} {texts.pairedMerge}</p>
     <p class="hint">{texts.notYours}</p>
   {:else}
     <p>{texts.pairHint}</p>
@@ -108,7 +107,7 @@
         }))}
       />
     {/if}
-    <label>
+    <label class="code">
       {texts.otherCode}
       <input
         bind:value={entered}

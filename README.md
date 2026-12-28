@@ -69,13 +69,14 @@ Installée ainsi, l'application est la même que celle des pre-releases : **Port
 
 Tout se trouve dans *Réglages > Sauvegarde*.
 
-**Une sauvegarde contient tout le portefeuille** : comptes, actifs, transactions, dividendes et intérêts, espèces, biens et dettes, fractionnements, cours et taux de change, ainsi que les éléments supprimés et les dates de modification, utiles à la future synchronisation. Elle ne contient pas la langue ni le thème.
+**Une sauvegarde contient tout le portefeuille** : comptes, actifs, transactions, dividendes et intérêts, espèces, biens et dettes, fractionnements, cours et taux de change, ainsi que les éléments supprimés et les dates de modification, utiles à la synchronisation. Elle ne contient pas la langue ni le thème.
 
 | Pour | Faire |
 |---|---|
 | Sauvegarder | *Exporter une sauvegarde*, puis choisir où écrire le fichier `.portfolio-backup`. Gardez-le sur un autre appareil. |
 | Restaurer | *Importer une sauvegarde*. L'application compare le fichier au portefeuille actuel et demande une confirmation. |
-| Réunir deux appareils, ou Portfolio et Portfolio Dev | *Fusionner une sauvegarde*, expliqué [plus bas](#fusionner). |
+| Réunir deux appareils | [Synchroniser](#synchroniser-deux-appareils) par wifi, ou *Fusionner une sauvegarde*. |
+| Réunir Portfolio et Portfolio Dev | *Fusionner une sauvegarde*, expliqué [plus bas](#fusionner). |
 | Passer de Portfolio à Portfolio Dev | Sous Linux, dans Portfolio Dev : *Copier les données de Portfolio*, qui ne modifie pas Portfolio. Sous Android : exporter depuis l'une, importer dans l'autre. |
 | Revenir à Portfolio | Exporter depuis Portfolio Dev, importer dans Portfolio. Une version plus ancienne refuse une sauvegarde dont le format est plus récent : le format a changé avec M2.1, M2.3, M2.5 et M2.6. |
 | Changer de téléphone | Exporter sur l'ancien, copier le fichier sur le nouveau, puis l'y importer. Android ne transfère pas les données de l'application. |
@@ -113,6 +114,39 @@ Sous Linux, *Fusionner les données de Portfolio* remplace les étapes 1 et 2.
 - **Commencez un nouvel appareil par un import**, pas par une fusion. Deux portefeuilles commencés séparément gardent leurs comptes et leurs actifs en double, même s'ils ont le même nom. L'application vous prévient alors avant de fusionner.
 - **Après une fusion**, la mise à jour suivante peut télécharger à nouveau tout l'historique des cours. Jusque-là, d'anciens cours automatiques des deux côtés peuvent se mélanger si l'actif a changé de source ou de fractionnement.
 - **Pour annuler**, restaurez la sauvegarde automatique *Avant une fusion*.
+
+## Synchroniser deux appareils
+
+*Réglages > Synchronisation* garde le même portefeuille sur un téléphone et un ordinateur. Les données vont directement de l'un à l'autre par votre réseau local, chiffrées, sans serveur ni compte.
+
+**Une seule fois, associer les appareils** :
+
+1. Si un des deux n'a encore rien, vous n'avez rien à préparer. Si les deux ont déjà un portefeuille commencé séparément, [importez](#sauvegarde-et-échange) d'abord la sauvegarde de l'un sur l'autre, sinon les comptes et les actifs seront en double.
+2. Connecter les deux au même wifi, puis ouvrir *Associer un appareil* sur les deux.
+3. Saisir sur l'un le code affiché par l'autre, dans le sens de votre choix. Il est valable 10 minutes et une seule fois. Ne le montrez à personne.
+4. Vérifier le nom de l'appareil associé. Si ce n'est pas le vôtre, *Oublier*.
+
+**Ensuite, un seul bouton** : *Synchroniser*, dans la vue d'ensemble ou dans les réglages, sur l'un ou l'autre appareil. L'application doit être ouverte sur les deux, et au premier plan sur le téléphone. Un message dit alors sur chacun ce qui a changé, avec le détail de ce qui a été remplacé ou supprimé.
+
+| Question | Réponse |
+|---|---|
+| Que se passe-t-il si les deux ont changé ? | Comme pour une [fusion](#fusionner) : pour chaque élément, la modification la plus récente gagne, suppressions comprises. Rien n'est demandé avant. |
+| Et si la connexion coupe ? | Chaque appareil a tout reçu ou n'a rien changé. Recommencez : cela complète l'autre. |
+| Comment annuler ? | Une sauvegarde automatique *Avant une fusion* est faite sur chaque appareil. **Restaurez-la sur les deux avant de synchroniser à nouveau**, sinon les changements reviennent. |
+| Qu'est-ce qui est envoyé ? | Tout le portefeuille, comme dans une sauvegarde, et seulement à l'appareil associé. La langue, le thème et les clés n'en font pas partie. |
+| Les horloges diffèrent | Au-delà de 5 minutes, rien n'est fusionné : réglez la date et l'heure automatiques sur les deux. |
+| Les versions diffèrent | L'application dit laquelle mettre à jour. |
+| L'autre appareil ne répond pas | Même wifi, pas un réseau invité, et application ouverte sur les deux. Un VPN peut aussi gêner. Sinon, essayez depuis l'autre appareil : un pare-feu bloque souvent un seul sens. |
+| Un téléphone est perdu | *Oublier* sur l'autre appareil lui ferme l'accès aussitôt. Ce qu'il contient déjà y reste. |
+
+**Pare-feu de l'ordinateur** : commencer depuis l'ordinateur suffit, sans rien ouvrir ; pour associer, saisissez alors le code du téléphone sur l'ordinateur. Pour commencer aussi depuis le téléphone, ouvrez les ports 27483 à 27485 en TCP et en UDP. Sous NixOS :
+
+```nix
+networking.firewall.allowedTCPPortRanges = [ { from = 27483; to = 27485; } ];
+networking.firewall.allowedUDPPortRanges = [ { from = 27483; to = 27485; } ];
+```
+
+L'application n'écoute sur le réseau que pendant l'association ou quand un appareil est associé, et jamais en mode démo. Sous Android, elle s'arrête dès qu'elle n'est plus au premier plan et ne demande aucune autorisation. Un réseau en IPv6 seulement ne convient pas. Le protocole et ses limites sont décrits dans [`docs/sync.md`](docs/sync.md), en anglais.
 
 ## Échange avec d'autres applications
 
@@ -185,6 +219,7 @@ Le fichier JSON contient `format` (`portfolio-exchange`), `version` (`1`), et le
 - Vue d'ensemble du portefeuille, des comptes et des positions, en euros ou en dollars, sur la période choisie avec les boutons du graphique : un mois, année en cours, un an, cinq ans, tout, ou des dates au choix
 - Signalement des cours et des taux manquants ou anciens, et des fractionnements à confirmer
 - Sauvegarde, restauration et échange du portefeuille complet
+- [Synchronisation chiffrée](#synchroniser-deux-appareils) entre un téléphone et un ordinateur par wifi
 - [Import de fichiers CSV, export en CSV ou en JSON](#échange-avec-dautres-applications)
 - Question avant de quitter un formulaire dont la saisie n'est pas enregistrée, y compris avec le bouton retour d'Android ; fermer la fenêtre sous Linux ne la pose pas encore
 - Sur téléphone, navigation en bas de l'écran ; les biens et dettes, les taux de change et les réglages sont dans *Plus*
@@ -302,7 +337,8 @@ Les gains réalisé et latent, moins les frais, plus les dividendes et intérêt
 ## Données et vie privée
 
 - Les données sont dans un fichier SQLite local, **non chiffré**, que seul votre utilisateur peut lire : protégez l'accès à votre appareil.
-- L'application ne contacte que Yahoo Finance et CoinGecko. Ils reçoivent le texte de vos recherches, les symboles des actifs associés, les dates et heures demandées et votre adresse IP, jamais les quantités, les montants, les comptes ni les notes. Les mises à jour à l'ouverture se désactivent dans *Réglages* : seuls la recherche, l'association d'un actif et les boutons de mise à jour, de proposition d'un prix et de retour au cours automatique contactent alors ces services. Sinon, une nouvelle transaction demande aussi le prix de l'actif au moment choisi. Le mode démo n'en contacte aucun.
+- Avec un appareil associé, la clé qui l'authentifie est dans le fichier `devices.json`, à côté des données, avec la même protection.
+- Sur Internet, l'application ne contacte que Yahoo Finance et CoinGecko. Ils reçoivent le texte de vos recherches, les symboles des actifs associés, les dates et heures demandées et votre adresse IP, jamais les quantités, les montants, les comptes ni les notes. Les mises à jour à l'ouverture se désactivent dans *Réglages* : seuls la recherche, l'association d'un actif et les boutons de mise à jour, de proposition d'un prix et de retour au cours automatique contactent alors ces services. Sinon, une nouvelle transaction demande aussi le prix de l'actif au moment choisi. Le mode démo n'en contacte aucun.
 
 ## Développement
 
