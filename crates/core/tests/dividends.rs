@@ -13,6 +13,7 @@ use portfolio_core::{
 };
 use received::{dividend, interest};
 use rusqlite::Connection;
+use rust_decimal::Decimal;
 
 const TODAY: &str = "2024-06-28";
 
@@ -183,6 +184,27 @@ fn a_new_split_adjusts_the_dividends_known_before() {
     update(&mut store, &asset, &[("2024-03-05", "0.25")], &[new]);
     store.apply_reported_split(asset.id, new.date).unwrap();
     assert_eq!(proposed(&store), [row("2024-03-05", "40", "10")]);
+}
+
+#[test]
+fn a_split_the_source_does_not_know_yet_changes_nothing() {
+    let (mut store, _, asset) = linked();
+    update(&mut store, &asset, &[("2024-03-05", "1")], &[]);
+    // Entered on its day, before the source adjusts its amounts for it.
+    let new = split(&asset, "2024-06-28", 4, 1);
+    store.set_split(&new).unwrap();
+    assert_eq!(proposed(&store), [row("2024-03-05", "10", "10")]);
+    update(&mut store, &asset, &[("2024-03-05", "0.25")], &[new]);
+    assert_eq!(proposed(&store), [row("2024-03-05", "40", "10")]);
+}
+
+#[test]
+fn an_absurd_amount_hides_nothing_else() {
+    let (mut store, _, asset) = linked();
+    let most = Decimal::MAX.to_string();
+    let dividends = [("2024-03-05", most.as_str()), ("2024-06-05", "0.6")];
+    update(&mut store, &asset, &dividends, &[]);
+    assert_eq!(proposed(&store), [row("2024-06-05", "10", "6")]);
 }
 
 #[test]
@@ -418,7 +440,7 @@ fn a_file_from_before_asks_once_for_past_dividends() {
     let history = PriceHistory {
         closes: closes.collect(),
         dividends: [(date("2025-05-12"), Amount::new(dec("0.25")).unwrap())].into(),
-        splits: Vec::new(),
+        splits: vec![split(&share, "2025-06-16", 4, 1)],
     };
     let recorded = store.record_prices(&request, &history).unwrap();
     assert_eq!(recorded, Recorded::Saved);

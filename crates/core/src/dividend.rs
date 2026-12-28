@@ -13,9 +13,9 @@ use crate::{
         AccountId, Amount, Asset, AssetId, Currency, Income, IncomeId, IncomeKind, Payment, Split,
         Transaction,
     },
-    market::pending_splits,
+    market::{ReportedSplit, is_same, pending_splits},
     math::{div, mul},
-    position::{Event, Position, timeline},
+    position::{Position, timeline},
     record::{Record, insert, select, select_id, tombstone, upsert},
     store::{read_dated, read_incomes, read_transactions},
 };
@@ -223,6 +223,11 @@ fn propose(
 ) -> Result<()> {
     let currency = select_id::<Asset>(db, &asset.to_string())?.currency;
     let splits: Vec<Split> = read_dated(db, asset)?;
+    // The source knows no other, so its amounts are not adjusted for them: one entered before the
+    // source reports it must not multiply only the units.
+    let known: Vec<ReportedSplit> = read_dated(db, asset)?;
+    let is_reported = |split: &&Split| known.iter().any(|known| is_same(&known.split, split));
+    let adjusting: Vec<_> = splits.iter().filter(is_reported).collect();
     let answers: Vec<DividendAnswer> = read_dated(db, asset)?;
     let incomes = read_incomes(db, Scope::Asset(asset))?;
     let mut holdings: BTreeMap<_, Vec<Transaction>> = BTreeMap::new();
@@ -247,17 +252,13 @@ fn propose(
             if position.is_empty() || is_answered(ex_date, &answers, reported) {
                 continue;
             }
-            let mut units = position;
-            let mut later = splits.iter().filter(|split| split.date >= ex_date);
-            let adjusted = later.try_fold(false, |_, split| {
-                units
-                    .apply(Event::Split(split), Decimal::ZERO)
-                    .map(|_| true)
-            })?;
-            let gross = units.value(dividend.amount)?;
-            let gross = gross.round_dp_with_strategy(CENTS, MidpointAwayFromZero);
+            let paid = match paid(position, dividend, &adjusting, &dividends) {
+                // An absurd amount of the source must not hide all results.
+                Err(Error::Overflow) => continue,
+                paid => paid?,
+            };
             // Less than half a cent is not paid.
-            if gross.is_zero() {
+            if paid.gross.is_zero() {
                 continue;
             }
             proposed.push(ProposedDividend {
@@ -266,17 +267,47 @@ fn propose(
                     asset,
                     ex_date,
                 },
-                quantity: units.quantity()?,
-                adjusted,
+                quantity: paid.quantity,
+                adjusted: paid.adjusted,
                 amount: dividend.amount,
-                gross,
+                gross: paid.gross,
                 currency,
-                usual_tax: usual_tax(gross, &dividends)?,
+                usual_tax: paid.usual_tax,
                 entered: entered_by_hand(ex_date, &dividends, &answers),
             });
         }
     }
     Ok(())
+}
+
+/// What a reported dividend gives.
+struct Paid {
+    quantity: Decimal,
+    adjusted: bool,
+    gross: Decimal,
+    usual_tax: Option<Decimal>,
+}
+
+/// For the units held before the ex-dividend date.
+fn paid(
+    mut units: Position,
+    dividend: &ReportedDividend,
+    splits: &[&Split],
+    before: &[&Income],
+) -> Result<Paid> {
+    let mut adjusted = false;
+    for split in splits.iter().filter(|split| split.date >= dividend.ex_date) {
+        units.split(split)?;
+        adjusted = true;
+    }
+    let gross = units.value(dividend.amount)?;
+    let gross = gross.round_dp_with_strategy(CENTS, MidpointAwayFromZero);
+    Ok(Paid {
+        quantity: units.quantity()?,
+        adjusted,
+        gross,
+        usual_tax: usual_tax(gross, before)?,
+    })
 }
 
 /// Whether the user decided about this dividend, perhaps when it was reported a few days apart.
