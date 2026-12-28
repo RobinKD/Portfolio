@@ -16,7 +16,7 @@ use crate::{
     market::{ReportedSplit, is_same, pending_splits},
     math::{div, mul},
     position::{Position, check, timeline},
-    record::{Record, insert, select, select_id, tombstone, upsert},
+    record::{Record, select, select_id, tombstone, upsert},
     store::{read_dated, read_incomes, read_transactions},
 };
 
@@ -26,7 +26,7 @@ const CENTS: u32 = 2;
 /// apart. Those of a fund that pays every week are further apart.
 const SAME_DIVIDEND: i32 = 3;
 /// Most dividends are paid within this number of days.
-const PAID_WITHIN: i32 = 60;
+pub(crate) const PAID_WITHIN: i32 = 60;
 
 /// A dividend the source reports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -128,7 +128,8 @@ impl Store {
             for dividend in dividends {
                 let income = dividend.income();
                 if proposed.iter().any(|proposed| proposed.key == dividend.key) {
-                    insert(db, &income, now)?;
+                    // It can be there as deleted, if it was imported.
+                    upsert(db, &income, now)?;
                     let answer = DividendAnswer {
                         dividend: dividend.key,
                         income: Some(income.id),
@@ -255,7 +256,10 @@ fn propose(
             while let Some(event) = events.next_if(|event| event.date() < ex_date) {
                 position.apply(event, Decimal::ZERO)?;
             }
-            if position.is_empty() || is_answered(ex_date, &answers, reported) {
+            // A file can bring a confirmed dividend, but not the answer.
+            let confirmed = IncomeId::of_dividend(account, asset, ex_date);
+            let is_known = dividends.iter().any(|income| income.id == confirmed);
+            if position.is_empty() || is_known || is_answered(ex_date, &answers, reported) {
                 continue;
             }
             let paid = match paid(position, dividend, &adjusting, &dividends) {

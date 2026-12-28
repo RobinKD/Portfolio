@@ -95,6 +95,8 @@ impl Scope {
 pub struct Store {
     pub(crate) connection: Connection,
     clock: Clock,
+    /// `None` in memory.
+    pub(crate) path: Option<PathBuf>,
 }
 
 impl fmt::Debug for Store {
@@ -110,7 +112,11 @@ impl Store {
     /// An upgrade first makes an [automatic backup](AutomaticBackups), and does not happen without.
     pub fn open(path: impl AsRef<Path>, clock: Clock) -> Result<Self> {
         let connection = open_upgraded(path.as_ref(), &clock, MIGRATIONS)?;
-        Self::ready(connection, clock)
+        let store = Self::ready(connection, clock)?;
+        Ok(Self {
+            path: Some(path.as_ref().to_owned()),
+            ..store
+        })
     }
 
     /// Creates an empty store that disappears when dropped.
@@ -122,7 +128,11 @@ impl Store {
 
     fn ready(connection: Connection, clock: Clock) -> Result<Self> {
         connection.pragma_update(None, "foreign_keys", true)?;
-        Ok(Self { connection, clock })
+        Ok(Self {
+            connection,
+            clock,
+            path: None,
+        })
     }
 
     /// What the portfolio contains.

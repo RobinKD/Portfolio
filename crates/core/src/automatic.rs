@@ -36,10 +36,12 @@ pub enum Reason {
     Update,
     /// Another portfolio was about to be merged into it.
     Merge,
+    /// Events of a file were about to be added.
+    Import,
 }
 
 impl Reason {
-    const ALL: [Self; 3] = [Self::Restore, Self::Update, Self::Merge];
+    const ALL: [Self; 4] = [Self::Restore, Self::Update, Self::Merge, Self::Import];
 
     /// Stable text code, used in the file names.
     #[must_use]
@@ -48,6 +50,7 @@ impl Reason {
             Self::Restore => "before-restore",
             Self::Update => "before-update",
             Self::Merge => "before-merge",
+            Self::Import => "before-import",
         }
     }
 }

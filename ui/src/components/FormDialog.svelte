@@ -10,8 +10,10 @@
     title: string;
     /** `null` leaves out the button. */
     submitLabel?: string | null;
-    cancelLabel?: string;
+    cancelLabel?: string | undefined;
     danger?: boolean;
+    /** Holds a table: takes the place it can. */
+    wide?: boolean;
     /** What its fields choose applies at once: closing it loses nothing. */
     informative?: boolean;
     /** Too late to leave once it is sent: closing it would suggest that nothing was done. */
@@ -27,6 +29,7 @@
     submitLabel,
     cancelLabel,
     danger,
+    wide = false,
     informative = false,
     committed = false,
     submit,
@@ -102,6 +105,7 @@
 </script>
 
 <dialog
+  class={{ wide }}
   aria-labelledby="{id}-title"
   {@attach open}
   oncancel={(event) => {

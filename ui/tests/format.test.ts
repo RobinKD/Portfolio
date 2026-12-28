@@ -31,6 +31,9 @@ describe("parseDecimal", () => {
     ["-3", "-3"],
     ["1234,567", "1234.567"],
     [LONG, LONG],
+    ["200 000", "200000"],
+    ["1\u202f234\u202f567,89", "1234567.89"],
+    [" -12\u00a0345.6 ", "-12345.6"],
   ])("reads %j as %s in both languages", (text, value) => {
     expect(parseDecimal(text, "en")).toEqual({ ok: true, value });
     expect(parseDecimal(text, "fr")).toEqual({ ok: true, value });
@@ -42,26 +45,39 @@ describe("parseDecimal", () => {
     expect(parseDecimal("1,234", "en")).toEqual(ambiguous);
     expect(parseDecimal("1.234", "en")).toEqual({ ok: true, value: "1.234" });
     expect(parseDecimal("1.234", "fr")).toEqual(ambiguous);
+    const value = "1234.567";
+    expect(parseDecimal("1 234,567", "fr")).toEqual({ ok: true, value });
+    expect(parseDecimal("1 234,567", "en")).toEqual(ambiguous);
   });
 
-  it.each(["1,234.56", "1.234,56", "1 234,5", "1\u202f234", "1,234,567"])(
-    "refuses thousands separators: %j",
-    (text) => {
-      for (const language of ["en", "fr"] as const) {
-        expect(parseDecimal(text, language)).toEqual({
-          ok: false,
-          code: "ambiguous_number",
-        });
-      }
-    },
-  );
+  it.each([
+    ...["1,234.56", "1.234,56", "1,234,567", "1'234"],
+    ...["1 23", "1 2345", "1234 567", "1 234 56", "0 123", "1 234,567 8"],
+  ])("refuses other separators, and spaces elsewhere: %j", (text) => {
+    for (const language of ["en", "fr"] as const) {
+      expect(parseDecimal(text, language)).toEqual({
+        ok: false,
+        code: "ambiguous_number",
+      });
+    }
+  });
 
-  it.each(["", " ", ".", "5.", "abc", "1e5", "--1", "12€", "٣"])(
-    "refuses what is not a number: %j",
-    (text) => {
-      expect(parseDecimal(text, "en")).toEqual({ ok: false, code: "invalid" });
-    },
-  );
+  it.each([
+    "",
+    " ",
+    ".",
+    "5.",
+    "1  234",
+    "1 234.",
+    "- 5",
+    "abc",
+    "1e5",
+    "--1",
+    "12€",
+    "٣",
+  ])("refuses what is not a number: %j", (text) => {
+    expect(parseDecimal(text, "en")).toEqual({ ok: false, code: "invalid" });
+  });
 
   it("reads back what it offers for editing", () => {
     for (const language of ["en", "fr"] as const) {
@@ -69,6 +85,13 @@ describe("parseDecimal", () => {
         const text = editDecimal(value, language);
         expect(parseDecimal(text, language)).toEqual({ ok: true, value });
       }
+    }
+  });
+
+  it("reads back what the application displays in French", () => {
+    for (const value of ["1234", "200000", "-1234567.891", LONG]) {
+      const text = formatQuantity(value, "fr");
+      expect(parseDecimal(text, "fr")).toEqual({ ok: true, value });
     }
   });
 });

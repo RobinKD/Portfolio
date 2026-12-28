@@ -2,7 +2,7 @@
 //!
 //! No interface or network code lives here. Start with [`Store`], which records the entities of
 //! [`domain`] and computes a [`Performance`]. A [`Backup`] is a checked copy of it to restore or to
-//! [merge](Store::merge).
+//! [merge](Store::merge), and [`exchange`] reads and writes files for other applications.
 
 mod automatic;
 mod backup;
@@ -10,6 +10,7 @@ mod cash;
 mod dividend;
 pub mod domain;
 mod error;
+pub mod exchange;
 mod fault;
 mod file;
 mod manual;

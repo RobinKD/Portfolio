@@ -491,6 +491,170 @@ export const fr: Messages = {
     light: "Clair",
     dark: "Sombre",
   },
+  exchange: {
+    title: "Autres applications",
+    explained:
+      "Un fichier pour un tableur ou une autre application, avec vos transactions, fractionnements, dividendes, intérêts, espèces, biens et dettes. Il ne contient ni cours ni taux de change : il ne remplace pas une sauvegarde.",
+    export: "Exporter les données",
+    format: "Format",
+    formats: {
+      csv: "CSV, point décimal",
+      csv_fr: "CSV, virgule décimale (tableur français)",
+      json: "JSON",
+    },
+    exportHint:
+      "Toute personne qui a le fichier peut le lire. Le format est décrit dans le README du projet.",
+    exported: "Le fichier est enregistré.",
+    import: "Importer des données",
+    importHint:
+      "Un tableau CSV d’un courtier ou d’une banque, ou un fichier exporté ici. Vous voyez ce qu’il contient avant tout ajout.",
+    imported: (rows) =>
+      rows === 0
+        ? "Les comptes et les actifs ont été ajoutés."
+        : rows === 1
+          ? "1 ligne a été ajoutée."
+          : `${String(rows)} lignes ont été ajoutées.`,
+    linkHint:
+      "Pour suivre les cours des nouveaux actifs, choisissez leur source dans Actifs.",
+    columns: "Que contient chaque colonne ?",
+    columnsHint:
+      "Sans le prix d’une unité, choisissez le total dans « Montant » : le prix est alors le total divisé par la quantité. Pour un dividende, c’est le montant avant impôt.",
+    moreColumns: "Autres colonnes",
+    noColumn: "Aucune",
+    column: (number) => `Colonne ${String(number)}`,
+    examples: (name, examples) => `${name} (${examples})`,
+    table: (rows) =>
+      rows === 1
+        ? "Le tableau a 1 ligne."
+        : `Le tableau a ${String(rows)} lignes.`,
+    separator: "Séparateur",
+    separators: {
+      ";": "Point-virgule",
+      ",": "Virgule",
+      "\t": "Tabulation",
+      "|": "Barre",
+    },
+    header: "Noms des colonnes",
+    headers: { yes: "Dans le fichier", no: "Aucun" },
+    next: "Continuer",
+    fields: {
+      date: "Date",
+      time: "Heure",
+      type: "Type",
+      account: "Compte",
+      asset: "Nom de l’actif",
+      symbol: "Symbole",
+      isin: "ISIN",
+      quantity: "Quantité",
+      price: "Prix d’une unité",
+      amount: "Montant",
+      currency: "Devise",
+      fee: "Frais",
+      fee_currency: "Devise des frais",
+      tax: "Impôt retenu",
+      note: "Note",
+      split_from: "Unités avant un fractionnement",
+      split_to: "Unités après un fractionnement",
+      account_currency: "Devise du compte",
+      asset_kind: "Type de l’actif",
+      asset_currency: "Devise de l’actif",
+      id: "Identifiant",
+      account_id: "Identifiant du compte",
+      asset_id: "Identifiant de l’actif",
+    },
+    choose: "À choisir",
+    dates: "Dates comme 03/04/2024",
+    dateOrders: {
+      day_first: "Jour d’abord (3 avril)",
+      month_first: "Mois d’abord (4 mars)",
+    },
+    numbers: "Nombres comme 1,234",
+    decimalSigns: {
+      comma: "Virgule décimale : un peu plus de un",
+      point: "Point décimal : plus de mille",
+    },
+    defaultKind: "Lignes sans type",
+    intoAccount: "Compte des lignes qui n’en ont pas",
+    newAccount: "Nouveau compte",
+    accountName: "Nom du nouveau compte",
+    defaultCurrency: "Montants sans devise",
+    totalWithFee: "Le montant d’un achat ou d’une vente",
+    totals: { without: "Ne compte pas les frais", with: "Compte les frais" },
+    assetKind: "Type des nouveaux actifs",
+    kinds: "Types dans le fichier",
+    accounts: "Comptes dans le fichier",
+    assets: "Actifs dans le fichier",
+    found: (name, rows) =>
+      rows === 1 ? `${name} (1 ligne)` : `${name} (${String(rows)} lignes)`,
+    kindOf: (name) => `Type de ${name}`,
+    targets: { new: "Créer", leave_out: "Laisser de côté" },
+    meanings: {
+      buy: "Achat",
+      sell: "Vente",
+      trade: "Achat, ou vente si la quantité est négative",
+      dividend: "Dividende",
+      interest: "Intérêts",
+      deposit: "Dépôt",
+      withdrawal: "Retrait",
+      transfer: "Dépôt, ou retrait si le montant est négatif",
+      balance: "Solde connu",
+      value: "Valeur d’un bien ou d’une dette",
+      split: "Fractionnement",
+      leave_out: "Laisser de côté",
+    },
+    rows: "Lignes",
+    show: "Afficher",
+    all: (rows) => `Toutes (${String(rows)})`,
+    statuses: {
+      add: "À ajouter",
+      doubtful: "À vérifier",
+      refused: "Refusées",
+      duplicate: "Sans doute déjà là",
+      present: "Déjà là",
+      different: "Déjà là, différentes",
+      left_out: "Laissées de côté",
+    },
+    status: (name, rows) => `${name} (${String(rows)})`,
+    explanations: {
+      duplicate: "La même opération est déjà dans le portefeuille.",
+      different: "Le portefeuille garde sa version.",
+    },
+    addDoubtful: "Ajouter aussi les lignes à vérifier",
+    line: "Ligne",
+    addLine: (number) => `Ajouter la ligne ${String(number)}`,
+    content: "Contenu",
+    result: "Résultat",
+    causes: {
+      missing: (field) => `${field} : il n’y a rien.`,
+      invalid: (field) => `${field} : ce texte n’est pas utilisable.`,
+      ambiguous: (field) => `${field} : il y a deux lectures possibles.`,
+      sign: (field) => `${field} : le signe ne va pas avec le type.`,
+      tax_above_gross: () => "L’impôt dépasse le montant.",
+      too_large: () => "Les nombres sont trop grands.",
+      too_many_cells: () =>
+        "Cette ligne a plus de cellules que le tableau n’a de colonnes.",
+      repeated_id: () => "Une ligne précédente a le même identifiant.",
+      day_taken: () => "Il y en a déjà un autre ce jour-là.",
+      oversell: () =>
+        "Plus d’unités seraient vendues que le compte n’en détient, ce jour-là ou après.",
+      mismatch: () =>
+        "Le montant n’est pas la quantité multipliée par le prix. Vérifiez les colonnes, la devise et les nombres.",
+      unused: (field) =>
+        `${field} : ce type d’opération ne peut pas l’enregistrer.`,
+      future: () => "La date est dans le futur.",
+      similar: () =>
+        "Le portefeuille a déjà une opération très proche, à une autre date ou un autre prix.",
+    },
+    creates: (accounts, assets) =>
+      `Nouveaux comptes : ${String(accounts)}. Nouveaux actifs : ${String(assets)}.`,
+    run: (rows) =>
+      rows === 1 ? "Ajouter 1 ligne" : `Ajouter ${String(rows)} lignes`,
+    runNew: "Ajouter les comptes et les actifs",
+    nothing: "Il n’y a rien à ajouter.",
+    deletedReturns:
+      "Ce que vous avez supprimé depuis l’export revient, sauf si vous décochez sa ligne.",
+    allOrNothing: "En cas d’échec, rien n’est ajouté.",
+  },
   backup: {
     title: "Sauvegarde",
     export: "Exporter une sauvegarde",
@@ -503,7 +667,7 @@ export const fr: Messages = {
     notChosen: "Aucun fichier n’a été choisi. Rien n’a été modifié.",
     automatic: "Sauvegardes automatiques",
     automaticHint:
-      "Créées sur cet appareil avant chaque import ou fusion, et avant qu’une mise à jour change le format des données. Les 10 dernières sont gardées. Elles disparaissent avec les données de l’application : exportez aussi une sauvegarde et gardez-la ailleurs.",
+      "Créées sur cet appareil avant chaque import, fusion ou restauration, et avant qu’une mise à jour change le format des données. Les 10 dernières sont gardées. Elles disparaissent avec les données de l’application : exportez aussi une sauvegarde et gardez-la ailleurs.",
     reason: "Raison",
     restore: "Restaurer",
     confirm: "Remplacer le portefeuille ?",
@@ -528,9 +692,10 @@ export const fr: Messages = {
     open: "Ouvrir",
     copy: (name) => `Copier les données de ${name}`,
     reasons: {
-      "before-restore": "Avant un import",
+      "before-restore": "Avant une restauration",
       "before-update": "Avant une mise à jour",
       "before-merge": "Avant une fusion",
+      "before-import": "Avant un import de données",
     },
   },
   merge: {
@@ -610,7 +775,7 @@ export const fr: Messages = {
     field: {
       invalid: (field) => `${field} : cette valeur n’est pas valide.`,
       ambiguous_number: (field) =>
-        `${field} : ce nombre peut se lire de plusieurs façons. Utilisez un seul séparateur décimal et aucun séparateur de milliers, par exemple 1234,5.`,
+        `${field} : ce nombre peut se lire de plusieurs façons. Utilisez un seul séparateur décimal, et seulement des espaces entre les milliers, par exemple 1234,5 ou 1\u202f234,5.`,
       not_positive: (field) =>
         `${field} : saisissez une valeur supérieure à zéro.`,
       negative: (field) => `${field} : saisissez zéro ou plus.`,
@@ -628,6 +793,8 @@ export const fr: Messages = {
       `Ce compte a déjà un solde connu dans cette devise le ${date}. Modifiez-le plutôt.`,
     twoBalances: (date) =>
       `Deux soldes d’espèces différents sont connus le ${date}. Corrigez ou supprimez l’un des deux dans les comptes.`,
+    malformedTable: (line) =>
+      `Ce fichier ne se lit pas comme un tableau à partir de la ligne ${line} : il manque peut-être la fin d’un guillemet ou d’une ligne.`,
     listingCurrency: (currency: string) =>
       `Les cours de cette source sont en ${currency}, pas dans la devise de l’actif. Choisissez une autre cotation.`,
     simple: {
@@ -682,10 +849,19 @@ export const fr: Messages = {
       passwords_differ: "Les deux mots de passe sont différents.",
       file_unreadable:
         "Le fichier ne peut pas être lu. Vérifiez qu’il existe encore et qu’il reste de la place sur l’appareil.",
+      not_a_table:
+        "Ce fichier n’est ni un tableau en texte (CSV), ni un export de cette application. Enregistrez d’abord une feuille de calcul en CSV.",
+      table_too_large:
+        "Ce fichier est trop grand. Il peut avoir au plus 50 000 lignes, 2 millions de cellules et 20 Mo.",
+      export_newer:
+        "Ce fichier vient d’une version plus récente de l’application. Mettez l’application à jour pour l’importer.",
+      outdated:
+        "Le portefeuille ou les choix ont changé entre-temps. Vérifiez à nouveau les lignes.",
+      no_date_column: "Choisissez la colonne de la date.",
       other_interrupted:
         "L’autre application a été arrêtée au milieu d’une modification. Ouvrez-la une fois pour qu’elle répare ses données, puis réessayez.",
       file_not_written:
-        "La sauvegarde n’a pas pu être enregistrée. Choisissez un autre dossier, ou vérifiez l’espace libre.",
+        "Le fichier n’a pas pu être enregistré. Choisissez un autre dossier, ou vérifiez l’espace libre.",
     },
   },
 };

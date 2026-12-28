@@ -31,8 +31,8 @@
     note: item?.note ?? "",
   });
   const first = $state({ date: today(), amount: "" });
-  // svelte-ignore state_referenced_locally
-  let isNew = item === null;
+  /** The day of the first value of a new item, once both are saved. */
+  let savedDate: string | null = null;
 
   const texts = $derived(t().property);
   const isDebt = $derived(
@@ -40,15 +40,23 @@
   );
   const field = $derived(isDebt ? "owed" : "value");
 
-  async function submit() {
-    if (isNew) {
-      const amount = readDecimal(first.amount, field);
-      await api.addManualItem({ ...draft }, { ...first, amount });
+  async function saveNew() {
+    const value = { ...first, amount: readDecimal(first.amount, field) };
+    if (savedDate === null) {
+      await api.addManualItem({ ...draft }, value);
     } else {
+      // Only the refresh failed: what was changed since must change this item and its value.
       await api.updateManualItem({ ...draft });
+      await api.setManualValue(draft.id, value);
+      if (savedDate !== value.date)
+        await api.deleteManualValue(draft.id, savedDate);
     }
-    // If only the refresh fails, saving again must change this item.
-    isNew = false;
+    savedDate = value.date;
+  }
+
+  async function submit() {
+    if (item) await api.updateManualItem({ ...draft });
+    else await saveNew();
     await reload();
     onclose();
   }

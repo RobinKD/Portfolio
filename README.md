@@ -23,7 +23,8 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M2.3 | Prix proposé selon la date et l'heure d'achat, saisie en euros ou en dollars | Terminé |
 | M2.4 | Graphiques plus pratiques : période en boutons, zoom, correction d'un cours | Terminé |
 | M2.5 | Dividendes, intérêts, espèces et patrimoine net | Terminé |
-| M2.6 et M2.7 | Actifs manuels et dettes, import et export | Prévu |
+| M2.6 | Biens et dettes, comme un logement ou un prêt | Terminé |
+| M2.7 | Import et export CSV et JSON | Prévu |
 | M3.1 | Navigation adaptée au téléphone, confirmation avant d'abandonner une saisie | Terminé |
 | M3.2 à M3.4 | Synchronisation chiffrée par wifi | Prévu |
 | M4 | Alertes et liste de suivi | Prévu |
@@ -81,7 +82,7 @@ Tout se trouve dans *Réglages > Sauvegarde*.
 
 - **Importer remplace tout** : ce que contenait le portefeuille ne se trouve plus que dans les sauvegardes automatiques. **Fusionner garde les deux.**
 - **Mot de passe** : il est facultatif. Sans lui, toute personne qui a le fichier peut le lire. **Un mot de passe perdu ne peut pas être récupéré.** Le fichier est alors au format [age](https://age-encryption.org) : `age --decrypt -o copie.portfolio-backup fichier.age` l'ouvre aussi.
-- **Sauvegardes automatiques** : l'application en crée une avant chaque import, avant chaque fusion et avant une mise à jour qui change le format des données. Elle garde les 10 dernières, non chiffrées, dans le dossier `backups` de ses données. Elles ne protègent pas d'une panne ni d'une désinstallation sous Android.
+- **Sauvegardes automatiques** : l'application en crée une avant de restaurer une sauvegarde, avant une fusion, avant un import de données et avant une mise à jour qui change le format des données. Elle garde les 10 dernières, non chiffrées, dans le dossier `backups` de ses données. Elles ne protègent pas d'une panne ni d'une désinstallation sous Android.
 - **Données illisibles** : l'écran d'erreur permet aussi d'importer ou de restaurer. Le fichier illisible est d'abord copié dans `backups`, et cette copie n'est jamais supprimée.
 
 Sous Linux, les données sont dans `~/.local/share/io.github.robinkd.portfolio`, avec `.dev` à la fin pour Portfolio Dev.
@@ -113,6 +114,65 @@ Sous Linux, *Fusionner les données de Portfolio* remplace les étapes 1 et 2.
 - **Après une fusion**, la mise à jour suivante peut télécharger à nouveau tout l'historique des cours. Jusque-là, d'anciens cours automatiques des deux côtés peuvent se mélanger si l'actif a changé de source ou de fractionnement.
 - **Pour annuler**, restaurez la sauvegarde automatique *Avant une fusion*.
 
+## Échange avec d'autres applications
+
+Dans *Réglages > Autres applications*, un fichier s'exporte ou s'importe. Tout se passe sur l'appareil : aucun service n'est contacté.
+
+### Importer des transactions
+
+1. Chez votre courtier ou votre banque, cherchez l'export de l'historique des opérations, au format CSV. Une feuille de calcul s'enregistre aussi en CSV depuis le tableur.
+2. *Importer des données*, puis choisir le fichier. L'encodage, le séparateur et la ligne des noms de colonnes sont détectés.
+3. Vérifier ce que contient chaque colonne. Les noms courants, en français et en anglais, sont reconnus.
+4. Répondre à ce que le fichier ne dit pas : le compte, la devise, le type des nouveaux actifs, ou le sens d'un type d'opération inconnu. Une date comme `03/04/2024` ou un nombre comme `1,234` est demandé si le fichier ne permet pas de trancher, jamais deviné.
+5. Vérifier les lignes, en exclure si besoin, puis confirmer. Rien n'est écrit avant. Une sauvegarde automatique est faite d'abord, et l'import est complet ou n'a pas lieu.
+
+Le fichier [`docs/exemples/courtier.csv`](docs/exemples/courtier.csv), fictif, permet d'essayer, y compris avec `--demo`.
+
+| Question | Réponse |
+|---|---|
+| Quelles opérations ? | Achats, ventes, dividendes, intérêts, dépôts, retraits, soldes connus, fractionnements et valeurs d'un bien |
+| Le fichier n'a pas de prix unitaire | Il est calculé : total divisé par quantité, exact si le résultat est fini, sinon arrondi à 15 chiffres significatifs. L'application demande si le total compte les frais. |
+| Les ventes ont une quantité négative | C'est accepté. Si le fichier n'a pas de colonne de type, choisir « Achat, ou vente si la quantité est négative ». |
+| Comment les actifs sont-ils reconnus ? | Par identifiant, ISIN, symbole, puis nom, si un seul actif correspond. Sinon, un actif est créé. La liste *Actifs dans le fichier* permet d'en décider autrement, et la source des cours se choisit ensuite dans *Actifs*. |
+| Importer deux fois le même fichier | N'ajoute rien : les lignes identiques à une opération déjà là (compte, actif, type, date, quantité, prix) sont laissées de côté. Elles peuvent être ajoutées une par une. |
+| Des lignes sont « à vérifier » | Elles ne sont ajoutées que si vous le demandez, une par une ou toutes : le montant ne correspond pas à la quantité multipliée par le prix (à 2 % près, plus les frais), la date est dans le futur, un impôt ou des frais ne peuvent pas être enregistrés pour ce type, ou une opération très proche est déjà là (à 3 jours près ; jusqu'à 60 jours après pour un dividende). |
+| Dans quelle devise ? | Celle qui est à côté du nombre, dans le nom de sa colonne, comme « Frais (EUR) », ou dans la colonne *Devise*. Des frais sans devise sont dans celle du prix. |
+| Une ligne est refusée | Son numéro et la raison sont affichés, par exemple une vente de plus d'unités que le compte n'en détient. Les autres lignes restent possibles. |
+| Limites | 20 Mo, 50 000 lignes, 200 colonnes, 2 millions de cellules |
+
+- Les choix sont gardés sur l'appareil pour le prochain fichier qui a les mêmes colonnes. Ils contiennent les noms des comptes et des actifs du fichier, hors des données du portefeuille : une sauvegarde ne les contient pas.
+- Les intérêts ne sont liés à un actif que si le fichier donne son symbole ou son ISIN : les banques y mettent souvent un simple libellé.
+- Un fichier exporté par l'application s'importe sans question. Ce qui est déjà là n'est pas ajouté ni modifié ; **un élément supprimé depuis l'export revient**.
+
+### Exporter
+
+*Exporter les données* écrit ce que vous avez saisi dans un fichier CSV ou JSON, pour un tableur ou une autre application. **Ce n'est pas une sauvegarde** : le fichier ne contient ni les cours, ni les taux de change, ni les associations aux sources, ni les éléments supprimés, ni les dividendes proposés ou ignorés. Il n'est pas chiffré.
+
+| Format | Contenu |
+|---|---|
+| CSV, point décimal | Une ligne par événement, colonnes séparées par des virgules |
+| CSV, virgule décimale | Le même tableau avec des points-virgules, pour un tableur français |
+| JSON | Les mêmes événements, et les comptes, actifs et biens qui n'en ont aucun |
+
+Les deux tableaux sont en UTF-8. Leurs colonnes ont toujours ces noms, dans les deux langues :
+
+| Colonne | Contenu |
+|---|---|
+| `date`, `time` | `AAAA-MM-JJ` et, pour un achat ou une vente, `HH:MM` |
+| `type` | `buy` et `sell` (achat, vente), `split` (fractionnement), `dividend`, `interest`, `deposit`, `withdrawal`, `balance` (dépôt, retrait et solde connu d'un compte), `value` (valeur d'un bien ou reste dû d'une dette) |
+| `account`, `asset`, `symbol` | Noms du compte et de l'actif ou du bien, symbole de l'actif |
+| `quantity`, `price` | Unités et prix d'une unité, sans les frais |
+| `amount` | Montant brut d'un revenu, montant d'un dépôt, d'un retrait ou d'un solde, valeur d'un bien |
+| `currency` | `EUR` ou `USD`, pour le prix ou le montant |
+| `fee`, `fee_currency`, `tax`, `note` | Frais et leur devise, impôt retenu, note |
+| `split_from`, `split_to` | Unités avant et après un fractionnement |
+| `account_currency`, `asset_kind`, `asset_currency` | Devise du compte ; type (`stock`, `etf`, `crypto`, `other`, ou celui du bien) et devise de l'actif |
+| `id`, `account_id`, `asset_id` | Identifiants dans l'application |
+
+Une apostrophe précède un texte que le tableur prendrait pour une formule, comme un nom qui commence par `=`, `+`, `-` ou `@`.
+
+Le fichier JSON contient `format` (`portfolio-exchange`), `version` (`1`), et les listes `accounts`, `assets` et `events`. Leurs éléments ont les noms de ces colonnes ; un événement désigne son compte et son actif par `account_id` et `asset_id`. Toutes les valeurs sont des textes, pour rester exactes.
+
 ## Ce que fait déjà l'application
 
 - Saisie des comptes, des actifs, des transactions, des fractionnements, des cours et des taux de change
@@ -125,6 +185,7 @@ Sous Linux, *Fusionner les données de Portfolio* remplace les étapes 1 et 2.
 - Vue d'ensemble du portefeuille, des comptes et des positions, en euros ou en dollars, sur la période choisie avec les boutons du graphique : un mois, année en cours, un an, cinq ans, tout, ou des dates au choix
 - Signalement des cours et des taux manquants ou anciens, et des fractionnements à confirmer
 - Sauvegarde, restauration et échange du portefeuille complet
+- [Import de fichiers CSV, export en CSV ou en JSON](#échange-avec-dautres-applications)
 - Question avant de quitter un formulaire dont la saisie n'est pas enregistrée, y compris avec le bouton retour d'Android ; fermer la fenêtre sous Linux ne la pose pas encore
 - Sur téléphone, navigation en bas de l'écran ; les biens et dettes, les taux de change et les réglages sont dans *Plus*
 - Mode démo sur des données fictives

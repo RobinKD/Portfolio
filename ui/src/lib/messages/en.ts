@@ -496,6 +496,164 @@ export const en = {
     light: "Light",
     dark: "Dark",
   },
+  exchange: {
+    title: "Other applications",
+    explained:
+      "A file for a spreadsheet or another application, with your transactions, splits, dividends, interest, cash, property and debts. It holds no price or exchange rate: it does not replace a backup.",
+    export: "Export the data",
+    format: "Format",
+    formats: {
+      csv: "CSV, decimal point",
+      csv_fr: "CSV, decimal comma (French spreadsheets)",
+      json: "JSON",
+    },
+    exportHint:
+      "Anyone who has the file can read it. The format is described in the README of the project.",
+    exported: "The file is saved.",
+    import: "Import data",
+    importHint:
+      "A CSV table of a broker or a bank, or a file exported here. You see what it holds before anything is added.",
+    imported: (rows: number) =>
+      rows === 0
+        ? "The accounts and assets were added."
+        : rows === 1
+          ? "1 row was added."
+          : `${String(rows)} rows were added.`,
+    linkHint:
+      "To follow the prices of the new assets, choose their source in Assets.",
+    columns: "What does each column hold?",
+    columnsHint:
+      "Without the price of one unit, choose the total in “Amount”: the price is then the total divided by the quantity. For a dividend, it is the amount before tax.",
+    moreColumns: "Other columns",
+    noColumn: "None",
+    column: (number: number) => `Column ${String(number)}`,
+    examples: (name: string, examples: string) => `${name} (${examples})`,
+    table: (rows: number) =>
+      rows === 1
+        ? "The table has 1 row."
+        : `The table has ${String(rows)} rows.`,
+    separator: "Separator",
+    separators: { ";": "Semicolon", ",": "Comma", "\t": "Tab", "|": "Bar" },
+    header: "Names of the columns",
+    headers: { yes: "In the file", no: "None" },
+    next: "Continue",
+    fields: {
+      date: "Date",
+      time: "Time",
+      type: "Type",
+      account: "Account",
+      asset: "Name of the asset",
+      symbol: "Symbol",
+      isin: "ISIN",
+      quantity: "Quantity",
+      price: "Price of one unit",
+      amount: "Amount",
+      currency: "Currency",
+      fee: "Fee",
+      fee_currency: "Currency of the fee",
+      tax: "Tax withheld",
+      note: "Note",
+      split_from: "Units before a split",
+      split_to: "Units after a split",
+      account_currency: "Currency of the account",
+      asset_kind: "Type of the asset",
+      asset_currency: "Currency of the asset",
+      id: "Identifier",
+      account_id: "Identifier of the account",
+      asset_id: "Identifier of the asset",
+    },
+    choose: "To choose",
+    dates: "Dates such as 03/04/2024",
+    dateOrders: {
+      day_first: "Day first (3 April)",
+      month_first: "Month first (4 March)",
+    },
+    numbers: "Numbers such as 1,234",
+    decimalSigns: {
+      comma: "Decimal comma: a little more than one",
+      point: "Decimal point: more than a thousand",
+    },
+    defaultKind: "Rows without a type",
+    intoAccount: "Account of the rows without one",
+    newAccount: "New account",
+    accountName: "Name of the new account",
+    defaultCurrency: "Amounts without a currency",
+    totalWithFee: "The amount of a purchase or sale",
+    totals: { without: "Does not count the fee", with: "Counts the fee" },
+    assetKind: "Type of the new assets",
+    kinds: "Types in the file",
+    accounts: "Accounts in the file",
+    assets: "Assets in the file",
+    found: (name: string, rows: number) =>
+      rows === 1 ? `${name} (1 row)` : `${name} (${String(rows)} rows)`,
+    kindOf: (name: string) => `Type of ${name}`,
+    targets: { new: "Create", leave_out: "Leave out" },
+    meanings: {
+      buy: "Purchase",
+      sell: "Sale",
+      trade: "Purchase, or sale if the quantity is negative",
+      dividend: "Dividend",
+      interest: "Interest",
+      deposit: "Deposit",
+      withdrawal: "Withdrawal",
+      transfer: "Deposit, or withdrawal if the amount is negative",
+      balance: "Known balance",
+      value: "Value of a property or debt",
+      split: "Split",
+      leave_out: "Leave out",
+    },
+    rows: "Rows",
+    show: "Show",
+    all: (rows: number) => `All (${String(rows)})`,
+    statuses: {
+      add: "To add",
+      doubtful: "To check",
+      refused: "Refused",
+      duplicate: "Probably already there",
+      present: "Already there",
+      different: "Already there, different",
+      left_out: "Left out",
+    },
+    status: (name: string, rows: number) => `${name} (${String(rows)})`,
+    explanations: {
+      duplicate: "The same entry is already in the portfolio.",
+      different: "The portfolio keeps its own version.",
+    },
+    addDoubtful: "Also add the rows to check",
+    line: "Row",
+    addLine: (number: number) => `Add row ${String(number)}`,
+    content: "Content",
+    result: "Result",
+    causes: {
+      missing: (field: string) => `${field}: nothing is there.`,
+      invalid: (field: string) => `${field}: this cannot be used.`,
+      ambiguous: (field: string) => `${field}: this can be read in two ways.`,
+      sign: (field: string) => `${field}: the sign does not fit the type.`,
+      tax_above_gross: () => "The tax is more than the amount.",
+      too_large: () => "The numbers are too large.",
+      too_many_cells: () => "This row has more cells than there are columns.",
+      repeated_id: () => "An earlier row has the same identifier.",
+      day_taken: () => "There is already another one on this day.",
+      oversell: () =>
+        "More units would be sold than the account holds on that day or later.",
+      mismatch: () =>
+        "The amount is not the quantity times the price. Check the columns, the currency and the numbers.",
+      unused: (field: string) =>
+        `${field}: this type of entry cannot record it.`,
+      future: () => "The date is in the future.",
+      similar: () =>
+        "The portfolio already has a very similar entry, with another date or price.",
+    },
+    creates: (accounts: number, assets: number) =>
+      `New accounts: ${String(accounts)}. New assets: ${String(assets)}.`,
+    run: (rows: number) =>
+      rows === 1 ? "Add 1 row" : `Add ${String(rows)} rows`,
+    runNew: "Add the accounts and assets",
+    nothing: "There is nothing to add.",
+    deletedReturns:
+      "What you deleted since the export comes back, unless you clear its row.",
+    allOrNothing: "If anything fails, nothing is added.",
+  },
   backup: {
     title: "Backup",
     export: "Export a backup",
@@ -508,7 +666,7 @@ export const en = {
     notChosen: "No file was chosen. Nothing was changed.",
     automatic: "Automatic backups",
     automaticHint:
-      "Made on this device before each import or merge, and before an update changes the format of the data. The last 10 are kept. They disappear with the data of the application: also export a backup and keep it elsewhere.",
+      "Made on this device before each import, merge or restoration, and before an update changes the format of the data. The last 10 are kept. They disappear with the data of the application: also export a backup and keep it elsewhere.",
     reason: "Reason",
     restore: "Restore",
     confirm: "Replace the portfolio?",
@@ -532,9 +690,10 @@ export const en = {
     open: "Open",
     copy: (name: string) => `Copy the data of ${name}`,
     reasons: {
-      "before-restore": "Before an import",
+      "before-restore": "Before a backup was restored",
       "before-update": "Before an update",
       "before-merge": "Before a merge",
+      "before-import": "Before an import of data",
     },
   },
   merge: {
@@ -612,7 +771,7 @@ export const en = {
     field: {
       invalid: (field: string) => `${field}: this value is not valid.`,
       ambiguous_number: (field: string) =>
-        `${field}: this number can be read in several ways. Use one decimal separator and no thousands separator, for example 1234.5.`,
+        `${field}: this number can be read in several ways. Use one decimal separator, and nothing but spaces between thousands, for example 1234.5 or 1\u202f234.5.`,
       not_positive: (field: string) => `${field}: enter more than zero.`,
       negative: (field: string) => `${field}: enter zero or more.`,
     },
@@ -629,6 +788,8 @@ export const en = {
       `This account already has a known balance in this currency on ${date}. Edit it instead.`,
     twoBalances: (date: string) =>
       `Two different cash balances are known on ${date}. Correct or delete one of them in the accounts.`,
+    malformedTable: (line: string) =>
+      `This file cannot be read as a table from line ${line}: a quote or a row may be missing its end.`,
     listingCurrency: (currency: string) =>
       `The prices of this source are in ${currency}, not in the currency of the asset. Choose another listing.`,
     simple: {
@@ -680,10 +841,19 @@ export const en = {
       passwords_differ: "The two passwords are not the same.",
       file_unreadable:
         "The file can’t be read. Check that it still exists, and that there is free space on this device.",
+      not_a_table:
+        "This file is neither a text table (CSV) nor an export of this application. Save a spreadsheet as CSV first.",
+      table_too_large:
+        "This file is too large. It can have at most 50,000 rows, 2 million cells and 20 MB.",
+      export_newer:
+        "This file comes from a newer version of the application. Update the application to import it.",
+      outdated:
+        "The portfolio or the choices changed meanwhile. Check the rows again.",
+      no_date_column: "Choose the column of the date.",
       other_interrupted:
         "The other application was stopped in the middle of a change. Open it once so that it repairs its data, then try again.",
       file_not_written:
-        "The backup could not be saved. Choose another folder, or check the free space.",
+        "The file could not be saved. Choose another folder, or check the free space.",
     },
   },
 };

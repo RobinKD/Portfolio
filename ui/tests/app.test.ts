@@ -1295,14 +1295,14 @@ describe("market data", () => {
     await click("Prices and splits: World");
     await screen.findByText("4 for 1");
     await click("Edit: Feb 1, 2024, 4 for 1");
-    await type("Units after", "5");
+    await type("Units after", "5 000");
     await click("Save");
     await click("Delete: Mar 1, 2024, €10.00");
     await click("Delete", screen.getByRole("dialog"));
     expect(calls).toEqual([
       [
         "save_split",
-        { split: { ...split, numerator: "5" }, oldDate: split.date },
+        { split: { ...split, numerator: "5000" }, oldDate: split.date },
       ],
       ["delete_price", { asset: "s1", date: "2024-03-01" }],
     ]);
@@ -1318,6 +1318,26 @@ describe("market data", () => {
     await click("Save");
     const rate = { date: "2024-01-02", usdPerEur: "1.0956" };
     expect(calls).toEqual([["set_exchange_rate", { rate }]]);
+  });
+});
+
+describe("files for other applications", () => {
+  it("exports in the chosen format, unless the user cancels", async () => {
+    let chosen = false;
+    const formats: unknown[] = [];
+    await open({
+      export_data: ({ format }) => (formats.push(format), chosen),
+    });
+    await click("Settings");
+    await click("Export the data");
+    await click("Choose the file");
+    expect(screen.getByText(/No file was chosen/)).toBeTruthy();
+    chosen = true;
+    await userEvent.selectOptions(screen.getByLabelText("Format"), "JSON");
+    await click("Choose the file");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText("The file is saved.")).toBeTruthy();
+    expect(formats).toEqual(["csv", "json"]);
   });
 });
 

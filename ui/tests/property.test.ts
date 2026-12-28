@@ -81,6 +81,8 @@ const ID: unknown = expect.stringMatching(/^[0-9a-f-]{36}$/);
 
 /** Commands that change something. */
 let calls: [string, unknown][];
+/** A command that fails. */
+let failing: string;
 
 async function open(items: unknown[], answers: Record<string, unknown> = {}) {
   const all: Record<string, unknown> = {
@@ -94,6 +96,7 @@ async function open(items: unknown[], answers: Record<string, unknown> = {}) {
     ...answers,
   };
   mockIPC((command, args) => {
+    if (command === failing) throw new Error("no answer");
     if (/^(add|update|set|delete)_/.test(command)) {
       calls.push([command, args]);
       return null;
@@ -116,6 +119,7 @@ const title = () => screen.getByRole("heading", { level: 1 }).textContent;
 
 beforeEach(() => {
   calls = [];
+  failing = "";
   settings.language = "en";
   settings.period = "all";
   settings.currency = "EUR";
@@ -155,6 +159,30 @@ it("creates an item with its first value", async () => {
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
+it("saves what was corrected after a failed refresh", async () => {
+  await open([]);
+  await click("Property and debts");
+  await click("Add");
+  await type("Name", "Flat");
+  await type("Value", "20000");
+  failing = "manual_items";
+  await click("Save");
+  await screen.findByRole("alert");
+  await type("Value", "200000");
+  await type("Date", "2024-06-01");
+  failing = "";
+  await click("Save");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  const [first, ...others] = calls;
+  expect(first?.[0]).toBe("add_manual_item");
+  const value = { date: "2024-06-01", amount: "200000" };
+  expect(others).toEqual([
+    ["update_manual_item", { item: expect.objectContaining({ id: ID }) }],
+    ["set_manual_value", { item: ID, value }],
+    ["delete_manual_value", { item: ID, date: "2024-06-30" }],
+  ]);
+});
+
 it("lists property and debts, and says what is old or over", async () => {
   await open([BOAT, HOME, LOAN]);
   await click("Property and debts");
@@ -177,7 +205,7 @@ it("updates a value from the list", async () => {
   await click("Property and debts");
   await click("Update: Home");
   expect(screen.getByText(/Last value: €200,000.00, May 1, 2022/)).toBeTruthy();
-  await type("Value (EUR)", "210000");
+  await type("Value (EUR)", "210 000");
   await click("Save");
   const value = { date: "2024-06-30", amount: "210000" };
   expect(calls).toEqual([["set_manual_value", { item: "h1", value }]]);

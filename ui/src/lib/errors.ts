@@ -26,6 +26,7 @@ export type AppError =
     }
   | { code: "date_taken" | "balance_taken" | "two_balances"; date: string }
   | { code: "listing_currency"; currency: string }
+  | { code: "malformed_table"; line: number }
   | { code: SimpleCode };
 
 type SimpleCode = keyof Messages["errors"]["simple"];
@@ -97,6 +98,8 @@ export function describeError(
       return errors.balanceTaken(formatDate(error.date, language));
     case "two_balances":
       return errors.twoBalances(formatDate(error.date, language));
+    case "malformed_table":
+      return errors.malformedTable(String(error.line));
     case "listing_currency":
       return errors.listingCurrency(error.currency);
     default:
