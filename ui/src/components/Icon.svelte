@@ -1,0 +1,26 @@
+<script lang="ts" module>
+  /** Drawn for this application, on 24 × 24 units. */
+  const SHAPES = {
+    overview: "M4 4v16h16M8 14l4-5 3 3 5-6",
+    transactions: "M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4",
+    assets: "M12 3a9 9 0 1 0 9 9h-9zM16 3.5A9 9 0 0 1 20.5 8H16z",
+    accounts: "M3 9l9-5 9 5zM5 12v5M10 12v5M14 12v5M19 12v5M3 20h18",
+    rates:
+      "M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M3 12h18M12 3c-5 5-5 13 0 18 5-5 5-13 0-18",
+    settings:
+      "M4 7h7M17 7h3M11 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0M4 17h3M13 17h7M7 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0",
+    more: "M5 12h.01M12 12h.01M19 12h.01",
+    edit: "M4 20l1-4L16 5l3 3L8 19zM13.5 7.5l3 3",
+    delete: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
+  };
+  export type IconName = keyof typeof SHAPES;
+</script>
+
+<script lang="ts">
+  let { name }: { name: IconName } = $props();
+</script>
+
+<!-- The text or the name of its button says what it means. -->
+<svg class={["icon", name]} viewBox="0 0 24 24" aria-hidden="true">
+  <path d={SHAPES[name]} />
+</svg>
