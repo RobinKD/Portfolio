@@ -187,6 +187,11 @@
       label: t().transactions.kinds[kind],
     }))}
   />
+  {#if draft.kind === "short_sell"}
+    <p class="hint">{t().transactions.shortHint}</p>
+  {:else if draft.kind === "buy_back"}
+    <p class="hint">{t().transactions.buyBackHint}</p>
+  {/if}
   <Choice
     label={t().fields.asset}
     bind:value={draft.asset}
@@ -240,11 +245,6 @@
         <p class="error" role="alert">{errorText(closeAllError)}</p>
       {/if}
     </div>
-  {/if}
-  {#if draft.kind === "short_sell"}
-    <p class="hint">{t().transactions.shortHint}</p>
-  {:else if draft.kind === "buy_back"}
-    <p class="hint">{t().transactions.buyBackHint}</p>
   {/if}
   <p class="hint">{t().transactions.hint}</p>
   <!-- Next to the error, which can be far below the quantity. -->
