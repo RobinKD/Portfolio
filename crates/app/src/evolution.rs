@@ -14,7 +14,10 @@ use tauri::{State, command};
 use crate::{
     ApiError, Portfolio,
     data::{currency as parse_currency, date as parse_date, decimal_text, parse},
-    overview::{PeriodChoice, first_day, first_worth, is_old, known_quantity, period_of},
+    overview::{
+        OldRateData, PeriodChoice, first_day, first_worth, is_old, known_quantity, old_rates_data,
+        period_of,
+    },
 };
 
 type Result<T> = std::result::Result<T, ApiError>;
@@ -36,6 +39,7 @@ pub fn window(visible: Option<&Visible>, period: Period) -> Result<Period> {
 
 /// Days of a chart: the first one, then one every `step` days, and the last one.
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SeriesData<T> {
     step: i32,
     points: Vec<PointData<T>>,
@@ -43,6 +47,8 @@ pub struct SeriesData<T> {
     uncertain: bool,
     /// Assets whose last value uses an old price, like in the overview.
     old: Vec<OldPrice>,
+    /// Old exchange rates used for the last day.
+    old_rates: Vec<OldRateData>,
 }
 
 #[derive(Debug, Serialize)]
@@ -159,6 +165,7 @@ impl<T> SeriesData<T> {
             value: value.map(convert),
         });
         Self {
+            old_rates: old_rates_data(&series.old_rates),
             step: series.step,
             points: points.collect(),
             uncertain,

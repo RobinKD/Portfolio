@@ -10,7 +10,7 @@ use crate::{
     domain::{Asset, Currency, Income, PricePoint, Split, Transaction},
     math::{add, div, mul, sub},
     position::{Event, Position, timeline},
-    rates::Rates,
+    rates::{OldRates, Rates},
 };
 
 /// Days covered by a calculation, first and last day included.
@@ -107,6 +107,17 @@ pub struct Performance {
     pub return_percent: Option<Decimal>,
 }
 
+impl Performance {
+    /// Return since the purchase, whatever the period: the unrealised gain divided by the invested
+    /// capital, in percent. Like both, it leaves out fees, sales and income. `None` without capital,
+    /// or if the number is too large.
+    #[must_use]
+    pub fn unrealised_percent(&self) -> Option<Decimal> {
+        let gain = self.unrealised_gain.checked_mul(Decimal::ONE_HUNDRED)?;
+        gain.checked_div(self.invested_capital)
+    }
+}
+
 /// Day whose closing value is the start value.
 pub(crate) fn opening_day(start: Date) -> Date {
     // Nothing can be held before the first representable day, so its valuation is never used.
@@ -153,6 +164,8 @@ pub(crate) struct Computed {
     pub(crate) performances: Vec<Option<Performance>>,
     /// Data missing for the last end.
     pub(crate) missing: BTreeSet<Missing>,
+    /// Old exchange rates used for the last end.
+    pub(crate) old_rates: OldRates,
 }
 
 /// Computes the performance of a group of holdings, with the income of this group, from `start` to
@@ -176,6 +189,7 @@ pub(crate) fn compute(
         single_asset,
         rates,
         missing: BTreeSet::new(),
+        old_rates: OldRates::new(),
         open_days: Vec::new(),
         totals: vec![Totals::default(); ends.len()],
     };
@@ -198,6 +212,7 @@ pub(crate) fn compute(
     Ok(Computed {
         performances: performances.collect::<Result<_>>()?,
         missing: calculation.missing,
+        old_rates: calculation.old_rates,
     })
 }
 
@@ -210,6 +225,8 @@ struct Calculation<'a> {
     /// Data the last end needs and that was not found so far. A placeholder stands in for it, and
     /// the totals that include one are incomplete.
     missing: BTreeSet<Missing>,
+    /// Old exchange rates the last end uses.
+    old_rates: OldRates,
     /// Day ranges (end excluded) with an open position. Those of different holdings may overlap.
     open_days: Vec<(i64, i64)>,
     /// One for each end.
@@ -387,29 +404,7 @@ impl Calculation<'_> {
         events: &[Event<'_>],
         ends: Range<usize>,
     ) -> Result<(Position, Decimal)> {
-        // Purchases before the position was last empty no longer matter, and neither do their
-        // exchange rates: a missing one must not fail the calculation.
-        let mut position = Position::EMPTY;
-        let mut reopened = 0;
-        for (index, event) in events.iter().enumerate() {
-            if position.is_empty() {
-                reopened = index;
-            }
-            position.apply(*event, Decimal::ZERO)?;
-        }
-        if position.is_empty() {
-            return Ok((position, Decimal::ZERO));
-        }
-
-        let mut position = Position::EMPTY;
-        let mut cost = Decimal::ZERO;
-        for event in events.iter().skip(reopened) {
-            cost = sub(cost, position.apply(*event, cost)?)?;
-            if let Event::Buy(buy) = event {
-                cost = add(cost, self.convert_amount(buy, ends.clone())?)?;
-            }
-        }
-        Ok((position, cost))
+        held_at_cost(events, |buy| self.convert_amount(buy, ends.clone()))
     }
 
     /// Value of a position on a day, in the reporting currency.
@@ -442,7 +437,12 @@ impl Calculation<'_> {
         date: Date,
         ends: Range<usize>,
     ) -> Result<Decimal> {
-        let converted = self.rates.convert(amount, from, self.currency, date)?;
+        let mut old = OldRates::new();
+        let (rates, currency) = (self.rates, self.currency);
+        let converted = rates.convert_noting(amount, from, currency, date, &mut old)?;
+        if ends.end == self.ends.len() {
+            self.old_rates.append(&mut old);
+        }
         if converted.is_none() {
             self.miss(Missing::ExchangeRate { date }, ends);
         }
@@ -458,6 +458,37 @@ impl Calculation<'_> {
             totals.incomplete = true;
         }
     }
+}
+
+/// The units held after these events, and their weighted average cost. `amount_of` gives the amount
+/// of a purchase without its fee.
+pub(crate) fn held_at_cost(
+    events: &[Event<'_>],
+    mut amount_of: impl FnMut(&Transaction) -> Result<Decimal>,
+) -> Result<(Position, Decimal)> {
+    // Purchases before the position was last empty no longer matter, and neither do their
+    // exchange rates: a missing one must not fail the calculation.
+    let mut position = Position::EMPTY;
+    let mut reopened = 0;
+    for (index, event) in events.iter().enumerate() {
+        if position.is_empty() {
+            reopened = index;
+        }
+        position.apply(*event, Decimal::ZERO)?;
+    }
+    if position.is_empty() {
+        return Ok((position, Decimal::ZERO));
+    }
+
+    let mut position = Position::EMPTY;
+    let mut cost = Decimal::ZERO;
+    for event in events.iter().skip(reopened) {
+        cost = sub(cost, position.apply(*event, cost)?)?;
+        if let Event::Buy(buy) = event {
+            cost = add(cost, amount_of(buy)?)?;
+        }
+    }
+    Ok((position, cost))
 }
 
 /// A holding at one moment of the calculation.

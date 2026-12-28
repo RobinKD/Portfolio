@@ -7,9 +7,10 @@ use rusqlite::Connection;
 use rust_decimal::Decimal;
 
 use crate::{
-    Error, Performance, Result, Scope,
+    Error, GainParts, OldRates, Performance, Result, Scope,
     cash::Ledger,
     domain::{AssetId, CashEntry, Currency, Income, PricePoint, Transaction},
+    gain::gain_parts,
     manual::{ValuedItem, read_manual},
     performance::{AssetData, Computed, Holding, compute, opening_day},
     position::{Position, timeline},
@@ -84,9 +85,27 @@ impl Report {
     /// Like [`Store::performance`](crate::Store::performance). Nothing is held in an account or
     /// asset without transactions, even one that does not exist.
     pub fn performance(&self, scope: Scope) -> Result<Performance> {
+        Ok(self.performance_with_old(scope)?.0)
+    }
+
+    /// The performance, and the old exchange rates it uses.
+    pub fn performance_with_old(&self, scope: Scope) -> Result<(Performance, OldRates)> {
         let mut computed = self.compute(scope)?;
         let last = computed.performances.pop().flatten();
-        last.ok_or_else(|| Error::MissingData(computed.missing.into_iter().collect()))
+        let missing = || Error::MissingData(computed.missing.into_iter().collect());
+        Ok((last.ok_or_else(missing)?, computed.old_rates))
+    }
+
+    /// The effect of the exchange rate on the unrealised gain of the scope, whose performance this
+    /// is. `None` if nothing is held at the end, for a scope of several assets, and for an asset in the
+    /// reporting currency.
+    pub fn gain_parts(&self, scope: Scope, performance: &Performance) -> Result<Option<GainParts>> {
+        match self.ends.last() {
+            Some(&end) if scope.asset().is_some() => {
+                gain_parts(&self.holdings(scope), &self.rates, end, performance)
+            }
+            _ => Ok(None),
+        }
     }
 
     /// The performance from the start to each end.

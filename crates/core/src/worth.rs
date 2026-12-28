@@ -9,7 +9,7 @@ use jiff::civil::Date;
 use rust_decimal::Decimal;
 
 use crate::{
-    Missing, Result,
+    Missing, OldRates, Result,
     cash::Ledger,
     domain::{AccountId, Currency},
     manual::ValuedItem,
@@ -35,6 +35,8 @@ pub struct NetWorth {
     pub debts: Decimal,
     /// Holdings + cash + manual assets + debts.
     pub total: Decimal,
+    /// Day of the exchange rate that converts some of it, if it is [old](OldRates).
+    pub old_rate: Option<Date>,
 }
 
 /// The net worth on several days.
@@ -94,6 +96,7 @@ pub(crate) fn net_worths(
             manual_assets: day.manual_assets,
             debts: day.debts,
             total,
+            old_rate: day.old_rate,
         };
         let complete = (!day.incomplete).then(|| day.total().map(worth));
         complete.transpose()
@@ -114,6 +117,7 @@ struct Day {
     debts: Decimal,
     /// Whether data was missing: a placeholder stands in for it in the sums.
     incomplete: bool,
+    old_rate: Option<Date>,
 }
 
 impl Day {
@@ -188,7 +192,12 @@ impl Sums<'_> {
         let Some(&date) = self.ends.get(index) else {
             return Ok(Decimal::ZERO);
         };
-        let converted = self.rates.convert(amount, from, self.currency, date)?;
+        let mut old = OldRates::new();
+        let (rates, currency) = (self.rates, self.currency);
+        let converted = rates.convert_noting(amount, from, currency, date, &mut old)?;
+        if let (Some(rate), Some(day)) = (old.remove(&date), self.days.get_mut(index)) {
+            day.old_rate = Some(rate);
+        }
         if converted.is_none() {
             self.miss(index, [Missing::ExchangeRate { date }]);
         }

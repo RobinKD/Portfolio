@@ -295,6 +295,117 @@ fn net_worths_keep_every_digit() {
     assert_eq!((computed, digest), (2288, 4_093_951_137_909_207_529));
 }
 
+/// What a holding gained in the currency of its asset, converted with the rate of the day, counted
+/// transaction by transaction. `None` if nothing is held or without a rate it needs.
+#[cfg(test)]
+fn change_of(store: &Store, scope: Scope, day: Date, currency: Currency) -> Option<Decimal> {
+    let (Scope::Holding(_, id) | Scope::Asset(id)) = scope else {
+        return None;
+    };
+    let asset = store.asset(id).unwrap().currency;
+    let rates = store.exchange_rates().unwrap();
+    let splits = store.splits(id).unwrap();
+    let price = store.price_on(id, day).unwrap()?.price.get();
+    let mut accounts: Vec<_> = store.transactions(scope).unwrap();
+    accounts.sort_by_key(|t| t.account);
+    let mut change = None;
+    for transactions in accounts.chunk_by(|a, b| a.account == b.account) {
+        let mut transactions = transactions.to_vec();
+        transactions.sort_by_key(|t| (t.date, t.kind == TransactionKind::Sell));
+        // In the units of today, like the prices. `None` is a cost whose rate is missing.
+        let (mut units, mut cost) = (Decimal::ZERO, Some(Decimal::ZERO));
+        for t in transactions.iter().filter(|t| t.date <= day) {
+            let later = splits.iter().filter(|split| split.date > t.date);
+            let quantity = later.fold(t.quantity.get(), |quantity, split| {
+                quantity * Decimal::from(split.numerator.get())
+                    / Decimal::from(split.denominator.get())
+            });
+            if t.kind == TransactionKind::Buy {
+                let amount = t.quantity.get() * t.unit_price.get();
+                let amount = exchange(&rates, amount, t.price_currency, asset, t.date);
+                (units, cost) = (units + quantity, cost.zip(amount).map(|(a, b)| a + b));
+            } else {
+                let left = units - quantity;
+                cost = cost.map(|cost| cost * left / units);
+                units = left.round_dp(12);
+                if units.is_zero() {
+                    cost = Some(Decimal::ZERO);
+                }
+            }
+        }
+        if !units.is_zero() {
+            change = Some(change.unwrap_or_default() + units * price - cost?);
+        }
+    }
+    exchange(&rates, change?, asset, currency, day)
+}
+
+/// Splits an unrealised gain in the two parts it has, whatever happened before.
+#[test]
+fn the_two_parts_of_a_gain_add_up_to_it() {
+    let (mut computed, mut unknown, mut constant) = (0, 0, 0);
+    for seed in 400..520 {
+        let mut sample = Sample::mixed(seed, 60);
+        // The rate never changes in some of them.
+        let is_constant = seed % 4 == 0;
+        if is_constant {
+            for known in sample.store.exchange_rates().unwrap() {
+                let known = rate(&known.date.to_string(), "1.173");
+                sample.store.set_exchange_rate(&known).unwrap();
+            }
+        }
+        let period = sample.period(60);
+        for currency in [Currency::Eur, Currency::Usd] {
+            let report = sample.store.report(period, currency).unwrap();
+            for &scope in &sample.scopes {
+                let Ok(result) = report.performance(scope) else {
+                    continue;
+                };
+                let parts = report.gain_parts(scope, &result);
+                let change = change_of(&sample.store, scope, period.end(), currency);
+                let of_other = match scope {
+                    Scope::Holding(_, id) | Scope::Asset(id) => {
+                        sample.store.asset(id).unwrap().currency != currency
+                    }
+                    _ => false,
+                };
+                if !of_other {
+                    assert_eq!(parts.unwrap(), None);
+                    continue;
+                }
+                let parts = match parts {
+                    Ok(parts) => parts,
+                    Err(Error::MissingData(_)) => {
+                        assert_eq!(change, None, "{seed} {scope:?}");
+                        unknown += 1;
+                        continue;
+                    }
+                    Err(error) => panic!("{error}"),
+                };
+                let Some(parts) = parts else {
+                    assert_eq!(result.quantity, Some(Decimal::ZERO));
+                    continue;
+                };
+                let gain = result.unrealised_gain;
+                let sum = parts.asset + parts.exchange_rate;
+                assert!((sum - gain).abs() <= dec("0.005"), "{seed} {sum} {gain}");
+                assert_eq!(sum, sum.round_dp(2));
+                let away = (parts.asset - change.unwrap()).abs();
+                assert!(away <= dec("0.0100001"), "{seed} {scope:?} {away}");
+                if is_constant {
+                    assert_eq!(parts.exchange_rate, Decimal::ZERO, "{seed} {scope:?}");
+                    constant += 1;
+                }
+                computed += 1;
+            }
+        }
+    }
+    assert!(
+        computed > 300 && unknown > 20 && constant > 50,
+        "{computed} {unknown} {constant}"
+    );
+}
+
 /// Purchases, sales and fees added up one by one.
 #[test]
 fn amounts_in_any_currency_add_up() {

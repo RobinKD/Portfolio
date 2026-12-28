@@ -50,10 +50,12 @@ fn reports_the_portfolio_its_accounts_and_its_holdings() {
         "returnPercent": "24",
         "realisedGain": "20",
         "unrealisedGain": "30",
+        "unrealisedPercent": "25",
         "fees": "2",
         "income": "0",
         "incomeTax": "0",
         "averageUnitCost": null,
+        "oldRates": [],
     });
     assert_eq!(result["start"], "2025-03-01");
     assert_eq!(result["end"], "2025-03-31");
@@ -82,14 +84,46 @@ fn compares_with_the_purchase_price_in_a_short_period() {
         "returnPercent": "25",
         "realisedGain": "0",
         "unrealisedGain": "100",
+        "unrealisedPercent": "50",
         "fees": "0",
         "income": "0",
         "incomeTax": "0",
         "averageUnitCost": null,
+        "oldRates": [],
     });
     let result = overview(&app, "month");
     assert_eq!(result["portfolio"]["performance"], performance);
     assert_eq!(result["accounts"][0]["outcome"]["performance"], performance);
+}
+
+#[test]
+fn tells_the_effect_of_the_rate_and_old_rates() {
+    let app = App::with_holding();
+    let asset = app.ok("assets", json!({}))[0].clone();
+    trade(&app, "buy", &asset, "2025-03-03", "10", "20");
+    set_price(&app, &asset, "2025-03-31", "30");
+    let set_rate = |date: &str, rate: &str| {
+        let rate = json!({ "date": date, "usdPerEur": rate });
+        app.ok("set_exchange_rate", json!({ "rate": rate }));
+    };
+    let choice = json!({ "period": { "kind": "all" }, "currency": "USD" });
+    set_rate("2025-03-03", "1.05");
+    let result = app.ok("overview", choice.clone());
+    let old = json!([{ "on": "2025-03-31", "rate": "2025-03-03" }]);
+    for outcome in [&result["portfolio"], &result["holdings"][0]["outcome"]] {
+        assert_eq!(outcome["performance"]["oldRates"], old);
+    }
+    assert_eq!(app.ok("evolution", choice.clone())["oldRates"], old);
+
+    set_rate("2025-03-31", "1.08");
+    let result = app.ok("overview", choice.clone());
+    // 300 x 1.08 - 200 x 1.05 = 114, of which (300 - 200) x 1.08 = 108.
+    let holding = &result["holdings"][0];
+    assert_eq!(holding["outcome"]["performance"]["unrealisedGain"], "114");
+    let parts = json!({ "parts": { "asset": "108", "exchangeRate": "6", "oldRates": [] } });
+    assert_eq!(holding["parts"], parts);
+    assert_eq!(app.ok("evolution", choice)["oldRates"], json!([]));
+    assert_eq!(overview(&app, "all")["holdings"][0]["parts"], json!(null));
 }
 
 #[test]
@@ -236,7 +270,7 @@ fn adds_the_cash_to_the_net_worth() {
     // 150.5 - 200 - 1 of fee.
     let worth = json!({ "worth": {
         "total": "199.5", "holdings": "250", "cash": "-50.5", "estimated": false,
-        "manualAssets": "0", "debts": "0",
+        "manualAssets": "0", "debts": "0", "oldRates": [],
     } });
     assert_eq!(after["netWorth"], worth);
     assert_eq!(after["accounts"][0]["netWorth"], worth);
@@ -398,9 +432,11 @@ fn the_demo_keeps_every_digit() {
             }
         }
     }
-    let digest = found.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |digest, byte| {
-        (digest ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
-    });
+    let digest = found
+        .bytes()
+        .fold(0xcbf2_9ce4_8422_2325_u64, |digest, byte| {
+            (digest ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+        });
     assert_eq!((found.len(), digest), (494_159, 15_699_794_517_456_636_255));
 }
 
@@ -499,6 +535,7 @@ fn an_evolution_has_gaps_where_a_price_is_missing() {
         ],
         "uncertain": false,
         "old": [],
+        "oldRates": [],
     });
     assert_eq!(app.ok("evolution", period), expected);
 

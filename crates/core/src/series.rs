@@ -5,7 +5,7 @@ use rusqlite::Connection;
 use rust_decimal::Decimal;
 
 use crate::{
-    Performance, Period, Result, Scope,
+    OldRates, Performance, Period, Result, Scope,
     domain::{
         Amount, Asset, AssetId, Currency, ManualValue, Minute, Split, Transaction, TransactionKind,
     },
@@ -29,6 +29,8 @@ pub struct Series<T> {
     pub step: i32,
     /// `None` if a price or an exchange rate the day needs is missing.
     pub points: Vec<(Date, Option<T>)>,
+    /// Old exchange rates used for the last point.
+    pub old_rates: OldRates,
 }
 
 /// A purchase or sale, counted in the units of today: adjusted for every later split, like prices.
@@ -50,7 +52,11 @@ pub struct Trade {
 impl<T> Series<T> {
     fn new(step: i32, days: Vec<Date>, values: Vec<Option<T>>) -> Self {
         let points = days.into_iter().zip(values).collect();
-        Self { step, points }
+        Self {
+            step,
+            points,
+            old_rates: OldRates::new(),
+        }
     }
 }
 
@@ -83,15 +89,24 @@ impl SeriesInput {
 
     /// The performance from the start of the period to each day of the series.
     pub fn compute(self) -> Result<Series<Performance>> {
-        let values = self.report.compute(self.scope)?.performances;
-        Ok(Series::new(self.step, self.days, values))
+        let computed = self.report.compute(self.scope)?;
+        Ok(Series {
+            old_rates: computed.old_rates,
+            ..Series::new(self.step, self.days, computed.performances)
+        })
     }
 
     /// What the portfolio or an account is worth on each day of the series. Until the first known
     /// balance of an account, only its holdings count, and a manual item counts from its first value.
     pub fn compute_net_worth(self) -> Result<Series<NetWorth>> {
         let values = self.report.net_worths(self.scope)?.days?;
-        Ok(Series::new(self.step, self.days, values))
+        let last = values.last().and_then(Option::as_ref);
+        let old_rate = last.and_then(|worth| worth.old_rate);
+        let old_rates = self.days.last().copied().zip(old_rate);
+        Ok(Series {
+            old_rates: old_rates.into_iter().collect(),
+            ..Series::new(self.step, self.days, values)
+        })
     }
 }
 
