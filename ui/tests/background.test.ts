@@ -333,6 +333,7 @@ describe("on Linux", () => {
     failing = "set_background_checks";
     await open("Alerts");
     await screen.findByRole("alert");
+    await screen.findByText(/^Alerts are only checked while/);
   });
 
   it("goes on checking behind another window", async () => {

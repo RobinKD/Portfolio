@@ -15,13 +15,12 @@
   let { offers = false }: Props = $props();
 
   /** Whether the alerts are checked while the application is closed. */
-  const state = $derived(
-    hasBackground()
-      ? backgroundState()
-      : lacksBackground()
-        ? "impossible"
-        : "none",
-  );
+  const state = $derived.by(() => {
+    if (lacksBackground()) return "impossible";
+    // The failure below says why the system does not check them.
+    const isRefused = background.schedulable && background.failure !== null;
+    return hasBackground() && !isRefused ? backgroundState() : "none";
+  });
 </script>
 
 <div class="spaced">
