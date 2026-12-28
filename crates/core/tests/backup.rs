@@ -142,6 +142,12 @@ const VERSION_2: [(&str, &str); 4] = [
     ),
 ];
 
+/// Columns that version 3 added.
+const VERSION_3: [(&str, &str); 1] = [(
+    "transaction",
+    "id, time, price_currency, fee_currency, updated_at",
+)];
+
 fn dump_columns(path: &Path, tables: &[(&str, &str)]) -> Vec<String> {
     let db = Connection::open(path).unwrap();
     let mut rows = Vec::new();
@@ -339,6 +345,62 @@ fn a_file_of_the_second_schema_keeps_its_rows_and_results() {
     results(&Store::restore(&restored, &old, clock()).unwrap());
     assert_eq!(dump_columns(&restored, &columns), rows);
     assert_eq!(currencies(&restored), expected);
+}
+
+/// Files with transactions in the other currency, with a time, and an asset no longer linked.
+#[test]
+fn a_file_of_the_third_schema_keeps_its_rows_and_results() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("portfolio.db");
+    let written = Connection::open(&path).unwrap();
+    for sql in [
+        "PRAGMA foreign_keys = OFF",
+        include_str!("../src/schema.sql"),
+        include_str!("../src/schema_2.sql"),
+        include_str!("../src/schema_3.sql"),
+        include_str!("files/written-by-schema-3.sql"),
+        "PRAGMA user_version = 3",
+    ] {
+        written.execute_batch(sql).unwrap();
+    }
+    drop(written);
+    let content = fs::read(&path).unwrap();
+    let columns = [&VERSION_1[..], &VERSION_2[..], &VERSION_3[..]].concat();
+    let rows = dump_columns(&path, &columns);
+    let results = |store: &Store| {
+        for (start, currency, expected) in [
+            (
+                "2025-02-03",
+                Currency::Eur,
+                "6467.107058551239247082871987 740.05260558353350736967574469 13.06272602830895775201706339",
+            ),
+            (
+                "2025-07-01",
+                Currency::Usd,
+                "7593.03039744501 1354.09433286501 20.346771407920137343379622458",
+            ),
+        ] {
+            assert_eq!(figures(store, start, "2025-12-31", currency), expected);
+        }
+    };
+    results(&Store::open(&path, clock()).unwrap());
+    assert_eq!(dump_columns(&path, &columns), rows);
+
+    let old = Backup::read(&content[..], folder.path()).unwrap();
+    let restored = folder.path().join("restored.db");
+    results(&Store::restore(&restored, &old, clock()).unwrap());
+    assert_eq!(dump_columns(&restored, &columns), rows);
+}
+
+/// Market value, net gain and return of the portfolio, with every digit.
+fn figures(store: &Store, start: &str, end: &str, currency: Currency) -> String {
+    let period = Period::new(date(start), date(end)).unwrap();
+    let result = store
+        .performance(Scope::Portfolio, period, currency)
+        .unwrap();
+    let percent = result.return_percent.unwrap().normalize();
+    let (value, gain) = (result.market_value.normalize(), result.net_gain.normalize());
+    format!("{value} {gain} {percent}")
 }
 
 #[test]
