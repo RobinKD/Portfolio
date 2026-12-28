@@ -23,6 +23,7 @@
 //! | `reported_dividend` | latest | |
 //! | `dividend_answer` | latest | An ignored dividend that was confirmed elsewhere is not proposed, but its income stays |
 
+mod changes;
 mod state;
 #[cfg(test)]
 mod tests;
@@ -31,6 +32,7 @@ use std::path::Path;
 
 use rusqlite::TransactionBehavior;
 
+pub use changes::{Change, Effect, Entity, Kind, Lookalike, Merge, Problem};
 use state::State;
 
 use crate::{
@@ -38,16 +40,22 @@ use crate::{
 };
 
 impl Store {
+    /// What [`merge`](Self::merge) would change now.
+    pub fn preview_merge(&self, other: &Backup) -> Result<Merge> {
+        let theirs = read_other(other)?;
+        let db = self.connection.unchecked_transaction()?;
+        let ours = State::read(&db)?;
+        Ok(Merge::of(&ours, &theirs, &ours.merge(&theirs), self.now()))
+    }
+
     /// Merges a backup into the portfolio, which is in the file at `path`: the latest change of each
     /// record wins, deletions included. Either everything is merged or nothing is, whenever it fails
     /// or stops, and merging the same again changes nothing.
     ///
     /// It first makes an [automatic backup](AutomaticBackups), and does nothing without. The result
-    /// can break rules that hold for changes the user makes: nothing is dropped, and the figures
-    /// concerned give an error until the user corrects it.
-    ///
-    /// `false` means that there was nothing to change.
-    pub fn merge(&mut self, path: &Path, other: &Backup) -> Result<bool> {
+    /// can break rules that hold for changes the user makes, see [`Problem`]: nothing is dropped,
+    /// and the figures concerned give an error until the user corrects it.
+    pub fn merge(&mut self, path: &Path, other: &Backup) -> Result<Merge> {
         // Before the lock, to keep it short.
         let theirs = read_other(other)?;
         let now = self.now();
@@ -57,8 +65,9 @@ impl Store {
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let ours = State::read(&transaction)?;
         let merged = ours.merge(&theirs);
+        let result = Merge::of(&ours, &theirs, &merged, now);
         if merged == ours {
-            return Ok(false);
+            return Ok(result);
         }
         let made = backups.make(path, Reason::Merge, now)?;
         checkpoint("merge backed up")
@@ -68,7 +77,7 @@ impl Store {
         transaction.commit()?;
         backups.prune(made);
         checkpoint("merge committed")?;
-        Ok(true)
+        Ok(result)
     }
 }
 

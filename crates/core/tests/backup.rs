@@ -417,7 +417,7 @@ fn a_file_of_the_second_schema_keeps_its_rows_and_results() {
     let mut store = Store::open(&merged, clock()).unwrap();
     store.merge(&merged, &old).unwrap();
     results(&store);
-    assert!(!store.merge(&merged, &old).unwrap());
+    assert_eq!(store.preview_merge(&old).unwrap().counts.len(), 0);
 }
 
 /// Files with transactions in the other currency, with a time, and an asset no longer linked.

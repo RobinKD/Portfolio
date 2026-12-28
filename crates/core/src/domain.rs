@@ -167,7 +167,7 @@ impl ItemKind {
 }
 
 /// Trimmed text that is not empty: a name or a symbol.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Name(String);
 
 impl Name {

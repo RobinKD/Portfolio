@@ -34,6 +34,7 @@ pub use dividend::{DividendKey, ProposedDividend, ReceivedDividend};
 pub use error::{Error, Missing, Result};
 pub use file::replace_file;
 pub use market::{PendingSplit, PriceHistory, PriceRequest, RateRequest, Recorded};
+pub use merge::{Change, Effect, Entity, Kind, Lookalike, Merge, Problem};
 pub use performance::{Performance, Period};
 pub use report::Report;
 pub use series::{Series, SeriesInput, Trade};
