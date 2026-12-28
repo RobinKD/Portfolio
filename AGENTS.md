@@ -130,7 +130,7 @@ crates/app/     portfolio-app: Tauri application; thin commands around portfolio
 .github/        checks (ci.yml), pre-release on every push to agent/dev (prerelease.yml), APK signing
 flake.nix       Nix package, checks and development shell; details in nix/
 ui/             interface (Svelte, TypeScript); no money arithmetic, amounts are decimal text
-docs/           agent workflow, standards and language rules
+docs/           agent workflow, standards and language rules; sync.md: protocol and threat model of the sync
 ```
 
 ## Commands
