@@ -297,7 +297,7 @@ Dans *Comptes*, *Ajouter des espèces* est **facultatif** : sans solde connu, ri
 
 | Entrée | Effet |
 |---|---|
-| Solde connu | Ce que le compte contient à la fin d'un jour, dans une devise. Le suivi commence là, et un nouveau solde connu remplace le solde calculé ; le formulaire montre la différence. |
+| Solde connu | Ce que le compte contient à la fin d'un jour, dans une devise. Le suivi commence là, et un nouveau solde connu remplace le solde calculé ; le formulaire montre la différence. L'argent des [ventes à découvert](#vente-à-découvert) en cours n'en fait pas partie. |
 | Dépôt, retrait | S'ajoute au solde ou s'en retire. **Un dépôt seul ne démarre pas le suivi.** |
 | Virement ou change | Crée un retrait et un dépôt d'un coup. Ils se modifient ensuite séparément. |
 
@@ -418,15 +418,18 @@ Les chiffres d'une vente à découvert, sur un exemple : 10 unités vendues 100 
 | Valeur de la position | Ce même gain latent, **jamais le coût entier du rachat en négatif** | 200 € | −300 € |
 | Rendement depuis la vente | Gain latent divisé par le montant vendu à découvert | +20 % | −30 % |
 | Gain net depuis le début | Gain latent et réalisé, moins les frais, les frais d'emprunt et les dividendes dus | +195 € | −305 € |
-| Espèces du compte | L'argent de la vente s'ajoute ; les frais, les coûts et les rachats se retirent | 5 995 € | 5 995 € |
-| Patrimoine net | Espèces, plus la valeur, moins les 1 000 € reçus, déjà dans les espèces | 5 195 € | 4 695 € |
+| Espèces du compte | Sans l'argent de la vente, que le courtier garde jusqu'au rachat ; seuls les frais se retirent | 4 995 € | 4 995 € |
+| Patrimoine net | Espèces, plus la valeur de la position | 5 195 € | 4 695 € |
 
 - **Capital investi** : une vente à découvert n'y compte pas. Le montant vendu à découvert est affiché à part.
 - **Plusieurs positions** : le rendement depuis l'achat ou la vente est le gain latent total, divisé par le capital investi plus le montant vendu à découvert.
 - **Gain réalisé d'un rachat** : prix de vente moyen des unités rachetées, moins leur prix de rachat. Par exemple, 4 unités vendues 100 € et rachetées 80 € rapportent 80 €.
 - **Rendement d'une période** : même calcul que pour un achat. Le capital est le montant vendu à découvert, ou le coût du rachat au début de la période pour une vente plus ancienne. Dans l'exemple, avec le cours à 80 €, il est de 19,5 % depuis le début.
 - **Frais d'emprunt et dividendes dus** : ils baissent le gain net et le rendement de la période, pas le gain latent ni le rendement depuis la vente. Ils sont saisis à la main, sauf un dividende signalé par la source, proposé à confirmer.
-- **Sans solde d'espèces connu**, seul le gain latent compte dans le patrimoine net. Un solde connu est supposé contenir l'argent des ventes à découvert encore ouvertes : s'il est ailleurs, par exemple bloqué en garantie, ajoutez-le au solde.
+- **Solde d'espèces** : saisissez celui que montre votre courtier, **sans l'argent reçu des ventes à découvert en cours**. Le formulaire le rappelle s'il y en a une ce jour-là. Si votre courtier compte cet argent dans le solde, retirez-le. Un solde importé d'un fichier suit la même règle, sans rappel.
+- **Au rachat**, l'argent gardé pour les unités rachetées s'ajoute aux espèces, au prix de vente moyen, et le coût et les frais se retirent. Tout racheter à 80 € sans frais donne 5 195 € d'espèces. Chaque montant va au solde de sa devise.
+- **Effet du change sur les ventes à découvert** : la valeur de la position compte l'argent reçu au taux du jour de chaque vente, alors qu'il vaut aujourd'hui ce que donne le taux du jour. S'il y a une différence, le patrimoine net la montre sur cette ligne.
+- **Sans solde d'espèces connu**, seul le gain latent compte dans le patrimoine net. Saisir un premier solde peut donc changer le total de plus que ce solde, du montant de cet effet du change.
 - **Fractionnements et devises** : une vente à découvert suit les mêmes règles qu'un achat, avec le taux de change du jour de chaque vente.
 
 ### Prix proposé pour une transaction
