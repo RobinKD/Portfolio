@@ -663,6 +663,38 @@ fn days_without_a_recent_price_are_told() {
     assert_eq!(app.ok("evolution", since)["oldOpening"], opening);
 }
 
+/// Without an exchange rate there is no value at all, whatever the age of the price: the chart must
+/// not blame the price, nor announce dashes.
+#[test]
+fn a_day_without_a_value_does_not_name_old_prices() {
+    let app = App::in_memory();
+    let account = json!({ "name": "Broker", "currency": "EUR" });
+    app.ok("save_account", json!({ "account": account }));
+    let asset = json!({ "name": "Share", "symbol": null, "kind": "stock", "currency": "USD" });
+    let asset = json!({ "asset": asset, "currencyConfirmed": false });
+    app.ok("save_asset", asset);
+    let asset = &app.ok("assets", json!({}))[0];
+    trade(&app, "buy", asset, "2025-03-01", "1", "20");
+    set_price(&app, asset, "2025-03-01", "20");
+    let account = &app.ok("accounts", json!({}))[0]["id"];
+    for holding in [false, true] {
+        let scope = holding.then_some((account, &asset["id"]));
+        let series = app.ok(
+            "evolution",
+            json!({
+                "account": scope.map(|scope| scope.0), "asset": scope.map(|scope| scope.1),
+                "currency": "EUR", "period": { "kind": "all" },
+            }),
+        );
+        for point in series["points"].as_array().unwrap() {
+            assert_eq!(
+                (&point["value"], &point["old"]),
+                (&json!(null), &json!(null))
+            );
+        }
+    }
+}
+
 #[test]
 fn a_purchase_in_the_other_currency_is_placed_with_its_rate() {
     let app = App::with_holding();

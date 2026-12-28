@@ -210,7 +210,9 @@ impl<T> SeriesData<T> {
     ) -> Self {
         let mut old_days = series.old_prices.into_iter();
         let points = series.points.into_iter().map(|(date, value)| {
-            let old = old_days.next().unwrap_or_default();
+            // Without a value, no price is used: the day lacks something else.
+            let old = old_days.next().filter(|_| value.is_some());
+            let old = old.unwrap_or_default();
             let value = value.map(convert);
             PointData {
                 date: date.to_string(),
