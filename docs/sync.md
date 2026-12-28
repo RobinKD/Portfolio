@@ -17,6 +17,8 @@ The handshake is `Noise_XXpsk0`, whose pre-shared key is the secret. The first m
 
 A code ends with its first success, after the time the application chose, after 5 wrong secrets, or when the user closes the pairing. The device that shows the code is the one that must be reachable: if a firewall protects the computer, the phone shows the code.
 
+The QR code holds the text `PORTFOLIO1:`, the written code without dashes, then the other addresses of the device, each after a colon. Scanned or typed, a code goes through the same parser and the same checks.
+
 ## Session
 
 The handshake is `Noise_XK`: the device that connects already knows the public key of the other, whose first answer proves that it is the right one. It shows its own key last, encrypted. New keys for each session give forward secrecy: a private key stolen later does not open recorded sessions.
@@ -95,17 +97,26 @@ Not protected: who reads the memory of the application, since `snow` does not er
 | Data formats | The version of an exchange is the one of the database schema: devices with different ones exchange nothing, and each says which one to update. |
 | Limits | 64 MiB compressed, 256 MiB unpacked |
 
+| Topic | Scanning, on Android only |
+|---|---|
+| Camera | The page asks the web engine for it when the user taps *Scan*, and Android then asks the user for the permission `CAMERA`. The application works without a camera. It answers no to every other request of the page: `allow` in `crates/app/src/lib.rs`. |
+| Pictures | Read in the page by the package `qr`, one at a time: the last one is overwritten by the next, and erased at the end. None is sent, saved or logged. They do not go through the commands, which Android only passes as text. |
+| End | The camera stops with a code of this application, with the dialog, the button back, or when the application leaves the front. |
+| On Linux | The web engine is told no, and the button is absent: only a written code can be entered. |
+| Content policy | Unchanged. The picture of the camera is not a file it applies to, and the QR code is drawn as part of the page. |
+
 **Android 17.** An application that targets it (SDK 37) can use the local network only with the permission `ACCESS_LOCAL_NETWORK`, which Android asks the user for. This one targets Android 16, for which `INTERNET` is enough on every version.
 
 ## Dependencies
 
-| Crate | For | License |
+| Crate or package | For | License |
 |---|---|---|
 | `snow` | Noise; only the algorithms used, all in Rust | Apache-2.0 or MIT |
 | `getrandom` | Secrets and keys, from the system | MIT or Apache-2.0 |
 | `if-addrs` | Addresses of the device, which the standard library does not give | MIT or BSD-3-Clause |
-| `qrcode` | Modules of the QR code; the image is drawn here | MIT or Apache-2.0 |
+| `qrcode` | Modules of the QR code; the interface draws them | MIT or Apache-2.0 |
+| `qr` (npm) | Reads the pictures of the camera; no dependency of its own | MIT or Apache-2.0 |
 | `flate2` | Compresses the copy, in the application | MIT or Apache-2.0 |
 | `zeroize` | Erases the private key held by this crate | Apache-2.0 or MIT |
 
-Not taken: TLS, which needs certificates and has no pairing by a short code; mDNS, which announces a name and a service to everyone and needs a multicast lock on Android; an asynchronous runtime, for at most a few connections.
+Not taken: `rqrr`, which reads QR codes in Rust, because each picture would travel to it as text; the reader of the web engine, which needs Google services; TLS, which needs certificates and has no pairing by a short code; mDNS, which announces a name and a service to everyone and needs a multicast lock on Android; an asynchronous runtime, for at most a few connections.

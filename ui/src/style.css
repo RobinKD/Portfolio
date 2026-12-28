@@ -565,6 +565,24 @@ dd {
   user-select: all;
 }
 
+/* Black on white with its margin in both themes: scanners need it. */
+.qr {
+  width: min(100%, 16rem);
+  background: #ffffff;
+  fill: #000000;
+  shape-rendering: crispedges;
+}
+
+/* Shows the part of the picture that is read. */
+video {
+  width: min(100%, 20rem);
+  aspect-ratio: 1;
+  justify-self: center;
+  border-radius: 0.5rem;
+  background: #000000;
+  object-fit: cover;
+}
+
 .error + *,
 .filters + *,
 .missing + .hint {

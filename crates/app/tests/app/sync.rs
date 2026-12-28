@@ -191,6 +191,9 @@ fn nothing_listens_before_the_pairing_nor_after_the_last_device() {
     let code = one.code();
     assert!(one.listens());
     assert!(!file.exists(), "a key without any device");
+    let qr = &one.state()["pairing"]["qr"];
+    assert_eq!(qr["size"], 37);
+    assert!(qr["path"].as_str().unwrap().starts_with("M4 4h1v1h-1z"));
     one.app.ok("close_pairing", json!({}));
     assert!(!one.listens());
 

@@ -30,7 +30,10 @@ use files::SystemChooser;
 use jiff::ZonedDateTime;
 use portfolio_market::Client;
 use serde::Deserialize;
-use tauri::{App, Builder, Manager, RunEvent, Runtime, WebviewWindowBuilder};
+use tauri::{
+    App, Builder, Manager, RunEvent, Runtime, WebviewWindowBuilder,
+    webview::{PermissionKind, PermissionResponse},
+};
 
 pub use error::ApiError;
 pub use files::{FileChooser, Files};
@@ -197,7 +200,8 @@ fn setup(app: &App, demo_folder: Option<&Path>) -> tauri::Result<()> {
 
     for window in &app.config().app.windows {
         let mut window = WebviewWindowBuilder::from_config(app.handle(), window)?
-            .title(&app.package_info().name);
+            .title(&app.package_info().name)
+            .on_permission_request(|_, kind| allow(kind, cfg!(target_os = "android")));
         if let Some(folder) = demo_folder {
             window = window.incognito(true).data_directory(folder.to_owned());
         }
@@ -206,8 +210,44 @@ fn setup(app: &App, demo_folder: Option<&Path>) -> tauri::Result<()> {
     Ok(())
 }
 
+/// What the page can ask the web engine for: only the camera of a phone, to scan the code of another
+/// device. Android then asks the user. Without an answer here, some of the others would be allowed.
+fn allow(kind: PermissionKind, is_phone: bool) -> PermissionResponse {
+    match kind {
+        PermissionKind::Camera if is_phone => PermissionResponse::Allow,
+        _ => PermissionResponse::Deny,
+    }
+}
+
 /// Only the configuration of the pre-releases names one: the application never reads from them.
 fn other_installation(app: &App) -> Option<OtherInstallation> {
     let config = app.config().plugins.0.get(OTHER_INSTALLATION)?;
     OtherInstallation::deserialize(config.clone()).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_page_can_only_use_the_camera_of_a_phone() {
+        use PermissionKind::{
+            Camera, ClipboardRead, DisplayCapture, Geolocation, MediaKeySystemAccess, Microphone,
+            Midi, Notifications, Other,
+        };
+        assert_eq!(allow(Camera, true), PermissionResponse::Allow);
+        assert_eq!(allow(Camera, false), PermissionResponse::Deny);
+        for kind in [
+            ClipboardRead,
+            DisplayCapture,
+            Geolocation,
+            MediaKeySystemAccess,
+            Microphone,
+            Midi,
+            Notifications,
+            Other,
+        ] {
+            assert_eq!(allow(kind, true), PermissionResponse::Deny, "{kind:?}");
+        }
+    }
 }

@@ -59,6 +59,12 @@ export async function startSync(id: string): Promise<void> {
   }
 }
 
+/**
+ * Whether the text of a QR code can come from this application, in any version. The commands check
+ * the rest, as for a typed code.
+ */
+export const canBeOurs = (text: string): boolean => /^PORTFOLIO\d+:/.test(text);
+
 /** Closes the result of the last synchronisation. */
 export function dismissSync(): void {
   sync.dismissed = sync.state?.last?.number ?? 0;

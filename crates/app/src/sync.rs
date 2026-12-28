@@ -19,7 +19,7 @@ use std::{
 
 use jiff::Timestamp;
 use portfolio_sync::{
-    Cancel, DeviceKey, Endpoint, Identity, Listener, PairingCode, Settings, Stage,
+    Cancel, DeviceKey, Endpoint, Identity, Listener, PairingCode, QrImage, Settings, Stage,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Manager, Runtime, ipc::Channel};
@@ -136,6 +136,8 @@ struct DeviceData {
 struct PairingData {
     /// For each address of this device, the best first. Empty while there is no valid code.
     codes: Vec<CodeData>,
+    /// One for all addresses.
+    qr: Option<QrData>,
     error: Option<ApiError>,
     is_other_version: bool,
 }
@@ -144,6 +146,13 @@ struct PairingData {
 struct CodeData {
     address: String,
     written: String,
+}
+
+/// A QR code as the interface draws it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+struct QrData {
+    size: usize,
+    path: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -275,6 +284,11 @@ impl From<&State> for SyncData {
         });
         let pairing = state.pairing.as_ref().map(|pairing| PairingData {
             codes: pairing.code.as_ref().map(codes).unwrap_or_default(),
+            // Without it, the written code is enough.
+            qr: pairing.code.as_ref().and_then(|code| {
+                let QrImage { size, path } = code.image().ok()?;
+                Some(QrData { size, path })
+            }),
             error: pairing.error.clone(),
             is_other_version: pairing.is_other_version,
         });

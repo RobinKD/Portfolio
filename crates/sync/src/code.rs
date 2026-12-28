@@ -150,19 +150,16 @@ impl PairingCode {
         text
     }
 
-    /// The QR code as an SVG image, black on white, with the margin scanners need.
+    /// The QR code, with the margin scanners need.
     ///
     /// # Errors
     /// If the code does not fit, which does not happen with the few addresses it holds.
-    pub fn svg(&self) -> Result<String> {
+    pub fn image(&self) -> Result<QrImage> {
         const MARGIN: usize = 4;
         let code = QrCode::with_error_correction_level(self.scanned(), EcLevel::M)
             .map_err(|_| Error::Crypto)?;
         let width = code.width();
-        let size = width + 2 * MARGIN;
-        let mut svg = format!(
-            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h{size}v{size}H0z"/><path fill="#000" d=""##
-        );
+        let mut path = String::new();
         for (index, _) in code
             .to_colors()
             .iter()
@@ -171,10 +168,12 @@ impl PairingCode {
         {
             let (x, y) = (index % width + MARGIN, index / width + MARGIN);
             // Writing to a string cannot fail.
-            let _ = write!(svg, "M{x} {y}h1v1h-1z");
+            let _ = write!(path, "M{x} {y}h1v1h-1z");
         }
-        svg.push_str(r#""/></svg>"#);
-        Ok(svg)
+        Ok(QrImage {
+            size: width + 2 * MARGIN,
+            path,
+        })
     }
 
     /// Reads a typed code, whatever its case, spaces and dashes, or the content of a QR code.
@@ -242,6 +241,23 @@ impl PairingCode {
             addresses: vec![address],
             port,
         })
+    }
+}
+
+/// A QR code to draw as SVG, black on white whatever the theme. It holds the secret, like the code.
+#[derive(Clone, PartialEq, Eq)]
+pub struct QrImage {
+    /// Width and height of the whole square, margin included.
+    pub size: usize,
+    /// The dark modules, as the `d` of a `path`.
+    pub path: String,
+}
+
+impl fmt::Debug for QrImage {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("QrImage")
+            .field("size", &self.size)
+            .finish_non_exhaustive()
     }
 }
 
@@ -451,15 +467,20 @@ mod tests {
     #[test]
     fn the_image_holds_every_dark_module_and_a_margin() {
         let code = code(&[[192, 168, 1, 20], [10, 0, 0, 3]], 27483);
-        let svg = code.svg().unwrap();
+        let image = code.image().unwrap();
         let modules = QrCode::with_error_correction_level(code.scanned(), EcLevel::M).unwrap();
         let dark = modules
             .to_colors()
             .iter()
             .filter(|&&color| color == Color::Dark)
             .count();
-        assert_eq!(svg.matches("h1v1h-1z").count(), dark);
-        assert!(svg.contains("M4 4h1v1h-1z") && svg.ends_with("\"/></svg>"));
-        assert!(svg.len() < 20_000, "{}", svg.len());
+        assert_eq!(image.path.matches("h1v1h-1z").count(), dark);
+        assert!(image.path.starts_with("M4 4h1v1h-1z"));
+        assert_eq!(image.size, modules.width() + 8);
+        assert!(!format!("{image:?}").contains("M4"), "{image:?}");
+        // The interface reads this very image back in `ui/tests/scan.test.ts`.
+        let shown = include_str!("../tests/fixtures/qr.txt");
+        let expected = format!("{}\n{}\n{}\n", code.scanned(), image.size, image.path);
+        assert_eq!(shown, expected);
     }
 }

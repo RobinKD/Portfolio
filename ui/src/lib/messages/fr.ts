@@ -718,11 +718,17 @@ export const fr: Messages = {
       `« ${device} » n’aura plus accès à celui-ci. Ce qu’il a déjà reçu y reste. Pour synchroniser à nouveau, il faudra associer encore les deux appareils.`,
     pair: "Associer un appareil",
     pairHint:
-      "Sur l’autre appareil, sur le même wifi, ouvrez Réglages > Synchronisation > Associer un appareil. Saisissez ensuite le code de l’un sur l’autre, dans le sens le plus pratique.",
+      "Sur l’autre appareil, sur le même wifi, ouvrez Réglages > Synchronisation > Associer un appareil. Scannez ensuite son code QR avec un téléphone, ou saisissez le code écrit de l’un sur l’autre, dans le sens le plus pratique.",
+    scan: "Scanner le code de l’autre appareil",
+    scanHint: "Placez le code QR affiché par l’autre appareil dans le cadre.",
+    camera: "Image de l’appareil photo",
+    foreignCode:
+      "Ce code QR ne vient pas de cette application. Visez celui que l’autre appareil affiche dans Associer un appareil.",
+    qr: "Code QR de cet appareil, à scanner avec l’autre",
     code: "Code de cet appareil, valable 10 minutes",
     newCode: "Afficher un nouveau code",
     address: "Adresse de cet appareil, à changer si l’autre ne le trouve pas",
-    otherCode: "Ou le code affiché par l’autre appareil",
+    otherCode: "Ou le code écrit affiché par l’autre appareil",
     enter: "Associer",
     otherVersion:
       "Un autre appareil a essayé avec une version qui ne correspond pas. Installez la même version de l’application sur les deux.",
@@ -944,6 +950,12 @@ export const fr: Messages = {
       code_incomplete: "Ce code n’est pas complet.",
       code_mistyped:
         "Ce code contient une faute de frappe. Comparez-le à celui qui est affiché.",
+      camera_refused:
+        "L’appareil photo n’est pas autorisé. Saisissez le code écrit de l’autre appareil, ou autorisez l’appareil photo pour cette application dans les réglages d’Android.",
+      camera_missing:
+        "Aucun appareil photo n’a été trouvé. Saisissez le code écrit de l’autre appareil.",
+      camera_failed:
+        "L’appareil photo ne répond pas, peut-être parce qu’une autre application l’utilise. Réessayez, ou saisissez le code écrit de l’autre appareil.",
       not_a_code: "Ce n’est pas un code d’association.",
       code_other_version:
         "Ce code vient d’une autre version. Installez la même version de l’application sur les deux appareils.",

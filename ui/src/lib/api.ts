@@ -479,6 +479,8 @@ export interface SyncState {
   pairing: {
     /** One for each address of this device, the best first. Empty without a valid code. */
     codes: { address: string; written: string }[];
+    /** The QR code, for all addresses: its dark squares as an SVG path, in a square of this size. */
+    qr: { size: number; path: string } | null;
     error: AppError | null;
     /** Another device asked with a version that does not match. */
     isOtherVersion: boolean;
@@ -878,7 +880,7 @@ export const api = {
   /** Shows a new code to pair with, until `closePairing`. */
   openPairing: () => invoke<null>("open_pairing"),
   closePairing: () => invoke<null>("close_pairing"),
-  /** Pairs with the device that shows this code. */
+  /** Pairs with the device that shows this code, typed or scanned. */
   enterPairingCode: (code: string) =>
     invoke<null>("enter_pairing_code", { code }),
   renameDevice: (id: string, name: string) =>

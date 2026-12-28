@@ -716,12 +716,18 @@ export const en = {
       `“${device}” will no longer have access to this one. What it already received stays on it. To synchronise again, pair both devices again.`,
     pair: "Pair a device",
     pairHint:
-      "On the other device, on the same wifi, open Settings > Synchronisation > Pair a device. Then type the code of one of them into the other, whichever is easier.",
+      "On the other device, on the same wifi, open Settings > Synchronisation > Pair a device. Then scan its QR code with a phone, or type the written code of one of them into the other, whichever is easier.",
+    scan: "Scan the code of the other device",
+    scanHint: "Place the QR code that the other device shows inside the frame.",
+    camera: "Picture of the camera",
+    foreignCode:
+      "This QR code does not come from this application. Aim at the one the other device shows in Pair a device.",
+    qr: "QR code of this device, to scan with the other one",
     code: "Code of this device, valid for 10 minutes",
     newCode: "Show a new code",
     address:
       "Address of this device, to change if the other one does not find it",
-    otherCode: "Or the code that the other device shows",
+    otherCode: "Or the written code that the other device shows",
     enter: "Pair",
     otherVersion:
       "Another device tried with a version that does not match. Install the same version of the application on both.",
@@ -937,6 +943,12 @@ export const en = {
       code_incomplete: "This code is not complete.",
       code_mistyped:
         "This code has a typing mistake. Compare it with the one shown.",
+      camera_refused:
+        "The camera is not allowed. Type the written code of the other device, or allow the camera for this application in the settings of Android.",
+      camera_missing:
+        "No camera was found. Type the written code of the other device.",
+      camera_failed:
+        "The camera does not answer, perhaps because another application uses it. Try again, or type the written code of the other device.",
       not_a_code: "This is not a pairing code.",
       code_other_version:
         "This code comes from another version. Install the same version of the application on both devices.",
