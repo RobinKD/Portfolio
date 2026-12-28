@@ -3056,6 +3056,7 @@ dependencies = [
  "jiff",
  "portfolio-core",
  "portfolio-market",
+ "portfolio-sync",
  "rusqlite",
  "rust_decimal",
  "serde",

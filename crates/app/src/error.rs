@@ -3,6 +3,7 @@
 use std::io::ErrorKind;
 
 use portfolio_core::{Error, Missing};
+use portfolio_sync::CodeError;
 use rusqlite::{ErrorCode, ffi::SQLITE_CONSTRAINT_PRIMARYKEY};
 use serde::Serialize;
 
@@ -104,6 +105,35 @@ pub enum ApiError {
     /// The other installation was killed during a change. Only it may repair its file.
     OtherInterrupted,
     FileNotWritten,
+
+    // Pairing and synchronising.
+    /// Not on a wifi or wired network with IPv4.
+    NoNetwork,
+    PortsTaken,
+    /// The other device does not answer.
+    DeviceNotFound,
+    CodeRefused,
+    CodeIncomplete,
+    CodeMistyped,
+    NotACode,
+    CodeOtherVersion,
+    /// The code comes from this device.
+    SameDevice,
+    PairingExpired,
+    PairingAttempts,
+    PairingInterrupted,
+    /// Only one of both devices still knows the other.
+    DeviceForgotten,
+    SyncBusy,
+    PeerBusy,
+    PeerStopped,
+    SyncCancelled,
+    SyncInterrupted,
+    /// The data of this device has an older format than the one of the other.
+    UpdateThisDevice,
+    UpdateOtherDevice,
+    UpdateBothDevices,
+    SyncFailed,
 }
 
 impl ApiError {
@@ -230,6 +260,40 @@ impl From<portfolio_market::Error> for ApiError {
             Error::Future => Self::InFuture,
             Error::Currency(currency) => Self::ListingCurrency { currency },
             _ => Self::SourceChanged,
+        }
+    }
+}
+
+impl From<portfolio_sync::Error> for ApiError {
+    fn from(error: portfolio_sync::Error) -> Self {
+        use portfolio_sync::Error;
+        match error {
+            Error::NoNetwork => Self::NoNetwork,
+            Error::PortsTaken => Self::PortsTaken,
+            Error::Cancelled => Self::SyncCancelled,
+            Error::StoppedByPeer => Self::PeerStopped,
+            Error::NotFound => Self::DeviceNotFound,
+            Error::Refused => Self::CodeRefused,
+            Error::Forgotten => Self::DeviceForgotten,
+            Error::Busy => Self::SyncBusy,
+            Error::PeerBusy => Self::PeerBusy,
+            Error::SameDevice => Self::SameDevice,
+            Error::OtherVersion { ours, theirs } if ours < theirs => Self::UpdateThisDevice,
+            Error::OtherVersion { .. } => Self::UpdateOtherDevice,
+            Error::OtherPurpose => Self::UpdateBothDevices,
+            Error::TimedOut | Error::Closed | Error::Damaged => Self::SyncInterrupted,
+            _ => Self::SyncFailed,
+        }
+    }
+}
+
+impl From<CodeError> for ApiError {
+    fn from(error: CodeError) -> Self {
+        match error {
+            CodeError::Incomplete => Self::CodeIncomplete,
+            CodeError::Mistyped => Self::CodeMistyped,
+            CodeError::OtherVersion => Self::CodeOtherVersion,
+            _ => Self::NotACode,
         }
     }
 }

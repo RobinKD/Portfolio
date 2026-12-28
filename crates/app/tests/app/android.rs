@@ -4,6 +4,17 @@ const MANIFEST: &str = include_str!("../../gen/android/app/src/main/AndroidManif
 const EXTRACTION_RULES: &str =
     include_str!("../../gen/android/app/src/main/res/xml/data_extraction_rules.xml");
 
+const BUILD: &str = include_str!("../../gen/android/app/build.gradle.kts");
+
+/// The synchronisation needs no other permission as long as the application targets Android 16.
+#[test]
+fn android_asks_the_user_for_no_permission() {
+    let permissions: Vec<_> = MANIFEST.matches("<uses-permission").collect();
+    assert_eq!(permissions.len(), 1);
+    assert!(MANIFEST.contains(r#"android:name="android.permission.INTERNET""#));
+    assert!(BUILD.contains("targetSdk = 36\n"));
+}
+
 #[test]
 fn android_neither_backs_up_nor_transfers_the_portfolio() {
     assert!(MANIFEST.contains(r#"android:allowBackup="false""#));

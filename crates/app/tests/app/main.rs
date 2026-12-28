@@ -12,4 +12,5 @@ mod manual;
 mod merge;
 mod overview;
 mod store_file;
+mod sync;
 mod update;

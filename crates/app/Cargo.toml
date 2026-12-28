@@ -29,6 +29,7 @@ age.workspace = true
 jiff = { workspace = true, features = ["tz-system", "tzdb-concatenated", "tzdb-zoneinfo"] }
 portfolio-core.workspace = true
 portfolio-market.workspace = true
+portfolio-sync.workspace = true
 rusqlite.workspace = true
 rust_decimal.workspace = true
 serde.workspace = true

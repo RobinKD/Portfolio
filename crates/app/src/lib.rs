@@ -20,6 +20,8 @@ mod password;
 mod portfolio;
 mod proposal;
 mod store_file;
+mod sync;
+mod sync_commands;
 mod update;
 
 use std::path::Path;
@@ -34,6 +36,7 @@ pub use error::ApiError;
 pub use files::{FileChooser, Files};
 pub use portfolio::{OtherInstallation, Portfolio};
 pub use store_file::open as open_store;
+pub use sync::{Synchroniser, set_in_front, start as start_synchroniser};
 
 /// Option to try the application on fictitious data, without touching its data folder.
 const DEMO_OPTION: &str = "--demo";
@@ -64,7 +67,11 @@ pub fn run() -> tauri::Result<()> {
     with_commands(builder)
         .setup(move |app| Ok(setup(app, demo_path.as_deref())?))
         .build(tauri::generate_context!())?
-        .run(move |_, event| {
+        .run(move |_app, event| {
+            #[cfg(mobile)]
+            if let RunEvent::WindowEvent { event, .. } = &event {
+                follow_window(_app, event);
+            }
             if matches!(event, RunEvent::Exit) {
                 // Deletes it now, because the process ends without dropping its values.
                 drop(demo_folder.take());
@@ -73,8 +80,18 @@ pub fn run() -> tauri::Result<()> {
     Ok(())
 }
 
-/// Registers every command the interface can call. They need a managed [`Portfolio`], [`Files`]
-/// and [`Client`].
+/// Nobody can reach a phone whose user does something else.
+#[cfg(mobile)]
+fn follow_window(app: &tauri::AppHandle, event: &tauri::WindowEvent) {
+    match event {
+        tauri::WindowEvent::Suspended => sync::set_in_front(app, false),
+        tauri::WindowEvent::Resumed => sync::set_in_front(app, true),
+        _ => {}
+    }
+}
+
+/// Registers every command the interface can call. They need a managed [`Portfolio`], [`Files`],
+/// [`Client`] and [`Synchroniser`].
 pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
     builder.invoke_handler(tauri::generate_handler![
         commands::app_info,
@@ -148,6 +165,12 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         merge_commands::preview_merge,
         merge_commands::merge_changes,
         merge_commands::merge_backup,
+        sync_commands::watch_sync,
+        sync_commands::open_pairing,
+        sync_commands::close_pairing,
+        sync_commands::enter_pairing_code,
+        sync_commands::rename_device,
+        sync_commands::forget_device,
     ])
 }
 
@@ -165,6 +188,8 @@ fn setup(app: &App, demo_folder: Option<&Path>) -> tauri::Result<()> {
         }
     });
     app.manage(Client::default());
+    app.manage(Synchroniser::new(portfolio_sync::Settings::default()));
+    sync::start(app.handle());
     app.manage(Files(Box::new(SystemChooser(app.handle().clone()))));
 
     for window in &app.config().app.windows {
