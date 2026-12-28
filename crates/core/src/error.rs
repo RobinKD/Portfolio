@@ -62,6 +62,11 @@ pub enum Error {
     NotAPortfolio,
     #[error("the file is larger than any portfolio")]
     TooLarge,
+    #[error("the file is not a text table")]
+    NotATable,
+    /// A quote that never ends, or a row or cell without end.
+    #[error("the file cannot be read as a table from line {0}")]
+    MalformedTable(u32),
     #[error("file error: {0}")]
     Io(#[from] std::io::Error),
     #[error("database error: {0}")]

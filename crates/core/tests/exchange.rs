@@ -15,7 +15,7 @@ use items::{add_item, item};
 use portfolio_core::{
     Store,
     domain::{Amount, Currency, ItemKind, Name},
-    exchange::Format,
+    exchange::{Format, Layout, Sheet},
 };
 use received::{dividend, interest};
 
@@ -77,6 +77,19 @@ fn writes_a_table_that_a_spreadsheet_reads_without_running_it() {
     let table = store.export(Format::Csv).unwrap();
     assert!(table.contains(",10.50,1234.5678,,USD,1.5,EUR,"), "{table}");
     assert!(table.contains(",-12.5,EUR,"), "{table}");
+
+    // Read again, both are the same table, with the texts as they were entered.
+    let read = |text: &str| Sheet::read(text.as_bytes(), Layout::default()).unwrap();
+    let (french, table) = (read(&french), read(&table));
+    assert_eq!((french.separator, table.separator), (';', ','));
+    assert_eq!(french.header, table.header);
+    assert_eq!(table.rows.len(), 7);
+    assert_eq!(table.rows[1].cells[3], "=Broker; \"A\"");
+    assert_eq!(table.rows[1].cells[5], "-FND");
+    assert_eq!(table.rows[1].cells[13], "+1\nsecond line");
+    for (french, table) in french.rows.iter().zip(&table.rows) {
+        assert_eq!(french.cells[..6], table.cells[..6]);
+    }
 }
 
 #[test]
