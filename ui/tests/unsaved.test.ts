@@ -120,6 +120,7 @@ const SERIES = {
   uncertain: false,
   old: [],
   oldRates: [],
+  oldOpening: [],
 };
 const PROPOSAL = {
   price: "95.5",

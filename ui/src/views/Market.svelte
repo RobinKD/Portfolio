@@ -19,7 +19,12 @@
     listingText,
     t,
   } from "../lib/state.svelte";
-  import { afterUpdates, startUpdate, update } from "../lib/update.svelte";
+  import {
+    afterUpdates,
+    startUpdate,
+    update,
+    withoutHistory,
+  } from "../lib/update.svelte";
 
   interface Props {
     asset: Asset;
@@ -44,11 +49,12 @@
   let evolution = $state<{ focus: () => void }>();
   let list = $state<{ focus: () => void }>();
   let editingSplit = $state.raw<{ split: Split | null } | null>(null);
-  let dialog = $state<"link" | "unlink" | "alert" | null>(null);
+  let dialog = $state<"link" | "another" | "unlink" | "alert" | null>(null);
   let alertAdded = $state(false);
   let lastLoad = 0;
   let loading = $state(load());
   const listing = $derived(entities.links[asset.id]);
+  const name = $derived(withoutHistory(asset.id));
 
   $effect(() => {
     // An update brought new prices. A failure is shown when the asset is opened again.
@@ -154,6 +160,12 @@
       <button onclick={() => (dialog = "unlink")}>{t().link.remove}</button>
     {/if}
   </div>
+  {#if name !== null}
+    <div class="update">
+      <p class="hint">{t().link.onlyCurrent}</p>
+      <button onclick={() => (dialog = "another")}>{t().link.another}</button>
+    </div>
+  {/if}
 {/if}
 
 <div class="actions start">
@@ -176,6 +188,7 @@
       {prices}
       {deleted}
       isLinked={listing !== undefined}
+      hasHistory={name === null}
       onadd={(date: string) => (editingPrice = { date })}
       onedit={(price: Price) => (editingPrice = { price })}
       ondelete={(price: Price) => (deletingPrice = price)}
@@ -228,8 +241,12 @@
   <button onclick={() => (loading = load())}>{t().actions.retry}</button>
 {/await}
 
-{#if dialog === "link"}
-  <LinkForm {asset} onclose={() => (dialog = null)} />
+{#if dialog === "link" || dialog === "another"}
+  <LinkForm
+    {asset}
+    query={dialog === "another" ? (name ?? "") : ""}
+    onclose={() => (dialog = null)}
+  />
 {:else if dialog === "unlink"}
   <DeleteDialog
     title={t().actions.of(t().link.remove, asset.name)}

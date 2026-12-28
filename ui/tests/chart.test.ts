@@ -186,6 +186,7 @@ const SERIES = {
   uncertain: false,
   old: [],
   oldRates: [],
+  oldOpening: [],
 };
 
 type Handler = (args: Record<string, unknown>) => unknown;
@@ -362,6 +363,7 @@ describe("evolution", () => {
       uncertain: true,
       old: [],
       oldRates: [],
+      oldOpening: [],
     }));
     const { unmount } = show();
     await screen.findByText(/^No value can be shown/);
@@ -404,6 +406,7 @@ describe("price evolution", () => {
         uncertain: false,
         old: [{ asset: "s1", date: "2023-11-12" }],
         oldRates: [],
+        oldOpening: [],
       },
       trades: [
         trade("2024-01-01", "buy", "1.4"),
@@ -423,6 +426,7 @@ describe("price evolution", () => {
       prices,
       deleted: [],
       isLinked: false,
+      hasHistory: true,
       onadd: vi.fn(),
       onedit: vi.fn(),
       ondelete: vi.fn(),

@@ -122,7 +122,14 @@ function series(visible?: { start: string; end: string }, factor = 1) {
     });
     if (day === last) break;
   }
-  return { step, points, uncertain: false, old: [], oldRates: [] };
+  return {
+    step,
+    points,
+    uncertain: false,
+    old: [],
+    oldRates: [],
+    oldOpening: [],
+  };
 }
 
 type Args = {

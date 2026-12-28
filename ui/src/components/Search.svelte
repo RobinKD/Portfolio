@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { untrack } from "svelte";
+
   import {
     api,
     CURRENCIES,
@@ -11,25 +13,30 @@
   interface Props {
     /** Only currency that can be chosen, for an asset that exists. */
     currency?: Currency;
+    /** Name of a listing to replace: asked at once, and only to the source that has several. */
+    query?: string;
     onchoose: (found: Found, currency: Currency) => void;
   }
 
-  let { currency, onchoose }: Props = $props();
+  let { currency, query: initial = "", onchoose }: Props = $props();
 
   const SOURCES = ["yahoo", "coingecko"] as const;
   /** Without a key, CoinGecko only answers a few requests per minute. */
   const DELAY_MS = 600;
   const MIN_LENGTH = 2;
 
-  let text = $state("");
+  let text = $state(untrack(() => initial));
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let answers = $state.raw<ReturnType<typeof ask>[]>([]);
+  let answers = $state.raw<ReturnType<typeof ask>[]>(
+    untrack(() => (initial === "" ? [] : [ask("yahoo", initial)])),
+  );
+  /** Chosen, but it has no history: the user decides. */
+  let doubtful = $state.raw<Found | null>(null);
   const texts = $derived(t().search);
 
-  const ask = (source: Listing["source"], query: string) => ({
-    source,
-    found: api.search(source, query),
-  });
+  function ask(source: Listing["source"], query: string) {
+    return { source, found: api.search(source, query) };
+  }
 
   function search() {
     const query = text.trim();
@@ -40,6 +47,7 @@
   function oninput() {
     clearTimeout(timer);
     answers = [];
+    doubtful = null;
     timer = setTimeout(search, DELAY_MS);
   }
 
@@ -90,13 +98,26 @@
               type="button"
               disabled={"reason" in state}
               onclick={() => {
-                if ("currency" in state) onchoose(item, state.currency);
+                if (item.onlyCurrent) doubtful = item;
+                else if ("currency" in state) onchoose(item, state.currency);
               }}
             >
               {item.name}
               <small>{describe(item)}</small>
-              {#if "reason" in state}<small>{state.reason}</small>{/if}
+              {#if "reason" in state}<small>{state.reason}</small>
+              {:else if item.onlyCurrent}<small>{texts.onlyCurrent}</small>{/if}
             </button>
+            {#if doubtful === item && "currency" in state}
+              <p class="hint" role="alert">{texts.doubtful}</p>
+              <button
+                type="button"
+                onclick={() => {
+                  onchoose(item, state.currency);
+                }}
+              >
+                {texts.anyway}
+              </button>
+            {/if}
           </li>
         {:else}
           <li class="hint">{texts.nothing}</li>

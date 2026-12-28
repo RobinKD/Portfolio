@@ -1,4 +1,11 @@
-import type { CashBalance, NetWorth, OldRate, Overview, Series } from "./api";
+import type {
+  CashBalance,
+  NetWorth,
+  OldRate,
+  Overview,
+  Point,
+  Series,
+} from "./api";
 import { formatMoney } from "./format";
 import { language, settings } from "./settings.svelte";
 import { assetName, dateText, entities, errorText, t } from "./state.svelte";
@@ -18,14 +25,48 @@ export function seriesNotes(
   several: boolean,
 ): string[] {
   const { chart, overview } = t();
-  const missing = points.filter((point) => point.value === null).length;
+  const missing = points.filter(isMissing).length;
+  const oldOnes = [...new Set(points.flatMap((point) => point.old ?? []))];
   return [
     uncertain && overview.uncertain,
     oldText(old, several),
     ...oldRateNotes(oldRates),
+    oldOnes.length > 0 &&
+      (several ? chart.dashes(firstOf(oldOnes.map(assetName))) : chart.oldGaps),
     missing > 0 && missing < points.length && chart.gaps,
     step > 1 && chart.step(step),
   ].filter((note) => typeof note === "string");
+}
+
+/** Nothing is known of this day: an old price is something else. */
+const isMissing = ({ value, old }: Point<unknown>) => value === null && !old;
+
+/** For each day of a chart, the assets without a recent price. */
+export function dayRemarks(
+  points: Point<unknown>[],
+  several: boolean,
+): string[] {
+  const { chart, overview } = t();
+  return points.map(({ old }) => {
+    if (!old) return "";
+    return several
+      ? overview.oldPrice(firstOf(old.map(assetName)))
+      : chart.noRecent;
+  });
+}
+
+/** The old prices that the gains and returns of a period count from. */
+export function openingNotes(
+  old: Series<unknown>["oldOpening"],
+  several: boolean,
+): string[] {
+  const { overview } = t();
+  const [first] = old;
+  if (!first) return [];
+  const text = several
+    ? namesOf(old.map(({ asset, date }) => ({ name: assetName(asset), date })))
+    : dateText(first.date);
+  return [overview.oldOpening(text)];
 }
 
 export function balanceText(balance: CashBalance): string {
@@ -54,7 +95,7 @@ const shortText = (balance: CashBalance) =>
     ? t().cash.estimate(balanceText(balance))
     : balanceText(balance);
 
-const isMissing = (worth: NetWorth) =>
+const lacksData = (worth: NetWorth) =>
   "error" in worth && worth.error.code === "missing_data";
 
 /** The cash and the net worth of an account, under its name. The total explains the estimates. */
@@ -65,7 +106,7 @@ export function worthNotes(
   if (balances.length === 0) return [];
   const { cash, worth: texts } = t();
   const total =
-    worth === null || isMissing(worth)
+    worth === null || lacksData(worth)
       ? t().overview.incomplete
       : "worth" in worth
         ? formatMoney(worth.worth.total, settings.currency, language())

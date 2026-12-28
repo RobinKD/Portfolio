@@ -137,6 +137,8 @@ export const en = {
     priceOf: (date: string) => `Price of ${date}`,
     oldPrice: (date: string) => `Old price: ${date}`,
     oldPrices: (assets: string) => `Old prices: ${assets}`,
+    oldOpening: (prices: string) =>
+      `Old price at the start of the period: ${prices}`,
     oldRates: (rates: string) => `Old exchange rate used: ${rates}`,
     oldRate: (rate: string, day: string) => `the one of ${rate} for ${day}`,
     andOthers: (names: string, count: number) =>
@@ -176,6 +178,15 @@ export const en = {
     table: "Show as table",
     chart: "Show as chart",
     step: (days: number) => `One value every ${String(days)} days`,
+    dashes: (assets: string) =>
+      `Dashes: days on which the last price is more than a week old, for ${assets}`,
+    oldGaps:
+      "No value on days without a price from the week before. Add prices to the asset, or link it to a listing that has a history.",
+    noRecent: "no recent price",
+    onlyOld:
+      "No value to show: no price is recent enough, only an older one is known. Add prices to the asset, or link it to a listing that has a history.",
+    late: (first: string, needed: string) =>
+      `The first known price is of ${first}, after your first transaction of ${needed}. Another listing may have an older history; else, add prices by hand.`,
     gaps: "No value on days when a price or an exchange rate is missing",
     nothing:
       "No value can be shown: a price or an exchange rate is missing on every day.",
@@ -281,6 +292,10 @@ export const en = {
         ? `Prices in ${currency}: only euros and US dollars are supported.`
         : "The currency of this listing is not known.",
     otherCurrency: (currency: string) => `This asset is in ${currency}.`,
+    onlyCurrent: "Only its current price: no history.",
+    doubtful:
+      "The source only gives the current price of this listing: its charts would have no past. Another listing of the same asset, on another exchange, often has a history.",
+    anyway: "Choose it anyway",
     byHand: "Enter by hand",
   },
   link: {
@@ -289,6 +304,9 @@ export const en = {
     removeText:
       "Prices will no longer be updated. Those already recorded are kept.",
     linked: (listing: string) => `Automatic prices: ${listing}`,
+    onlyCurrent:
+      "The source only gives the current price of this listing, and no history: the days before the first update have no value.",
+    another: "Choose another listing",
     none: "No source: prices are entered by hand.",
     replaces:
       "Automatic prices of another source are replaced. Transactions and prices entered by hand are kept.",

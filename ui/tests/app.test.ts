@@ -90,6 +90,7 @@ const SERIES = {
   uncertain: false,
   old: [],
   oldRates: [],
+  oldOpening: [],
 };
 
 const SUMMARY = {

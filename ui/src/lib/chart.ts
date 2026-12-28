@@ -62,6 +62,8 @@ export interface Line {
   values: (string | null)[];
   /** The value stays the same until it changes at once. */
   stepped: boolean;
+  /** Days on which the value is less certain, drawn with dashes. */
+  dashed?: boolean[];
 }
 
 export type DateStyle = "day" | "month" | "year";
@@ -139,6 +141,26 @@ export function nearest(days: number[], position: number): number {
 export type Point = [x: number, y: number];
 
 /** The parts of a line between its gaps. */
+/** The lines between neighbours, dashed if one of both days is. A day without neighbours has none. */
+export function strokes(
+  points: (Point | null)[],
+  dashed: boolean[] = [],
+): { points: Point[]; dashed: boolean }[] {
+  const parts: { points: Point[]; dashed: boolean }[] = [];
+  let last: Point | null = null;
+  points.forEach((point, index) => {
+    if (point && last) {
+      const isDashed = [index - 1, index].some((day) => dashed[day]);
+      const part = parts.at(-1);
+      if (part?.points.at(-1) === last && part.dashed === isDashed)
+        part.points.push(point);
+      else parts.push({ points: [last, point], dashed: isDashed });
+    }
+    last = point;
+  });
+  return parts;
+}
+
 export function runs(points: (Point | null)[]): Point[][] {
   const parts: Point[][] = [[]];
   for (const point of points) {

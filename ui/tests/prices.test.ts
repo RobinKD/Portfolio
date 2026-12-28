@@ -54,7 +54,14 @@ function evolution(visible?: { start: string; end: string }) {
     const used = sorted().findLast((price) => price.date <= date);
     points.push({ date, value: used?.price ?? null });
   }
-  const series = { step, points, uncertain: false, old: [], oldRates: [] };
+  const series = {
+    step,
+    points,
+    uncertain: false,
+    old: [],
+    oldRates: [],
+    oldOpening: [],
+  };
   return { prices: series, trades: [], adjusted: false };
 }
 

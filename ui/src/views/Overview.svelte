@@ -137,12 +137,13 @@
     "error" in outcome ? [] : oldRateNotes(outcome.performance.oldRates);
 
   function notes(
-    { asset, price, outcome }: Holding,
+    { asset, price, oldOpening, outcome }: Holding,
     { splits }: Overview,
   ): string[] {
     const day = price && dateText(price.date);
     return [
       day && (price.old ? texts.oldPrice(day) : texts.priceOf(day)),
+      oldOpening && texts.oldOpening(dateText(oldOpening)),
       ...ratesOf(outcome),
       splits.some((split) => split.asset === asset) && texts.uncertain,
     ].filter((note) => typeof note === "string");

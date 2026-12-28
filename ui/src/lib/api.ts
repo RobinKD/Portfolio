@@ -181,6 +181,8 @@ export interface Price {
   price: string;
   /** Whether it comes from a source. Not read when saving. */
   fetched?: boolean;
+  /** Last day it is not old. Not read either. */
+  recentUntil?: string;
 }
 
 export interface ExchangeRate {
@@ -204,6 +206,8 @@ export interface Found {
   kind: AssetKind;
   exchange: string | null;
   currency: string | null;
+  /** The source gives its current price and no other. */
+  onlyCurrent: boolean;
 }
 
 /** A split its source reports and the portfolio does not have. */
@@ -321,6 +325,8 @@ export interface Holding {
   quantity: string | null;
   /** Last price of the period. `old` is more than a week before its end. */
   price: { date: string; old: boolean } | null;
+  /** Day of the price that values it when the period starts, if this price is old. */
+  oldOpening: string | null;
   outcome: Outcome;
   /** `null` without a result, without units, or for an asset in the displayed currency. */
   parts: GainParts | null;
@@ -356,9 +362,10 @@ export interface Overview {
 
 /** The figures of the overview for the period from its first day to one day. */
 export interface Result {
-  marketValue: string;
+  /** `null` for one asset without a recent price, like the gain. */
+  marketValue: string | null;
   investedCapital: string;
-  netGain: string;
+  netGain: string | null;
   returnPercent: string | null;
 }
 
@@ -368,16 +375,25 @@ export interface Worth {
   estimated: boolean;
 }
 
+export interface Point<T> {
+  date: string;
+  /** `null` if a price or an exchange rate is missing. */
+  value: T | null;
+  /** Assets whose price is from more than a week before this day, if any. */
+  old?: string[];
+}
+
 /** Days of a chart: the first one, then one every `step` days, and the last one. */
 export interface Series<T> {
   step: number;
-  /** `null` if a price or an exchange rate is missing. */
-  points: { date: string; value: T | null }[];
+  points: Point<T>[];
   uncertain: boolean;
   /** Assets whose last value uses a price of more than a week before, from the oldest. */
   old: { asset: string; date: string }[];
   /** Used for the last day. */
   oldRates: OldRate[];
+  /** Those that gains and returns count from, like `old`. */
+  oldOpening: { asset: string; date: string }[];
 }
 
 /** A purchase or sale counted in the units of today, like the prices. */
@@ -397,6 +413,8 @@ export interface PriceEvolution {
   trades: Trade[];
   /** Whether a split changed the quantity and price of one of them. */
   adjusted: boolean;
+  /** Days of the first purchase and of the first price, if the source starts too late. */
+  late: { needed: string; first: string } | null;
 }
 
 /** The part of the period that a chart shows. */

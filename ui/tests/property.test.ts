@@ -80,6 +80,7 @@ const series = (value: unknown) => ({
   uncertain: false,
   old: [],
   oldRates: [],
+  oldOpening: [],
 });
 const ID: unknown = expect.stringMatching(/^[0-9a-f-]{36}$/);
 

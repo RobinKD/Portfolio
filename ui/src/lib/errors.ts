@@ -28,6 +28,7 @@ export type AppError =
     }
   | { code: "date_taken" | "balance_taken" | "two_balances"; date: string }
   | { code: "listing_currency"; currency: string }
+  | { code: "only_current_price"; name: string }
   | { code: "malformed_table"; line: number }
   | { code: "clocks_differ"; minutes: number }
   | { code: SimpleCode };
@@ -103,6 +104,9 @@ export function describeError(
       return errors.twoBalances(formatDate(error.date, language));
     case "malformed_table":
       return errors.malformedTable(String(error.line));
+    // The update tells it apart from the failures.
+    case "only_current_price":
+      return messages.link.onlyCurrent;
     case "listing_currency":
       return errors.listingCurrency(error.currency);
     case "clocks_differ":

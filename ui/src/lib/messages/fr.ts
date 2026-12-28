@@ -136,6 +136,7 @@ export const fr: Messages = {
     priceOf: (date: string) => `Cours du ${date}`,
     oldPrice: (date: string) => `Cours ancien : ${date}`,
     oldPrices: (assets) => `Cours anciens : ${assets}`,
+    oldOpening: (prices) => `Cours ancien au début de la période : ${prices}`,
     oldRates: (rates) => `Taux de change ancien utilisé : ${rates}`,
     oldRate: (rate, day) => `celui du ${rate} pour le ${day}`,
     andOthers: (names, count) => `${names} et ${String(count)} de plus`,
@@ -175,6 +176,15 @@ export const fr: Messages = {
     table: "Afficher en tableau",
     chart: "Afficher en graphique",
     step: (days) => `Une valeur tous les ${String(days)} jours`,
+    dashes: (assets) =>
+      `Pointillés : jours où le dernier cours date de plus d’une semaine, pour ${assets}`,
+    oldGaps:
+      "Pas de valeur les jours sans cours dans la semaine qui précède. Ajoutez des cours à l’actif, ou associez-le à une cotation qui a un historique.",
+    noRecent: "pas de cours récent",
+    onlyOld:
+      "Aucune valeur à afficher : aucun cours n’est assez récent, seul un plus ancien est connu. Ajoutez des cours à l’actif, ou associez-le à une cotation qui a un historique.",
+    late: (first, needed) =>
+      `Le premier cours connu est du ${first}, après votre première transaction du ${needed}. Une autre cotation a peut-être un historique plus ancien ; sinon, ajoutez des cours à la main.`,
     gaps: "Pas de valeur les jours où un cours ou un taux de change manque",
     nothing:
       "Aucune valeur à afficher : un cours ou un taux de change manque chaque jour.",
@@ -276,6 +286,10 @@ export const fr: Messages = {
         ? `Cours en ${currency} : seuls l’euro et le dollar américain sont pris en charge.`
         : "La devise de cette cotation n’est pas connue.",
     otherCurrency: (currency: string) => `Cet actif est en ${currency}.`,
+    onlyCurrent: "Seulement son cours actuel : pas d’historique.",
+    doubtful:
+      "La source ne donne que le cours actuel de cette cotation : ses graphiques n’auraient pas de passé. Une autre cotation du même actif, sur une autre place, a souvent un historique.",
+    anyway: "La choisir quand même",
     byHand: "Saisir à la main",
   },
   link: {
@@ -284,6 +298,9 @@ export const fr: Messages = {
     removeText:
       "Les cours ne seront plus mis à jour. Ceux déjà enregistrés sont conservés.",
     linked: (listing: string) => `Cours automatiques : ${listing}`,
+    onlyCurrent:
+      "La source ne donne que le cours actuel de cette cotation, sans historique : les jours d’avant la première mise à jour n’ont pas de valeur.",
+    another: "Choisir une autre cotation",
     none: "Aucune source : les cours sont saisis à la main.",
     replaces:
       "Les cours automatiques d’une autre source sont remplacés. Les transactions et les cours saisis à la main sont conservés.",

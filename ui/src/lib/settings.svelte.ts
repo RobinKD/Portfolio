@@ -18,6 +18,8 @@ const DEFAULTS = {
   updated: "",
   /** Whether that update could not get everything. */
   incomplete: false,
+  /** Listings without history, from the last update of each asset, with the name of the source. */
+  onlyCurrent: {} as Record<string, { symbol: string; name: string }>,
   period: "all" as PeriodKind,
   /** Custom period. */
   start: `${today().slice(0, 4)}-01-01`,
@@ -53,10 +55,26 @@ function load(): typeof DEFAULTS {
     automatic: pick(AUTOMATIC_CHOICES, "automatic", DEFAULTS.automatic),
     updated: typeof stored["updated"] === "string" ? stored["updated"] : "",
     incomplete: stored["incomplete"] === true,
+    onlyCurrent: listings(stored["onlyCurrent"]),
     period: pick(PERIODS, "period", DEFAULTS.period),
     start: day("start", DEFAULTS.start),
     end: day("end", DEFAULTS.end),
   };
+}
+
+function listings(stored: unknown): typeof DEFAULTS.onlyCurrent {
+  const isListing = (
+    value: unknown,
+  ): value is { symbol: string; name: string } =>
+    typeof value === "object" &&
+    value !== null &&
+    ["symbol", "name"].every(
+      (key) => typeof (value as Record<string, unknown>)[key] === "string",
+    );
+  const found: typeof DEFAULTS.onlyCurrent = {};
+  for (const [asset, value] of Object.entries({ ...(stored as object) }))
+    if (isListing(value)) found[asset] = value;
+  return found;
 }
 
 function readStored(): Record<string, unknown> {

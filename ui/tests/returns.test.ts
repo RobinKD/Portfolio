@@ -81,6 +81,7 @@ async function open({
       uncertain: false,
       old: [],
       oldRates,
+      oldOpening: [],
     },
     update_steps: [
       { kind: "rates" },

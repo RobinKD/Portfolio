@@ -3,7 +3,7 @@ import { checkAlerts, holdAlerts } from "./alerts.svelte";
 import { api, type UpdateFailure, type UpdateStep } from "./api";
 import { isAppError } from "./errors";
 import { saveSettings, settings } from "./settings.svelte";
-import { reload } from "./state.svelte";
+import { entities, reload } from "./state.svelte";
 
 /** Opening the application again within this time does not ask the sources again. */
 const PAUSE_MS = 15 * 60 * 1000;
@@ -19,6 +19,8 @@ export const update = $state({
   /** Whether the last update had nothing to ask for at all, even for other assets. */
   nothing: false,
   failures: [] as UpdateFailure[],
+  /** Assets whose listing has no history, among those of the last update. */
+  onlyCurrent: [] as string[],
   /** Number of updates since the application opened. */
   revision: 0,
   /** Number of merges received from another device. */
@@ -35,6 +37,30 @@ const now = () => new Date(Date.now()).toISOString();
  * for everything.
  */
 const waiting: (string[] | null)[] = [];
+
+/** The name of the listing of this asset at its source, if it was found to have no history. */
+export function withoutHistory(asset: string): string | null {
+  const known = settings.onlyCurrent[asset];
+  const isSame = known && entities.links[asset]?.symbol === known.symbol;
+  return isSame ? known.name : null;
+}
+
+/** Remembers whether the listing of this asset has a history, and returns the other failures. */
+function sortOut(step: UpdateStep, failed: UpdateFailure[]): UpdateFailure[] {
+  if (step.kind !== "prices") return failed;
+  const { asset } = step;
+  const symbol = entities.links[asset]?.symbol;
+  const [error] = failed.map((failure) => failure.error);
+  if (error?.code === "only_current_price" && symbol) {
+    settings.onlyCurrent[asset] = { symbol, name: error.name };
+    update.onlyCurrent.push(asset);
+    return [];
+  }
+  // A failure says nothing about it.
+  // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- the key is an identifier
+  if (!error) delete settings.onlyCurrent[asset];
+  return failed;
+}
 
 /** Updates everything when the application opens, if the user wants it and it is time. */
 export function updateOnOpening(): void {
@@ -74,6 +100,7 @@ async function ask(assets: string[] | null): Promise<void> {
 
 async function run(assets: string[] | null): Promise<void> {
   Object.assign(update, { running: true, done: 0, total: 0, failures: [] });
+  update.onlyCurrent = [];
   const failures: UpdateFailure[] = [];
   let offline = 0;
   holdAlerts(true);
@@ -92,7 +119,8 @@ async function run(assets: string[] | null): Promise<void> {
     update.nothing = all.length === 0 && assets?.length !== 0;
     update.total = steps.length;
     for (const step of steps) {
-      const failed = await api.runUpdateStep(step, settings.currency);
+      const answer = await api.runUpdateStep(step, settings.currency);
+      const failed = sortOut(step, answer);
       failures.push(...failed);
       const isOffline = failed.some(({ error }) => error.code === "offline");
       offline = isOffline ? offline + 1 : 0;
@@ -102,8 +130,8 @@ async function run(assets: string[] | null): Promise<void> {
     if (!assets && offline === 0 && steps.length > 0) {
       settings.updated = now();
       settings.incomplete = failures.length > 0;
-      saveSettings();
     }
+    saveSettings();
     holdAlerts(false);
     await reload();
   } catch (error) {

@@ -1,7 +1,15 @@
 <script lang="ts">
+  import type { Asset } from "../lib/api";
   import { settings } from "../lib/settings.svelte";
-  import { assetName, errorText, t, timeText } from "../lib/state.svelte";
-  import { startUpdate, update } from "../lib/update.svelte";
+  import {
+    assetName,
+    entities,
+    errorText,
+    t,
+    timeText,
+  } from "../lib/state.svelte";
+  import { startUpdate, update, withoutHistory } from "../lib/update.svelte";
+  import LinkForm from "./LinkForm.svelte";
 
   const texts = $derived(t().update);
 
@@ -14,6 +22,14 @@
     }
     return Object.entries(names);
   });
+  /** Those that still have such a listing. */
+  const withoutPast = $derived(
+    entities.assets.filter(
+      ({ id }) =>
+        update.onlyCurrent.includes(id) && withoutHistory(id) !== null,
+    ),
+  );
+  let linking = $state.raw<Asset | null>(null);
 </script>
 
 {#if update.available}
@@ -36,4 +52,25 @@
   {#each problems as [reason, names] (reason)}
     <p class="error" role="alert">{names.join(", ")}<br />{reason}</p>
   {/each}
+  {#each withoutPast as asset (asset.id)}
+    <div class="update">
+      <p class="hint" role="status">
+        {asset.name}<br />{t().link.onlyCurrent}
+      </p>
+      <button
+        aria-label={t().actions.of(t().link.another, asset.name)}
+        onclick={() => (linking = asset)}
+      >
+        {t().link.another}
+      </button>
+    </div>
+  {/each}
+{/if}
+
+{#if linking}
+  <LinkForm
+    asset={linking}
+    query={withoutHistory(linking.id) ?? ""}
+    onclose={() => (linking = null)}
+  />
 {/if}

@@ -7,7 +7,7 @@
   import { dateText, errorText, t } from "../lib/state.svelte";
   import Chart from "./Chart.svelte";
   import DayPrice from "./DayPrice.svelte";
-  import { seriesNotes } from "../lib/notes";
+  import { dayRemarks, seriesNotes } from "../lib/notes";
   import { zoomed } from "../lib/zoom.svelte";
   import Periods from "./Periods.svelte";
 
@@ -19,6 +19,8 @@
     deleted: string[];
     /** Whether a source gives its prices. */
     isLinked: boolean;
+    /** Whether this source is not known to only have the current price, which is said elsewhere. */
+    hasHistory: boolean;
     onadd: (date: string) => void;
     onedit: (price: Price) => void;
     ondelete: (price: Price) => void;
@@ -30,6 +32,7 @@
     prices,
     deleted,
     isLinked,
+    hasHistory,
     onadd,
     onedit,
     ondelete,
@@ -74,8 +77,11 @@
     const date = toDate(day).toISOString().slice(0, 10);
     const index = zoom.points.findIndex((point) => point.date >= date);
     if (zoom.points[index]?.date === date) return zoom.points;
-    const value = usedOn(date)?.price ?? null;
-    return zoom.points.toSpliced(index, 0, { date, value });
+    const used = usedOn(date);
+    const isOld = (used?.recentUntil ?? date) < date;
+    const value = isOld ? null : (used?.price ?? null);
+    const old = isOld ? { old: [asset.id] } : {};
+    return zoom.points.toSpliced(index, 0, { date, value, ...old });
   });
   const marks = $derived(
     prices
@@ -100,7 +106,7 @@
     {:else if !loaded.value}
       <p class="empty">{t().loading}</p>
     {:else}
-      {const { trades, adjusted } = $derived(loaded.value)}
+      {const { trades, adjusted, late } = $derived(loaded.value)}
       <Chart
         waiting={!loaded.isCurrent}
         label={`${texts.title}: ${texts.price}`}
@@ -109,7 +115,7 @@
         unit={asset.currency}
         format={(value: string) =>
           formatPrice(value, asset.currency, language())}
-        empty={texts.nothing}
+        empty={points.some(({ old }) => old) ? texts.onlyOld : texts.nothing}
         lines={[
           {
             name: texts.price,
@@ -119,11 +125,15 @@
         ]}
         {trades}
         {marks}
+        remarks={dayRemarks(points, false)}
         {about}
         bind:day
         notes={[
           ...seriesNotes(zoom.visible, false),
           ...(zoom.failure ? [errorText(zoom.failure.error)] : []),
+          ...(late && hasHistory
+            ? [texts.late(dateText(late.first), dateText(late.needed))]
+            : []),
           ...(adjusted ? [texts.adjusted] : []),
         ]}
       >

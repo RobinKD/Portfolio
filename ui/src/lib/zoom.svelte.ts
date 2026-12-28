@@ -147,9 +147,17 @@ export function zoomed<T>(source: Source<T>): Zoomed<T> {
       );
       const covered = fine && span(fine.part) >= span(view) && !wanted;
       const step = covered ? fine.series.step : (whole?.step ?? 1);
-      const { uncertain = false, old = [], oldRates = [] } = whole ?? {};
-      const shown = points.slice(from, to);
-      return { step, uncertain, old, oldRates, points: shown };
+      const nothing = {
+        uncertain: false,
+        old: [],
+        oldRates: [],
+        oldOpening: [],
+      };
+      return {
+        ...(whole ?? nothing),
+        step,
+        points: points.slice(from, to),
+      };
     },
     get failure() {
       return part ? failure : null;

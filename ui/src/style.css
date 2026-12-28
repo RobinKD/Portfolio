@@ -491,6 +491,11 @@ dd {
   stroke-linejoin: round;
 }
 
+/* Only for days without a recent price. */
+.dashed {
+  stroke-dasharray: 2 5;
+}
+
 /* A ring of the surface separates a marker from what it covers. */
 .dot,
 .trade {
@@ -606,6 +611,10 @@ video {
 .results {
   display: grid;
   gap: 0.375rem;
+}
+
+.results .hint {
+  margin-block: 0.5rem;
 }
 
 .results button {
