@@ -29,19 +29,27 @@ export function balanceText(balance: CashBalance): string {
     : formatMoney(amount, currency, language());
 }
 
+const negativeNotes = (balances: CashBalance[]) =>
+  balances.some(({ negative }) => negative) ? [t().cash.negative] : [];
+
 /** What to know about the computed balances of an account. */
 export function balanceNotes(balances: CashBalance[]): string[] {
   const { cash } = t();
   return [
-    balances.some(({ negative }) => negative) && cash.negative,
+    ...negativeNotes(balances),
     balances.some(({ estimated }) => estimated) && cash.estimated,
   ].filter((note) => typeof note === "string");
 }
 
+const shortText = (balance: CashBalance) =>
+  balance.estimated && balance.amount !== null
+    ? t().cash.estimate(balanceText(balance))
+    : balanceText(balance);
+
 const isMissing = (worth: NetWorth) =>
   "error" in worth && worth.error.code === "missing_data";
 
-/** The cash and the net worth of an account, under its name. */
+/** The cash and the net worth of an account, under its name. The total explains the estimates. */
 export function worthNotes(
   balances: CashBalance[],
   worth: NetWorth | null,
@@ -55,9 +63,9 @@ export function worthNotes(
         ? formatMoney(worth.worth.total, settings.currency, language())
         : errorText(worth.error);
   return [
-    cash.of(balances.map(balanceText).join(", ")),
+    cash.of(balances.map(shortText).join(", ")),
     texts.of(total),
-    ...balanceNotes(balances),
+    ...negativeNotes(balances),
   ];
 }
 

@@ -348,7 +348,13 @@ describe("cash", () => {
         ...OVERVIEW.accounts[0],
         cash: [
           BALANCE,
-          { ...BALANCE, currency: "USD", amount: "-7", negative: true },
+          {
+            ...BALANCE,
+            currency: "USD",
+            amount: "-7",
+            negative: true,
+            estimated: true,
+          },
         ],
         netWorth: NET_WORTH,
       },
@@ -567,7 +573,9 @@ describe("cash", () => {
       "€1,500.00",
       "€418.50",
     ]);
-    expect(screen.getByText("Cash: €418.50, -$7.00")).toBeTruthy();
+    expect(screen.getByText("Cash: €418.50, -$7.00 (estimate)")).toBeTruthy();
+    // Explained once, next to the total or the chart it concerns.
+    expect(screen.queryByText(/Cash is an estimate/)).toBeNull();
     expect(screen.getByText("Net worth: €1,918.50")).toBeTruthy();
     expect(screen.getByText(/a deposit may be missing/)).toBeTruthy();
 

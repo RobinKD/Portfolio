@@ -394,6 +394,7 @@ export const en = {
       "The computed balance is negative: a deposit may be missing. A new known balance corrects it.",
     estimated:
       "Cash is an estimate: amounts in the other currency are converted with the rate of their day. A new known balance corrects them.",
+    estimate: (amount: string) => `${amount} (estimate)`,
     missingRate: (currency: string) =>
       `${currency}: an exchange rate is missing, see the overview`,
     tooLarge: (currency: string) =>
