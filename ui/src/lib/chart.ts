@@ -140,7 +140,6 @@ export function nearest(days: number[], position: number): number {
 
 export type Point = [x: number, y: number];
 
-/** The parts of a line between its gaps. */
 /** The lines between neighbours, dashed if one of both days is. A day without neighbours has none. */
 export function strokes(
   points: (Point | null)[],
@@ -161,6 +160,7 @@ export function strokes(
   return parts;
 }
 
+/** The parts of a line between its gaps. */
 export function runs(points: (Point | null)[]): Point[][] {
   const parts: Point[][] = [[]];
   for (const point of points) {
