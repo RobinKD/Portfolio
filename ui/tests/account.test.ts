@@ -1,6 +1,7 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
+import { tick } from "svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "../src/App.svelte";
@@ -359,6 +360,25 @@ describe("the choice", () => {
       expect(text(bubble())).toBe("All accounts");
     });
     expect(localStorage.getItem("settings")).toContain('"account":""');
+  });
+
+  it("closes with a tap outside of it, and not inside", async () => {
+    await open();
+    await user.click(bubble());
+    const dialog = screen.getByRole("dialog");
+    dialog.getBoundingClientRect = () => new DOMRect(100, 100, 200, 300);
+    const tap = (clientX: number, clientY: number) => {
+      dialog.dispatchEvent(new MouseEvent("click", { clientX, clientY }));
+    };
+    tap(105, 390);
+    await tick();
+    expect(screen.queryByRole("dialog")).toBe(dialog);
+    tap(50, 390);
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(settings.account).toBe("");
+    expect(document.activeElement).toBe(bubble());
   });
 
   it("is in French too", async () => {

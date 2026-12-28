@@ -37,6 +37,7 @@
     title={texts.shown}
     cancelLabel={t().actions.close}
     submitLabel={null}
+    menu
     submit={() => undefined}
     onclose={() => (choosing = false)}
   >
