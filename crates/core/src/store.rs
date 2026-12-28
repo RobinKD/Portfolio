@@ -131,7 +131,7 @@ impl Store {
         Self::ready(connection, clock)
     }
 
-    fn ready(connection: Connection, clock: Clock) -> Result<Self> {
+    pub(crate) fn ready(connection: Connection, clock: Clock) -> Result<Self> {
         connection.pragma_update(None, "foreign_keys", true)?;
         Ok(Self {
             connection,

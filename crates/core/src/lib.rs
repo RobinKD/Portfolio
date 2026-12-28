@@ -6,6 +6,7 @@
 
 mod alert;
 mod automatic;
+mod background;
 mod backup;
 mod cash;
 mod dividend;
@@ -31,6 +32,7 @@ mod worth;
 
 pub use alert::{AlertStatus, Fired, FiredAlert, Reading, Unchecked};
 pub use automatic::{AutomaticBackup, AutomaticBackups, Reason};
+pub use background::{AlertNeeds, Answers};
 pub use backup::{Backup, Summary};
 pub use cash::{CashBalance, CashGap, NoBalance};
 pub use dividend::{DividendKey, ProposedDividend, ReceivedDividend};

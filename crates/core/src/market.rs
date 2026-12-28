@@ -220,13 +220,7 @@ impl Store {
         request: &PriceRequest,
         history: &PriceHistory,
     ) -> Result<Recorded> {
-        self.write(|db, now| {
-            let current = price_request(db, request.asset, request.today)?;
-            if current.map(PriceRequest::whole) != Some(request.clone().whole()) {
-                return Ok(Recorded::Outdated);
-            }
-            record_prices(db, request, history, now)
-        })
+        self.write(|db, now| record_prices(db, request, history, now))
     }
 
     /// Exchange rates to fetch to be up to date. `None` if every amount is in the displayed currency.
@@ -242,19 +236,10 @@ impl Store {
         rates: &BTreeMap<Date, Rate>,
     ) -> Result<Recorded> {
         self.write(|db, now| {
-            if rate_request(db, request.displayed, request.today)? != Some(request) {
+            if !is_current(db, request)? {
                 return Ok(Recorded::Outdated);
             }
-            let rates: Vec<_> = rates
-                .iter()
-                .map(|(&date, &usd_per_eur)| ExchangeRate {
-                    date,
-                    usd_per_eur,
-                    origin: Origin::Fetched,
-                })
-                .collect();
-            upsert_fetched(db, &rates, now)?;
-            fill_rate_gaps(db, &rates)?;
+            record_rates(db, rates, now)?;
             Ok(Recorded::Saved)
         })
     }
@@ -379,26 +364,46 @@ fn price_request(db: &Connection, id: AssetId, today: Date) -> Result<Option<Pri
     }))
 }
 
-fn record_prices(
+/// What [`record_prices`] does with an answer. Nothing is recorded.
+pub(crate) fn judge_prices(
+    db: &Connection,
+    request: &PriceRequest,
+    history: &PriceHistory,
+) -> Result<Recorded> {
+    let asset = request.asset;
+    let current = price_request(db, asset, request.today)?;
+    if current.map(PriceRequest::whole) != Some(request.clone().whole()) {
+        return Ok(Recorded::Outdated);
+    }
+    if request.whole {
+        return Ok(Recorded::Saved);
+    }
+    let reported = read_dated(db, asset)?;
+    let has_new_split = new_splits(request, history, &reported).next().is_some();
+    let (_, adjusted) = compare(&read_fetched(db, asset)?, history, request.latest);
+    Ok(if adjusted > 0 || has_new_split {
+        Recorded::WholeNeeded
+    } else {
+        Recorded::Saved
+    })
+}
+
+pub(crate) fn record_prices(
     db: &Connection,
     request: &PriceRequest,
     history: &PriceHistory,
     now: &str,
 ) -> Result<Recorded> {
+    let judged = judge_prices(db, request, history)?;
+    if judged != Recorded::Saved {
+        return Ok(judged);
+    }
     let asset = request.asset;
     let id = asset.to_string();
     let reported: Vec<ReportedSplit> = read_dated(db, asset)?;
-    // A split that has not taken effect yet must not be applied. It is reported again later.
-    let splits = history.splits.iter().filter(|s| s.date <= request.today);
-    let is_known = |split: &Split| reported.iter().any(|known| known.split == *split);
-
-    let mut fetched: Vec<PricePoint> = read_dated(db, asset)?;
-    fetched.retain(|point| point.origin == Origin::Fetched);
+    let fetched = read_fetched(db, asset)?;
     let (same, adjusted) = compare(&fetched, history, request.latest);
-    let has_new_split = splits.clone().any(|split| !is_known(split));
-    if !request.whole && (adjusted > 0 || has_new_split) {
-        return Ok(Recorded::WholeNeeded);
-    }
+    let has_new_split = new_splits(request, history, &reported).next().is_some();
     if request.whole
         && let Some((&first, _)) = history.closes.first_key_value()
     {
@@ -435,7 +440,7 @@ fn record_prices(
             tombstone::<ReportedSplit>(db, "asset_id = ?2 AND date = ?3", &values)?;
         }
     }
-    for &split in splits.filter(|split| !is_known(split)) {
+    for &split in new_splits(request, history, &reported) {
         // The answer of the user holds for another listing of the asset too.
         let mut answers = reported.iter().filter(|known| known.ignored);
         let ignored = answers.any(|known| is_same(&known.split, &split));
@@ -444,6 +449,24 @@ fn record_prices(
     let days = (request.from(), request.today);
     record_dividends(db, asset, days, request.whole, &history.dividends, now)?;
     Ok(Recorded::Saved)
+}
+
+/// Splits of an answer that were not reported before. One that has not taken effect yet must not be
+/// applied: it is reported again later.
+fn new_splits<'a>(
+    request: &PriceRequest,
+    history: &'a PriceHistory,
+    reported: &[ReportedSplit],
+) -> impl Iterator<Item = &'a Split> {
+    let today = request.today;
+    let splits = history.splits.iter().filter(move |s| s.date <= today);
+    splits.filter(|split| !reported.iter().any(|known| known.split == **split))
+}
+
+fn read_fetched(db: &Connection, asset: AssetId) -> Result<Vec<PricePoint>> {
+    let mut fetched: Vec<PricePoint> = read_dated(db, asset)?;
+    fetched.retain(|point| point.origin == Origin::Fetched);
+    Ok(fetched)
 }
 
 /// Number of days whose recorded and new prices are about the same, and number of the others. The
@@ -465,6 +488,24 @@ fn compare(fetched: &[PricePoint], history: &PriceHistory, latest: Option<Date>)
         }
     }
     (same, adjusted)
+}
+
+/// Whether the same rates would still be asked for.
+pub(crate) fn is_current(db: &Connection, request: RateRequest) -> Result<bool> {
+    Ok(rate_request(db, request.displayed, request.today)? == Some(request))
+}
+
+pub(crate) fn record_rates(db: &Connection, rates: &BTreeMap<Date, Rate>, now: &str) -> Result<()> {
+    let rates: Vec<_> = rates
+        .iter()
+        .map(|(&date, &usd_per_eur)| ExchangeRate {
+            date,
+            usd_per_eur,
+            origin: Origin::Fetched,
+        })
+        .collect();
+    upsert_fetched(db, &rates, now)?;
+    fill_rate_gaps(db, &rates)
 }
 
 fn rate_request(db: &Connection, displayed: Currency, today: Date) -> Result<Option<RateRequest>> {
