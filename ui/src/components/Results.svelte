@@ -81,7 +81,7 @@
   }
 </script>
 
-<table aria-label={label}>
+<table class="wide" aria-label={label}>
   <thead>
     <tr>
       <th scope="col">{t().fields.name}</th>
