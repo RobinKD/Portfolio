@@ -485,7 +485,8 @@ export const en = {
       nothing_held: () => "nothing is held",
       no_cost: () => "the units held cost nothing",
       no_price: (asset: string) => `${asset} has no price`,
-      no_earlier_price: () => "there is no price of the week before the latest",
+      no_earlier_price: () =>
+        "there is no price in the week before the latest one",
       old_price: (asset: string, date: string) =>
         `the latest price of ${asset}, of ${date}, is more than a week old`,
       no_rate: () => "an exchange rate is missing",
