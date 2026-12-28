@@ -838,7 +838,8 @@ export const fr: Messages = {
         .filter((part) => part !== false)
         .join(" et "),
     withReturn: (percent) => `Rendement de ${percent}`,
-    otherwise: (percent, time) => `Avec un rendement de ${percent} : ${time}.`,
+    otherwise: (percent, time) =>
+      `Avec un rendement de ${percent} : ${time.toLowerCase()}.`,
     warnings: [
       "Un rendement constant n’existe pas : les marchés montent et descendent, et une baisse au mauvais moment change tout.",
       "Les impôts et les prélèvements sociaux ne sont pas comptés.",

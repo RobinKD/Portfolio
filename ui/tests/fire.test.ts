@@ -53,11 +53,14 @@ beforeEach(() => {
   settings.language = "en";
   settings.currency = "EUR";
   settings.account = "";
-  const none = { start: "", saving: "", expenses: "" };
-  fire.amounts = { EUR: { ...none }, USD: { ...none } };
+  const some = { start: "", saving: "1000", expenses: "24000" };
+  fire.amounts = { EUR: { ...some }, USD: { ...some } };
   fire.rates = { withdrawalRate: "4", annualReturn: "5", inflation: "2" };
   fire.goods = false;
-  answers = { app_info: { name: "Test build", demo: true }, fire_start: START };
+  answers = {
+    app_info: { name: "Test build", demo: false },
+    fire_start: START,
+  };
 });
 
 const command = (name: string, args: unknown): unknown => {
@@ -96,12 +99,15 @@ const figure = (name: string) =>
   screen.getByText(name, { selector: "dt" }).nextElementSibling?.textContent;
 
 it("shows an example in the demo, with what the results do not say", async () => {
+  answers["app_info"] = { name: "Test build", demo: true };
+  const none = { start: "", saving: "", expenses: "" };
+  fire.amounts = { EUR: { ...none }, USD: { ...none } };
   await open();
   await waitFor(() => {
     expect(figure("Target")).toBe("€600,000");
   });
   expect(asked.at(-1)).toEqual({
-    start: "49999.6",
+    start: "50000",
     saving: "1000",
     expenses: "24000",
     withdrawalRate: "4",
@@ -118,10 +124,14 @@ it("shows an example in the demo, with what the results do not say", async () =>
     /Taxes and social contributions are not counted/,
     /past data of the United States/,
     /not advice/,
-    /Starting wealth: €50,000/,
-    /includes your debts, -€300/,
+    /starting wealth is the one you entered/,
   ])
     screen.getByText(text);
+
+  // The chart starts on the day of the target.
+  expect(document.querySelector(".readout")?.textContent).toMatch(
+    /^Mar 2052.*€600,100/s,
+  );
 
   // Three curves, told apart by more than their colours, and the same as a table.
   const chart = screen.getByRole("slider", { name: "Evolution of the wealth" });
@@ -146,8 +156,10 @@ it("shows an example in the demo, with what the results do not say", async () =>
 });
 
 it("guesses nothing outside the demo", async () => {
-  answers["app_info"] = { name: "Test build", demo: false };
+  fire.amounts.EUR = { start: "", saving: "", expenses: "" };
   await open();
+  screen.getByText(/Starting wealth: €50,000/);
+  screen.getByText(/includes your debts, -€300/);
   screen.getByText(/Enter the expenses you would have/);
   screen.getByText(/Enter what you save per month/);
   expect(asked.at(-1)).toMatchObject({ saving: null, expenses: null });

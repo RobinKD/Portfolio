@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api, type FirePoint, type Reached, type Series } from "../lib/api";
+  import { dayNumber } from "../lib/chart";
   import { isAppError } from "../lib/errors";
   import { fire, saveFire, showExample } from "../lib/fire.svelte";
   import {
@@ -125,6 +126,10 @@
     // Every point is already there.
     ask: () => Promise.reject(new Error("nothing finer")),
   });
+  /** The chart first tells the day on which the target is reached, until the user reads another. */
+  let day = $derived(
+    outlook?.entered.date ? dayNumber(outlook.entered.date) : null,
+  );
   const lines = $derived.by(() => {
     if (!outlook) return [];
     return (["entered", "lower", "higher"] as const).map((key) => ({
@@ -269,9 +274,11 @@
       {/each}
     {/if}
     {#if target !== null || monthly !== null}
-      {#each texts.warnings as warning (warning)}
-        <p class="hint">{warning}</p>
-      {/each}
+      <div class="spaced">
+        {#each texts.warnings as warning (warning)}
+          <p class="hint">{warning}</p>
+        {/each}
+      </div>
     {/if}
   </section>
   {#if series}
@@ -282,6 +289,7 @@
           waiting={!loaded.isCurrent}
           label={texts.chart}
           {zoom}
+          bind:day
           dates={zoom.points.map(({ date }) => date)}
           {lines}
           unit={currency}

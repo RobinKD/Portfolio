@@ -11,8 +11,8 @@ const DEFAULTS = {
   annualReturn: "5",
   inflation: "2",
 };
-/** For the demo, whose data is fictitious. */
-const EXAMPLE = { start: "", saving: "1000", expenses: "24000" };
+/** For the demo, whose debts are larger than what it holds without its home. */
+const EXAMPLE = { start: "50000", saving: "1000", expenses: "24000" };
 
 type Amounts = typeof NO_AMOUNTS;
 
@@ -22,7 +22,7 @@ export function saveFire(): void {
   localStorage.setItem(KEY, JSON.stringify(fire));
 }
 
-/** Fills in what the user left empty since the demo started. */
+/** Fills in the amounts, unless the user already entered something in this demo. */
 export function showExample(): void {
   if (localStorage.getItem(KEY) !== null) return;
   for (const currency of CURRENCIES) fire.amounts[currency] = { ...EXAMPLE };

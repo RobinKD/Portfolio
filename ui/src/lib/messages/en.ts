@@ -850,7 +850,7 @@ export const en = {
         .join(" and "),
     withReturn: (percent: string) => `Return of ${percent}`,
     otherwise: (percent: string, time: string) =>
-      `With a return of ${percent}: ${time}.`,
+      `With a return of ${percent}: ${time.toLowerCase()}.`,
     warnings: [
       "A constant return does not exist: markets rise and fall, and a fall at the wrong time changes everything.",
       "Taxes and social contributions are not counted.",
