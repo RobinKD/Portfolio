@@ -10,6 +10,7 @@ use portfolio_core::{
     DividendKey, Error, Period, PriceHistory, ProposedDividend, ReceivedDividend, Recorded, Scope,
     Store,
     domain::{Account, Amount, Asset, Currency, IncomeKind, Listing, Name, Source, Split},
+    exchange::{Choices, Format, ImportFile, Layout},
 };
 use received::{dividend, interest};
 use rusqlite::Connection;
@@ -474,6 +475,34 @@ fn a_file_from_before_asks_once_for_past_dividends() {
     let store = Store::open(&path, clock()).unwrap();
     let request = store.price_request(share.id, today).unwrap().unwrap();
     assert!(request.from() > date("2025-12-20"));
+}
+
+#[test]
+fn an_imported_dividend_was_already_confirmed() {
+    let (mut store, broker, asset) = linked();
+    let dividends = [("2024-03-05", "0.5")];
+    update(&mut store, &asset, &dividends, &[]);
+    let confirmed = accept(&store.proposed_dividends().unwrap()[0]);
+    store
+        .confirm_dividends(std::slice::from_ref(&confirmed))
+        .unwrap();
+
+    // The file has no links, and no answers.
+    let export = store.export(Format::Json).unwrap();
+    let file = ImportFile::read(export.as_bytes(), Layout::default()).unwrap();
+    let mut copy = Store::open_in_memory(clock()).unwrap();
+    let plan = copy.plan_import(&file, &Choices::default()).unwrap();
+    copy.import(&plan).unwrap();
+    copy.link_asset(asset.id, &listing("SHR")).unwrap();
+    update(&mut copy, &asset, &dividends, &[]);
+    assert_eq!(proposed(&copy), []);
+
+    // Deleted without an answer, it is proposed again and can be confirmed again.
+    let income = copy.incomes(Scope::Account(broker.id)).unwrap()[0].id;
+    copy.delete_income(income).unwrap();
+    assert_eq!(proposed(&copy).len(), 1);
+    copy.confirm_dividends(&[confirmed]).unwrap();
+    assert_eq!(copy.incomes(Scope::Portfolio).unwrap().len(), 1);
 }
 
 #[test]

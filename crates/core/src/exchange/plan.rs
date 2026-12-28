@@ -11,6 +11,7 @@ use super::{
     entry::{Entry, EventKind, Field},
     event::{Cause, Event, Place, Reader, Refusal},
     export::entry_of,
+    holdings::refuse_uncovered,
     known::Known,
     moment::DateOrder,
     number::DecimalSign,
@@ -213,6 +214,7 @@ impl Plan {
             }
         }
         choose_rows(&mut rows, &known, choices);
+        refuse_uncovered(&mut rows, &known);
 
         let added = || rows.iter().filter(|row| row.status == Status::Add);
         let accounts_needed = added().filter_map(|row| row.account).collect();

@@ -34,10 +34,12 @@ pub enum Reason {
     Restore,
     /// A new version of the application was about to upgrade the schema.
     Update,
+    /// Events of a file were about to be added.
+    Import,
 }
 
 impl Reason {
-    const ALL: [Self; 2] = [Self::Restore, Self::Update];
+    const ALL: [Self; 3] = [Self::Restore, Self::Update, Self::Import];
 
     /// Stable text code, used in the file names.
     #[must_use]
@@ -45,6 +47,7 @@ impl Reason {
         match self {
             Self::Restore => "before-restore",
             Self::Update => "before-update",
+            Self::Import => "before-import",
         }
     }
 }

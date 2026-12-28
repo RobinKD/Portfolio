@@ -7,6 +7,7 @@ mod choices;
 mod entry;
 mod event;
 mod export;
+mod holdings;
 mod known;
 mod moment;
 mod number;
