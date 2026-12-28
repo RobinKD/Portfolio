@@ -1084,18 +1084,6 @@ fn the_portfolio_is_backed_up_first() {
     assert_eq!((count(&restored), count(&a.store)), (1, 2));
 }
 
-#[test]
-fn times_no_clock_gives_are_refused() {
-    let (mut a, b, _, _) = pair();
-    let raw = Connection::open(b.path()).unwrap();
-    let sql = "UPDATE account SET updated_at = '9999-12-30T00:00:00.000000Z'";
-    raw.execute(sql, []).unwrap();
-    let before = a.rows();
-    let refused = a.store.merge(&a.path(), &b.backup());
-    assert!(matches!(refused, Err(Error::Corrupt { .. })));
-    assert_eq!(a.rows(), before);
-}
-
 /// Small deterministic generator (Knuth's MMIX constants).
 struct Random(u64);
 

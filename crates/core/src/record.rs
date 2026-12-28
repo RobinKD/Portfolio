@@ -137,11 +137,13 @@ pub(crate) fn copy_rows<T: Record>(from: &Connection, to: &Connection) -> Result
         })?;
         let updated: String = row.get("updated_at")?;
         let deleted: Option<String> = row.get("deleted_at")?;
-        for (column, stamp) in [
+        for (column, text) in [
             ("updated_at", Some(&updated)),
             ("deleted_at", deleted.as_ref()),
         ] {
-            if stamp.is_some_and(|stamp| parse_stamp(stamp).is_none()) {
+            // No clock gives such a time, and SQLite could not count beyond it.
+            let is_possible = |time: Timestamp| stamp(time).as_str() < "9000";
+            if text.is_some_and(|text| !parse_stamp(text).is_some_and(is_possible)) {
                 return Err(Error::Corrupt {
                     table: T::TABLE,
                     column,

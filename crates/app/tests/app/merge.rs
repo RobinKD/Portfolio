@@ -253,7 +253,6 @@ fn a_file_with_times_no_clock_gives_is_damaged() {
     )
     .unwrap();
     drop(db);
-    let id = own.ok("open_other_installation", json!({}))["id"].clone();
-    let error = own.err("preview_merge", json!({ "id": id }));
+    let error = own.err("open_other_installation", json!({}));
     assert_eq!(error, json!({ "code": "backup_damaged" }));
 }

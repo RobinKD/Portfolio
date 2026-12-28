@@ -36,14 +36,12 @@ use rusqlite::TransactionBehavior;
 pub use changes::{Change, Effect, Entity, Kind, Lookalike, Merge, Problem};
 use state::State;
 
-use crate::{
-    AutomaticBackups, Backup, Error, Reason, Result, Store, fault::checkpoint, record::parse_stamp,
-};
+use crate::{AutomaticBackups, Backup, Reason, Result, Store, fault::checkpoint};
 
 impl Store {
     /// What [`merge`](Self::merge) would change now.
     pub fn preview_merge(&self, other: &Backup) -> Result<Merge> {
-        let theirs = read_other(other)?;
+        let theirs = State::read(other.connection())?;
         let db = self.connection.unchecked_transaction()?;
         let ours = State::read(&db)?;
         Ok(Merge::of(&ours, &theirs, &ours.merge(&theirs), self.now()))
@@ -58,7 +56,7 @@ impl Store {
     /// and the figures concerned give an error until the user corrects it.
     pub fn merge(&mut self, path: &Path, other: &Backup) -> Result<Merge> {
         // Before the lock, to keep it short.
-        let theirs = read_other(other)?;
+        let theirs = State::read(other.connection())?;
         let now = self.now();
         let backups = AutomaticBackups::of(path);
         let transaction = self
@@ -80,17 +78,4 @@ impl Store {
         checkpoint("merge committed")?;
         Ok(result)
     }
-}
-
-/// Refuses times no clock gives: SQLite could not count beyond them.
-fn read_other(other: &Backup) -> Result<State> {
-    let theirs = State::read(other.connection())?;
-    let limit = parse_stamp("9000-01-01T00:00:00.000000Z");
-    if theirs.newest() > limit {
-        return Err(Error::Corrupt {
-            table: "any",
-            column: "updated_at",
-        });
-    }
-    Ok(theirs)
 }

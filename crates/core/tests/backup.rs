@@ -240,6 +240,22 @@ fn mode(path: &Path) -> u32 {
     fs::metadata(path).unwrap().permissions().mode() & 0o777
 }
 
+/// Restored, a later change of such a row would have no time that can be stored or read.
+#[test]
+fn times_no_clock_gives_are_refused() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("portfolio.db");
+    let mut store = Store::open(&path, clock()).unwrap();
+    add_holding(&mut store, Currency::Eur);
+    drop(store);
+    for (time, is_read) in [("8999-12-31", true), ("9999-12-30", false)] {
+        let sql = format!("UPDATE account SET updated_at = '{time}T00:00:00.000000Z'");
+        Connection::open(&path).unwrap().execute(&sql, []).unwrap();
+        let backup = Backup::of_database(&path, folder.path());
+        assert_eq!(backup.is_ok(), is_read, "{time}");
+    }
+}
+
 /// Everyone who tried the first pre-release has such a file.
 #[test]
 fn a_file_of_the_first_pre_release_keeps_its_rows_and_results() {
