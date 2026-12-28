@@ -199,7 +199,9 @@ impl Schedule for Timer {
     /// Also repairs what no longer fits, such as the path of a program that was moved.
     fn start(&self) -> Result<(), ApiError> {
         let units = self.units().ok_or(ApiError::ChecksNotScheduled)?;
-        if self.is_set(&units) {
+        // The files can be there without the timer: it was stopped, or systemd has not read them yet.
+        let resumed = || Bus::open(self.bus.as_deref())?.start(&self.unit("timer"));
+        if self.is_set(&units) && resumed().is_ok() {
             return Ok(());
         }
         if units.iter().any(|(file, _)| self.is_foreign(file)) {

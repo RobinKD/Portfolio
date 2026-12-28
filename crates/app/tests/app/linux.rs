@@ -299,9 +299,9 @@ fn a_timer_is_created_repaired_and_removed_with_nothing_else() {
     let mode = fs::metadata(&service).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o600);
 
-    // Opening the application again changes nothing.
+    // Opening the application again writes nothing, but a timer that was stopped goes on.
     timer.start().unwrap();
-    assert_eq!(bus.calls(), [""; 0]);
+    assert_eq!(bus.calls(), [format!("StartUnit {unit}|replace")]);
 
     // The program was moved.
     let address = Some(bus.address.clone());

@@ -60,6 +60,12 @@ impl Bus {
         self.systemd().method_call(MANAGER, "Reload", ())
     }
 
+    /// Changes nothing if it is active.
+    pub fn start(&self, unit: &str) -> Result<()> {
+        let arguments = (unit, "replace");
+        self.systemd().method_call(MANAGER, "StartUnit", arguments)
+    }
+
     pub fn restart(&self, unit: &str) -> Result<()> {
         let arguments = (unit, "replace");
         self.systemd()
