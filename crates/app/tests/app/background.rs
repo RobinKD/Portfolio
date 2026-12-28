@@ -222,7 +222,9 @@ fn only_what_the_alerts_look_at_is_asked_for() {
     let share = data.asset("SHARE", Source::Yahoo, Currency::Eur);
     let coin = data.asset("wanted-coin", Source::CoinGecko, Currency::Eur);
     for (name, source) in [("OTHER", Source::Yahoo), ("other-coin", Source::CoinGecko)] {
-        data.asset(name, source, Currency::Eur);
+        let other = data.asset(name, source, Currency::Eur);
+        // Following it is not enough.
+        data.store.watch_asset(other, true).unwrap();
     }
     data.price_alert(share);
     data.price_alert(coin);

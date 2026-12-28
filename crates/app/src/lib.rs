@@ -31,6 +31,7 @@ mod store_file;
 mod sync;
 mod sync_commands;
 mod update;
+mod watch_commands;
 
 use std::path::Path;
 
@@ -182,6 +183,9 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         market_commands::link_asset,
         market_commands::unlink_asset,
         market_commands::answer_reported_split,
+        watch_commands::watched,
+        watch_commands::watch_asset,
+        watch_commands::watch_listing,
         proposal::propose_price,
         update::update_steps,
         update::run_update_step,

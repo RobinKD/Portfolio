@@ -135,6 +135,31 @@ pub fn store(today: Date) -> Result<Store> {
         demo.cash(broker, kind, months, cents)?;
     }
 
+    // Followed, but not held.
+    let watched = [
+        (
+            "Supposed Semiconductors",
+            "SPSC",
+            AssetKind::Stock,
+            Currency::Usd,
+        ),
+        (
+            "Theoretical Green Fund",
+            "TGF",
+            AssetKind::Etf,
+            Currency::Eur,
+        ),
+    ];
+    let prices = [
+        [(12, 7300), (6, 9150), (1, 8820), (0, 9040)],
+        [(12, 5210), (6, 5080), (1, 5460), (0, 5415)],
+    ];
+    for ((name, symbol, kind, currency), prices) in watched.into_iter().zip(prices) {
+        let asset = demo.asset(name, symbol, kind, currency)?;
+        demo.prices(asset, &prices, &[])?;
+        demo.store.watch_asset(asset, true)?;
+    }
+
     // In whole euros.
     let home = [(36, 210_000), (20, 218_000), (7, 224_000)];
     demo.item("Imaginary House", ItemKind::RealEstate, &home)?;

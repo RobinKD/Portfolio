@@ -25,6 +25,17 @@ pub struct ListingData {
     symbol: String,
 }
 
+impl TryFrom<ListingData> for Listing {
+    type Error = ApiError;
+
+    fn try_from(data: ListingData) -> Result<Self> {
+        Ok(Self {
+            source: parse_source(&data.source)?,
+            symbol: Name::new(&data.symbol)?,
+        })
+    }
+}
+
 impl From<&Listing> for ListingData {
     fn from(listing: &Listing) -> Self {
         Self {
@@ -94,9 +105,7 @@ pub async fn link_asset<R: Runtime>(
 ) -> Result<()> {
     in_background(app, move |portfolio, client| {
         let id: AssetId = parse(&asset, "asset")?;
-        let source = parse_source(&listing.source)?;
-        let symbol = Name::new(&listing.symbol)?;
-        let listing = Listing { source, symbol };
+        let listing = listing.try_into()?;
         let currency = portfolio.with(|store| Ok(store.asset(id)?.currency))?;
         client.check(&listing, currency)?;
         portfolio.with(|store| Ok(store.link_asset(id, &listing)?))

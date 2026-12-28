@@ -158,17 +158,8 @@ pub struct AlertStatusData {
     unseen: Option<FiredData>,
 }
 
-impl From<std::result::Result<Reading, Unchecked>> for ReadData {
-    fn from(read: std::result::Result<Reading, Unchecked>) -> Self {
-        let reason = match read {
-            Ok(Reading { value, reached, .. }) => {
-                return Self::Reading(ReadingData {
-                    value: decimal_text(value),
-                    reached,
-                });
-            }
-            Err(reason) => reason,
-        };
+impl From<Unchecked> for UncheckedData {
+    fn from(reason: Unchecked) -> Self {
         let (reason, asset, date) = match reason {
             Unchecked::NothingHeld => ("nothing_held", None, None),
             Unchecked::NoCost => ("no_cost", None, None),
@@ -183,11 +174,23 @@ impl From<std::result::Result<Reading, Unchecked>> for ReadData {
             // Too large, and whatever the core adds.
             _ => ("overflow", None, None),
         };
-        Self::Unchecked(UncheckedData {
+        Self {
             reason,
             asset: asset.map(|asset| asset.to_string()),
             date: date.map(|date| date.to_string()),
-        })
+        }
+    }
+}
+
+impl From<std::result::Result<Reading, Unchecked>> for ReadData {
+    fn from(read: std::result::Result<Reading, Unchecked>) -> Self {
+        match read {
+            Ok(Reading { value, reached, .. }) => Self::Reading(ReadingData {
+                value: decimal_text(value),
+                reached,
+            }),
+            Err(reason) => Self::Unchecked(reason.into()),
+        }
     }
 }
 

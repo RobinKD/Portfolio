@@ -176,6 +176,106 @@ fn coins_share_a_request_for_their_current_prices() {
     assert_eq!(prices(&app, "two")[1], "2025-03-31 2.5");
 }
 
+/// First day asked for by the last request, whose time is in seconds.
+fn first_day(fake: &Fake) -> String {
+    let requests = fake.requests();
+    let (_, from) = requests.last().unwrap().split_once("period1=").unwrap();
+    let digits = from.split(|c: char| !c.is_ascii_digit()).next().unwrap();
+    let time = Timestamp::from_second(digits.parse().unwrap()).unwrap();
+    time.to_string()[..10].to_owned()
+}
+
+#[test]
+fn a_listing_is_followed_in_one_go_and_updated_with_the_others() {
+    let fake = Fake::new(|path| {
+        if path.contains("/BAD?") {
+            return status(404);
+        }
+        let symbol = if path.contains("/OTHER?") {
+            "OTHER"
+        } else {
+            "SHR"
+        };
+        chart(symbol, "USD")
+    });
+    let app = linked(&[(Source::Yahoo, "OTHER", Currency::Usd)], &fake);
+    let watched = |app: &Window| app.ok("watched", json!({}));
+    let new = |symbol: &str, currency: &str| {
+        json!({
+            "asset": { "id": AssetId::random().to_string(), "name": "Share", "symbol": "SHR",
+                "kind": "stock", "currency": currency },
+            "listing": { "source": "yahoo", "symbol": symbol },
+        })
+    };
+    // Nothing is left of what cannot be followed.
+    let refused = app.err("watch_listing", new("BAD", "USD"));
+    assert_eq!(refused, json!({ "code": "listing_not_found" }));
+    let refused = app.err("watch_listing", new("SHR", "EUR"));
+    assert_eq!(refused["code"], "listing_currency");
+    assert_eq!(watched(&app), json!([]));
+    assert_eq!(app.ok("assets", json!({})).as_array().unwrap().len(), 1);
+
+    let id = app.ok("watch_listing", new("SHR", "USD"));
+    assert_eq!(id, asset(&app, "Share"));
+    assert_eq!(app.ok("watch_listing", new("SHR", "USD")), id);
+    let none = json!({ "reason": "no_price", "asset": id, "date": null });
+    let expected = json!([{ "asset": id, "price": null, "dayChange": { "unchecked": none } }]);
+    assert_eq!(watched(&app), expected);
+    assert_eq!(app.ok("transactions", json!({})), json!([]));
+
+    // One request for each asset, and none for a rate.
+    let known = fake.requests().len();
+    assert_eq!(update(&app), [] as [Value; 0]);
+    let asked = fake.requests().split_off(known);
+    assert_eq!(asked.len(), 2, "{asked:?}");
+    assert_eq!(prices(&app, "Share"), FETCHED);
+    let shown = &watched(&app)[0];
+    assert_eq!(shown["price"]["price"], "1.5");
+    assert_eq!(shown["price"]["date"], "2025-03-31");
+    assert_eq!(shown["dayChange"], json!({ "percent": "20" }));
+
+    // An asset that was already there needs a year of prices, once.
+    let other = asset(&app, "OTHER");
+    let step = json!({ "step": { "kind": "prices", "asset": other }, "currency": "EUR" });
+    let watch = |on: bool| json!({ "asset": other, "watched": on });
+    app.ok("run_update_step", step.clone());
+    let recent = first_day(&fake);
+    app.ok("watch_asset", watch(true));
+    app.ok("run_update_step", step.clone());
+    let year = first_day(&fake);
+    assert!(
+        year.as_str() < "2024-04-01" && year.as_str() > "2024-03-01",
+        "{year}"
+    );
+    app.ok("run_update_step", step);
+    assert_eq!(first_day(&fake), recent);
+    assert!(recent.as_str() > "2025-03-01", "{recent}");
+
+    app.ok("watch_asset", watch(false));
+    assert_eq!(watched(&app).as_array().unwrap().len(), 1);
+    assert_eq!(prices(&app, "OTHER"), FETCHED);
+}
+
+#[test]
+fn a_followed_coin_asks_for_its_year_once() {
+    let fake = Fake::new(|path| {
+        ok(if path.contains("/simple/price") {
+            r#"{"one":{"eur":1.5,"last_updated_at":1743422400}}"#
+        } else {
+            r#"{"prices":[[1743206400000,1.25],[1743422400000,1.5]]}"#
+        })
+    });
+    let app = linked(&[(Source::CoinGecko, "one", Currency::Eur)], &fake);
+    let watch = json!({ "asset": asset(&app, "one"), "watched": true });
+    app.ok("watch_asset", watch);
+    assert_eq!(update(&app), [] as [Value; 0]);
+    assert!(fake.requests()[0].contains("days=365"));
+    assert_eq!(update(&app), [] as [Value; 0]);
+    let requests = fake.requests();
+    assert_eq!(requests.len(), 2, "{requests:?}");
+    assert!(requests[1].contains("/simple/price"), "{requests:?}");
+}
+
 #[test]
 fn the_portfolio_can_change_during_a_request() {
     let shared: Arc<OnceLock<Window>> = Arc::default();
@@ -240,6 +340,13 @@ fn an_automatic_price_comes_back_when_the_source_answers_again() {
 #[test]
 fn known_prices_stay_without_a_network_and_the_demo_asks_nothing() {
     let app = App::demo();
+    let watched = app.ok("watched", json!({}));
+    let watched = watched.as_array().unwrap();
+    assert_eq!(watched.len(), 2);
+    for asset in watched {
+        assert_eq!(asset["price"]["date"], "2025-03-31");
+        assert!(asset["dayChange"]["percent"].is_string(), "{asset}");
+    }
     let demo = json!({ "code": "demo" });
     assert_eq!(app.err("update_steps", json!({ "currency": "EUR" })), demo);
     let step = json!({ "step": { "kind": "coins" }, "currency": "EUR" });
