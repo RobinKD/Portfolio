@@ -2,7 +2,7 @@
 
 use jiff::civil::Date;
 use portfolio_core::{
-    AlertStatus, Fired, Reading, Unchecked,
+    AlertStatus, Fired, Reading, Store, Unchecked,
     domain::{Alert, AlertRule, AssetId, Percent, PriceThreshold, Side, Sum},
 };
 use rust_decimal::Decimal;
@@ -39,8 +39,8 @@ pub struct AlertData {
 }
 
 impl RuleData {
-    /// A price entered today.
-    fn read(self, today: Date) -> Result<AlertRule> {
+    /// As the user enters it today.
+    fn read(self, store: &Store, today: Date) -> Result<AlertRule> {
         let invalid = |field| ApiError::Invalid { field };
         let side = Side::from_code(&self.side).ok_or(invalid("condition"))?;
         let asset = || -> Result<AssetId> {
@@ -57,15 +57,18 @@ impl RuleData {
             Ok(percent)
         };
         Ok(match self.kind.as_str() {
-            "price" => AlertRule::Price {
-                asset: asset()?,
-                side,
-                threshold: PriceThreshold {
-                    price: number(&self.threshold, "price", Sum::new)?,
-                    currency: currency()?,
-                    entered_on: today,
-                },
-            },
+            "price" => {
+                let asset = asset()?;
+                AlertRule::Price {
+                    asset,
+                    side,
+                    threshold: PriceThreshold {
+                        price: number(&self.threshold, "price", Sum::new)?,
+                        currency: currency()?,
+                        entered_on: store.threshold_day(asset, today)?,
+                    },
+                }
+            }
             "day_change" => AlertRule::DayChange {
                 asset: asset()?,
                 side,
@@ -213,19 +216,22 @@ pub fn alerts(portfolio: State<'_, Portfolio>, check: bool) -> Result<Vec<AlertS
 #[command(async)]
 pub fn read_alert(portfolio: State<'_, Portfolio>, rule: RuleData) -> Result<ReadData> {
     let today = portfolio.today();
-    let rule = rule.read(today)?;
-    portfolio.with(|store| Ok(store.read_alert(&rule, today)?.into()))
+    portfolio.with(|store| {
+        let rule = rule.read(store, today)?;
+        Ok(store.read_alert(&rule, today)?.into())
+    })
 }
 
 #[command(async)]
 pub fn save_alert(portfolio: State<'_, Portfolio>, alert: AlertData, is_new: bool) -> Result<()> {
-    let alert = Alert {
-        id: parse(&alert.id, "alert")?,
-        rule: alert.rule.read(portfolio.today())?,
-        paused: alert.paused,
-        note: filled(alert.note),
-    };
+    let today = portfolio.today();
     portfolio.with(|store| {
+        let alert = Alert {
+            id: parse(&alert.id, "alert")?,
+            rule: alert.rule.read(store, today)?,
+            paused: alert.paused,
+            note: filled(alert.note),
+        };
         if !is_new {
             return Ok(store.update_alert(&alert)?);
         }

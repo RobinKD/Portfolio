@@ -217,6 +217,7 @@ Le fichier JSON contient `format` (`portfolio-exchange`), `version` (`1`), et le
 - Recherche d'un actif par nom, symbole ou ISIN, puis cours et taux de change automatiques, à l'ouverture et à la demande ; une valeur saisie à la main n'est jamais remplacée
 - Correction d'un cours depuis le graphique de l'actif, et retour au cours automatique
 - Prix unitaire proposé pour la date et l'heure d'un achat ou d'une vente ; prix et frais saisis chacun en euros ou en dollars, quelle que soit la devise de l'actif
+- Transactions dans un [calendrier](#calendrier-des-transactions) ou en liste
 - Dividendes et intérêts, avec l'impôt retenu ; ceux que la source du cours signale sont proposés, à confirmer
 - Espèces des comptes, facultatives, à partir d'un solde connu, et patrimoine net : positions, espèces et biens, moins les dettes, à part du gain net et du rendement
 - Biens sans cours de marché (logement, livret, véhicule) et dettes, facultatifs, avec les valeurs que vous saisissez
@@ -321,10 +322,22 @@ Avant sa première valeur, un élément ne compte pas : le graphique du patrimoi
 - **Une seule fois** : une alerte prévient quand sa condition devient vraie, puis se réarme dès qu'une vérification la trouve fausse. Elle prévient au plus une fois par jour, et une variation du jour au plus une fois par jour de cours.
 - **Déjà vraie** : une alerte nouvelle, modifiée ou reprise après une pause ne prévient qu'après avoir été fausse une fois. Le formulaire le dit avant d'enregistrer.
 - **Données insuffisantes** : s'il manque un cours ou un taux de change, si le dernier cours d'un actif concerné a plus d'une semaine, ou si un fractionnement attend votre réponse, l'alerte ne prévient pas et la liste dit pourquoi. Pour la valeur du portefeuille, un seul cours manquant ou ancien suffit.
-- **Fractionnements** : le seuil d'un cours s'ajuste tout seul aux fractionnements suivants.
+- **Fractionnements** : le seuil d'un cours s'ajuste tout seul aux fractionnements qui suivent le dernier cours connu quand vous l'avez saisi.
 - **Plusieurs appareils** : les alertes sont fusionnées et synchronisées comme le reste. Chaque appareil prévient de son côté, selon ses propres cours.
 
 Les cours peuvent avoir du retard ou contenir des erreurs. Une alerte peut donc arriver tard ou jamais, et **n'est pas un conseil en investissement**.
+
+### Calendrier des transactions
+
+*Transactions* s'ouvre sur un calendrier : le mois en cours, ou le dernier qui a des opérations. Un achat, une vente, un dividende et des intérêts y ont chacun leur marque. Les opérations du jour choisi sont dessous, à modifier ou à supprimer, et *Ajouter ce jour-là* en saisit une à cette date ; le bouton *Ajouter* du haut propose toujours aujourd'hui.
+
+*Précédent avec opérations* et *Suivant avec opérations* sautent les mois vides. *Liste* montre toutes les opérations à la suite ; ce choix est gardé sur l'appareil. Le filtre *Afficher* vaut pour les deux.
+
+| Au clavier, dans le calendrier | Effet |
+|---|---|
+| Flèches | Jour ou semaine d'avant, d'après |
+| Début, Fin | Premier, dernier jour de la semaine, dans ce mois |
+| Page précédente, Page suivante | Même jour du mois d'avant, d'après ; avec Maj, de l'année |
 
 ### Prix proposé pour une transaction
 

@@ -371,6 +371,36 @@ export const fr: Messages = {
     kinds: { buy: "Achat", sell: "Vente" },
     hint: "Saisissez le prix et la quantité tels qu’ils étaient ce jour-là, même si un fractionnement a suivi.",
   },
+  calendar: {
+    show: "Afficher les transactions en",
+    views: { calendar: "Calendrier", list: "Liste" },
+    previous: "Mois précédent",
+    next: "Mois suivant",
+    previousBusy: "Précédent avec opérations",
+    nextBusy: "Suivant avec opérations",
+    month: "Mois",
+    year: "Année",
+    operations: {
+      buy: "Achat",
+      sell: "Vente",
+      dividend: "Dividende",
+      interest: "Intérêts",
+    },
+    counts: {
+      buy: (count) => (count === 1 ? "1 achat" : `${String(count)} achats`),
+      sell: (count) => (count === 1 ? "1 vente" : `${String(count)} ventes`),
+      dividend: (count) =>
+        count === 1 ? "1 dividende" : `${String(count)} dividendes`,
+      interest: (count) =>
+        count === 1
+          ? "1 versement d’intérêts"
+          : `${String(count)} versements d’intérêts`,
+    },
+    none: "Aucune opération ce jour-là.",
+    hidden: "Le filtre masque les opérations de ce jour.",
+    add: "Ajouter ce jour-là",
+    addIncome: "Ajouter un revenu ce jour-là",
+  },
   income: {
     show: "Afficher",
     filters: {

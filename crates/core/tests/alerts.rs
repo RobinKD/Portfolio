@@ -221,6 +221,47 @@ fn a_value_is_the_one_of_all_holdings_in_the_currency_of_the_alert() {
     assert_eq!(read(&empty, rule, FRIDAY), Err(Unchecked::NothingHeld));
 }
 
+/// Sales and conversions leave a last digit rounded, which must not keep an alert from its threshold.
+#[test]
+fn a_threshold_is_reached_exactly_at_it_despite_divisions() {
+    // 1 at 1 and 2 at 2, then one sold: the other two cost 10/3, and 3 is 10 % less.
+    let mut store = new_store();
+    let (account, share) = add_holding(&mut store, Currency::Eur);
+    for transaction in [
+        buy(&account, &share, "2024-01-02", "1", "1"),
+        buy(&account, &share, "2024-01-03", "2", "2"),
+        sell(&account, &share, "2024-01-04", "1", "2"),
+    ] {
+        store.add_transaction(&transaction).unwrap();
+    }
+    set_prices(&mut store, &share, &[(FRIDAY, "1.5")]);
+    let loss = |percent| found(&store, gain_rule(&share, Below, percent), FRIDAY);
+    assert_eq!(loss("10"), ("-10".into(), true));
+    assert!(!loss("10.000000001").1);
+
+    // Three times 1000 dollars at 1.2 are three times 833.33... euros, and 2500 together.
+    let mut store = new_store();
+    let (account, _) = add_holding(&mut store, Currency::Eur);
+    for name in ["First", "Second", "Third"] {
+        let dollars = asset(name, Currency::Usd);
+        store.add_asset(&dollars).unwrap();
+        let purchase = buy(&account, &dollars, "2024-01-02", "10", "1");
+        store.add_transaction(&purchase).unwrap();
+        set_prices(&mut store, &dollars, &[(FRIDAY, "100")]);
+    }
+    store.set_exchange_rate(&rate(FRIDAY, "1.2")).unwrap();
+    for side in [Above, Below] {
+        let value = found(&store, value_rule(side, "2500", Currency::Eur), FRIDAY);
+        assert_eq!(value, ("2500".into(), true), "{side:?}");
+    }
+    let above = found(
+        &store,
+        value_rule(Above, "2500.000000001", Currency::Eur),
+        FRIDAY,
+    );
+    assert!(!above.1);
+}
+
 #[test]
 fn it_fires_once_and_again_after_it_was_false_but_once_a_day() {
     let (mut store, _, asset) = holding();
@@ -487,6 +528,85 @@ fn a_reported_split_stops_the_alert_until_the_user_answers() {
         assert_eq!(found(&store, rule, MONDAY), ("99".into(), false));
         assert_eq!(check(&mut store, MONDAY), [""; 0]);
     }
+}
+
+/// The user can record another ratio than the source reports, and ignore the reported one. The prices
+/// changed once, by the reported one.
+#[test]
+fn a_corrected_split_does_not_adjust_the_threshold_twice() {
+    let (mut store, _, asset) = holding();
+    store.link_asset(asset.id, &listing()).unwrap();
+    fetch(&mut store, asset.id, FRIDAY, &[(FRIDAY, "300")], &[]);
+    let rule = price_rule(&asset, Below, "250", FRIDAY);
+    store.add_alert(&alert(rule)).unwrap();
+    let closes = [(FRIDAY, "100"), (MONDAY, "84")];
+    let splits = [split(&asset, MONDAY, 3, 1)];
+    fetch(&mut store, asset.id, MONDAY, &closes, &splits);
+    store.ignore_reported_split(asset.id, date(MONDAY)).unwrap();
+    store.set_split(&split(&asset, MONDAY, 2, 1)).unwrap();
+    let status = store.alert_statuses(date(MONDAY)).unwrap().remove(0);
+    assert_eq!(status.adjusted, Some(dec("83.3333")));
+    assert_eq!(found(&store, rule, MONDAY), ("84".into(), false));
+}
+
+/// On the morning of a split that nobody knows yet, the user goes by the price of Friday.
+#[test]
+fn a_threshold_is_as_of_the_latest_price_when_it_was_entered() {
+    let (mut store, _, asset) = holding();
+    store.link_asset(asset.id, &listing()).unwrap();
+    assert_eq!(
+        store.threshold_day(asset.id, date(MONDAY)).unwrap(),
+        date(MONDAY)
+    );
+    fetch(&mut store, asset.id, FRIDAY, &[(FRIDAY, "300")], &[]);
+    let day = store.threshold_day(asset.id, date(MONDAY)).unwrap();
+    assert_eq!(day, date(FRIDAY));
+    let rule = price_rule(&asset, Below, "250", &day.to_string());
+    store.add_alert(&alert(rule)).unwrap();
+    assert_eq!(check(&mut store, MONDAY), [""; 0]);
+    let closes = [(FRIDAY, "100"), (MONDAY, "99")];
+    let splits = [split(&asset, MONDAY, 3, 1)];
+    fetch(&mut store, asset.id, MONDAY, &closes, &splits);
+    store.apply_reported_split(asset.id, date(MONDAY)).unwrap();
+    assert_eq!(check(&mut store, MONDAY), [""; 0]);
+    assert_eq!(
+        store.threshold_day(asset.id, date(MONDAY)).unwrap(),
+        date(MONDAY)
+    );
+
+    // Once the split is known, the user counts it before there is a price of it, and an old price
+    // says nothing about today.
+    let day = store.threshold_day(asset.id, date("2024-06-20")).unwrap();
+    assert_eq!(day, date("2024-06-20"));
+    store.set_split(&split(&asset, "2024-06-11", 2, 1)).unwrap();
+    let day = store.threshold_day(asset.id, date("2024-06-12")).unwrap();
+    assert_eq!(day, date("2024-06-12"));
+}
+
+/// Until its day, the units held already count it and the price does not: ten units at 100 would be
+/// worth a third.
+#[test]
+fn a_split_to_come_is_no_loss() {
+    let (mut store, _, asset) = holding();
+    set_prices(&mut store, &asset, &[(FRIDAY, "100")]);
+    let rules = [
+        gain_rule(&asset, Below, "50"),
+        value_rule(Below, "500", Currency::Eur),
+    ];
+    for rule in rules {
+        store.add_alert(&alert(rule)).unwrap();
+        assert!(!found(&store, rule, FRIDAY).1);
+    }
+    check(&mut store, FRIDAY);
+    store.set_split(&split(&asset, MONDAY, 1, 3)).unwrap();
+    for rule in rules {
+        let uncertain = Err(Unchecked::Split(asset.id, date(MONDAY)));
+        assert_eq!(read(&store, rule, FRIDAY), uncertain);
+    }
+    assert_eq!(check(&mut store, FRIDAY), [""; 0]);
+    set_prices(&mut store, &asset, &[(MONDAY, "300")]);
+    assert_eq!(check(&mut store, MONDAY), [""; 0]);
+    assert_eq!(found(&store, rules[1], MONDAY), ("1000".into(), false));
 }
 
 /// Nobody is asked about its splits, because no quantity depends on them.

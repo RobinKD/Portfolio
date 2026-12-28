@@ -700,6 +700,7 @@ pub struct PriceThreshold {
     pub price: Sum,
     /// The one of the asset on that day. The alert cannot be checked in another one.
     pub currency: Currency,
-    /// Local day. A split of this day is already in the price, like in a transaction of the day.
+    /// Day the price is as of, see [`Store::threshold_day`](crate::Store::threshold_day). A split of
+    /// this day is already in it, like in a transaction of the day.
     pub entered_on: Date,
 }

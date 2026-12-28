@@ -181,6 +181,7 @@ beforeEach(() => {
   settings.period = "all";
   settings.currency = "EUR";
   Object.assign(settings, { updated: "", automatic: "off" });
+  settings.transactions = "list";
 });
 
 describe("accounts", () => {

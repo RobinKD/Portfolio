@@ -1,7 +1,8 @@
 //! Compares the rule of an alert with the prices.
 //!
 //! What is compared is multiplied on both sides rather than divided, so that a threshold is reached
-//! exactly at its value.
+//! exactly at its value. Where the figures of the portfolio are already divided, the last digits do
+//! not count.
 
 use std::collections::BTreeMap;
 
@@ -13,7 +14,7 @@ use super::{Reading, Unchecked};
 use crate::{
     Error, Missing, PendingSplit, Report, Result, Scope,
     domain::{AlertRule, Asset, AssetId, Currency, PricePoint, PriceThreshold, Side, Split},
-    market::{ReportedSplit, is_same, pending_splits},
+    market::{ReportedSplit, is_near, is_same, pending_splits},
     math::{div, mul, rounded_price, sub},
     record::select_id,
     report::{is_old_price, latest_prices},
@@ -70,6 +71,12 @@ impl<'a> Market<'a> {
             pending: None,
             values: BTreeMap::new(),
         }
+    }
+
+    /// Day of the latest price, unless the price is old or uncertain.
+    pub(super) fn price_day(&mut self, asset: AssetId) -> Result<Option<Date>> {
+        let price = separate(self.latest_price(asset))?;
+        Ok(price.ok().map(|price| price.date))
     }
 
     /// What the alert looks at, or why it cannot be checked.
@@ -155,12 +162,19 @@ impl<'a> Market<'a> {
         if report.held_assets()?.is_empty() {
             return Err(Unchecked::NothingHeld.into());
         }
-        let point = self.latest_price(id)?;
+        let point = self.price_of_units(id)?;
         let held = report.performance(scope)?;
         if held.invested_capital.is_zero() {
             return Err(Unchecked::NoCost.into());
         }
         let (value, reached) = change(held.market_value, held.invested_capital, side, percent)?;
+        let limit = signed(side, percent);
+        let is_there = is_same_but_rounded(value, limit, Decimal::ONE)?;
+        let (value, reached) = if is_there {
+            (limit, true)
+        } else {
+            (value, reached)
+        };
         Ok(Reading {
             value,
             reached,
@@ -177,6 +191,8 @@ impl<'a> Market<'a> {
             value
         };
         let value = known?;
+        let is_there = is_same_but_rounded(value, amount, amount)?;
+        let value = if is_there { amount } else { value };
         Ok(Reading {
             value,
             reached: is_reached(side, value, amount),
@@ -196,7 +212,7 @@ impl<'a> Market<'a> {
             return Err(Unchecked::NothingHeld.into());
         }
         for asset in held {
-            self.latest_price(asset)?;
+            self.price_of_units(asset)?;
         }
         Ok(report.market_value()?)
     }
@@ -216,6 +232,17 @@ impl<'a> Market<'a> {
         match splits.iter().find(after) {
             Some(split) => Err(Unchecked::Split(asset, split.date).into()),
             None => Ok(latest),
+        }
+    }
+
+    /// The latest price, if it is one of the units a report counts: it applies a recorded split that
+    /// is still to come, but no price does.
+    fn price_of_units(&mut self, asset: AssetId) -> Checked<PricePoint> {
+        let price = self.latest_price(asset)?;
+        let splits: Vec<Split> = read_dated(self.db, asset)?;
+        match splits.iter().find(|split| split.date > self.today) {
+            Some(split) => Err(Unchecked::Split(asset, split.date).into()),
+            None => Ok(price),
         }
     }
 
@@ -254,12 +281,22 @@ fn is_reached(side: Side, value: Decimal, threshold: Decimal) -> bool {
 /// How far a value is from another one above zero, in percent, and whether it is as far as asked.
 fn change(value: Decimal, from: Decimal, side: Side, percent: Decimal) -> Result<(Decimal, bool)> {
     let difference = mul(sub(value, from)?, Decimal::ONE_HUNDRED)?;
-    let signed = match side {
+    let reached = is_reached(side, difference, mul(from, signed(side, percent))?);
+    Ok((div(difference, from)?, reached))
+}
+
+fn signed(side: Side, percent: Decimal) -> Decimal {
+    match side {
         Side::Above => percent,
         Side::Below => -percent,
-    };
-    let reached = is_reached(side, difference, mul(from, signed)?);
-    Ok((div(difference, from)?, reached))
+    }
+}
+
+/// Whether only rounding can keep a value from a threshold. The cost of what is left after a sale
+/// and a converted value are divided, which leaves 28 digits: far more than anyone enters.
+fn is_same_but_rounded(value: Decimal, threshold: Decimal, scale: Decimal) -> Result<bool> {
+    let margin = mul(scale, Decimal::new(1, 20))?;
+    Ok(sub(value, threshold)?.abs() <= margin)
 }
 
 /// What splits made of the units: `before` of them are now `after`.
@@ -314,14 +351,20 @@ pub(super) fn adjusted_threshold(
 
 /// Splits that the prices of an asset are adjusted for: those of the portfolio, and those its source
 /// reports. The user may have ignored one, because their quantities already count it, or was never
-/// asked, because nothing was held then: the prices changed all the same.
+/// asked, because nothing was held then: the prices changed all the same. If the user recorded another
+/// ratio for the same event, the prices still follow the reported one.
 fn splits_of(db: &Connection, asset: AssetId) -> Result<Vec<Split>> {
-    let mut splits: Vec<Split> = read_dated(db, asset)?;
+    let mut recorded: Vec<Split> = read_dated(db, asset)?;
     let reported: Vec<ReportedSplit> = read_dated(db, asset)?;
-    for ReportedSplit { split, .. } in reported {
-        if !splits.iter().any(|known| is_same(known, &split)) {
-            splits.push(split);
+    let mut others: Vec<Split> = Vec::new();
+    for &ReportedSplit { split, .. } in &reported {
+        let mut known = recorded.iter().chain(&others);
+        if !known.any(|known| is_same(known, &split)) {
+            let is_reported = |known: &Split| reported.iter().any(|r| is_same(known, &r.split));
+            recorded.retain(|known| !is_near(known, &split) || is_reported(known));
+            others.push(split);
         }
     }
-    Ok(splits)
+    recorded.append(&mut others);
+    Ok(recorded)
 }

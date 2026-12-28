@@ -31,12 +31,21 @@
   // The dialog is created anew for each alert.
   // svelte-ignore state_referenced_locally
   const old = status && { ...status.alert, ...currentRule(status) };
+  const isOtherCurrency =
+    old?.kind === "price" &&
+    entities.assets.some(
+      ({ id, currency }) => id === old.asset && currency !== old.currency,
+    );
   // svelte-ignore state_referenced_locally
   const draft = $state({
     kind: old?.kind ?? (entities.assets.length > 0 ? "price" : "value"),
     side: old?.side ?? "above",
     asset: old?.asset ?? asset ?? entities.assets[0]?.id ?? "",
-    threshold: editDecimal(old?.threshold ?? "", language()),
+    // 100 euros must not become 100 dollars when only the note is edited.
+    threshold: editDecimal(
+      isOtherCurrency ? "" : (old?.threshold ?? ""),
+      language(),
+    ),
     currency: old?.currency ?? settings.currency,
     note: old?.note ?? "",
   });

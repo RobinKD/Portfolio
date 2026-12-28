@@ -1172,3 +1172,145 @@ dialog h3 {
     min-width: calc((100% - 3.75rem) / 6);
   }
 }
+
+/* Calendar of the transactions. */
+:root {
+  --mark-buy: var(--series-1);
+  --mark-sell: var(--series-2);
+  --mark-dividend: var(--gain);
+  --mark-interest: #7a4bb0;
+}
+
+:root[data-theme="dark"] {
+  --mark-interest: #c3a0ee;
+}
+
+.views {
+  max-width: 20rem;
+  margin-bottom: 0.75rem;
+}
+
+.filters + .views {
+  margin-top: 0.75rem;
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  max-width: 44rem;
+}
+
+.calendar .month,
+.calendar .jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.calendar .month button {
+  min-width: 2.75rem;
+}
+
+.calendar .month select {
+  flex: 1 1 5rem;
+  min-width: 0;
+  padding-inline: 0.5rem;
+}
+
+/* The longest name of a month is wider than a year. */
+.calendar .month select:first-of-type {
+  flex: 2 1 8rem;
+}
+
+.calendar .jumps button {
+  flex: 1 1 8rem;
+}
+
+.calendar [role="row"] {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.calendar [role="columnheader"] {
+  padding-block: 0.25rem;
+  color: var(--muted);
+  /* Seven names on one line, even with the largest text of a phone. */
+  font-size: min(0.75rem, 5vw);
+  text-align: center;
+}
+
+.calendar [role="gridcell"] > button {
+  display: grid;
+  gap: 0.125rem;
+  align-content: start;
+  justify-items: center;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.125rem 0;
+  /* Always as wide, so that choosing a day moves nothing. */
+  border: 2px solid transparent;
+  background: none;
+  font-variant-numeric: tabular-nums;
+  /* The two digits of a day stay together, apart from the next day even with the largest text. */
+  font-size: min(1rem, 7vw);
+  overflow-wrap: normal;
+}
+
+.calendar [role="gridcell"][aria-selected="true"] > button {
+  border-color: var(--accent);
+  background: var(--surface);
+  font-weight: 700;
+}
+
+.calendar button[aria-current="date"] > span:first-child {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2rem;
+}
+
+.calendar .marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem;
+  justify-content: center;
+}
+
+.calendar .mark {
+  width: 0.5rem;
+  height: 0.5rem;
+  stroke: none;
+}
+
+.calendar .mark.buy {
+  fill: var(--mark-buy);
+}
+
+.calendar .mark.sell {
+  fill: var(--mark-sell);
+}
+
+.calendar .mark.dividend {
+  fill: var(--mark-dividend);
+}
+
+.calendar .mark.interest {
+  fill: var(--mark-interest);
+}
+
+.calendar .keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* Pressing a day also shows the start of its operations. */
+.calendar + section > header {
+  scroll-margin-bottom: 6rem;
+}
+
+.calendar + section > header h2::first-letter {
+  text-transform: uppercase;
+}

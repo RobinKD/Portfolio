@@ -206,6 +206,7 @@ beforeEach(() => {
     language: "en",
     automatic: "off",
     period: "all",
+    transactions: "list",
   });
   update.available = false;
 });

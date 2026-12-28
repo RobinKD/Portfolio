@@ -86,6 +86,20 @@ fn creates_checks_dismisses_edits_and_deletes_an_alert() {
 }
 
 #[test]
+fn a_price_entered_before_the_one_of_a_split_is_adjusted_for_it() {
+    let (app, asset) = holding();
+    app.ok("delete_price", json!({ "asset": asset, "date": TODAY }));
+    let saved = alert(ID, &rule("price", "below", &asset, "90", &json!("EUR")));
+    app.ok("save_alert", json!({ "alert": saved, "isNew": true }));
+    let split = json!({ "asset": asset, "date": TODAY, "numerator": "3", "denominator": "1" });
+    app.ok("save_split", json!({ "split": split, "oldDate": null }));
+    set_price(&app, &asset, TODAY, "40");
+    let now = &alerts(&app, true)[0];
+    assert_eq!(now["adjusted"], json!("30"));
+    assert_eq!(now["now"]["reading"]["reached"], json!(false));
+}
+
+#[test]
 fn reads_each_kind_before_it_is_saved() {
     let (app, asset) = holding();
     let (none, eur) = (Value::Null, json!("EUR"));

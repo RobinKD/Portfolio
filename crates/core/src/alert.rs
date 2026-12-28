@@ -186,6 +186,14 @@ impl Store {
         statuses.collect()
     }
 
+    /// Day to record with a price entered today: the one of the latest price, which the user goes by.
+    /// A split since then that is not known yet adjusts both. It is today without such a price, or if
+    /// a known split came since.
+    pub fn threshold_day(&self, asset: AssetId, today: Date) -> Result<Date> {
+        let db = self.connection.unchecked_transaction()?;
+        Ok(Market::new(&db, today).price_day(asset)?.unwrap_or(today))
+    }
+
     /// What an alert with this rule would look at now, to tell the user before it is recorded.
     pub fn read_alert(
         &self,

@@ -5,6 +5,7 @@ import { type Language, today } from "./format";
 export const LANGUAGE_CHOICES = ["system", "fr", "en"] as const;
 export const AUTOMATIC_CHOICES = ["on", "off"] as const;
 export const THEME_CHOICES = ["system", "light", "dark"] as const;
+export const TRANSACTION_VIEWS = ["calendar", "list"] as const;
 
 const KEY = "settings";
 
@@ -24,6 +25,8 @@ const DEFAULTS = {
   /** Custom period. */
   start: `${today().slice(0, 4)}-01-01`,
   end: today(),
+  /** How the transactions are shown. */
+  transactions: "calendar" as (typeof TRANSACTION_VIEWS)[number],
 };
 
 export const settings = $state(load());
@@ -59,6 +62,11 @@ function load(): typeof DEFAULTS {
     period: pick(PERIODS, "period", DEFAULTS.period),
     start: day("start", DEFAULTS.start),
     end: day("end", DEFAULTS.end),
+    transactions: pick(
+      TRANSACTION_VIEWS,
+      "transactions",
+      DEFAULTS.transactions,
+    ),
   };
 }
 

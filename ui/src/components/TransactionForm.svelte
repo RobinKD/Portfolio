@@ -26,10 +26,14 @@
     transaction: Transaction | null;
     /** Holding to sell completely, with the date and the quantity to fill in. */
     sale?: { account: string; asset: string; date: string; quantity: string };
+    /** Day of a new transaction, instead of today. */
+    date?: string | undefined;
+    /** Called as soon as it is saved, even if the refresh then fails. */
+    onsaved?: (date: string) => void;
     onclose: () => void;
   }
 
-  let { transaction, sale, onclose }: Props = $props();
+  let { transaction, sale, date, onsaved, onclose }: Props = $props();
 
   // The dialog is created anew for each transaction.
   // svelte-ignore state_referenced_locally
@@ -39,7 +43,7 @@
       transaction?.account ?? sale?.account ?? entities.accounts[0]?.id ?? "",
     asset: transaction?.asset ?? sale?.asset ?? entities.assets[0]?.id ?? "",
     kind: transaction?.kind ?? (sale ? "sell" : "buy"),
-    date: transaction?.date ?? sale?.date ?? today(),
+    date: transaction?.date ?? sale?.date ?? date ?? today(),
     quantity: editDecimal(
       transaction?.quantity ?? sale?.quantity ?? "",
       language(),
@@ -104,6 +108,7 @@
     await api.saveTransaction(entered, isNew);
     // If only the refresh fails, saving again must change this entry.
     isNew = false;
+    onsaved?.(entered.date);
     await reload();
     if (needsPrices()) updateAfterChange(draft.asset);
     onclose();
