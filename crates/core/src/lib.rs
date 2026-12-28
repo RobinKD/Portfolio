@@ -29,6 +29,7 @@ mod stamp;
 mod store;
 mod worth;
 
+pub use alert::{AlertStatus, Fired, FiredAlert, Reading, Unchecked};
 pub use automatic::{AutomaticBackup, AutomaticBackups, Reason};
 pub use backup::{Backup, Summary};
 pub use cash::{CashBalance, CashGap, NoBalance};

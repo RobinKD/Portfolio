@@ -4,6 +4,7 @@
 //! domain types and written to a database this application creates.
 
 use std::{
+    collections::BTreeSet,
     fmt,
     fs::{self, File, Permissions},
     io::{self, Read, Write},
@@ -17,7 +18,7 @@ use tempfile::{NamedTempFile, TempDir};
 
 use crate::{
     Error, Result,
-    alert::Watched,
+    alert::{Watched, read_states, write_state},
     dividend::{DividendAnswer, ReportedDividend},
     domain::{
         Account, Alert, Asset, CashEntry, ExchangeRate, Income, ManualItem, ManualValue,
@@ -26,7 +27,7 @@ use crate::{
     file::replace_file,
     market::{Link, ReportedSplit},
     migration::Migrations,
-    record::{Record, copy_rows, parse_stamp},
+    record::{Record, copy_rows, parse_stamp, select},
     store::{MIGRATIONS, Scope, holding_errors},
 };
 
@@ -238,8 +239,9 @@ fn has_our_tables(db: &Connection) -> Result<bool> {
 }
 
 /// Replaces every row of `to`, deleted ones included, by those of `from`, and checks the result.
-/// The caller commits it.
+/// What this device knows of its alerts stays, for those that are still there. The caller commits it.
 pub(crate) fn replace_content(from: &Connection, to: &Connection) -> Result<()> {
+    let states = read_states(to)?;
     // Rows go after those that refer to them, and come back in the opposite order.
     to.execute_batch(
         "DELETE FROM alert_state; DELETE FROM alert; DELETE FROM watched_asset;
@@ -264,6 +266,11 @@ pub(crate) fn replace_content(from: &Connection, to: &Connection) -> Result<()> 
     copy_rows::<DividendAnswer>(from, to)?;
     copy_rows::<Alert>(from, to)?;
     copy_rows::<Watched>(from, to)?;
+    let kept: Vec<Alert> = select(to, "TRUE", &[])?;
+    let kept: BTreeSet<_> = kept.into_iter().map(|alert| alert.id).collect();
+    for state in states.iter().filter(|state| kept.contains(&state.alert)) {
+        write_state(to, state)?;
+    }
     require_live_references(to)?;
     // A merged portfolio can sell more than it holds until the user corrects it, and its backups must
     // stay readable. Any other error is one no entry leaves: units too many to count.

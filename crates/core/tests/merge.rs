@@ -359,6 +359,54 @@ fn an_alert_goes_and_comes_back_with_its_asset() {
     }
 }
 
+#[test]
+fn what_a_device_told_stays_on_this_device() {
+    let (mut a, _, _, asset) = pair();
+    let today = date(TODAY);
+    a.store.set_price(&price(&asset, TODAY, "100")).unwrap();
+    let rule = price_rule(&asset, Side::Above, "120", TODAY);
+    a.store.add_alert(&alert(rule)).unwrap();
+    let mut b = a.copy();
+    assert_eq!(a.store.check_alerts(today).unwrap(), []);
+    b.at(START + 10)
+        .set_price(&price(&asset, TODAY, "125"))
+        .unwrap();
+    // Reached when this device first sees it.
+    assert_eq!(b.store.check_alerts(today).unwrap(), []);
+    // What a check records is no difference between two devices.
+    let rows = a.rows();
+    a.merge(&b);
+    assert_eq!(a.store.check_alerts(today).unwrap().len(), 1);
+    b.merge(&a);
+    assert!(a.merge(&b).counts.is_empty());
+    assert_eq!(b.store.check_alerts(today).unwrap(), []);
+    assert_ne!(a.rows(), rows);
+    let unseen = |device: &Device| device.store.alert_statuses(today).unwrap()[0].unseen;
+    assert!(unseen(&a).is_some());
+    assert_eq!(unseen(&b), None);
+}
+
+/// Otherwise, the next merge would no longer give the same everywhere.
+#[test]
+fn a_check_changes_nothing_that_a_merge_derived() {
+    let (mut a, mut b, account, asset) = pair();
+    let purchase = a.store.transactions(Scope::Portfolio).unwrap().remove(0);
+    a.at(START + 20).delete_transaction(purchase.id).unwrap();
+    a.store.delete_asset(asset.id).unwrap();
+    let added = buy(&account, &asset, "2024-06-04", "3", "100");
+    b.at(START + 10).add_transaction(&added).unwrap();
+    b.store
+        .add_alert(&alert(value_rule(Side::Below, "50", Currency::Eur)))
+        .unwrap();
+    a.merge(&b);
+    let rows = a.rows();
+    assert!(rows.iter().any(|row| row.contains("1Z\"")));
+    a.store.check_alerts(date(TODAY)).unwrap();
+    let alert = a.store.alerts().unwrap().remove(0);
+    a.store.dismiss_alert(alert.id, date(TODAY)).unwrap();
+    assert_eq!(a.rows(), rows);
+}
+
 /// Of version 5: it has no alerts, so it can take none away.
 #[test]
 fn a_backup_without_alerts_deletes_none() {
@@ -1235,7 +1283,7 @@ impl Random {
     }
 }
 
-/// One change of an alert or a mark.
+/// One change of an alert or a mark, or a check, which changes nothing that devices exchange.
 fn change_alert(store: &mut Store, random: &mut Random) -> Result<()> {
     let (assets, alerts) = (store.assets()?, store.alerts()?);
     let (day, number) = (random.day(), random.number());
@@ -1254,7 +1302,10 @@ fn change_alert(store: &mut Store, random: &mut Random) -> Result<()> {
             store.update_alert(&changed)
         }
         (4, _, Some(deleted)) => store.delete_alert(deleted.id),
-        _ => Ok(()),
+        _ => {
+            store.check_alerts(date(&day))?;
+            Ok(())
+        }
     }
 }
 
