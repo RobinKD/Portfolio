@@ -270,6 +270,7 @@ dd {
 }
 
 .icon {
+  flex: none;
   width: 1.5rem;
   height: 1.5rem;
   fill: none;
@@ -294,7 +295,7 @@ dd {
 }
 
 .periods button[aria-pressed="true"],
-nav button[aria-current] {
+:is(nav, .sections) button[aria-current] {
   color: var(--accent);
   font-weight: 600;
   text-decoration: underline;
@@ -870,8 +871,8 @@ dialog h3 {
   }
 }
 
-/* On a phone, each table row becomes a card with labelled values. */
-@media (width < 48rem), (height < 30rem) {
+/* Where the widest table does not fit, each row becomes a card with labelled values. */
+@media (width < 64rem), (height < 30rem) {
   table,
   tbody {
     display: block;
@@ -974,7 +975,7 @@ dialog h3 {
   }
 }
 
-@media (30rem <= width < 48rem), (height < 30rem) and (width >= 30rem) {
+@media (30rem <= width < 64rem), (height < 30rem) and (width >= 30rem) {
   tbody td[data-label]:not(.row-actions) {
     min-width: calc((100% - 3.75rem) / 6);
   }
