@@ -1,7 +1,7 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 import App from "../src/App.svelte";
 import type { Asset, Links, Watched } from "../src/lib/api";
@@ -240,4 +240,48 @@ it("needs an account for a transaction", async () => {
   const add = screen.getByRole("button", { name: "Add a transaction" });
   expect(add).toHaveProperty("disabled", true);
   screen.getByText("To add a transaction, first add an account.");
+});
+
+it("shows a followed asset as one short button where a table does not fit", async () => {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("width"),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  watched = [
+    {
+      asset: "s1",
+      price: price("s1", "104.8", "2024-06-10"),
+      dayChange: { percent: "-2.504" },
+    },
+    {
+      asset: "s2",
+      price: null,
+      dayChange: {
+        unchecked: { reason: "no_price", asset: "s2", date: null },
+      },
+    },
+  ];
+  await open();
+  const list = within(await screen.findByRole("list", { name: "Watched" }));
+  const names = list
+    .getAllByRole("button")
+    .map((row) => row.textContent.replaceAll(/\s+/g, " ").trim());
+  expect(names).toEqual([
+    expect.stringMatching(
+      /^Moon ?Last price – ?Day’s change – ?No change of the day: .*Moon.*\.$/,
+    ),
+    expect.stringMatching(
+      /^World ?Jun 10, 2024 ?Last price \$104\.80 ?Day’s change -2\.50%$/,
+    ),
+  ]);
+  // Its page has the button to stop.
+  expect(screen.queryByRole("button", { name: /^Stop watching/ })).toBeNull();
+  await click(/^World/);
+  await click("Stop watching: World");
+  await click("Back");
+  expect(await screen.findAllByRole("button", { name: /^Moon/ })).toHaveLength(
+    1,
+  );
+  expect(screen.queryByRole("button", { name: /^World/ })).toBeNull();
 });
