@@ -66,6 +66,7 @@ const OVERVIEW = {
       outcome: { performance: PERFORMANCE },
     },
   ],
+  oldItems: [],
   splits: [],
   dividends: ["2024-03-05", "2024-06-05"].map((exDate) => ({
     account: "a1",
@@ -113,6 +114,7 @@ async function show(section: string, answers: Record<string, unknown> = {}) {
     incomes: [INCOME],
     cash_entries: [],
     cash_balances: [],
+    manual_items: [],
     overview: OVERVIEW,
     evolution: SERIES,
     automatic_backups: [],

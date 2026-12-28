@@ -157,6 +157,7 @@ small {
   font-size: 0.875rem;
 }
 
+.hint + .actions.start,
 .hint + table {
   margin-top: 0.75rem;
 }

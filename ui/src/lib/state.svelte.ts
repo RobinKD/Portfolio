@@ -5,6 +5,7 @@ import {
   type Asset,
   type CashEntry,
   type Income,
+  type KnownItem,
   type Links,
   type Listing,
   type Transaction,
@@ -21,6 +22,8 @@ interface Entities {
   transactions: Transaction[];
   incomes: Income[];
   cash: CashEntry[];
+  /** Things without a market price, and debts. */
+  items: KnownItem[];
   /** By asset. */
   links: Links;
 }
@@ -31,18 +34,20 @@ export const entities: Entities = $state({
   transactions: [],
   incomes: [],
   cash: [],
+  items: [],
   links: {},
 });
 
 /** Reads everything again, after a change. */
 export async function reload(): Promise<void> {
-  const [accounts, assets, transactions, incomes, cash, links] =
+  const [accounts, assets, transactions, incomes, cash, items, links] =
     await Promise.all([
       api.accounts(),
       api.assets(),
       api.transactions(),
       api.incomes(),
       api.cashEntries(),
+      api.manualItems(),
       api.links(),
     ]);
   Object.assign(entities, {
@@ -51,6 +56,7 @@ export async function reload(): Promise<void> {
     transactions,
     incomes,
     cash,
+    items,
     links,
   });
 }

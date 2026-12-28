@@ -7,6 +7,7 @@ export const fr: Messages = {
     transactions: "Transactions",
     assets: "Actifs",
     accounts: "Comptes",
+    property: "Biens et dettes",
     rates: "Taux de change",
     settings: "Réglages",
     more: "Plus",
@@ -51,6 +52,7 @@ export const fr: Messages = {
     name: "Nom",
     note: "Note",
     numerator: "Unités après",
+    owed: "Reste dû",
     password: "Mot de passe",
     password_repeated: "Répétez le mot de passe",
     price: "Cours",
@@ -62,6 +64,7 @@ export const fr: Messages = {
     time: "Heure",
     transaction: "Transaction",
     unit_price: "Prix unitaire",
+    value: "Valeur",
   },
   withUnit: (field, unit) => `${field} (${unit})`,
   optional: (field) => `${field} (facultatif)`,
@@ -144,6 +147,8 @@ export const fr: Messages = {
     netWorth: "Patrimoine net",
     worthHint:
       "Les espèces d’un compte ne comptent qu’à partir de son premier solde connu.",
+    itemHint:
+      "Un bien ou une dette ne compte qu’à partir de sa première valeur connue.",
     range: (name, low, high) => `${name} : de ${low} à ${high}.`,
     keys: "Les flèches du clavier parcourent les jours, + et − changent le zoom.",
     zoomIn: "Zoomer",
@@ -396,9 +401,64 @@ export const fr: Messages = {
     total: "Total",
     holdings: "Positions",
     cash: "Espèces",
+    property: "Biens",
+    debts: "Dettes",
     hint: (day) =>
       `Au ${day}. Le gain net et le rendement ne concernent que les positions.`,
     of: (total) => `Patrimoine net : ${total}`,
+  },
+  property: {
+    explained:
+      "Facultatif. Ce que vous possédez sans cours de marché et ce que vous devez comptent dans le patrimoine net de la vue d’ensemble, mais ni dans le gain net, ni dans le rendement.",
+    empty:
+      "Rien pour l’instant. Ajoutez par exemple un logement, un livret ou un crédit.",
+    add: "Nouveau bien ou nouvelle dette",
+    edit: "Modifier le bien ou la dette",
+    owned: "Biens",
+    owed: "Dettes",
+    kinds: {
+      real_estate: "Immobilier",
+      savings: "Épargne",
+      vehicle: "Véhicule",
+      other_asset: "Autre bien",
+      mortgage: "Crédit immobilier",
+      loan: "Autre crédit",
+      other_debt: "Autre dette",
+    },
+    valueHint:
+      "La valeur à la fin de ce jour. Elle compte à partir de là, jusqu’à la prochaine que vous saisirez.",
+    owedHint:
+      "Ce qu’il reste à rembourser à la fin de ce jour, en positif. Ce montant compte à partir de là, jusqu’au prochain que vous saisirez.",
+    savingsHint:
+      "Si vous suivez déjà cette épargne dans les espèces d’un compte, ne l’ajoutez pas ici : elle compterait deux fois.",
+    currencyHint: (from, to) =>
+      `Les valeurs ne sont pas converties : 100 ${from} deviendront 100 ${to}.`,
+    today: "Aujourd’hui",
+    of: (date) => `Valeur du ${date}`,
+    old: (date) => `Valeur de plus d’un an : ${date}`,
+    oldValues: (names) => `Valeurs de plus d’un an : ${names}`,
+    sold: (date) => `Vendu ou clos depuis le ${date}`,
+    repaid: (date) => `Remboursé depuis le ${date}`,
+    noValue: "Pas encore de valeur",
+    update: "Mettre à jour",
+    last: (value, date) => `Dernière valeur : ${value}, ${date}.`,
+    replaces: "Une valeur du même jour est remplacée.",
+    values: "Valeurs connues",
+    addValue: "Nouvelle valeur",
+    editValue: "Modifier la valeur",
+    none: "Aucune valeur : cet élément ne compte pas.",
+    chart: "Évolution",
+    beforeFirst: "Pas de valeur avant la première connue",
+    nothing: "Aucune valeur n’était encore connue pendant cette période.",
+    end: "Vendu ou clos…",
+    endTitle: "Vendu ou clos",
+    endDebt: "Remboursé…",
+    endDebtTitle: "Remboursé",
+    endText:
+      "À partir de ce jour, cet élément ne compte plus. Ses valeurs passées restent dans les graphiques.",
+    delete: "Supprimer avec toutes ses valeurs ?",
+    deleteText: (name) =>
+      `« ${name} » et toutes ses valeurs seront supprimés, y compris des graphiques passés. Si vous l’avez vendu ou remboursé, indiquez-le plutôt.`,
   },
   proposal: {
     ask: "Proposer un prix",
@@ -538,6 +598,8 @@ export const fr: Messages = {
         "Un autre élément a le même identifiant. Fermez cette fenêtre et recommencez la saisie.",
       same_cash:
         "Choisissez un autre compte ou une autre devise pour l’argent reçu.",
+      later_values:
+        "Une valeur plus récente compterait de nouveau. Choisissez un jour plus tard, ou supprimez d’abord cette valeur.",
       passwords_differ: "Les deux mots de passe sont différents.",
       file_unreadable:
         "Le fichier ne peut pas être lu. Vérifiez qu’il existe encore et qu’il reste de la place sur l’appareil.",

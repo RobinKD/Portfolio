@@ -75,6 +75,7 @@ const OVERVIEW = {
     { account: "a1", outcome: HOLDING.outcome, cash: [], netWorth: null },
   ],
   holdings: [HOLDING],
+  oldItems: [],
   splits: [],
   dividends: [],
 };
@@ -92,6 +93,7 @@ const SUMMARY = {
   transactions: 31,
   incomes: 12,
   cashEntries: 5,
+  manualItems: 0,
   lastChange: "2024-06-30T12:00:00Z",
 };
 const COMPARISON = {
@@ -118,6 +120,7 @@ async function open(handlers: Record<string, Handler> = {}) {
     incomes: () => [],
     cash_entries: () => [],
     cash_balances: () => [],
+    manual_items: () => [],
     net_worth_evolution: () => SERIES,
     overview: () => OVERVIEW,
     evolution: () => SERIES,

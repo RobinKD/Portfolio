@@ -1,7 +1,7 @@
-import type { CashBalance, NetWorth, Series } from "./api";
+import type { CashBalance, NetWorth, Overview, Series } from "./api";
 import { formatMoney } from "./format";
 import { language, settings } from "./settings.svelte";
-import { assetName, dateText, t } from "./state.svelte";
+import { assetName, dateText, entities, t } from "./state.svelte";
 
 /** More names than this are only counted. */
 const MAX_NAMES = 3;
@@ -54,6 +54,25 @@ export function worthNotes(
   ];
 }
 
+/** The manual items a net worth counts with an old value. */
+export function oldItemNotes(old: Overview["oldItems"]): string[] {
+  if (old.length === 0) return [];
+  const itemName = (id: string) =>
+    entities.items.find((item) => item.id === id)?.name ?? "?";
+  const values = old.map(({ item, date }) => ({ name: itemName(item), date }));
+  return [t().property.oldValues(namesOf(values))];
+}
+
+/** The first names with their dates, and the number of the others. */
+function namesOf(values: { name: string; date: string }[]): string {
+  const names = values
+    .slice(0, MAX_NAMES)
+    .map(({ name, date }) => t().withUnit(name, dateText(date)))
+    .join(", ");
+  const others = values.length - MAX_NAMES;
+  return others > 0 ? t().overview.andOthers(names, others) : names;
+}
+
 function oldText(
   old: Series<unknown>["old"],
   several: boolean,
@@ -62,12 +81,9 @@ function oldText(
   const [first] = old;
   if (!first) return false;
   if (!several) return overview.oldPrice(dateText(first.date));
-  const names = old
-    .slice(0, MAX_NAMES)
-    .map(({ asset, date }) => t().withUnit(assetName(asset), dateText(date)))
-    .join(", ");
-  const others = old.length - MAX_NAMES;
-  return overview.oldPrices(
-    others > 0 ? overview.andOthers(names, others) : names,
-  );
+  const prices = old.map(({ asset, date }) => ({
+    name: assetName(asset),
+    date,
+  }));
+  return overview.oldPrices(namesOf(prices));
 }

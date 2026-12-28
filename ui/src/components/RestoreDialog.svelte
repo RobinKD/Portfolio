@@ -16,12 +16,19 @@
     { title: t().backup.replacement, summary: comparison.backup },
   ]);
 
+  const hasItems = $derived(
+    contents.some(({ summary }) => summary && summary.manualItems > 0),
+  );
+
   const figures = (summary: Summary) => [
     { label: t().nav.accounts, value: summary.accounts },
     { label: t().nav.assets, value: summary.assets },
     { label: t().nav.transactions, value: summary.transactions },
     { label: t().income.title, value: summary.incomes },
     { label: t().cash.title, value: summary.cashEntries },
+    ...(hasItems
+      ? [{ label: t().nav.property, value: summary.manualItems }]
+      : []),
     {
       label: t().backup.lastChange,
       value: summary.lastChange === null ? "–" : timeText(summary.lastChange),

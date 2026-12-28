@@ -6,6 +6,7 @@ export const en = {
     transactions: "Transactions",
     assets: "Assets",
     accounts: "Accounts",
+    property: "Property and debts",
     rates: "Exchange rates",
     settings: "Settings",
     more: "More",
@@ -50,6 +51,7 @@ export const en = {
     name: "Name",
     note: "Note",
     numerator: "Units after",
+    owed: "Still owed",
     password: "Password",
     password_repeated: "Repeat the password",
     price: "Price",
@@ -61,6 +63,7 @@ export const en = {
     time: "Time",
     transaction: "Transaction",
     unit_price: "Unit price",
+    value: "Value",
   },
   withUnit: (field: string, unit: string) => `${field} (${unit})`,
   optional: (field: string) => `${field} (optional)`,
@@ -144,6 +147,7 @@ export const en = {
     netWorth: "Net worth",
     worthHint:
       "The cash of an account counts only from its first known balance on.",
+    itemHint: "Property and debts count from their first known value on.",
     range: (name: string, low: string, high: string) =>
       `${name}: from ${low} to ${high}.`,
     keys: "Use the arrow keys to read each day, + and − to zoom.",
@@ -402,9 +406,64 @@ export const en = {
     total: "Total",
     holdings: "Holdings",
     cash: "Cash",
+    property: "Property",
+    debts: "Debts",
     hint: (day: string) =>
       `On ${day}. The net gain and the return are only about the holdings.`,
     of: (total: string) => `Net worth: ${total}`,
+  },
+  /** Things without a market price, and debts. */
+  property: {
+    explained:
+      "Optional. What you own without a market price, and what you owe, count in the net worth of the overview, but not in the net gain or the return.",
+    empty: "Nothing yet. Add a home, a savings account or a loan, for example.",
+    add: "New property or debt",
+    edit: "Edit property or debt",
+    owned: "Property",
+    owed: "Debts",
+    kinds: {
+      real_estate: "Real estate",
+      savings: "Savings",
+      vehicle: "Vehicle",
+      other_asset: "Other property",
+      mortgage: "Mortgage",
+      loan: "Other loan",
+      other_debt: "Other debt",
+    },
+    valueHint:
+      "The value at the end of this day. It counts from then on, until the next one you enter.",
+    owedHint:
+      "What is left to repay at the end of this day, as a positive amount. It counts from then on, until the next one you enter.",
+    savingsHint:
+      "If you follow this savings account as the cash of an account, do not add it here too: it would count twice.",
+    currencyHint: (from: string, to: string) =>
+      `The values are not converted: 100 ${from} will become 100 ${to}.`,
+    today: "Today",
+    of: (date: string) => `Value of ${date}`,
+    old: (date: string) => `Value of more than a year ago: ${date}`,
+    oldValues: (names: string) => `Values of more than a year ago: ${names}`,
+    sold: (date: string) => `Sold or closed since ${date}`,
+    repaid: (date: string) => `Repaid since ${date}`,
+    noValue: "No value yet",
+    update: "Update",
+    last: (value: string, date: string) => `Last value: ${value}, ${date}.`,
+    replaces: "A value of the same day is replaced.",
+    values: "Known values",
+    addValue: "New value",
+    editValue: "Edit value",
+    none: "No value: this counts for nothing.",
+    chart: "Evolution",
+    beforeFirst: "No value before the first known one",
+    nothing: "No value was known yet during this period.",
+    end: "Sold or closed…",
+    endTitle: "Sold or closed",
+    endDebt: "Repaid…",
+    endDebtTitle: "Repaid",
+    endText:
+      "From this day on, it counts for nothing. Its past values stay in the charts.",
+    delete: "Delete with all its values?",
+    deleteText: (name: string) =>
+      `“${name}” and all its values will be deleted, from the past charts too. If you sold or repaid it, close it instead.`,
   },
   proposal: {
     ask: "Propose a price",
@@ -539,6 +598,8 @@ export const en = {
         "Another entry has the same identifier. Close this window and enter it again.",
       same_cash:
         "Choose another account or another currency for the money received.",
+      later_values:
+        "A later value would count again. Choose a later day, or delete that value first.",
       passwords_differ: "The two passwords are not the same.",
       file_unreadable:
         "The file can’t be read. Check that it still exists, and that there is free space on this device.",

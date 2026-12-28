@@ -16,7 +16,13 @@ export type AppError =
   | {
       code: "not_found" | "in_use";
       entity:
-        "account" | "asset" | "backup" | "income" | "cash_entry" | "other";
+        | "account"
+        | "asset"
+        | "backup"
+        | "income"
+        | "cash_entry"
+        | "manual_item"
+        | "other";
     }
   | { code: "date_taken" | "balance_taken"; date: string }
   | { code: "listing_currency"; currency: string }

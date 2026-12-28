@@ -14,6 +14,7 @@
   import Accounts from "./views/Accounts.svelte";
   import Assets from "./views/Assets.svelte";
   import Overview from "./views/Overview.svelte";
+  import Property from "./views/Property.svelte";
   import Rates from "./views/Rates.svelte";
   import Settings from "./views/Settings.svelte";
   import Transactions from "./views/Transactions.svelte";
@@ -23,6 +24,7 @@
     transactions: Transactions,
     assets: Assets,
     accounts: Accounts,
+    property: Property,
     rates: Rates,
   };
 

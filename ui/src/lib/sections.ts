@@ -6,6 +6,6 @@ export const MAIN_SECTIONS = [
   "accounts",
 ] as const;
 /** Those a phone shows one step further. */
-export const OTHER_SECTIONS = ["rates", "settings"] as const;
+export const OTHER_SECTIONS = ["property", "rates", "settings"] as const;
 export const SECTIONS = [...MAIN_SECTIONS, ...OTHER_SECTIONS];
 export type Section = (typeof SECTIONS)[number];

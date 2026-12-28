@@ -14,7 +14,7 @@
   import type { MissingData } from "../lib/errors";
   import { formatHeld, isSome } from "../lib/format";
   import { latest } from "../lib/latest.svelte";
-  import { worthNotes } from "../lib/notes";
+  import { oldItemNotes, worthNotes } from "../lib/notes";
   import { language, saveSettings, settings } from "../lib/settings.svelte";
   import {
     accountName,
@@ -191,7 +191,10 @@
         worth={overview.netWorth}
         currency={settings.currency}
         day={dateText(end)}
-        notes={totalNotes(overview, holdings)}
+        notes={[
+          ...totalNotes(overview, holdings),
+          ...oldItemNotes(overview.oldItems),
+        ]}
       />
     {/if}
   </div>
@@ -205,6 +208,7 @@
     currency={settings.currency}
     version={result}
     {worths}
+    itemNotes={oldItemNotes(loaded.value?.oldItems ?? [])}
     worthFirst={!hasResults}
     {instead}
   />
