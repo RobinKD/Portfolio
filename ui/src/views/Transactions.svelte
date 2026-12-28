@@ -80,6 +80,9 @@
   // svelte-ignore state_referenced_locally
   let chosenDay = $state(newestFirst.length > 0 ? opening : null);
   const day = $derived(chosenDay ?? opening);
+  $effect(() => {
+    if (newestFirst.length > 0) chosenDay ??= opening;
+  });
   const ofDay = $derived(newestFirst.filter(({ date }) => date === day));
   let dayBox = $state<HTMLElement>();
   let addButton: HTMLButtonElement;

@@ -473,6 +473,12 @@ describe("the calendar", () => {
     await reload();
     await screen.findByRole("grid");
     expect(chosen()).toBe("Monday, April 1, 2024, 1 purchase");
+    // It is open now: what comes next does not move it either.
+    trades = [...trades, trade("t10", "2024-05-02")];
+    await reload();
+    expect(chosen()).toBe("Monday, April 1, 2024, 1 purchase");
+    await click("Next with operations");
+    expect(chosen()).toBe("Thursday, May 2, 2024, 1 purchase");
   });
 
   it("shows a day with many operations in pages", async () => {
