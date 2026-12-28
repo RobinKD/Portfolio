@@ -11,6 +11,7 @@
   import { editDecimal, today } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import {
+    assetsToEnter,
     accountName,
     accountOfNew,
     assetName,
@@ -61,7 +62,7 @@
           : "interest"),
     account: known?.account ?? accountOfNew(),
     // Empty for interest that is not of an asset.
-    asset: known ? (known.asset ?? "") : (entities.assets[0]?.id ?? ""),
+    asset: known ? (known.asset ?? "") : (assetsToEnter()[0]?.id ?? ""),
     date: income?.date ?? proposed?.exDate ?? date ?? today(),
     gross: editDecimal(known?.gross ?? "", language()),
     tax: editDecimal(income?.tax ?? proposed?.usualTax ?? "0", language()),
@@ -98,7 +99,7 @@
             id === income?.asset ||
             shortSales.some(({ asset }) => asset === id),
         )
-      : entities.assets,
+      : assetsToEnter(),
   );
 
   /**
@@ -182,7 +183,7 @@
         // Interest rarely has an asset; everything else always does.
         if (draft.kind === "interest") draft.asset = "";
         else if (isCost(draft.kind)) chooseShort();
-        else draft.asset ||= entities.assets[0]?.id ?? "";
+        else draft.asset ||= assetsToEnter()[0]?.id ?? "";
       }}
     />
     <Choice

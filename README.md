@@ -285,10 +285,10 @@ Seules les cotations en euros ou en dollars sont utilisables. Les cours sont les
 |---|---|
 | Suivre un nouvel actif | *Actifs > Ajouter*, puis *Suivre* à côté d'un résultat : l'actif est créé et associé à cette cotation, sans transaction. S'il existe déjà avec cette cotation, c'est lui qui est suivi. |
 | Suivre un actif déjà saisi | *Suivre*, dans la liste ou sur sa page |
-| Voir son graphique, créer une alerte ou ajouter une transaction | *Détails* |
-| Arrêter | *Ne plus suivre* : l'actif, ses cours, son association et ses alertes restent. Supprimer l'actif retire aussi le suivi. |
+| Voir son graphique, créer une alerte ou ajouter une transaction | *Détails*, ou un appui sur sa ligne si l'écran est étroit |
+| Arrêter | *Ne plus suivre*, sur sa page ou, si l'écran est large, dans la liste : l'actif, ses cours, son association et ses alertes restent. Supprimer l'actif retire aussi le suivi. |
 
-- **Aucun chiffre du portefeuille n'en tient compte**, et le choix du compte ne s'y applique pas.
+- **Aucun chiffre du portefeuille n'en tient compte**, et le choix du compte ne s'y applique pas. Pour saisir une transaction ou un revenu, les actifs seulement suivis sont proposés en dernier.
 - **Ce qui est demandé** : les cours sont mis à jour avec les autres, aux mêmes sources. La première fois, un an d'historique est demandé, puis seulement les derniers jours. Les vérifications en arrière-plan ne demandent rien pour un actif suivi sans alerte active.
 - La liste est sauvegardée, fusionnée et synchronisée. Les exports CSV et JSON ne la contiennent pas.
 

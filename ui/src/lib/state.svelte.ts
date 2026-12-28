@@ -88,6 +88,19 @@ export async function readWatched(): Promise<void> {
 export const isWatched = (id: string) =>
   entities.watched.some(({ asset }) => asset === id);
 
+/**
+ * The assets to choose from for what counts in the portfolio, by name: those that are only followed
+ * come last, so that none of them is proposed before one of the portfolio.
+ */
+export function assetsToEnter(): Asset[] {
+  const { assets, transactions } = entities;
+  const last = assets.filter(
+    ({ id }) =>
+      isWatched(id) && !transactions.some(({ asset }) => asset === id),
+  );
+  return [...assets.filter((asset) => !last.includes(asset)), ...last];
+}
+
 const messages = { en, fr };
 
 export function t(): Messages {

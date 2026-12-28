@@ -15,6 +15,7 @@
   import { editDecimal, formatQuantity, isSome, today } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import {
+    assetsToEnter,
     accountOfNew,
     entities,
     errorText,
@@ -59,7 +60,7 @@
       transaction?.asset ??
       sale?.asset ??
       asset ??
-      entities.assets[0]?.id ??
+      assetsToEnter()[0]?.id ??
       "",
     kind:
       transaction?.kind ?? (sale ? (sale.short ? "buy_back" : "sell") : "buy"),
@@ -202,7 +203,7 @@
   <Choice
     label={t().fields.asset}
     bind:value={draft.asset}
-    options={named(entities.assets)}
+    options={named(assetsToEnter())}
   />
   <Choice
     label={t().fields.account}

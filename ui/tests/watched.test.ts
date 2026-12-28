@@ -300,3 +300,20 @@ it("says that the list does not depend on the chosen account", async () => {
   await click("Broker");
   await screen.findByText(text);
 });
+
+it("proposes what is only followed last in the forms of the portfolio", async () => {
+  // Moon is first by name, and only followed. Then it is bought.
+  watched = [{ asset: "s2", price: null, dayChange: { percent: "1" } }];
+  const labels = () =>
+    [...screen.getByLabelText<HTMLSelectElement>("Asset").options].map(
+      ({ label }) => label,
+    );
+  await open("Transactions");
+  await click("Add");
+  expect(labels()).toEqual(["World", "Moon"]);
+  expect(screen.getByLabelText("Asset")).toHaveProperty("value", "s1");
+  await click("Cancel");
+  await click("Add income");
+  expect(labels()).toContain("Moon");
+  expect(screen.getByLabelText("Asset")).toHaveProperty("value", "s1");
+});
