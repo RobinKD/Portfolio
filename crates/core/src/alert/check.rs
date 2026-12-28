@@ -1,7 +1,8 @@
 //! Compares the rule of an alert with the prices.
 //!
 //! What is compared is multiplied on both sides rather than divided, so that a threshold is reached
-//! exactly at its value.
+//! exactly at its value. Where the figures of the portfolio are already divided, the last digits do
+//! not count.
 
 use std::collections::BTreeMap;
 
@@ -161,6 +162,13 @@ impl<'a> Market<'a> {
             return Err(Unchecked::NoCost.into());
         }
         let (value, reached) = change(held.market_value, held.invested_capital, side, percent)?;
+        let limit = signed(side, percent);
+        let is_there = is_same_but_rounded(value, limit, Decimal::ONE)?;
+        let (value, reached) = if is_there {
+            (limit, true)
+        } else {
+            (value, reached)
+        };
         Ok(Reading {
             value,
             reached,
@@ -177,6 +185,8 @@ impl<'a> Market<'a> {
             value
         };
         let value = known?;
+        let is_there = is_same_but_rounded(value, amount, amount)?;
+        let value = if is_there { amount } else { value };
         Ok(Reading {
             value,
             reached: is_reached(side, value, amount),
@@ -265,12 +275,22 @@ fn is_reached(side: Side, value: Decimal, threshold: Decimal) -> bool {
 /// How far a value is from another one above zero, in percent, and whether it is as far as asked.
 fn change(value: Decimal, from: Decimal, side: Side, percent: Decimal) -> Result<(Decimal, bool)> {
     let difference = mul(sub(value, from)?, Decimal::ONE_HUNDRED)?;
-    let signed = match side {
+    let reached = is_reached(side, difference, mul(from, signed(side, percent))?);
+    Ok((div(difference, from)?, reached))
+}
+
+fn signed(side: Side, percent: Decimal) -> Decimal {
+    match side {
         Side::Above => percent,
         Side::Below => -percent,
-    };
-    let reached = is_reached(side, difference, mul(from, signed)?);
-    Ok((div(difference, from)?, reached))
+    }
+}
+
+/// Whether only rounding can keep a value from a threshold. The cost of what is left after a sale
+/// and a converted value are divided, which leaves 28 digits: far more than anyone enters.
+fn is_same_but_rounded(value: Decimal, threshold: Decimal, scale: Decimal) -> Result<bool> {
+    let margin = mul(scale, Decimal::new(1, 20))?;
+    Ok(sub(value, threshold)?.abs() <= margin)
 }
 
 /// What splits made of the units: `before` of them are now `after`.

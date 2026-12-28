@@ -221,6 +221,47 @@ fn a_value_is_the_one_of_all_holdings_in_the_currency_of_the_alert() {
     assert_eq!(read(&empty, rule, FRIDAY), Err(Unchecked::NothingHeld));
 }
 
+/// Sales and conversions leave a last digit rounded, which must not keep an alert from its threshold.
+#[test]
+fn a_threshold_is_reached_exactly_at_it_despite_divisions() {
+    // 1 at 1 and 2 at 2, then one sold: the other two cost 10/3, and 3 is 10 % less.
+    let mut store = new_store();
+    let (account, share) = add_holding(&mut store, Currency::Eur);
+    for transaction in [
+        buy(&account, &share, "2024-01-02", "1", "1"),
+        buy(&account, &share, "2024-01-03", "2", "2"),
+        sell(&account, &share, "2024-01-04", "1", "2"),
+    ] {
+        store.add_transaction(&transaction).unwrap();
+    }
+    set_prices(&mut store, &share, &[(FRIDAY, "1.5")]);
+    let loss = |percent| found(&store, gain_rule(&share, Below, percent), FRIDAY);
+    assert_eq!(loss("10"), ("-10".into(), true));
+    assert!(!loss("10.000000001").1);
+
+    // Three times 1000 dollars at 1.2 are three times 833.33... euros, and 2500 together.
+    let mut store = new_store();
+    let (account, _) = add_holding(&mut store, Currency::Eur);
+    for name in ["First", "Second", "Third"] {
+        let dollars = asset(name, Currency::Usd);
+        store.add_asset(&dollars).unwrap();
+        let purchase = buy(&account, &dollars, "2024-01-02", "10", "1");
+        store.add_transaction(&purchase).unwrap();
+        set_prices(&mut store, &dollars, &[(FRIDAY, "100")]);
+    }
+    store.set_exchange_rate(&rate(FRIDAY, "1.2")).unwrap();
+    for side in [Above, Below] {
+        let value = found(&store, value_rule(side, "2500", Currency::Eur), FRIDAY);
+        assert_eq!(value, ("2500".into(), true), "{side:?}");
+    }
+    let above = found(
+        &store,
+        value_rule(Above, "2500.000000001", Currency::Eur),
+        FRIDAY,
+    );
+    assert!(!above.1);
+}
+
 #[test]
 fn it_fires_once_and_again_after_it_was_false_but_once_a_day() {
     let (mut store, _, asset) = holding();
