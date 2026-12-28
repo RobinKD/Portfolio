@@ -338,6 +338,19 @@ it("explains a file it cannot read, and a chooser that was closed", async () => 
   expect(screen.getByText(/No file was chosen/)).toBeTruthy();
 });
 
+// The checks of the alerts wait as long as the core keeps one.
+it("does not keep a file chosen after the settings were left", async () => {
+  let choose: (file: unknown) => void = () => undefined;
+  answers["open_import"] = () => new Promise((resolve) => (choose = resolve));
+  await open();
+  await click("Import data");
+  await click("Overview");
+  choose({ table: TABLE, choices: SUGGESTED });
+  await waitFor(() => {
+    expect(calls).toEqual([["forget_import", {}]]);
+  });
+});
+
 it("shows what the plan holds when it does not follow a choice", async () => {
   answers["import_rows"] = () => [{ ...ROW, status: "duplicate" }];
   await open();

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
 
   import { api, type AutomaticBackup, type Comparison } from "../lib/api";
   import { isAppError } from "../lib/errors";
@@ -29,7 +29,9 @@
   let error = $state.raw<unknown>(null);
   let result = $state<"exported" | "notChosen" | null>(null);
   let busy = $state(false);
+  let isLeft = false;
 
+  onDestroy(() => (isLeft = true));
   onMount(() => run(async () => (other = await api.otherInstallation())));
 
   /** A synchronisation makes one too, also while this is on screen. */
@@ -72,9 +74,11 @@
     (comparison = await api.openAutomaticBackup(name));
 
   function read(action: () => Promise<unknown>, merge = false) {
-    return run(() => {
+    return run(async () => {
       merging = merge;
-      return action();
+      await action();
+      // The chooser of the system lets the user leave: the core would keep a file nobody sees.
+      if (isLeft) forget();
     });
   }
 
@@ -189,6 +193,7 @@
     onunlocked={(content: Comparison) => {
       // The check of a password can end after its dialog was closed.
       if (locked) comparison = content;
+      else if (!comparison) forget();
     }}
     onclose={forget}
   />

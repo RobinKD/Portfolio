@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
+
   import { api, type ImportFile } from "../lib/api";
   import { errorText, reload, t } from "../lib/state.svelte";
   import { updateAfterChange } from "../lib/update.svelte";
@@ -13,6 +15,9 @@
   let result = $state.raw<string[]>([]);
   let error = $state.raw<unknown>(null);
   let busy = $state(false);
+  let isLeft = false;
+
+  onDestroy(() => (isLeft = true));
 
   /** One at a time: the dialogs of the system do not block this window. */
   async function open() {
@@ -23,6 +28,8 @@
     try {
       file = await api.openImport(t().exchange.import);
       choices = file?.choices;
+      // The chooser of the system lets the user leave: the core would keep a file nobody sees.
+      if (isLeft) close();
       if (file === null) result = [t().backup.notChosen];
     } catch (cause) {
       error = cause;
