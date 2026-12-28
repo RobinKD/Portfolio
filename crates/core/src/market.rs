@@ -254,6 +254,7 @@ impl Store {
                 })
                 .collect();
             upsert_fetched(db, &rates, now)?;
+            fill_rate_gaps(db, &rates)?;
             Ok(Recorded::Saved)
         })
     }
@@ -524,6 +525,25 @@ fn first_rate_gap(db: &Connection, needed: Date) -> Result<Option<Date>> {
         })
     };
     gap.map(read).transpose()
+}
+
+/// Remembers the days for which the source has no rate, as deleted rows, so that
+/// [`first_rate_gap`] does not find them again at every update. Their time is older than any other:
+/// a rate that another device has wins.
+fn fill_rate_gaps(db: &Connection, rates: &[ExchangeRate]) -> Result<()> {
+    const OLDEST: &str = "1970-01-01T00:00:00.000000Z";
+    let sql = "INSERT INTO exchange_rate (date, usd_per_eur, fetched, updated_at, deleted_at)
+               VALUES (?1, ?2, 1, ?3, ?3) ON CONFLICT DO NOTHING";
+    for pair in rates.windows(2) {
+        let [before, after] = pair else { continue };
+        let mut day = before.date.saturating_add(MARGIN.days());
+        while day < after.date {
+            let rate = before.usd_per_eur.get().to_string();
+            db.execute(sql, [&day.to_string(), &rate, OLDEST])?;
+            day = day.saturating_add(MARGIN.days());
+        }
+    }
+    Ok(())
 }
 
 fn reported_split(db: &Connection, asset: AssetId, date: Date) -> Result<ReportedSplit> {

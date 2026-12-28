@@ -762,6 +762,22 @@ fn rates_missing_between_those_of_two_devices_are_fetched() {
         .unwrap()
         .unwrap();
     assert_eq!(request.from, date("2020-01-13"));
+
+    // The source has none for a while: this is asked once.
+    let before = a.copy();
+    save(&mut a, &["2020-01-20", "2020-03-20", "2024-06-27"], TODAY);
+    let request = |device: &Device| {
+        let request = device.store.rate_request(Currency::Eur, date(TODAY));
+        request.unwrap().unwrap().from
+    };
+    assert_eq!(request(&a), date("2024-06-20"));
+    assert_eq!(a.store.exchange_rates().unwrap().len(), 6);
+    // A rate another device has for such a day is not lost.
+    let mut c = before;
+    c.at(START - 1000);
+    save(&mut c, &["2020-01-30", "2024-06-27"], TODAY);
+    exchange(&mut a, &mut c);
+    assert_eq!(a.store.exchange_rates().unwrap().len(), 7);
 }
 
 #[test]
