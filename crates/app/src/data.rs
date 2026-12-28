@@ -5,8 +5,8 @@ use std::num::NonZeroU32;
 
 use jiff::civil::Date;
 use portfolio_core::{
-    AutomaticBackup, CashBalance, CashGap, DividendKey, Error, ProposedDividend, ReceivedDividend,
-    Summary,
+    AutomaticBackup, CashBalance, CashGap, DividendKey, Error, NoBalance, ProposedDividend,
+    ReceivedDividend, Summary,
     domain::{
         Account, Amount, Asset, AssetKind, CashEntry, CashKind, Currency, ExchangeRate, Income,
         IncomeKind, Minute, Name, Origin, Payment, PricePoint, Quantity, Rate, Split, Transaction,
@@ -244,11 +244,13 @@ impl TryFrom<CashEntryData> for CashEntry {
 
 /// Cash of an account in one currency, at the close of a day.
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CashBalanceData {
     pub account: String,
     currency: &'static str,
-    /// `None` if an exchange rate is missing.
+    /// `None` if an exchange rate is missing or an amount is too large.
     amount: Option<String>,
+    too_large: bool,
     /// Below zero once rounded to cents, unlike what a calculation leaves behind.
     negative: bool,
     /// Amounts in the other currency were converted since the known balance.
@@ -259,8 +261,10 @@ pub struct CashBalanceData {
 
 impl From<CashBalance> for CashBalanceData {
     fn from(balance: CashBalance) -> Self {
+        let too_large = balance.amount == Err(NoBalance::Overflow);
         let amount = balance.amount.ok();
         Self {
+            too_large,
             account: balance.account.to_string(),
             currency: balance.currency.code(),
             negative: amount.is_some_and(|amount| amount.round_dp(2) < Decimal::ZERO),

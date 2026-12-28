@@ -327,6 +327,7 @@ describe("cash", () => {
     account: "a1",
     currency: "EUR",
     amount: "418.504",
+    tooLarge: false,
     negative: false,
     estimated: false,
     known: "2024-01-05",
@@ -495,6 +496,15 @@ describe("cash", () => {
     await click("Delete: Deposit, €20.50, Broker, Feb 1, 2024");
     await click("Delete", screen.getByRole("dialog"));
     expect(calls).toEqual([["delete_cash", { id: "c2" }]]);
+  });
+
+  it("tells a balance that is too large from one without a rate", async () => {
+    const [row] = WITH_CASH.accounts;
+    const cash = [{ ...BALANCE, amount: null, tooLarge: true }];
+    const netWorth = { error: { code: "overflow" } };
+    const accounts = [{ ...row, cash, netWorth }];
+    await open({ overview: () => ({ ...WITH_CASH, accounts }) });
+    await screen.findByText("Cash: EUR: an amount is too large to calculate with");
   });
 
   it("explains a second balance of the same day", async () => {

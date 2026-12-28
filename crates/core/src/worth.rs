@@ -35,8 +35,8 @@ pub struct NetWorth {
 /// The net worth on several days.
 #[derive(Debug)]
 pub(crate) struct NetWorths {
-    /// `None` if data the day needs is missing.
-    pub(crate) days: Vec<Option<NetWorth>>,
+    /// `None` if data the day needs is missing. An error only matters to who needs a net worth.
+    pub(crate) days: Result<Vec<Option<NetWorth>>>,
     /// Data missing for the last day.
     pub(crate) missing: BTreeSet<Missing>,
     /// Whether there is something else than holdings on the last day.
@@ -58,16 +58,17 @@ pub(crate) fn net_worths(
         days: vec![Day::default(); ends.len()],
         missing: BTreeSet::new(),
     };
-    for holding in holdings {
-        sums.add_holding(holding)?;
-    }
+    let holdings = holdings.iter();
+    let holdings = holdings
+        .map(|holding| sums.add_holding(holding))
+        .collect::<Result<()>>();
     let mut beyond_holdings = false;
     for ledger in ledgers.values() {
         ledger.follow(rates, ends, |index, balances| {
             beyond_holdings |= index + 1 == ends.len() && !balances.is_empty();
             for (&currency, balance) in balances {
                 sums.miss(index, balance.missing.iter().copied());
-                let amount = sums.convert(index, balance.amount, currency)?;
+                let amount = sums.convert(index, balance.amount()?, currency)?;
                 if let Some(day) = sums.days.get_mut(index) {
                     day.cash = add(day.cash, amount)?;
                     day.estimated |= balance.estimated;
@@ -88,7 +89,7 @@ pub(crate) fn net_worths(
         complete.transpose()
     });
     Ok(NetWorths {
-        days: days.collect::<Result<_>>()?,
+        days: holdings.and_then(|()| days.collect()),
         missing: sums.missing,
         beyond_holdings,
     })

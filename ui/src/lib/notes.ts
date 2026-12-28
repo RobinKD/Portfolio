@@ -1,7 +1,7 @@
 import type { CashBalance, NetWorth, Series } from "./api";
 import { formatMoney } from "./format";
 import { language, settings } from "./settings.svelte";
-import { assetName, dateText, t } from "./state.svelte";
+import { assetName, dateText, errorText, t } from "./state.svelte";
 
 /** More names than this are only counted. */
 const MAX_NAMES = 3;
@@ -21,7 +21,9 @@ export function seriesNotes(
   ].filter((note) => typeof note === "string");
 }
 
-export function balanceText({ amount, currency }: CashBalance): string {
+export function balanceText(balance: CashBalance): string {
+  const { amount, currency, tooLarge } = balance;
+  if (tooLarge) return t().cash.tooLarge(currency);
   return amount === null
     ? t().cash.missingRate(currency)
     : formatMoney(amount, currency, language());
@@ -36,6 +38,9 @@ export function balanceNotes(balances: CashBalance[]): string[] {
   ].filter((note) => typeof note === "string");
 }
 
+const isMissing = (worth: NetWorth) =>
+  "error" in worth && worth.error.code === "missing_data";
+
 /** The cash and the net worth of an account, under its name. */
 export function worthNotes(
   balances: CashBalance[],
@@ -44,9 +49,11 @@ export function worthNotes(
   if (balances.length === 0) return [];
   const { cash, worth: texts } = t();
   const total =
-    worth && "worth" in worth
-      ? formatMoney(worth.worth.total, settings.currency, language())
-      : t().overview.incomplete;
+    worth === null || isMissing(worth)
+      ? t().overview.incomplete
+      : "worth" in worth
+        ? formatMoney(worth.worth.total, settings.currency, language())
+        : errorText(worth.error);
   return [
     cash.of(balances.map(balanceText).join(", ")),
     texts.of(total),

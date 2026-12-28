@@ -396,6 +396,8 @@ export const en = {
       "Cash is an estimate: amounts in the other currency are converted with the rate of their day. A new known balance corrects them.",
     missingRate: (currency: string) =>
       `${currency}: an exchange rate is missing, see the overview`,
+    tooLarge: (currency: string) =>
+      `${currency}: an amount is too large to calculate with`,
   },
   worth: {
     title: "Net worth",

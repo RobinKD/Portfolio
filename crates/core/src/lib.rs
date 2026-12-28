@@ -25,7 +25,7 @@ mod worth;
 
 pub use automatic::{AutomaticBackup, AutomaticBackups, Reason};
 pub use backup::{Backup, Summary};
-pub use cash::{CashBalance, CashGap};
+pub use cash::{CashBalance, CashGap, NoBalance};
 pub use dividend::{DividendKey, ProposedDividend, ReceivedDividend};
 pub use error::{Error, Missing, Result};
 pub use file::replace_file;

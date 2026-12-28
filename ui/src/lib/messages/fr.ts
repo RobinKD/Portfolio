@@ -390,6 +390,8 @@ export const fr: Messages = {
       "Espèces estimées : des montants dans l’autre devise sont convertis au taux de leur jour. Un nouveau solde connu les corrige.",
     missingRate: (currency) =>
       `${currency} : un taux de change manque, voir la vue d’ensemble`,
+    tooLarge: (currency) =>
+      `${currency} : un montant est trop grand pour le calcul`,
   },
   worth: {
     title: "Patrimoine net",

@@ -99,11 +99,11 @@ impl Report {
     /// What the scope is worth at the last end, or `None` if it has nothing else than holdings
     /// then. Data it needs and does not find is listed in [`Error::MissingData`].
     pub fn net_worth(&self, scope: Scope) -> Result<Option<NetWorth>> {
-        let mut worths = self.net_worths(scope)?;
+        let worths = self.net_worths(scope)?;
         if !worths.beyond_holdings {
             return Ok(None);
         }
-        let last = worths.days.pop().flatten();
+        let last = worths.days?.pop().flatten();
         let missing = || Error::MissingData(worths.missing.into_iter().collect());
         last.ok_or_else(missing).map(Some)
     }
