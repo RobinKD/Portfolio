@@ -7,10 +7,10 @@ use crate::{Error, Result, domain::code_enum};
 
 /// Largest file: many times the events of a lifetime, and small enough for a phone.
 const MAX_SIZE: u64 = 20 << 20;
-const MAX_ROWS: usize = 50_000;
+pub(super) const MAX_ROWS: usize = 50_000;
 const MAX_COLUMNS: usize = 200;
 /// In characters.
-const MAX_CELL: usize = 10_000;
+pub(super) const MAX_CELL: usize = 10_000;
 /// Rows that tell the separator and the header.
 const SAMPLE: usize = 100;
 /// Where to look for the header: banks put a few lines about the account before it.

@@ -62,8 +62,10 @@ pub enum Error {
     NotAPortfolio,
     #[error("the file is larger than any portfolio")]
     TooLarge,
-    #[error("the file is not a text table")]
+    #[error("the file is neither a text table nor an export of this application")]
     NotATable,
+    #[error("the file was exported by a newer version of the application")]
+    NewerExport,
     /// A quote that never ends, or a row or cell without end.
     #[error("the file cannot be read as a table from line {0}")]
     MalformedTable(u32),

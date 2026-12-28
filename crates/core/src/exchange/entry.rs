@@ -117,6 +117,13 @@ impl Entry {
         }
     }
 
+    /// Takes the texts it lacks from what describes its account or asset.
+    pub(super) fn complete(&mut self, description: &Self) {
+        for (field, text) in &description.0 {
+            self.0.entry(*field).or_insert_with(|| text.clone());
+        }
+    }
+
     pub(super) fn with(mut self, field: Field, text: impl ToString) -> Self {
         self.set(field, text.to_string());
         self

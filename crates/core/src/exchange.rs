@@ -3,18 +3,27 @@
 //! They hold what the user entered. A [`Backup`](crate::Backup) also holds prices, rates, links,
 //! deletions and dates of change, and is what a portfolio is restored from.
 
+mod choices;
 mod entry;
+#[expect(dead_code, reason = "for the next change")]
+mod event;
 mod export;
 mod moment;
 mod number;
 mod sheet;
+mod source;
 mod text;
+#[cfg_attr(not(test), expect(dead_code, reason = "for the next change"))]
+mod words;
 
+pub use choices::{Choices, Meaning, Target};
 pub use entry::{EventKind, Field};
+pub use event::{Cause, Refusal};
 pub use export::Format;
 pub use moment::{DateError, DateOrder, read_date, read_time};
 pub use number::{DecimalSign, WrittenNumber};
 pub use sheet::{Encoding, Layout, Line, Sheet, receive};
+pub use source::ImportFile;
 
 /// What the cells of a column say about how they are written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,6 +36,14 @@ pub enum Detected<T> {
 }
 
 impl<T> Detected<T> {
+    #[expect(dead_code, reason = "for the next change")]
+    fn sure(self) -> Option<T> {
+        match self {
+            Self::Sure(value) => Some(value),
+            Self::Irrelevant | Self::Ambiguous => None,
+        }
+    }
+
     /// Sums up the `(first, second)` readings that single cells allow. A cell that allows neither
     /// says nothing.
     fn of(readings: impl Iterator<Item = (bool, bool)>, [first, second]: [T; 2]) -> Self {

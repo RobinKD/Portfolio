@@ -13,9 +13,9 @@ use common::{account, add_holding, asset, buy, clock, dec, price, rate, sell, sp
 use entries::cash;
 use items::{add_item, item};
 use portfolio_core::{
-    Store,
+    Error, Store,
     domain::{Amount, Currency, ItemKind, Name},
-    exchange::{Format, Layout, Sheet},
+    exchange::{Format, ImportFile, Layout, Sheet},
 };
 use received::{dividend, interest};
 
@@ -127,4 +127,20 @@ fn leaves_out_prices_and_rates() {
     store.set_exchange_rate(&rate("2024-01-02", "1.1")).unwrap();
     assert_eq!(store.export(Format::Json).unwrap(), before);
     assert_eq!(store.export(Format::Csv).unwrap().lines().count(), 1);
+}
+
+#[test]
+fn a_file_of_a_newer_version_or_of_another_kind_is_refused() {
+    let read = |text: &str| ImportFile::read(text.as_bytes(), Layout::default()).unwrap_err();
+    let newer = r#"{"format": "portfolio-exchange", "version": 2, "events": {}}"#;
+    assert!(matches!(read(newer), Error::NewerExport));
+    for other in [
+        r#"{"format": "other", "version": 1}"#,
+        r#"{"activities": []}"#,
+        r#"{"format": "portfolio-exchange", "version": 1}"#,
+        r#"{"format": "portfolio-exchange", "version": 1, "accounts": [], "assets": [], "events": [{"date": 5}]}"#,
+        "{",
+    ] {
+        assert!(matches!(read(other), Error::NotATable), "{other}");
+    }
 }

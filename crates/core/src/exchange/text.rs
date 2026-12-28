@@ -7,7 +7,7 @@ const FORMULA: [char; 11] = [
 const GUARD: char = '\'';
 
 /// Text in one line, without what would hide or rearrange what is around it.
-fn one_line(text: &str) -> String {
+pub(super) fn one_line(text: &str) -> String {
     let visible: String = text
         .chars()
         .map(|c| if c.is_whitespace() { ' ' } else { c })

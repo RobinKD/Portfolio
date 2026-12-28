@@ -45,8 +45,8 @@ impl Format {
 
 /// Name and version of the JSON format. A change that an older version of the application would
 /// misread needs a new number.
-const JSON_FORMAT: &str = "portfolio-exchange";
-const JSON_VERSION: u32 = 1;
+pub(super) const JSON_FORMAT: &str = "portfolio-exchange";
+pub(super) const JSON_VERSION: u32 = 1;
 
 /// Tells a spreadsheet that the file is in UTF-8.
 const BYTE_ORDER_MARK: char = '\u{feff}';
