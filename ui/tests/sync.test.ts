@@ -52,7 +52,6 @@ const ended = (merge: number | null, isIncoming = false) => ({
   id: "d1",
   device: "Phone",
   isIncoming,
-  time: "2024-06-30T12:00:00Z",
   merge,
   error: null,
 });
@@ -247,7 +246,7 @@ describe("synchronisation", () => {
     const dialog = screen.getByRole("dialog", {
       name: "Synchronised with Phone",
     });
-    expect(dialog.textContent).toContain("on both devices");
+    expect(dialog.textContent).toContain("would bring it back");
     expect(dialog.textContent).toContain("two separate entries");
     expect(within(dialog).queryByRole("button", { name: "Merge" })).toBeNull();
     await click("Close", dialog);
@@ -286,6 +285,33 @@ describe("synchronisation", () => {
     expect(alert.textContent).toContain("12 minutes behind");
     await click("Try again", notice);
     expect(calls.at(-1)).toEqual(["start_sync", { id: "d1" }]);
+  });
+
+  it("shows the result of the other device after a button came too late", async () => {
+    answers["received_merge"] = () => MERGE;
+    answers["start_sync"] = () => {
+      // As a command fails.
+      // eslint-disable-next-line @typescript-eslint/only-throw-error
+      throw { code: "sync_busy" };
+    };
+    await open(PAIRED);
+    await click("Synchronise with Phone");
+    await screen.findByText(/already under way/);
+    tell({ ...PAIRED, last: ended(11, true) });
+    await screen.findByText(/Received on this device/);
+    expect(screen.queryByText(/already under way/)).toBeNull();
+  });
+
+  it("adds its automatic backup to those on screen", async () => {
+    let backups: unknown[] = [];
+    answers["received_merge"] = () => MERGE;
+    answers["automatic_backups"] = () => backups;
+    await open(PAIRED);
+    await click("Settings");
+    const time = "2024-06-30T12:00:00Z";
+    backups = [{ name: "automatic-1", time, reason: "before-merge" }];
+    tell({ ...PAIRED, last: ended(12) });
+    expect(await screen.findByText("Before a merge")).toBeTruthy();
   });
 
   it("does not claim a change without one", async () => {

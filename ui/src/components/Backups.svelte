@@ -4,6 +4,7 @@
   import { api, type AutomaticBackup, type Comparison } from "../lib/api";
   import { isAppError } from "../lib/errors";
   import { errorText, t, timeText } from "../lib/state.svelte";
+  import { afterUpdates } from "../lib/update.svelte";
   import ExportDialog from "./ExportDialog.svelte";
   import MergeDialog from "./MergeDialog.svelte";
   import PasswordDialog from "./PasswordDialog.svelte";
@@ -29,12 +30,16 @@
   let result = $state<"exported" | "notChosen" | null>(null);
   let busy = $state(false);
 
-  onMount(() =>
-    run(async () => {
-      automatic = await api.automaticBackups();
-      other = await api.otherInstallation();
-    }),
-  );
+  onMount(() => run(async () => (other = await api.otherInstallation())));
+
+  /** A synchronisation makes one too, also while this is on screen. */
+  $effect(() => {
+    afterUpdates();
+    api.automaticBackups().then(
+      (found) => (automatic = found),
+      (cause: unknown) => (error = cause),
+    );
+  });
 
   /** One at a time: the dialogs of the system do not block this window. */
   async function run(action: () => Promise<unknown>) {

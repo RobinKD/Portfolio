@@ -126,7 +126,6 @@ fn in_thread<R: Runtime>(
 
 /// Unless another one has replaced it.
 fn end<R: Runtime>(app: &AppHandle<R>, number: u32, done: Result<u32>) {
-    let time = now(app).to_string();
     app.state::<Synchroniser>().update(|state| {
         let Some(activity) = state.activity.take_if(|activity| activity.number == number) else {
             return;
@@ -144,7 +143,6 @@ fn end<R: Runtime>(app: &AppHandle<R>, number: u32, done: Result<u32>) {
             id: device.map(super::devices::Device::id).unwrap_or_default(),
             device: state.name_of(&activity.peer),
             is_incoming: activity.is_incoming,
-            time,
             merge,
             error,
         });

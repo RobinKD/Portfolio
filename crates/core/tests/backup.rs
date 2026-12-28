@@ -921,6 +921,47 @@ fn nothing_is_restored_without_a_backup_of_the_portfolio() {
     assert_eq!(fixture.store.accounts().unwrap().len(), 2);
 }
 
+/// Each synchronisation that changes something makes one.
+#[test]
+fn many_merges_leave_the_backups_made_for_another_reason() {
+    let mut fixture = Fixture::new();
+    let path = fixture.path("portfolio.db");
+    let backups = fixture.path("backups");
+    fs::create_dir(&backups).unwrap();
+    for (second, reason) in [
+        (1, "restore"),
+        (2, "update"),
+        (3, "update"),
+        (4, "update"),
+        (5, "restore"),
+    ] {
+        let name = format!(
+            "automatic-1970-01-01T00-00-0{second}.000000Z-before-{reason}.portfolio-backup"
+        );
+        fs::write(backups.join(name), "SQLite").unwrap();
+    }
+    for number in 0..12 {
+        let mut other = Store::open_in_memory(clock()).unwrap();
+        other.add_account(&account(&format!("{number}"))).unwrap();
+        let copy = fixture.path(&format!("copy {number}"));
+        other.back_up(&copy).unwrap();
+        let other = fixture.read(File::open(copy).unwrap()).unwrap();
+        fixture.store.merge(&path, &other).unwrap();
+    }
+    let list = AutomaticBackups::of(&path).list().unwrap();
+    let (merges, others) = list.split_at(6);
+    assert!(merges.iter().all(|backup| backup.reason == Reason::Merge));
+    let others: Vec<_> = others
+        .iter()
+        .map(|backup| (backup.time.as_second(), backup.reason))
+        .collect();
+    let (update, restore) = (Reason::Update, Reason::Restore);
+    assert_eq!(
+        others,
+        [(5, restore), (4, update), (3, update), (1, restore)]
+    );
+}
+
 #[test]
 fn only_the_last_automatic_backups_are_kept() {
     let fixture = Fixture::new();

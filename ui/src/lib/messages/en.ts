@@ -666,7 +666,7 @@ export const en = {
     notChosen: "No file was chosen. Nothing was changed.",
     automatic: "Automatic backups",
     automaticHint:
-      "Made on this device before each import, merge or restoration, and before an update changes the format of the data. The last 10 are kept. They disappear with the data of the application: also export a backup and keep it elsewhere.",
+      "Made on this device before each import, merge or restoration, and before an update changes the format of the data. 10 are kept: the latest ones, always with the last 2 of each reason. They disappear with the data of the application: also export a backup and keep it elsewhere.",
     reason: "Reason",
     restore: "Restore",
     confirm: "Replace the portfolio?",
@@ -758,7 +758,7 @@ export const en = {
         : "One point to correct is in the details.",
     failed: (device: string) => `Synchronisation with ${device} stopped.`,
     received:
-      "Here is what this device received. To undo it, restore the last automatic backup on both devices, before you synchronise again.",
+      "Here is what this device received. To undo it, restore the automatic backup “Before a merge” of this moment. The next synchronisation would bring it back: first correct on the other device what you do not want.",
     lookalikes: (names: string) =>
       `These exist as two separate entries, probably because the two portfolios were started separately: ${names}. They can count twice. Keep one of each and delete the other, or undo the synchronisation and import a backup of one device into the other.`,
   },
@@ -937,7 +937,7 @@ export const en = {
       ports_taken:
         "The network ports of the synchronisation are taken on this device. Close the other instance of the application, then try again.",
       device_not_found:
-        "The other device does not answer. Check that both are on the same wifi, not a guest network, and that the application is open on it. A firewall can block one direction: try again from the other device. If it still fails, update the application on both.",
+        "The other device does not answer. Check that both are on the same wifi, not a guest network, and that the application is open on it. A firewall can block one direction: try again from the other device. If it still fails, update the application on both, or pair them again: the other one may have forgotten this one.",
       code_refused:
         "The other device refused this code. It may have expired: type the one it shows now.",
       code_incomplete: "This code is not complete.",

@@ -667,7 +667,7 @@ export const fr: Messages = {
     notChosen: "Aucun fichier n’a été choisi. Rien n’a été modifié.",
     automatic: "Sauvegardes automatiques",
     automaticHint:
-      "Créées sur cet appareil avant chaque import, fusion ou restauration, et avant qu’une mise à jour change le format des données. Les 10 dernières sont gardées. Elles disparaissent avec les données de l’application : exportez aussi une sauvegarde et gardez-la ailleurs.",
+      "Créées sur cet appareil avant chaque import, fusion ou restauration, et avant qu’une mise à jour change le format des données. 10 sont gardées : les plus récentes, avec toujours les 2 dernières de chaque raison. Elles disparaissent avec les données de l’application : exportez aussi une sauvegarde et gardez-la ailleurs.",
     reason: "Raison",
     restore: "Restaurer",
     confirm: "Remplacer le portefeuille ?",
@@ -759,7 +759,7 @@ export const fr: Messages = {
         : "Un point à corriger est dans les détails.",
     failed: (device) => `La synchronisation avec ${device} s’est arrêtée.`,
     received:
-      "Voici ce que cet appareil a reçu. Pour revenir en arrière, restaurez la dernière sauvegarde automatique sur les deux appareils, avant de synchroniser à nouveau.",
+      "Voici ce que cet appareil a reçu. Pour revenir en arrière, restaurez la sauvegarde automatique « Avant une fusion » de ce moment. La synchronisation suivante le ramènerait : corrigez d’abord sur l’autre appareil ce dont vous ne voulez pas.",
     lookalikes: (names) =>
       `Ces éléments existent en double, sans doute parce que les deux portefeuilles ont été commencés séparément : ${names}. Ils peuvent compter deux fois. Gardez-en un de chaque et supprimez l’autre, ou annulez la synchronisation puis importez la sauvegarde d’un appareil sur l’autre.`,
   },
@@ -944,7 +944,7 @@ export const fr: Messages = {
       ports_taken:
         "Les ports réseau de la synchronisation sont déjà pris sur cet appareil. Fermez l’autre instance de l’application, puis réessayez.",
       device_not_found:
-        "L’autre appareil ne répond pas. Vérifiez que les deux sont sur le même wifi, pas un réseau invité, et que l’application y est ouverte. Un pare-feu peut bloquer un des deux sens : essayez depuis l’autre appareil. Si cela ne suffit pas, mettez à jour l’application sur les deux.",
+        "L’autre appareil ne répond pas. Vérifiez que les deux sont sur le même wifi, pas un réseau invité, et que l’application y est ouverte. Un pare-feu peut bloquer un des deux sens : essayez depuis l’autre appareil. Si cela ne suffit pas, mettez à jour l’application sur les deux, ou associez-les à nouveau : l’autre a peut-être oublié celui-ci.",
       code_refused:
         "L’autre appareil a refusé ce code. Il a peut-être expiré : saisissez celui qu’il affiche maintenant.",
       code_incomplete: "Ce code n’est pas complet.",

@@ -500,7 +500,6 @@ export interface SyncState {
     id: string;
     device: string;
     isIncoming: boolean;
-    time: string;
     /** Number of the merge, if it succeeded. */
     merge: number | null;
     error: AppError | null;

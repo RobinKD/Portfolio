@@ -84,7 +84,7 @@ Tout se trouve dans *Réglages > Sauvegarde*.
 
 - **Importer remplace tout** : ce que contenait le portefeuille ne se trouve plus que dans les sauvegardes automatiques. **Fusionner garde les deux.**
 - **Mot de passe** : il est facultatif. Sans lui, toute personne qui a le fichier peut le lire. **Un mot de passe perdu ne peut pas être récupéré.** Le fichier est alors au format [age](https://age-encryption.org) : `age --decrypt -o copie.portfolio-backup fichier.age` l'ouvre aussi.
-- **Sauvegardes automatiques** : l'application en crée une avant de restaurer une sauvegarde, avant une fusion, avant un import de données et avant une mise à jour qui change le format des données. Elle garde les 10 dernières, non chiffrées, dans le dossier `backups` de ses données. Elles ne protègent pas d'une panne ni d'une désinstallation sous Android.
+- **Sauvegardes automatiques** : l'application en crée une avant de restaurer une sauvegarde, avant une fusion, avant un import de données et avant une mise à jour qui change le format des données. Elle en garde 10, non chiffrées : les plus récentes, avec toujours les 2 dernières de chaque raison. Elles sont dans le dossier `backups` de ses données. Elles ne protègent pas d'une panne ni d'une désinstallation sous Android.
 - **Données illisibles** : l'écran d'erreur permet aussi d'importer ou de restaurer. Le fichier illisible est d'abord copié dans `backups`, et cette copie n'est jamais supprimée.
 
 Sous Linux, les données sont dans `~/.local/share/io.github.robinkd.portfolio`, avec `.dev` à la fin pour Portfolio Dev.
@@ -134,7 +134,7 @@ Sous Linux, *Fusionner les données de Portfolio* remplace les étapes 1 et 2.
 |---|---|
 | Que se passe-t-il si les deux ont changé ? | Comme pour une [fusion](#fusionner) : pour chaque élément, la modification la plus récente gagne, suppressions comprises. Rien n'est demandé avant. |
 | Et si la connexion coupe ? | Chaque appareil a tout reçu ou n'a rien changé. Recommencez : cela complète l'autre. |
-| Comment annuler ? | Une sauvegarde automatique *Avant une fusion* est faite sur chaque appareil. **Restaurez-la sur les deux avant de synchroniser à nouveau**, sinon les changements reviennent. |
+| Comment annuler ? | Un appareil qui reçoit des changements fait d'abord une sauvegarde automatique *Avant une fusion* : restaurez-la. **La synchronisation suivante ramène les mêmes changements** : corrigez d'abord, sur l'autre appareil, ce dont vous ne voulez pas. |
 | Qu'est-ce qui est envoyé ? | Tout le portefeuille, comme dans une sauvegarde, et seulement à l'appareil associé. La langue, le thème et les clés n'en font pas partie. |
 | Les horloges diffèrent | Au-delà de 5 minutes, rien n'est fusionné : réglez la date et l'heure automatiques sur les deux. |
 | Les versions diffèrent | L'application dit laquelle mettre à jour. |

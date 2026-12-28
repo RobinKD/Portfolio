@@ -28,8 +28,11 @@ let read = 0;
 export function followSync(): void {
   api
     .watchSync((state) => {
-      sync.state = state;
       const { last } = state;
+      // One that ended since tells more than a button that did nothing.
+      if (last !== null && last.number !== sync.state?.last?.number)
+        sync.failure = null;
+      sync.state = state;
       if (last === null || last.merge === null || last.number === read) return;
       read = last.number;
       void show(last.number, last.merge);

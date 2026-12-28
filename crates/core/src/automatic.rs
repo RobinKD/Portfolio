@@ -25,6 +25,9 @@ const TIME_FORMAT: &str = "%Y-%m-%dT%H-%M-%S.%6fZ";
 const PRIVATE: u32 = 0o700;
 /// Automatic backups to keep.
 const KEPT: usize = 10;
+/// The last ones of each reason to keep among them: a synchronisation makes one each time it changes
+/// something, and must not push out those made before an update or a restore.
+const KEPT_OF_EACH_REASON: usize = 2;
 
 /// Why an automatic backup was made.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -165,11 +168,20 @@ impl AutomaticBackups {
         let _ = fs::remove_file(self.path(backup));
     }
 
-    /// Deletes the oldest ones, but never `newest`, even if the clock went back.
+    /// Deletes the oldest ones beyond [`KEPT`], but never `newest`, even if the clock went back, nor
+    /// the last ones of each reason.
     pub(crate) fn prune(&self, newest: AutomaticBackup) {
-        let older = self.list().unwrap_or_default();
-        let older = older.into_iter().filter(|backup| *backup != newest);
-        older.skip(KEPT - 1).for_each(|backup| self.discard(backup));
+        let mut others = self.list().unwrap_or_default();
+        others.retain(|backup| *backup != newest);
+        let mut seen = vec![newest.reason];
+        let (spared, others): (Vec<_>, Vec<_>) = others.into_iter().partition(|backup| {
+            let newer = seen.iter().filter(|reason| **reason == backup.reason);
+            let is_spared = newer.count() < KEPT_OF_EACH_REASON;
+            seen.push(backup.reason);
+            is_spared
+        });
+        let excess = spared.into_iter().chain(others).skip(KEPT - 1);
+        excess.for_each(|backup| self.discard(backup));
     }
 
     /// Copies files that cannot be opened as a database, byte for byte. These copies are never
