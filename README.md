@@ -26,7 +26,8 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M2.6 | Biens et dettes, comme un logement ou un prêt | Terminé |
 | M2.7 | Import et export CSV et JSON | Terminé |
 | M3.1 | Navigation adaptée au téléphone, confirmation avant d'abandonner une saisie | Terminé |
-| M3.2 à M3.4 | Synchronisation chiffrée par wifi | Prévu |
+| M3.2 | Fusion de deux portefeuilles | Terminé |
+| M3.3 et M3.4 | Synchronisation chiffrée par wifi | Prévu |
 | M4 | Alertes et liste de suivi | Prévu |
 | M5 | Répartition, comparaison avec un indice, analyse des risques, simulateur FIRE | Prévu |
 
