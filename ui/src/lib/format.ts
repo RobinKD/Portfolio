@@ -109,6 +109,43 @@ export function formatPercent(value: string, language: Language): string {
   });
 }
 
+/** The threshold of an alert, on the side where it is reached. */
+export interface Compared {
+  side: "above" | "below";
+  threshold: string;
+  /** `null` for a percentage. */
+  currency: Currency | null;
+}
+
+/**
+ * A value compared with a threshold: an amount, or a percentage with its sign. It has as many digits
+ * as the threshold, and rounding never makes it reach it: 2499.996 is not shown as 2500.00.
+ */
+export function formatCompared(
+  value: string,
+  { side, threshold, currency }: Compared,
+  language: Language,
+): string {
+  const digits = Math.max(2, threshold.split(".")[1]?.length ?? 0);
+  return format(value, language, {
+    ...(currency === null
+      ? { style: "unit", unit: "percent", signDisplay: "exceptZero" }
+      : money(currency)),
+    minimumFractionDigits: 2,
+    maximumFractionDigits: digits,
+    roundingMode: side === "above" ? "floor" : "ceil",
+  });
+}
+
+/** Percentage without a sign, with every digit entered. */
+export function formatShare(value: string, language: Language): string {
+  return format(value, language, {
+    style: "unit",
+    unit: "percent",
+    maximumFractionDigits: ALL_DIGITS,
+  });
+}
+
 /** Price of one unit, with every digit entered. */
 export function formatPrice(
   value: string,

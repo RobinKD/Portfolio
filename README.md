@@ -107,7 +107,7 @@ Sous Linux, *Fusionner les données de Portfolio* remplace les étapes 1 et 2.
 |---|---|
 | Le même élément a été modifié des deux côtés | La modification la plus récente gagne. |
 | Il a été supprimé d'un côté | La suppression gagne si elle est plus récente que la dernière modification de l'autre côté. |
-| Un compte, un actif ou un bien supprimé d'un côté est encore utilisé de l'autre | Il revient, avec ses fractionnements, ses cours et ses valeurs. L'application le signale. |
+| Un compte, un actif ou un bien supprimé d'un côté est encore utilisé de l'autre | Il revient, avec ses fractionnements, ses cours, ses valeurs et ses alertes. Une alerte suffit pour cela. L'application le signale. |
 | Un cours ou un taux a été saisi ou supprimé à la main | Un cours automatique ne le remplace jamais, sauf si vous êtes revenu au cours automatique. |
 | Un fractionnement ou un dividende a reçu une réponse | Elle reste. Un dividende confirmé des deux côtés ne compte qu'une fois. |
 | Les ventes réunies dépassent la quantité détenue, ou un jour a deux soldes d'espèces différents | Rien n'est perdu. Les résultats concernés affichent une erreur qui dit quoi corriger ; les autres restent affichés. |
@@ -184,7 +184,7 @@ Le fichier [`docs/exemples/courtier.csv`](docs/exemples/courtier.csv), fictif, p
 
 ### Exporter
 
-*Exporter les données* écrit ce que vous avez saisi dans un fichier CSV ou JSON, pour un tableur ou une autre application. **Ce n'est pas une sauvegarde** : le fichier ne contient ni les cours, ni les taux de change, ni les associations aux sources, ni les éléments supprimés, ni les dividendes proposés ou ignorés. Il n'est pas chiffré.
+*Exporter les données* écrit ce que vous avez saisi dans un fichier CSV ou JSON, pour un tableur ou une autre application. **Ce n'est pas une sauvegarde** : le fichier ne contient ni les cours, ni les taux de change, ni les associations aux sources, ni les éléments supprimés, ni les dividendes proposés ou ignorés, ni les alertes. Il n'est pas chiffré.
 
 | Format | Contenu |
 |---|---|
@@ -220,13 +220,14 @@ Le fichier JSON contient `format` (`portfolio-exchange`), `version` (`1`), et le
 - Dividendes et intérêts, avec l'impôt retenu ; ceux que la source du cours signale sont proposés, à confirmer
 - Espèces des comptes, facultatives, à partir d'un solde connu, et patrimoine net : positions, espèces et biens, moins les dettes, à part du gain net et du rendement
 - Biens sans cours de marché (logement, livret, véhicule) et dettes, facultatifs, avec les valeurs que vous saisissez
+- [Alertes](#alertes) sur un cours, sa variation du jour, le gain depuis l'achat ou la valeur du portefeuille, vérifiées quand l'application est ouverte
 - Vue d'ensemble du portefeuille, des comptes et des positions, en euros ou en dollars, sur la période choisie avec les boutons du graphique : un mois, année en cours, un an, cinq ans, tout, ou des dates au choix
 - Signalement des cours et des taux manquants ou anciens, et des fractionnements à confirmer
 - Sauvegarde, restauration et échange du portefeuille complet
 - [Synchronisation chiffrée](#synchroniser-deux-appareils) entre un téléphone et un ordinateur par wifi
 - [Import de fichiers CSV, export en CSV ou en JSON](#échange-avec-dautres-applications)
 - Question avant de quitter un formulaire dont la saisie n'est pas enregistrée, y compris avec le bouton retour d'Android ; fermer la fenêtre sous Linux ne la pose pas encore
-- Sur téléphone, navigation en bas de l'écran ; les biens et dettes, les taux de change et les réglages sont dans *Plus*
+- Sur téléphone, navigation en bas de l'écran ; les alertes, les biens et dettes, les taux de change et les réglages sont dans *Plus*
 - Mode démo sur des données fictives
 - Français et anglais, thème clair ou sombre, au choix ou selon le système
 
@@ -302,6 +303,26 @@ Le **patrimoine net** est la valeur des positions, plus les espèces et les [bie
 | Supprimer | *Détails*, puis *Supprimer* : toutes ses valeurs sont supprimées, y compris des graphiques passés. |
 
 Avant sa première valeur, un élément ne compte pas : le graphique du patrimoine net monte ou descend d'un coup ce jour-là. Une valeur de plus d'un an est signalée avec sa date. L'application ne calcule pas l'échéancier d'un crédit. Un livret déjà suivi dans les espèces d'un compte ne doit pas être ajouté ici : il compterait deux fois.
+
+### Alertes
+
+*Alertes*, dans *Plus* sur téléphone, liste vos alertes avec leur valeur actuelle et leur état. *Créer une alerte*, sur la page d'un actif, en ajoute une pour lui.
+
+| Alerte | Ce qui est comparé au seuil |
+|---|---|
+| Cours d'un actif, au moins ou au plus | Le dernier cours, dans la devise de l'actif |
+| Variation du jour, hausse ou baisse d'au moins x % | Le dernier cours et celui du jour précédent qui en a un : le lundi, celui du vendredi |
+| Gain depuis l'achat, gain ou perte d'au moins x % | Le dernier cours et le prix de revient moyen des unités détenues, tous comptes réunis, sans les frais |
+| Valeur du portefeuille, au moins ou au plus | La valeur de marché de toutes les positions, en euros ou en dollars, sans les espèces, les biens ni les dettes |
+
+- **Quand elles sont vérifiées** : à l'ouverture de l'application, après chaque mise à jour des cours et après chaque modification. **Pour l'instant, rien n'est vérifié quand l'application est fermée**, et il n'y a pas de notification du système. Une alerte atteinte s'affiche en haut de la vue d'ensemble jusqu'à ce que vous la marquiez comme vue.
+- **Une seule fois** : une alerte prévient quand sa condition devient vraie, puis se réarme dès qu'une vérification la trouve fausse. Elle prévient au plus une fois par jour, et une variation du jour au plus une fois par jour de cours.
+- **Déjà vraie** : une alerte nouvelle, modifiée ou reprise après une pause ne prévient qu'après avoir été fausse une fois. Le formulaire le dit avant d'enregistrer.
+- **Données insuffisantes** : s'il manque un cours ou un taux de change, si le dernier cours d'un actif concerné a plus d'une semaine, ou si un fractionnement attend votre réponse, l'alerte ne prévient pas et la liste dit pourquoi. Pour la valeur du portefeuille, un seul cours manquant ou ancien suffit.
+- **Fractionnements** : le seuil d'un cours s'ajuste tout seul aux fractionnements qui suivent le dernier cours connu quand vous l'avez saisi.
+- **Plusieurs appareils** : les alertes sont fusionnées et synchronisées comme le reste. Chaque appareil prévient de son côté, selon ses propres cours.
+
+Les cours peuvent avoir du retard ou contenir des erreurs. Une alerte peut donc arriver tard ou jamais, et **n'est pas un conseil en investissement**.
 
 ### Prix proposé pour une transaction
 

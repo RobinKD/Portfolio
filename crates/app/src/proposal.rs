@@ -1,14 +1,17 @@
 //! Proposes the price of a purchase or sale from its asset, day and time. Nothing is stored.
 
 use jiff::{ToSpan, civil::Date};
-use portfolio_core::domain::{AssetId, Rate};
+use portfolio_core::{
+    domain::{AssetId, Rate},
+    rounded_price,
+};
 use portfolio_market::{Client, Moment, QuoteTime, Step};
 use serde::Serialize;
 use tauri::{AppHandle, Runtime, command};
 
 use crate::{
     ApiError, Portfolio,
-    data::{currency as parse_currency, date as parse_date, decimal_text, parse, rounded, time},
+    data::{currency as parse_currency, date as parse_date, decimal_text, parse, time},
     update::in_background,
 };
 
@@ -67,7 +70,7 @@ pub async fn propose_price<R: Runtime>(
         if currency != own_currency {
             let (rate_date, rate) = rate_of(portfolio, client, date)?;
             converted = Some(Converted {
-                price: decimal_text(rounded(price)),
+                price: decimal_text(rounded_price(price)),
                 currency: own_currency.code(),
                 usd_per_eur: decimal_text(rate.get()),
                 rate_date: rate_date.to_string(),
@@ -89,7 +92,7 @@ pub async fn propose_price<R: Runtime>(
             }
         };
         Ok(Proposal {
-            price: decimal_text(rounded(price)),
+            price: decimal_text(rounded_price(price)),
             currency: currency.code(),
             date: date.to_string(),
             time,

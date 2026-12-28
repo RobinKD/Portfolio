@@ -502,6 +502,8 @@ pub struct SummaryData {
     incomes: i64,
     cash_entries: i64,
     manual_items: i64,
+    alerts: i64,
+    watched: i64,
     /// UTC time, such as `2024-01-31T12:00:00Z`.
     last_change: Option<String>,
 }
@@ -515,6 +517,8 @@ impl From<Summary> for SummaryData {
             incomes: summary.incomes,
             cash_entries: summary.cash_entries,
             manual_items: summary.manual_items,
+            alerts: summary.alerts,
+            watched: summary.watched,
             last_change: summary.last_change.map(|time| time.to_string()),
         }
     }
@@ -552,18 +556,6 @@ impl From<AutomaticBackup> for AutomaticBackupData {
 /// Every digit of a decimal, without trailing zeros.
 pub fn decimal_text(value: Decimal) -> String {
     value.normalize().to_string()
-}
-
-/// A converted price, which is only as exact as its exchange rate: 6 significant digits, and never
-/// less than cents.
-pub fn rounded(price: Decimal) -> Decimal {
-    const CENTS: u32 = 2;
-    let short = price.round_sf(6).unwrap_or(price);
-    if short.scale() < CENTS {
-        price.round_dp(CENTS)
-    } else {
-        short
-    }
 }
 
 pub fn currency(code: &str) -> Result<Currency> {

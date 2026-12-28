@@ -1,6 +1,8 @@
 //! Backups: complete copies, files nobody should trust, and automatic backups.
 #![cfg(test)]
 
+#[path = "common/alerts.rs"]
+mod alerts;
 mod common;
 #[path = "common/cash.rs"]
 mod entries;
@@ -16,6 +18,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use alerts::{alert, day_rule, gain_rule, price_rule, value_rule};
 use common::{account, add_holding, asset, buy, clock, date, price, rate, sell, split};
 use entries::cash;
 use items::{add_item, item};
@@ -23,7 +26,7 @@ use jiff::Timestamp;
 use portfolio_core::{
     AutomaticBackups, Backup, Clock, Error, Period, PriceHistory, Reason, ReceivedDividend,
     Recorded, Result, Scope, Store, Summary,
-    domain::{Amount, Currency, ItemKind, Listing, Name, Source},
+    domain::{Amount, Currency, ItemKind, Listing, Name, Side, Source},
 };
 use received::{dividend, interest};
 use rusqlite::Connection;
@@ -120,6 +123,20 @@ impl Fixture {
         store.add_asset(&unused).unwrap();
         store.set_price(&price(&unused, "2024-01-02", "3")).unwrap();
         store.delete_asset(unused.id).unwrap();
+        for rule in [
+            price_rule(&share, Side::Above, "3.50", "2024-01-31"),
+            day_rule(&share, Side::Below, "5"),
+            gain_rule(&share, Side::Above, "10"),
+            value_rule(Side::Below, "20", Currency::Eur),
+        ] {
+            let mut alert = alert(rule);
+            alert.note = Some("Note é“”".into());
+            alert.paused = rule.side() == Side::Below;
+            store.add_alert(&alert).unwrap();
+        }
+        let deleted = store.alerts().unwrap().remove(1);
+        store.delete_alert(deleted.id).unwrap();
+        store.watch_asset(share.id, true).unwrap();
         Self { folder, store }
     }
 
@@ -173,6 +190,8 @@ fn dump(path: &Path) -> Vec<String> {
         ("dividend_answer", "*"),
         ("manual_item", "*"),
         ("manual_value", "*"),
+        ("alert", "*"),
+        ("watched_asset", "*"),
     ]);
     dump_columns(path, &columns)
 }
@@ -348,7 +367,7 @@ fn a_file_of_the_first_pre_release_keeps_its_rows_and_results() {
         db.pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap()
     };
-    assert_eq!((version(&kept), version(&path)), (1, 5));
+    assert_eq!((version(&kept), version(&path)), (1, 6));
 
     // A backup made by the pre-release can be read too.
     let old = Backup::read(&content[..], folder.path()).unwrap();
@@ -549,6 +568,68 @@ fn a_file_of_the_fourth_schema_keeps_its_rows_and_results() {
     assert_eq!(dump_columns(&restored, &columns), rows);
 }
 
+/// Tables that version 5 added.
+const VERSION_5: [(&str, &str); 2] = [("manual_item", "*"), ("manual_value", "*")];
+
+/// A file with things without a market price, a debt, and marks that a merge left.
+#[test]
+fn a_file_of_the_fifth_schema_keeps_its_rows_and_results() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("portfolio.db");
+    let written = Connection::open(&path).unwrap();
+    for sql in [
+        "PRAGMA foreign_keys = OFF",
+        include_str!("../src/schema.sql"),
+        include_str!("../src/schema_2.sql"),
+        include_str!("../src/schema_3.sql"),
+        include_str!("../src/schema_4.sql"),
+        include_str!("../src/schema_5.sql"),
+        include_str!("files/written-by-schema-4.sql"),
+        include_str!("files/written-by-schema-5.sql"),
+        "PRAGMA user_version = 5",
+    ] {
+        written.execute_batch(sql).unwrap();
+    }
+    drop(written);
+    let content = fs::read(&path).unwrap();
+    let columns = [
+        &VERSION_1[..],
+        &VERSION_2[..],
+        &VERSION_3[..],
+        &VERSION_4[..],
+        &VERSION_5[..],
+    ]
+    .concat();
+    let rows = dump_columns(&path, &columns);
+    let results = |store: &Store| {
+        for (currency, expected) in [
+            (
+                Currency::Eur,
+                "6467.107058551239247082871987 749.06783260457448189902236706 13.221854500758574182003715471 215000 -127757.43122391619112511711098 94494.73448810983863693113061",
+            ),
+            (
+                Currency::Usd,
+                "7593.03039744501 1496.69585174381 24.587053214388410149158617097 252431.5 -150000 110946.26776248976154362084045",
+            ),
+        ] {
+            let end = "2025-12-31";
+            let worth = store.net_worth(Scope::Portfolio, date(end), currency);
+            let worth = worth.unwrap().unwrap();
+            let parts = [worth.manual_assets, worth.debts, worth.total];
+            let [assets, debts, total] = parts.map(|part| part.normalize());
+            let figures = figures(store, "2025-02-03", end, currency);
+            assert_eq!(format!("{figures} {assets} {debts} {total}"), expected);
+        }
+    };
+    results(&Store::open(&path, clock()).unwrap());
+    assert_eq!(dump_columns(&path, &columns), rows);
+
+    let old = Backup::read(&content[..], folder.path()).unwrap();
+    let restored = folder.path().join("restored.db");
+    results(&Store::restore(&restored, &old, clock()).unwrap());
+    assert_eq!(dump_columns(&restored, &columns), rows);
+}
+
 /// Market value, net gain and return of the portfolio, with every digit.
 fn figures(store: &Store, start: &str, end: &str, currency: Currency) -> String {
     let period = Period::new(date(start), date(end)).unwrap();
@@ -583,6 +664,8 @@ fn a_round_trip_keeps_every_row() {
         incomes: 2,
         cash_entries: 2,
         manual_items: 1,
+        alerts: 3,
+        watched: 1,
         last_change: fixture.store.summary().unwrap().last_change,
     };
     assert!(summary.last_change.is_some());
@@ -648,8 +731,8 @@ fn a_failed_backup_leaves_the_target_as_it_was() {
     fs::write(&copy, "previous").unwrap();
     let damaged = fixture.path("portfolio.db");
     let mut content = fs::read(&damaged).unwrap();
-    let page = content.len() - 4096;
-    content[page..].fill(0xff);
+    // All pages but the first: the copy does not read those of an index.
+    content[4096..].fill(0xff);
     fs::write(&damaged, content).unwrap();
     let store = Store::open(&damaged, clock()).unwrap();
     store.back_up(&copy).unwrap_err();
@@ -752,6 +835,16 @@ fn values_the_application_cannot_write_are_refused() {
         "UPDATE manual_value SET date = '2024-1-4' WHERE date = '2024-01-04'",
         // Its values are still there.
         "UPDATE manual_item SET deleted_at = updated_at",
+        "UPDATE alert SET kind = 'rate'",
+        "UPDATE alert SET side = ''",
+        "UPDATE alert SET threshold = '0'",
+        "UPDATE alert SET asset_id = NULL WHERE kind = 'gain'",
+        "UPDATE alert SET asset_id = (SELECT id FROM asset) WHERE kind = 'value'",
+        "UPDATE alert SET currency = NULL WHERE kind = 'value'",
+        "UPDATE alert SET entered_on = NULL WHERE kind = 'price'",
+        "UPDATE alert SET entered_on = '2024-1-1' WHERE kind = 'price'",
+        "UPDATE alert SET paused = 2",
+        "UPDATE watched_asset SET asset_id = 'x'",
         "UPDATE reported_dividend SET amount = '-1'",
         "UPDATE reported_dividend SET date = '' WHERE date = '2024-01-25'",
         "UPDATE dividend_answer SET income_id = 'x'",

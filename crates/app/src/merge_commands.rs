@@ -6,6 +6,7 @@ use tauri::{State, command};
 
 use crate::{
     ApiError, Portfolio,
+    alert_commands::AlertData,
     data::{
         AccountData, AssetData, CashEntryData, IncomeData, PriceData, RateData, SplitData,
         TransactionData,
@@ -103,6 +104,7 @@ enum EntityData {
     Price(PriceData),
     Rate(RateData),
     Link(ListingData),
+    Alert(AlertData),
 }
 
 impl From<&Merge> for MergeData {
@@ -164,6 +166,8 @@ const fn kind_code(kind: Kind) -> &'static str {
         Kind::Rate => "rate",
         Kind::Link => "link",
         Kind::Answer => "answer",
+        Kind::Alert => "alert",
+        Kind::Watched => "watched",
         _ => "fetched",
     }
 }
@@ -230,6 +234,7 @@ fn entity(entity: Entity) -> Option<EntityData> {
         Entity::Price(price) => EntityData::Price(price.into()),
         Entity::Rate(rate) => EntityData::Rate(rate.into()),
         Entity::Link(listing) => EntityData::Link((&listing).into()),
+        Entity::Alert(alert) => EntityData::Alert(alert.into()),
         _ => return None,
     })
 }

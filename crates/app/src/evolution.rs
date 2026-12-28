@@ -6,13 +6,14 @@ use jiff::civil::Date;
 use portfolio_core::{
     NetWorth, Performance, Period, Scope, Series, SeriesInput, Store, Trade,
     domain::{AccountId, Amount, AssetId},
+    rounded_price,
 };
 use serde::{Deserialize, Serialize};
 use tauri::{State, command};
 
 use crate::{
     ApiError, Portfolio,
-    data::{currency as parse_currency, date as parse_date, decimal_text, parse, rounded},
+    data::{currency as parse_currency, date as parse_date, decimal_text, parse},
     overview::{PeriodChoice, first_day, first_worth, is_old, known_quantity, period_of},
 };
 
@@ -133,7 +134,7 @@ impl From<Trade> for TradeData {
             quantity: decimal_text(trade.quantity),
             unit_price: trade.unit_price.map(|price| {
                 decimal_text(if trade.entered.is_some() {
-                    rounded(price)
+                    rounded_price(price)
                 } else {
                     price
                 })

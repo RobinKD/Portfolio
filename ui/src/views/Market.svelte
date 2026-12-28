@@ -1,12 +1,14 @@
 <script lang="ts">
   import { tick } from "svelte";
 
+  import AlertForm from "../components/AlertForm.svelte";
   import DatedList from "../components/DatedList.svelte";
   import DeleteDialog from "../components/DeleteDialog.svelte";
   import LinkForm from "../components/LinkForm.svelte";
   import PriceEvolution from "../components/PriceEvolution.svelte";
   import SplitForm from "../components/SplitForm.svelte";
   import ValueForm from "../components/ValueForm.svelte";
+  import { checkAlerts } from "../lib/alerts.svelte";
   import { api, type Asset, type Price, type Split } from "../lib/api";
   import { formatPrice } from "../lib/format";
   import { language } from "../lib/settings.svelte";
@@ -42,7 +44,8 @@
   let evolution = $state<{ focus: () => void }>();
   let list = $state<{ focus: () => void }>();
   let editingSplit = $state.raw<{ split: Split | null } | null>(null);
-  let dialog = $state<"link" | "unlink" | null>(null);
+  let dialog = $state<"link" | "unlink" | "alert" | null>(null);
+  let alertAdded = $state(false);
   let lastLoad = 0;
   let loading = $state(load());
   const listing = $derived(entities.links[asset.id]);
@@ -66,9 +69,14 @@
     revision = latest;
   }
 
+  async function afterChange() {
+    void checkAlerts();
+    await load();
+  }
+
   async function removePrice(date: string) {
     await api.deletePrice(asset.id, date);
-    await load();
+    await afterChange();
   }
 
   /** The list stays short: all prices are in the chart and its table. */
@@ -148,6 +156,18 @@
   </div>
 {/if}
 
+<div class="actions start">
+  <button
+    onclick={() => {
+      dialog = "alert";
+      alertAdded = false;
+    }}
+  >
+    {t().alerts.create}
+  </button>
+</div>
+<p class="hint outcome" role="status">{alertAdded ? t().alerts.added : ""}</p>
+
 {#await loading then}
   {#if prices.length > 0}
     <PriceEvolution
@@ -200,7 +220,7 @@
     onedit={(split: Split) => (editingSplit = { split })}
     remove={async ({ date }: Split) => {
       await api.deleteSplit(asset.id, date);
-      await load();
+      await afterChange();
     }}
   />
 {:catch error}
@@ -219,6 +239,14 @@
     onclose={() => (dialog = null)}
   />
 {/if}
+{#if dialog === "alert"}
+  <AlertForm
+    status={null}
+    asset={asset.id}
+    onsaved={() => (alertAdded = true)}
+    onclose={() => (dialog = null)}
+  />
+{/if}
 {#if editingPrice}
   {const { price, date } = $derived(editingPrice)}
   <ValueForm
@@ -228,7 +256,7 @@
     {...price ? { date: price.date, value: price.price } : date && { date }}
     save={async (date: string, value: string) => {
       await api.setPrice({ asset: asset.id, date, price: value });
-      await load();
+      await afterChange();
     }}
     onclose={() => (editingPrice = null)}
   />
@@ -268,7 +296,7 @@
   <SplitForm
     asset={asset.id}
     split={editingSplit.split}
-    onsaved={load}
+    onsaved={afterChange}
     onclose={() => (editingSplit = null)}
   />
 {/if}

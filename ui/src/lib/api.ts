@@ -404,6 +404,9 @@ export interface Summary {
   incomes: number;
   cashEntries: number;
   manualItems: number;
+  alerts: number;
+  /** Assets the user follows. */
+  watched: number;
   /** UTC time. */
   lastChange: string | null;
 }
@@ -415,6 +418,70 @@ export interface Comparison {
   backup: Summary;
   /** `null` if the current portfolio cannot be read. */
   current: Summary | null;
+}
+
+export const ALERT_KINDS = ["price", "day_change", "gain", "value"] as const;
+export type AlertKind = (typeof ALERT_KINDS)[number];
+/** A change of the day or a gain below is a fall or a loss. */
+export const ALERT_SIDES = ["above", "below"] as const;
+export type AlertSide = (typeof ALERT_SIDES)[number];
+
+export interface AlertRule {
+  kind: AlertKind;
+  side: AlertSide;
+  /** `null` for the value of the portfolio. */
+  asset: string | null;
+  /** A price, a percentage above zero or a value. */
+  threshold: string;
+  /** `null` for a percentage. */
+  currency: Currency | null;
+}
+
+export interface Alert extends AlertRule {
+  id: string;
+  paused: boolean;
+  note: string | null;
+}
+
+export type UncheckedReason =
+  | "nothing_held"
+  | "no_cost"
+  | "no_price"
+  | "no_earlier_price"
+  | "old_price"
+  | "no_rate"
+  | "pending_split"
+  | "split"
+  | "other_currency"
+  | "oversold"
+  | "overflow";
+
+/** What an alert looks at now, or why it cannot be checked. */
+export type AlertRead =
+  | { reading: { value: string; reached: boolean } }
+  | {
+      unchecked: {
+        reason: UncheckedReason;
+        asset: string | null;
+        date: string | null;
+      };
+    };
+
+export interface FiredAlert {
+  /** Local day. */
+  on: string;
+  value: string;
+}
+
+/** An alert as it is now on this device. */
+export interface AlertStatus {
+  alert: Alert;
+  /** The price in units of today, if splits changed them since it was entered. */
+  adjusted: string | null;
+  now: AlertRead;
+  reachedOn: string | null;
+  /** What it told, until the user dismisses it. */
+  unseen: FiredAlert | null;
 }
 
 export const MERGE_KINDS = [
@@ -430,6 +497,8 @@ export const MERGE_KINDS = [
   "rate",
   "link",
   "answer",
+  "alert",
+  "watched",
   "fetched",
 ] as const;
 export type MergeKind = (typeof MERGE_KINDS)[number];
@@ -528,7 +597,8 @@ export type MergeChange =
   | Changed<"split", Split, Currency>
   | Changed<"price", Price, Currency>
   | Changed<"rate", ExchangeRate>
-  | Changed<"link", Listing, Currency>;
+  | Changed<"link", Listing, Currency>
+  | Changed<"alert", Alert>;
 
 export interface AutomaticBackup {
   /** File name, unique. */
@@ -725,6 +795,16 @@ export const api = {
   cashBalances: () => invoke<CashBalance[]>("cash_balances"),
   /** `null` for the first known balance, or without an exchange rate. */
   cashGap: (entry: CashEntry) => invoke<CashGap | null>("cash_gap", { entry }),
+  /** With `check`, those that fire are recorded first. */
+  alerts: (check: boolean) => invoke<AlertStatus[]>("alerts", { check }),
+  /** What an alert with this rule would look at now. */
+  readAlert: (rule: AlertRule) => invoke<AlertRead>("read_alert", { rule }),
+  saveAlert: (alert: Alert, isNew: boolean) =>
+    invoke<null>("save_alert", { alert, isNew }),
+  deleteAlert: (id: string) => invoke<null>("delete_alert", { id }),
+  /** The user saw what it told on this day. */
+  dismissAlert: (id: string, firedOn: string) =>
+    invoke<null>("dismiss_alert", { id, firedOn }),
   manualItems: () => invoke<KnownItem[]>("manual_items"),
   /** Both or none. */
   addManualItem: (item: ManualItem, value: ManualValue) =>

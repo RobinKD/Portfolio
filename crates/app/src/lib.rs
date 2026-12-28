@@ -3,6 +3,7 @@
 //! The name and the data folder come from the Tauri configuration, because a build can override
 //! them.
 
+mod alert_commands;
 mod backup_commands;
 mod commands;
 mod data;
@@ -138,6 +139,11 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::set_exchange_rate,
         commands::delete_exchange_rate,
         commands::overview,
+        alert_commands::alerts,
+        alert_commands::read_alert,
+        alert_commands::save_alert,
+        alert_commands::delete_alert,
+        alert_commands::dismiss_alert,
         evolution::evolution,
         evolution::net_worth_evolution,
         evolution::price_evolution,

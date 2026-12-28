@@ -6,10 +6,11 @@ use jiff::{Timestamp, ToSpan, civil::Date};
 use portfolio_core::{
     PriceHistory, Store,
     domain::{
-        Account, AccountId, Amount, Asset, AssetId, AssetKind, CashEntry, CashEntryId, CashKind,
-        Currency, ExchangeRate, Income, IncomeId, IncomeKind, ItemKind, Listing, ManualItem,
-        ManualItemId, ManualValue, Name, Origin, Payment, PricePoint, Quantity, Rate, Source,
-        Split, Transaction, TransactionId, TransactionKind,
+        Account, AccountId, Alert, AlertId, AlertRule, Amount, Asset, AssetId, AssetKind,
+        CashEntry, CashEntryId, CashKind, Currency, ExchangeRate, Income, IncomeId, IncomeKind,
+        ItemKind, Listing, ManualItem, ManualItemId, ManualValue, Name, Origin, Payment, Percent,
+        PricePoint, PriceThreshold, Quantity, Rate, Side, Source, Split, Sum, Transaction,
+        TransactionId, TransactionKind,
     },
 };
 use rust_decimal::Decimal;
@@ -124,6 +125,42 @@ pub fn store(today: Date) -> Result<Store> {
         (1, 145_700),
     ];
     demo.item("Imaginary Mortgage", ItemKind::Mortgage, &owed)?;
+
+    // The price is at 104.80 euros.
+    let rules = [
+        AlertRule::Price {
+            asset: fund,
+            side: Side::Above,
+            threshold: PriceThreshold {
+                price: Sum::new(Decimal::new(11_000, 2))?,
+                currency: Currency::Eur,
+                entered_on: today,
+            },
+        },
+        AlertRule::Gain {
+            asset: coin,
+            side: Side::Above,
+            percent: Percent::new(Decimal::new(2000, 2))?,
+        },
+        AlertRule::DayChange {
+            asset: share,
+            side: Side::Below,
+            percent: Percent::new(Decimal::new(500, 2))?,
+        },
+        AlertRule::Value {
+            side: Side::Above,
+            amount: Sum::new(Decimal::new(2_500_000, 2))?,
+            currency: Currency::Eur,
+        },
+    ];
+    for rule in rules {
+        demo.store.add_alert(&Alert {
+            id: AlertId::random(),
+            rule,
+            paused: false,
+            note: None,
+        })?;
+    }
     Ok(demo.store)
 }
 

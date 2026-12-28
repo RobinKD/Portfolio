@@ -2,8 +2,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use jiff::civil::Date;
+use jiff::{ToSpan, civil::Date};
 use rusqlite::Connection;
+use rust_decimal::Decimal;
 
 use crate::{
     Error, Performance, Result, Scope,
@@ -11,6 +12,7 @@ use crate::{
     domain::{AssetId, CashEntry, Currency, Income, PricePoint, Transaction},
     manual::{ValuedItem, read_manual},
     performance::{AssetData, Computed, Holding, compute, opening_day},
+    position::{Position, timeline},
     rates::Rates,
     record::{select_first_of_each, select_id},
     store::{read_cash, read_dated, read_incomes, read_transactions},
@@ -134,6 +136,40 @@ impl Report {
         )
     }
 
+    /// Market value of all holdings at the last end, without what else the net worth needs.
+    pub(crate) fn market_value(&self) -> Result<Decimal> {
+        let holdings = self.holdings(Scope::Portfolio);
+        let worths = net_worths(
+            &holdings,
+            &BTreeMap::new(),
+            &[],
+            &self.rates,
+            &self.ends,
+            self.currency,
+        )?;
+        let last = worths.days?.pop().flatten();
+        let missing = || Error::MissingData(worths.missing.into_iter().collect());
+        last.map(|worth| worth.holdings).ok_or_else(missing)
+    }
+
+    /// Assets of which units are held at the last end, in any account.
+    pub(crate) fn held_assets(&self) -> Result<BTreeSet<AssetId>> {
+        let end = self.ends.last();
+        let mut held = BTreeSet::new();
+        for holding in self.holdings(Scope::Portfolio) {
+            let mut position = Position::EMPTY;
+            for event in timeline(holding.transactions, &holding.data.splits) {
+                if Some(&event.date()) <= end {
+                    position.apply(event, Decimal::ZERO)?;
+                }
+            }
+            if !position.is_empty() {
+                held.insert(holding.data.asset.id);
+            }
+        }
+        Ok(held)
+    }
+
     /// The transactions of the scope, by account and asset.
     fn holdings(&self, scope: Scope) -> Vec<Holding<'_>> {
         let mut holdings = BTreeMap::new();
@@ -159,6 +195,12 @@ impl Report {
     pub fn closing_price(&self, asset: AssetId) -> Option<PricePoint> {
         *self.assets.get(&asset)?.closing_prices.last()?
     }
+}
+
+/// Whether a price is too far before the day to use it without a word.
+#[must_use]
+pub fn is_old_price(price: Date, day: Date) -> bool {
+    price < day.saturating_sub(1.week())
 }
 
 fn read_asset_data(

@@ -23,6 +23,8 @@ pub enum ApiError {
     Negative {
         field: &'static str,
     },
+    /// A loss of more than 100 percent.
+    AboveHundred,
     /// More tax withheld than the gross amount.
     TaxAboveGross,
     InvalidPeriod,

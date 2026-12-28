@@ -7,6 +7,7 @@ export const fr: Messages = {
     transactions: "Transactions",
     assets: "Actifs",
     accounts: "Comptes",
+    alerts: "Alertes",
     property: "Biens et dettes",
     rates: "Taux de change",
     settings: "Réglages",
@@ -43,6 +44,7 @@ export const fr: Messages = {
     account: "Compte",
     asset: "Actif",
     amount: "Montant",
+    condition: "Condition",
     currency: "Devise",
     date: "Date",
     denominator: "Unités avant",
@@ -55,6 +57,7 @@ export const fr: Messages = {
     owed: "Reste dû",
     password: "Mot de passe",
     password_repeated: "Répétez le mot de passe",
+    percent: "Pourcentage",
     price: "Cours",
     quantity: "Quantité",
     rate: "Dollars pour un euro",
@@ -313,7 +316,7 @@ export const fr: Messages = {
     edit: "Modifier l’actif",
     delete: "Supprimer l’actif ?",
     deleteText: (name) =>
-      `« ${name} » sera supprimé avec ses fractionnements et ses cours.`,
+      `« ${name} » sera supprimé avec ses fractionnements, ses cours et ses alertes.`,
     currency: "Changer la devise ?",
     currencyText: (from, to) =>
       `Les cours saisis à la main ne seront pas convertis : 100 ${from} deviendront 100 ${to}. Les cours automatiques, qui sont en ${from}, seront supprimés. Les transactions gardent leurs montants et leur devise : corrigez celles saisies dans la mauvaise.`,
@@ -411,6 +414,90 @@ export const fr: Messages = {
     hint: (day) =>
       `Au ${day}. Le gain net et le rendement ne concernent que les positions.`,
     of: (total) => `Patrimoine net : ${total}`,
+  },
+  alerts: {
+    explained:
+      "Une alerte vous prévient quand sa condition devient vraie, puis chaque fois qu’elle le redevient, au plus une fois par jour. Pour l’instant, les alertes ne sont vérifiées que lorsque l’application est ouverte. Les cours peuvent avoir du retard, et une alerte n’est pas un conseil en investissement.",
+    empty: "Aucune alerte pour l’instant.",
+    add: "Nouvelle alerte",
+    create: "Créer une alerte",
+    added: "L’alerte est ajoutée. La rubrique Alertes les montre toutes.",
+    edit: "Modifier l’alerte",
+    delete: "Supprimer cette alerte ?",
+    now: "Actuellement",
+    state: "État",
+    kinds: {
+      price: "Cours d’un actif",
+      day_change: "Variation du jour",
+      gain: "Gain depuis l’achat",
+      value: "Valeur du portefeuille",
+    },
+    sides: {
+      price: { above: "Au moins", below: "Au plus" },
+      day_change: { above: "Hausse d’au moins", below: "Baisse d’au moins" },
+      gain: { above: "Gain d’au moins", below: "Perte d’au moins" },
+      value: { above: "Au moins", below: "Au plus" },
+    },
+    rules: {
+      price: {
+        above: (price) => `cours de ${price} ou plus`,
+        below: (price) => `cours de ${price} ou moins`,
+      },
+      day_change: {
+        above: (percent) => `hausse du jour de ${percent} ou plus`,
+        below: (percent) => `baisse du jour de ${percent} ou plus`,
+      },
+      gain: {
+        above: (percent) => `gain depuis l’achat de ${percent} ou plus`,
+        below: (percent) => `perte depuis l’achat de ${percent} ou plus`,
+      },
+      value: {
+        above: (value) => `Portefeuille d’une valeur de ${value} ou plus`,
+        below: (value) => `Portefeuille d’une valeur de ${value} ou moins`,
+      },
+    },
+    hints: {
+      price:
+        "Dans la devise de l’actif. Les fractionnements suivants ajustent ce cours tout seuls.",
+      day_change:
+        "Le dernier cours comparé à celui du jour précédent qui en a un.",
+      gain: "Le dernier cours comparé au prix de revient moyen des unités détenues, tous comptes réunis et sans les frais.",
+      value:
+        "La valeur de marché de toutes les positions, sans les espèces, les biens ni les dettes.",
+    },
+    already:
+      "La condition est déjà vraie : cette alerte ne vous préviendra qu’après avoir été fausse une fois.",
+    adjusted: (price) => `Ajusté des fractionnements, saisi : ${price}`,
+    paused: "En pause",
+    active: "Active",
+    pause: "Mettre en pause",
+    resume: "Reprendre",
+    armed: "Pas atteinte : vous serez prévenu",
+    reached: (date) => `Atteinte depuis le ${date}`,
+    reachedNow: "Atteinte",
+    notChecked: (reason) => `Vérification impossible : ${reason}`,
+    unchecked: {
+      nothing_held: () => "rien n’est détenu",
+      no_cost: () => "les unités détenues n’ont rien coûté",
+      no_price: (asset) => `${asset} n’a pas de cours`,
+      no_earlier_price: () =>
+        "il n’y a pas de cours dans la semaine avant le dernier",
+      old_price: (asset, date) =>
+        `le dernier cours de ${asset}, du ${date}, a plus d’une semaine`,
+      no_rate: () => "un taux de change manque",
+      pending_split: (asset) =>
+        `un fractionnement de ${asset} attend votre réponse dans la vue d’ensemble`,
+      split: (asset, date) =>
+        `il faut un cours d’après le fractionnement de ${asset} du ${date}`,
+      other_currency: () =>
+        "la devise de l’actif a changé, saisissez à nouveau le cours",
+      oversold: (asset) => `les ventes de ${asset} dépassent les achats`,
+      overflow: () => "les nombres sont trop grands",
+    },
+    fired: "Alertes atteintes",
+    told: (date, value) => `Atteinte le ${date} : ${value}.`,
+    dismiss: "Vu",
+    others: (count) => `Et ${String(count)} de plus.`,
   },
   property: {
     explained:
@@ -629,6 +716,7 @@ export const fr: Messages = {
       invalid: (field) => `${field} : ce texte n’est pas utilisable.`,
       ambiguous: (field) => `${field} : il y a deux lectures possibles.`,
       sign: (field) => `${field} : le signe ne va pas avec le type.`,
+      above_hundred: "Une baisse ou une perte ne peut pas dépasser 100 %.",
       tax_above_gross: () => "L’impôt dépasse le montant.",
       too_large: () => "Les nombres sont trop grands.",
       too_many_cells: () =>
@@ -792,6 +880,8 @@ export const fr: Messages = {
       rate: "Taux de change saisis à la main",
       link: "Liens avec une source",
       answer: "Fractionnements ignorés, réponses sur les dividendes",
+      alert: "Alertes",
+      watched: "Actifs suivis",
       fetched: "Cours, taux et événements automatiques",
     },
     counted: {
@@ -816,6 +906,7 @@ export const fr: Messages = {
       price: "Cours",
       rate: "Taux de change",
       link: "Lien avec une source",
+      alert: "Alerte",
     },
     effects: {
       added: "Ajouté",

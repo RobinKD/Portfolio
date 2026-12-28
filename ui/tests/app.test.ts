@@ -95,6 +95,8 @@ const SUMMARY = {
   incomes: 12,
   cashEntries: 5,
   manualItems: 0,
+  alerts: 0,
+  watched: 0,
   lastChange: "2024-06-30T12:00:00Z",
 };
 const COMPARISON = {
@@ -116,6 +118,7 @@ async function open(handlers: Record<string, Handler> = {}) {
   const answers: Record<string, Handler> = {
     app_info: () => ({ name: "Test build", demo: false }),
     accounts: () => [ACCOUNT],
+    alerts: () => [],
     assets: () => [ASSET],
     transactions: () => [TRANSACTION],
     incomes: () => [],

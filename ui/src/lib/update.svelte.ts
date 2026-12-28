@@ -1,4 +1,5 @@
 /** Update of the prices and exchange rates from their sources, one step after the other. */
+import { checkAlerts, holdAlerts } from "./alerts.svelte";
 import { api, type UpdateFailure, type UpdateStep } from "./api";
 import { isAppError } from "./errors";
 import { saveSettings, settings } from "./settings.svelte";
@@ -63,6 +64,7 @@ async function run(assets: (string | null)[] | null): Promise<void> {
   Object.assign(update, { running: true, done: 0, total: 0, failures: [] });
   const failures: UpdateFailure[] = [];
   let offline = 0;
+  holdAlerts(true);
   try {
     const all = await api.updateSteps(settings.currency);
     const isAsked = (step: UpdateStep) =>
@@ -89,8 +91,11 @@ async function run(assets: (string | null)[] | null): Promise<void> {
       settings.incomplete = failures.length > 0;
       saveSettings();
     }
+    holdAlerts(false);
     await reload();
   } catch (error) {
+    holdAlerts(false);
+    await checkAlerts();
     const known = isAppError(error) ? error : { code: "database" as const };
     failures.push({ asset: null, error: known });
   }

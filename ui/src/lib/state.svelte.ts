@@ -1,4 +1,5 @@
 /** Entities on screen, and texts and formats in the current language. */
+import { checkAlerts } from "./alerts.svelte";
 import {
   type Account,
   api,
@@ -38,7 +39,7 @@ export const entities: Entities = $state({
   links: {},
 });
 
-/** Reads everything again, after a change. */
+/** Reads everything again, after a change, and checks the alerts. */
 export async function reload(): Promise<void> {
   const [accounts, assets, transactions, incomes, cash, items, links] =
     await Promise.all([
@@ -59,6 +60,7 @@ export async function reload(): Promise<void> {
     items,
     links,
   });
+  await checkAlerts();
 }
 
 const messages = { en, fr };

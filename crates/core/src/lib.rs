@@ -4,6 +4,7 @@
 //! [`domain`] and computes a [`Performance`]. A [`Backup`] is a checked copy of it to restore or to
 //! [merge](Store::merge), and [`exchange`] reads and writes files for other applications.
 
+mod alert;
 mod automatic;
 mod backup;
 mod cash;
@@ -28,6 +29,7 @@ mod stamp;
 mod store;
 mod worth;
 
+pub use alert::{AlertStatus, Fired, FiredAlert, Reading, Unchecked};
 pub use automatic::{AutomaticBackup, AutomaticBackups, Reason};
 pub use backup::{Backup, Summary};
 pub use cash::{CashBalance, CashGap, NoBalance};
@@ -35,9 +37,10 @@ pub use dividend::{DividendKey, ProposedDividend, ReceivedDividend};
 pub use error::{Error, Missing, Result};
 pub use file::replace_file;
 pub use market::{PendingSplit, PriceHistory, PriceRequest, RateRequest, Recorded};
+pub use math::rounded_price;
 pub use merge::{Change, Effect, Entity, Kind, Lookalike, Merge, Problem};
 pub use performance::{Performance, Period};
-pub use report::Report;
+pub use report::{Report, is_old_price};
 pub use series::{Series, SeriesInput, Trade};
 pub use store::{Clock, Scope, Store};
 pub use worth::NetWorth;

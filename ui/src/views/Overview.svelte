@@ -1,6 +1,7 @@
 <script lang="ts">
   import Choice from "../components/Choice.svelte";
   import Evolution from "../components/Evolution.svelte";
+  import FiredAlerts from "../components/FiredAlerts.svelte";
   import Figures from "../components/Figures.svelte";
   import HoldingDialog from "../components/HoldingDialog.svelte";
   import Missing from "../components/Missing.svelte";
@@ -11,6 +12,7 @@
   import TransactionForm from "../components/TransactionForm.svelte";
   import SyncButtons from "../components/SyncButtons.svelte";
   import UpdateBar from "../components/UpdateBar.svelte";
+  import { checkAlerts } from "../lib/alerts.svelte";
   import { api, CURRENCIES, type Holding, type Overview } from "../lib/api";
   import type { MissingData } from "../lib/errors";
   import { formatHeld, isSome } from "../lib/format";
@@ -97,6 +99,12 @@
     return api.overview({ kind, start, end }, settings.currency);
   }
 
+  /** After something the results need was entered here. */
+  function refresh() {
+    result = load();
+    void checkAlerts();
+  }
+
   /** Data to enter. If the portfolio fails for another reason, a holding still names its own. */
   function missingIn(overview: Overview) {
     const { portfolio, netWorth, accounts, holdings } = overview;
@@ -145,6 +153,7 @@
 <header>
   <h1>{t().nav.overview}</h1>
 </header>
+<FiredAlerts />
 <UpdateBar />
 <SyncButtons />
 <div class="filters">
@@ -156,7 +165,7 @@
   />
 </div>
 
-<Missing {missing} onsaved={() => (result = load())} />
+<Missing {missing} onsaved={refresh} />
 {#if loaded.failure}
   <p class="error" role="alert">{errorText(loaded.failure.error)}</p>
 {:else if !loaded.value}
@@ -169,10 +178,7 @@
     <section>
       <header><h2>{texts.total}</h2></header>
       {#if overview.splits.length > 0}
-        <PendingSplits
-          splits={overview.splits}
-          onsaved={() => (result = load())}
-        />
+        <PendingSplits splits={overview.splits} onsaved={refresh} />
       {/if}
       {#if overview.dividends.length > 0}
         <PendingDividends
