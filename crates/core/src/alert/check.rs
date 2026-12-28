@@ -14,7 +14,7 @@ use super::{Reading, Unchecked};
 use crate::{
     Error, Missing, PendingSplit, Report, Result, Scope,
     domain::{AlertRule, Asset, AssetId, Currency, PricePoint, PriceThreshold, Side, Split},
-    market::{ReportedSplit, is_same, pending_splits},
+    market::{ReportedSplit, is_near, is_same, pending_splits},
     math::{div, mul, rounded_price, sub},
     record::select_id,
     report::{is_old_price, latest_prices},
@@ -345,14 +345,20 @@ pub(super) fn adjusted_threshold(
 
 /// Splits that the prices of an asset are adjusted for: those of the portfolio, and those its source
 /// reports. The user may have ignored one, because their quantities already count it, or was never
-/// asked, because nothing was held then: the prices changed all the same.
+/// asked, because nothing was held then: the prices changed all the same. If the user recorded another
+/// ratio for the same event, the prices still follow the reported one.
 fn splits_of(db: &Connection, asset: AssetId) -> Result<Vec<Split>> {
-    let mut splits: Vec<Split> = read_dated(db, asset)?;
+    let mut recorded: Vec<Split> = read_dated(db, asset)?;
     let reported: Vec<ReportedSplit> = read_dated(db, asset)?;
-    for ReportedSplit { split, .. } in reported {
-        if !splits.iter().any(|known| is_same(known, &split)) {
-            splits.push(split);
+    let mut others: Vec<Split> = Vec::new();
+    for &ReportedSplit { split, .. } in &reported {
+        let mut known = recorded.iter().chain(&others);
+        if !known.any(|known| is_same(known, &split)) {
+            let is_reported = |known: &Split| reported.iter().any(|r| is_same(known, &r.split));
+            recorded.retain(|known| !is_near(known, &split) || is_reported(known));
+            others.push(split);
         }
     }
-    Ok(splits)
+    recorded.append(&mut others);
+    Ok(recorded)
 }

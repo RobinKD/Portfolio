@@ -530,6 +530,25 @@ fn a_reported_split_stops_the_alert_until_the_user_answers() {
     }
 }
 
+/// The user can record another ratio than the source reports, and ignore the reported one. The prices
+/// changed once, by the reported one.
+#[test]
+fn a_corrected_split_does_not_adjust_the_threshold_twice() {
+    let (mut store, _, asset) = holding();
+    store.link_asset(asset.id, &listing()).unwrap();
+    fetch(&mut store, asset.id, FRIDAY, &[(FRIDAY, "300")], &[]);
+    let rule = price_rule(&asset, Below, "250", FRIDAY);
+    store.add_alert(&alert(rule)).unwrap();
+    let closes = [(FRIDAY, "100"), (MONDAY, "84")];
+    let splits = [split(&asset, MONDAY, 3, 1)];
+    fetch(&mut store, asset.id, MONDAY, &closes, &splits);
+    store.ignore_reported_split(asset.id, date(MONDAY)).unwrap();
+    store.set_split(&split(&asset, MONDAY, 2, 1)).unwrap();
+    let status = store.alert_statuses(date(MONDAY)).unwrap().remove(0);
+    assert_eq!(status.adjusted, Some(dec("83.3333")));
+    assert_eq!(found(&store, rule, MONDAY), ("84".into(), false));
+}
+
 /// Until its day, the units held already count it and the price does not: ten units at 100 would be
 /// worth a third.
 #[test]
