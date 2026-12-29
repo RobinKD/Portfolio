@@ -45,6 +45,8 @@ impl Record for TagRow {
         ]
     }
 
+    // What is refused here disappears from restored backups and merges. So a change of what
+    // `TagName` accepts, or of the characters it hides, needs a new version of the schema.
     fn read(fields: &Fields<'_>) -> Result<Self> {
         let name = |text: &str| {
             let name = TagName::new(text).ok()?;

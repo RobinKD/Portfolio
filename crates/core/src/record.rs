@@ -17,7 +17,10 @@ use crate::{
         Split, Sum, Transaction, TransactionKind,
     },
     market::{Link, ReportedSplit},
-    stamp::{GIVEN_BACK, Stamp, later, of_fetched, with_digits, with_parent},
+    stamp::{
+        GIVEN_BACK, Stamp, WENT_WITH_PARENT, later, of_fetched, with_digits, with_parent,
+        without_digits,
+    },
 };
 
 /// A type stored as one row of a table.
@@ -227,6 +230,23 @@ pub(crate) fn tombstone_with_parent<T: Record>(
     parent: &str,
 ) -> Result<()> {
     delete_as::<T>(db, &with_parent("updated_at"), condition, &[parent])?;
+    Ok(())
+}
+
+/// Undoes [`tombstone_with_parent`] when the user records again what the rows belong to. Otherwise
+/// they would stay away until the next merge, which brings them back.
+pub(crate) fn bring_back_with_parent<T: Record>(
+    db: &Connection,
+    condition: &str,
+    parent: &str,
+) -> Result<()> {
+    let sql = format!(
+        "UPDATE \"{}\" SET deleted_at = NULL, updated_at = {}
+         WHERE {WENT_WITH_PARENT} AND {condition}",
+        T::TABLE,
+        without_digits("updated_at"),
+    );
+    db.execute(&sql, [parent])?;
     Ok(())
 }
 

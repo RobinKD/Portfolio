@@ -21,8 +21,8 @@ use crate::{
     },
     exchange::is_hidden,
     record::{
-        Record, insert, select, select_id, select_rows, tombstone, tombstone_with_parent, update,
-        upsert,
+        Record, bring_back_with_parent, insert, select, select_id, select_rows, tombstone,
+        tombstone_with_parent, update, upsert,
     },
     stamp::later,
 };
@@ -233,6 +233,9 @@ impl Store {
     /// [`Error::TooManyTags`] beyond [`MAX_TAGS_PER_RECORD`].
     pub fn set_tags(&mut self, of: TagTarget, tags: &[TagId]) -> Result<()> {
         let wanted: BTreeSet<_> = tags.iter().copied().collect();
+        if wanted.len() > MAX_TAGS_PER_RECORD {
+            return Err(Error::TooManyTags);
+        }
         self.write(|db, now| match of {
             TagTarget::Asset(id) => {
                 select_id::<Asset>(db, &id.to_string())?;
@@ -364,9 +367,6 @@ fn set_links<T: Taggable>(
     for tag in wanted {
         upsert(db, &TagLink { record, tag }, now)?;
     }
-    if select::<TagLink<T>>(db, &own, &[&id])?.len() > MAX_TAGS_PER_RECORD {
-        return Err(Error::TooManyTags);
-    }
     Ok(())
 }
 
@@ -374,6 +374,18 @@ fn set_links<T: Taggable>(
 pub(crate) fn delete_links<T: Taggable>(db: &Connection, record: T) -> Result<()> {
     let own = format!("{} = ?1", T::COLUMNS[0]);
     tombstone_with_parent::<TagLink<T>>(db, &own, &record.to_string())
+}
+
+/// Gives a record that was deleted and is recorded again the tags it had.
+pub(crate) fn bring_back_links<T: Taggable>(db: &Connection, record: T) -> Result<()> {
+    let own = format!("{} = ?1", T::COLUMNS[0]);
+    bring_back_with_parent::<TagLink<T>>(db, &own, &record.to_string())
+}
+
+/// Like [`bring_back_links`], for the note.
+pub(crate) fn bring_back_note<T: Noted>(db: &Connection, of: T) -> Result<()> {
+    let own = format!("{} = ?1", T::COLUMNS[0]);
+    bring_back_with_parent::<Notes<T>>(db, &own, &of.to_string())
 }
 
 fn read_notes<T: Noted>(db: &Connection) -> Result<BTreeMap<T, String>> {

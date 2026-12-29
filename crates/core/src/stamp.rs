@@ -116,6 +116,15 @@ fn is_given_back(stamp: &str) -> String {
     format!("substr({stamp}, 27, 1) = '1'")
 }
 
+/// SQL condition for a row that is only deleted because what it belongs to is, here or in a merge.
+pub(crate) const WENT_WITH_PARENT: &str = "deleted_at IS NOT NULL
+     AND (substr(updated_at, 28, 1) = '1' OR substr(updated_at, 29, 1) = '2')";
+
+/// SQL for the stamp of such a row once it is back: the one of its own last change.
+pub(crate) fn without_digits(stamp: &str) -> String {
+    format!("substr({stamp}, 1, {TIME_WIDTH}) || 'Z'")
+}
+
 /// SQL condition for a row that a merge brought back.
 pub(crate) const BROUGHT_BACK: &str = "deleted_at IS NULL AND substr(updated_at, 29, 1) = '1'";
 

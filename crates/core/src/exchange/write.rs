@@ -15,6 +15,7 @@ use crate::{
     correction::keep_covered,
     fault::checkpoint,
     record::{stamp, upsert},
+    tag::{bring_back_links, bring_back_note},
 };
 
 impl Store {
@@ -72,17 +73,26 @@ impl Plan {
     fn write(&self, db: &Connection, now: &str) -> Result<()> {
         for account in &self.new_accounts {
             upsert(db, account, now)?;
+            bring_back_note(db, account.id)?;
         }
         for asset in &self.new_assets {
             upsert(db, asset, now)?;
+            bring_back_note(db, asset.id)?;
+            bring_back_links(db, asset.id)?;
         }
         for item in &self.new_items {
             upsert(db, item, now)?;
         }
         for row in self.rows.iter().filter(|row| row.status == Status::Add) {
             match &row.event {
-                Some(Event::Trade(trade)) => upsert(db, trade, now)?,
-                Some(Event::Income(income)) => upsert(db, income, now)?,
+                Some(Event::Trade(trade)) => {
+                    upsert(db, trade, now)?;
+                    bring_back_links(db, trade.id)?;
+                }
+                Some(Event::Income(income)) => {
+                    upsert(db, income, now)?;
+                    bring_back_links(db, income.id)?;
+                }
                 Some(Event::Cash(entry)) => upsert(db, entry, now)?,
                 Some(Event::Value(value)) => upsert(db, value, now)?,
                 Some(Event::Split(split)) => upsert(db, split, now)?,
