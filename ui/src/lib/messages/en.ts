@@ -96,17 +96,23 @@ export const en = {
     annual_return: "Return per year, before inflation",
     asset: "Asset",
     condition: "Condition",
+    crypto: "Cryptocurrencies",
     currency: "Currency",
     date: "Date",
     denominator: "Units before",
     expenses: "Expenses per year once independent",
     fee: "Fee",
+    fees: "Fees over 12 months",
     gross: "Gross amount",
     inflation: "Inflation per year",
     kind: "Type",
+    largest_account: "Largest account",
+    largest_asset: "Largest asset",
+    monthly_expenses: "Expenses per month",
     name: "Name",
     note: "Note",
     numerator: "Units after",
+    other_currency: "Other currency",
     owed: "Still owed",
     password: "Password",
     password_repeated: "Repeat the password",
@@ -115,7 +121,9 @@ export const en = {
     quantity: "Quantity",
     rate: "Dollars for one euro",
     received: "Amount received",
+    reserve: "Emergency reserve",
     saving: "Saving per month",
+    short_sales: "Short sales",
     start: "Starting wealth",
     symbol: "Symbol",
     tax: "Tax withheld",
@@ -523,6 +531,76 @@ export const en = {
     advice:
       "This only looks at the past, which says nothing about the future. This is not investment advice.",
   },
+  risks: {
+    title: "Risk analysis",
+    explained:
+      "Simple measures of what you own today, each compared with a limit. The first limits are only starting points, chosen by an AI agent when this application was written. They are not a standard: change them as you like. They describe, and advise nothing.",
+    settings: "Limits and expenses",
+    limit: (limit: string, minimum: boolean) =>
+      minimum ? `Limit: at least ${limit}` : `Limit: at most ${limit}`,
+    months: (count: string) => (count === "1" ? "1 month" : `${count} months`),
+    monthsUnit: "months",
+    sides: {
+      below: "Below the limit",
+      at: "Exactly at the limit, which is respected",
+      above: "Above the limit",
+    },
+    minimumSides: {
+      below: "Below the limit, which is a minimum",
+      at: "Exactly at the limit, which is respected",
+      above: "Above the limit, which is a minimum",
+    },
+    unknown: "Not computable",
+    meanings: {
+      largest_asset:
+        "The part of your holdings that depends on the price of one asset. A broad ETF counts as one asset here, although it holds hundreds of companies.",
+      largest_account:
+        "The part of all your holdings and known cash that is in one account, whatever the chosen account. With a single account, it is 100%.",
+      other_currency:
+        "The part of your holdings with a price in another currency than the displayed one, whose value follows the exchange rate. The currency is that of the price, not of what a fund holds.",
+      crypto: "The part of your holdings in assets of the type cryptocurrency.",
+      fees: "The fees of your transactions of the last 12 months, compared with the capital invested on average over these months, as in the return. The running costs of a fund and borrowing fees are not counted.",
+      reserve:
+        "How long the cash of your accounts would pay for your expenses. Only accounts with a known balance count. Savings entered in “Property and debts” do not.",
+      short_sales:
+        "What buying back the units sold short would cost today, compared with the value of what you hold. This cost rises with their price.",
+    },
+    gaps: {
+      nothing_held: "nothing with a value is held.",
+      nothing_owned: "no units with a value and no known cash.",
+      nothing_invested: "nothing was held during the last 12 months.",
+      all_excluded: "you left out every asset you hold.",
+      only_shorts:
+        "there are only short sales, and nothing held to compare them with.",
+      no_balance: "no cash balance is known.",
+      no_expenses: "no monthly expenses are entered.",
+      incomplete: "a value is not known.",
+      failed: "a value is not known.",
+    },
+    reason: (reason: string) => `Reason: ${reason}`,
+    assets: (names: string) => `Assets concerned: ${names}`,
+    accounts: (names: string) => `Accounts concerned: ${names}`,
+    enterExpenses: "Enter the monthly expenses",
+    excluded: (count: number) => `Assets left out (${String(count)})`,
+    exclude: "Leave an asset out of this check",
+    chooseAsset: "Choose an asset",
+    excludeHint:
+      "It can no longer be the largest one, but it still counts in the total of the holdings.",
+    include: (name: string) => `Count ${name} again`,
+    off: (names: string) => `Turned off: ${names}`,
+    allOff: "Every check is turned off.",
+    oldOpening: (prices: string) =>
+      `Old prices 12 months ago, used for the fees: ${prices}`,
+    check: (name: string) => `Show “${name}”`,
+    limitOf: (name: string, unit: string) => `Limit (${unit}): ${name}`,
+    expensesHint:
+      "In the displayed currency only. The FIRE simulator also uses these expenses, twelve times, as long as its own are empty.",
+    ranges:
+      "A limit goes from 0 to 100%, up to 1,000% for short sales, and up to 120 months for the reserve.",
+    restore: "Restore the defaults",
+    restored:
+      "The first limits are back, and every check and asset counts again. The expenses stay. Save to apply.",
+  },
   transactions: {
     empty: "No transaction yet.",
     needs: "Add an account and an asset first.",
@@ -923,6 +1001,8 @@ export const en = {
     result: "Estimate",
     needsExpenses:
       "Enter the expenses you would have per year to see the target.",
+    fromMonthly: (amount: string) =>
+      `Expenses per year: ${amount}, twelve times the monthly expenses entered in “Risk analysis”.`,
     needsSaving:
       "Enter what you save per month, or zero, to see when it could be reached.",
     target: "Target",

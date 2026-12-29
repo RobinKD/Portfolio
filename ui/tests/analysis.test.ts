@@ -36,6 +36,19 @@ const COMPARISON = {
   leftOut: { short: false, cash: false, items: false, interest: false },
   isEmpty: false,
 };
+const RISKS = {
+  findings: [
+    {
+      ...{ check: "largest_asset", limit: "25", defaultLimit: "25" },
+      ...{ minimum: false, assets: ["s1"], accounts: [] },
+      outcome: {
+        ...{ state: "measured", value: "100", side: "above", respected: false },
+      },
+    },
+  ],
+  ...{ problems: [], old: [], oldOpening: [], oldRates: [] },
+  ...{ estimated: false, uncertain: false },
+};
 const START = {
   ...{ withoutGoods: "600", withGoods: "600", goods: "0", debts: "0" },
   ...{ estimated: false, uncertain: false, old: [], oldRates: [] },
@@ -54,7 +67,7 @@ const SIMULATED = {
   },
 };
 
-const COMMANDS = ["allocation", "comparison", "fire_start"] as const;
+const COMMANDS = ["allocation", "comparison", "risks", "fire_start"] as const;
 let answers: Record<string, unknown>;
 let refused: Record<string, object>;
 let calls: string[];
@@ -79,6 +92,7 @@ const isShown = {
   allocation: () => document.querySelector(".shares") !== null,
   comparison: () =>
     screen.queryByRole("table", { name: "Comparison with an index" }) !== null,
+  risks: () => document.querySelector(".risks > li") !== null,
   fire_start: () => screen.queryByText(/^Starting wealth: €600/) !== null,
 };
 const shown = () => COMMANDS.filter((name) => isShown[name]());
@@ -100,20 +114,21 @@ beforeEach(() => {
     links: { s1: { source: "yahoo", symbol: "SHR" } },
     allocation: ALLOCATION,
     comparison: COMPARISON,
+    risks: RISKS,
     fire_start: START,
     simulate_fire: SIMULATED,
   };
 });
 
-it("shows the three sections, named apart, and asks for each once", async () => {
+it("shows the four sections, named apart, and asks for each once", async () => {
   await open();
   await waitFor(() => {
     expect(shown()).toEqual(COMMANDS);
   });
-  expect(counts()).toEqual([1, 1, 1]);
+  expect(counts()).toEqual([1, 1, 1, 1]);
   const headings = screen.getAllByRole("heading");
   expect(headings.map(({ tagName }) => tagName).join(" ")).toMatch(
-    /^H1 H2( H3)* H2 H2( H3)*$/,
+    /^H1 H2( H3)* H2 H2( H3)* H2( H3)*$/,
   );
   const ids = [...document.querySelectorAll("[id]")].map(({ id }) => id);
   expect(new Set(ids).size).toBe(ids.length);
@@ -132,7 +147,7 @@ it("shows the three sections, named apart, and asks for each once", async () => 
   // The period is the one of the comparison alone.
   await userEvent.click(screen.getByRole("button", { name: "One month" }));
   await waitFor(() => {
-    expect(counts()).toEqual([1, 2, 1]);
+    expect(counts()).toEqual([1, 2, 1, 1]);
   });
   screen.getByText(/2025, whatever the chosen period/);
 });
@@ -154,26 +169,29 @@ it("asks every section again once a price is entered in one of them", async () =
     ...{ asset: { all: [], others: null } },
     leftOut: [{ kind: "asset", id: "s1", error: refused["allocation"] }],
   };
+  answers["risks"] = { ...RISKS, problems: [refused["risks"]] };
   delete refused["allocation"];
+  delete refused["risks"];
   await open();
   await waitFor(() => {
     expect(
       screen.getAllByRole("button", { name: /^Enter: Price of Share/ }),
-    ).toHaveLength(3);
+    ).toHaveLength(4);
   });
-  for (const place of [0, 1, 2]) {
+  for (const place of [0, 1, 2, 3]) {
     calls = [];
     const buttons = screen.getAllByRole("button", { name: /^Enter: Price/ });
     await userEvent.click(buttons[place] as HTMLElement);
     const dialog = screen.getByRole("dialog");
     await userEvent.type(within(dialog).getByLabelText(/^Price/), "60");
-    if (place === 2) {
+    if (place === 3) {
       refused = {};
       answers["allocation"] = ALLOCATION;
+      answers["risks"] = RISKS;
     }
     await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => {
-      expect(counts()).toEqual([1, 1, 1]);
+      expect(counts()).toEqual([1, 1, 1, 1]);
     });
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBe(null);
@@ -196,7 +214,7 @@ it("asks each section once after an update", async () => {
   calls = [];
   await userEvent.click(screen.getByRole("button", { name: "Update prices" }));
   await waitFor(() => {
-    expect(counts()).toEqual([1, 1, 1]);
+    expect(counts()).toEqual([1, 1, 1, 1]);
   });
 });
 
