@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use jiff::Timestamp;
 use rusqlite::{Connection, params_from_iter, types::Value};
 
+use super::labels::{Labels, Owners};
 use crate::{
     Error, Result,
     alert::Watched,
@@ -14,7 +15,7 @@ use crate::{
         Origin, PricePoint, Split, Transaction,
     },
     market::{Link, ReportedSplit},
-    record::{Record, read_row},
+    record::{Record, if_readable, read_row},
     stamp::{Merged, Stamp},
 };
 
@@ -118,7 +119,7 @@ impl<T: Mergeable> Row<T> {
 pub(super) struct Rows<T>(pub(super) BTreeMap<String, Row<T>>);
 
 impl<T: Mergeable + PartialEq> Rows<T> {
-    fn read(db: &Connection) -> Result<Self> {
+    pub(super) fn read(db: &Connection) -> Result<Self> {
         let sql = format!(
             "SELECT {}, updated_at, deleted_at FROM \"{}\"",
             T::COLUMNS.join(", "),
@@ -127,7 +128,7 @@ impl<T: Mergeable + PartialEq> Rows<T> {
         let mut statement = db.prepare(&sql)?;
         let mut found = statement.query([])?;
         let mut rows = BTreeMap::new();
-        while let Some(row) = found.next()? {
+        let read = |row: &rusqlite::Row<'_>| {
             let record: T = read_row(row)?;
             let updated: String = row.get("updated_at")?;
             let deleted: Option<String> = row.get("deleted_at")?;
@@ -135,18 +136,22 @@ impl<T: Mergeable + PartialEq> Rows<T> {
                 table: T::TABLE,
                 column: "updated_at",
             })?;
-            let row = Row {
+            Ok(Row {
                 stamp,
                 live: deleted.is_none(),
                 exact: deleted.is_none_or(|deleted| deleted == updated),
                 record,
-            };
-            rows.insert(key_of(&row.record), row);
+            })
+        };
+        while let Some(row) = found.next()? {
+            if let Some(row) = if_readable::<T, _>(read(row))? {
+                rows.insert(key_of(&row.record), row);
+            }
         }
         Ok(Self(rows))
     }
 
-    fn join(&self, other: &Self) -> Self {
+    pub(super) fn join(&self, other: &Self) -> Self {
         let mut rows: BTreeMap<_, _> = self
             .0
             .iter()
@@ -164,7 +169,7 @@ impl<T: Mergeable + PartialEq> Rows<T> {
     }
 
     /// Writes the rows that are not the same in the database.
-    fn write(&self, stored: &Self, db: &Connection) -> Result<()> {
+    pub(super) fn write(&self, stored: &Self, db: &Connection) -> Result<()> {
         let columns = T::COLUMNS.join(", ");
         let values = "?, ".repeat(T::COLUMNS.len() + 1);
         let assignments = T::COLUMNS.iter().chain(&["updated_at", "deleted_at"]);
@@ -198,7 +203,7 @@ impl<T: Mergeable + PartialEq> Rows<T> {
             .map(|row| &row.record)
     }
 
-    fn newest(&self) -> Option<Timestamp> {
+    pub(super) fn newest(&self) -> Option<Timestamp> {
         self.0.values().map(|row| row.stamp.time).max()
     }
 
@@ -239,6 +244,38 @@ impl<T: Mergeable + PartialEq> Rows<T> {
             }
         }
     }
+
+    /// Like [`follow`](Self::follow), or only hides those without what they belong to.
+    pub(super) fn follow_if(&mut self, comes_back: bool, has_parents: impl Fn(&T) -> bool) {
+        if comes_back {
+            self.follow(has_parents);
+        } else {
+            self.hide(|record| !has_parents(record));
+        }
+    }
+
+    /// Hides live rows, like those of something deleted.
+    fn hide(&mut self, mut is_hidden: impl FnMut(&T) -> bool) {
+        for row in self.0.values_mut() {
+            if row.live && is_hidden(&row.record) {
+                match row.stamp.merged {
+                    // As it was before it came back.
+                    Merged::BroughtBack => row.derive(false, Merged::Unchanged),
+                    _ => row.derive(false, Merged::Hidden),
+                }
+            }
+        }
+    }
+
+    /// Keeps this many live rows of each group, the first ones by their key.
+    pub(super) fn limit<G: Ord>(&mut self, most: usize, group: impl Fn(&T) -> G) {
+        let mut counts = BTreeMap::new();
+        self.hide(|record| {
+            let count = counts.entry(group(record)).or_insert(0_usize);
+            *count += 1;
+            *count > most
+        });
+    }
 }
 
 fn key_of<T: Mergeable>(record: &T) -> String {
@@ -271,6 +308,7 @@ pub(super) struct State {
     pub(super) answers: Rows<DividendAnswer>,
     pub(super) alerts: Rows<Alert>,
     pub(super) watched: Rows<Watched>,
+    pub(super) labels: Labels,
 }
 
 impl State {
@@ -293,6 +331,7 @@ impl State {
             answers: Rows::read(db)?,
             alerts: Rows::read(db)?,
             watched: Rows::read(db)?,
+            labels: Labels::read(db)?,
         };
         state.mark_deleted_with_asset();
         Ok(state)
@@ -332,6 +371,7 @@ impl State {
             answers: self.answers.join(&other.answers),
             alerts: self.alerts.join(&other.alerts),
             watched: self.watched.join(&other.watched),
+            labels: self.labels.join(&other.labels),
         };
         merged.derive();
         merged
@@ -392,6 +432,8 @@ impl State {
         assets.extend(manual.map(|price| price.asset));
         assets.extend(self.alerts.live().filter_map(|alert| alert.rule.asset()));
         assets.extend(self.watched.live().map(|watched| watched.0));
+        accounts.extend(self.labels.account_notes.live().map(|note| note.of));
+        assets.extend(self.labels.asset_notes.live().map(|note| note.of));
         let items: BTreeSet<_> = self.values.live().map(|value| value.item).collect();
         self.accounts
             .bring_back(|account| accounts.contains(&account.id));
@@ -418,6 +460,16 @@ impl State {
             asset.is_none_or(|asset| assets.contains(&asset))
         });
         self.watched.follow(|watched| assets.contains(&watched.0));
+        if self.labels.newest().is_none() {
+            return;
+        }
+        let owners = Owners {
+            accounts,
+            assets,
+            transactions: self.transactions.live().map(|trade| trade.id).collect(),
+            incomes: self.incomes.live().map(|income| income.id).collect(),
+        };
+        self.labels.derive(&owners, true);
     }
 
     /// Writes what is not the same in the database, a row after those it refers to.
@@ -438,7 +490,8 @@ impl State {
             .write(&stored.reported_dividends, db)?;
         self.answers.write(&stored.answers, db)?;
         self.alerts.write(&stored.alerts, db)?;
-        self.watched.write(&stored.watched, db)
+        self.watched.write(&stored.watched, db)?;
+        self.labels.write(&stored.labels, db)
     }
 
     /// Time of the last change.
@@ -460,6 +513,7 @@ impl State {
             self.answers.newest(),
             self.alerts.newest(),
             self.watched.newest(),
+            self.labels.newest(),
         ]
         .into_iter()
         .max()

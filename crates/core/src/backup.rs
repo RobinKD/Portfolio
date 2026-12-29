@@ -26,10 +26,10 @@ use crate::{
     },
     file::replace_file,
     market::{Link, ReportedSplit},
+    merge::copy_labels,
     migration::Migrations,
     record::{Record, copy_rows, parse_stamp, select},
     store::{MIGRATIONS, Scope, holding_errors},
-    tag::copy_labels,
 };
 
 /// Start of every SQLite file.

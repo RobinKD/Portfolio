@@ -21,8 +21,8 @@ use crate::{
     },
     exchange::is_hidden,
     record::{
-        Record, copy_rows, insert, select, select_id, select_rows, tombstone,
-        tombstone_with_parent, update, upsert,
+        Record, insert, select, select_id, select_rows, tombstone, tombstone_with_parent, update,
+        upsert,
     },
     stamp::later,
 };
@@ -73,6 +73,10 @@ impl TagName {
     #[must_use]
     pub fn as_str(&self) -> &str {
         self.0.as_str()
+    }
+
+    pub(crate) const fn as_name(&self) -> &Name {
+        &self.0
     }
 
     /// Two names with the same key are the same for the user.
@@ -364,16 +368,6 @@ fn set_links<T: Taggable>(
         return Err(Error::TooManyTags);
     }
     Ok(())
-}
-
-/// Copies the tags, links and notes of a file, after its records.
-pub(crate) fn copy_labels(from: &Connection, to: &Connection) -> Result<()> {
-    copy_rows::<TagRow>(from, to)?;
-    copy_rows::<TagLink<AssetId>>(from, to)?;
-    copy_rows::<TagLink<TransactionId>>(from, to)?;
-    copy_rows::<TagLink<IncomeId>>(from, to)?;
-    copy_rows::<Notes<AccountId>>(from, to)?;
-    copy_rows::<Notes<AssetId>>(from, to)
 }
 
 /// Removes the tags of a record that is deleted.

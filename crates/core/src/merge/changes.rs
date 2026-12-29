@@ -17,6 +17,7 @@ use crate::{
     market::{Link, ReportedSplit, is_same},
     position::{check, timeline},
     stamp::Merged,
+    tag::{Notes, Tag, TagLink, TagRow, Taggable},
 };
 
 /// Two clocks are rarely further apart unless one is wrong.
@@ -58,6 +59,11 @@ pub enum Kind {
     Alert,
     /// An asset the user follows.
     Watched,
+    Tag,
+    /// Which tags a record has.
+    Tagged,
+    /// The note of an account or asset.
+    Note,
     /// Prices, rates and reports of a source.
     Fetched,
 }
@@ -100,6 +106,8 @@ pub enum Entity {
     Rate(ExchangeRate),
     Link(Listing),
     Alert(Alert),
+    Tag(Tag),
+    Note(String),
 }
 
 /// Something only the user can correct. The figures concerned give an error until then, except where
@@ -149,7 +157,7 @@ pub enum Problem {
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Lookalike {
-    /// An account, asset or item.
+    /// An account, asset, item or tag.
     pub kind: Kind,
     pub name: Name,
 }
@@ -177,6 +185,13 @@ impl Merge {
         report.compare(&ours.answers, &merged.answers);
         report.compare(&ours.alerts, &merged.alerts);
         report.compare(&ours.watched, &merged.watched);
+        let (our, new) = (&ours.labels, &merged.labels);
+        report.compare(&our.tags, &new.tags);
+        report.compare(&our.of_assets, &new.of_assets);
+        report.compare(&our.of_transactions, &new.of_transactions);
+        report.compare(&our.of_incomes, &new.of_incomes);
+        report.compare(&our.account_notes, &new.account_notes);
+        report.compare(&our.asset_notes, &new.asset_notes);
         let limit = now.checked_add(AHEAD_MINUTES.minutes()).unwrap_or(now);
         Self {
             counts: report.counts,
@@ -187,7 +202,7 @@ impl Merge {
                 entered_twice(ours, theirs, merged),
             ]
             .concat(),
-            lookalikes: lookalikes(ours, theirs),
+            lookalikes: lookalikes(ours, theirs, merged),
             ahead: theirs.newest().filter(|&newest| newest > limit),
         }
     }
@@ -506,6 +521,60 @@ impl Shown for Watched {
     }
 }
 
+impl Shown for TagRow {
+    fn kind(&self) -> Kind {
+        Kind::Tag
+    }
+
+    fn entity(&self) -> Option<Entity> {
+        Some(Entity::Tag(self.tag.clone()))
+    }
+
+    /// Joining another tag into it changes nothing about it.
+    fn looks_like(&self, other: &Self) -> bool {
+        self.tag == other.tag
+    }
+}
+
+impl<T: Taggable> Shown for TagLink<T> {
+    fn kind(&self) -> Kind {
+        Kind::Tagged
+    }
+
+    /// Only counted: a link has nothing to compare.
+    fn entity(&self) -> Option<Entity> {
+        None
+    }
+}
+
+impl Shown for Notes<AccountId> {
+    fn kind(&self) -> Kind {
+        Kind::Note
+    }
+
+    fn entity(&self) -> Option<Entity> {
+        Some(Entity::Note(self.text.clone()))
+    }
+
+    fn owners(&self, state: &State) -> (Vec<Name>, Option<Currency>) {
+        (state.names(Some(self.of), None), None)
+    }
+}
+
+impl Shown for Notes<AssetId> {
+    fn kind(&self) -> Kind {
+        Kind::Note
+    }
+
+    fn entity(&self) -> Option<Entity> {
+        Some(Entity::Note(self.text.clone()))
+    }
+
+    fn owners(&self, state: &State) -> (Vec<Name>, Option<Currency>) {
+        (state.names(None, Some(self.of)), None)
+    }
+}
+
 fn problems(state: &State) -> Vec<Problem> {
     let mut holdings: BTreeMap<_, Vec<_>> = BTreeMap::new();
     for transaction in state.transactions.live() {
@@ -720,7 +789,7 @@ fn repeated<T: Mergeable>(
 
 /// Portfolios that did not start from one backup have different identifiers for the same things.
 /// They are never merged by name: two accounts can have the same one.
-fn lookalikes(ours: &State, theirs: &State) -> Vec<Lookalike> {
+fn lookalikes(ours: &State, theirs: &State, merged: &State) -> Vec<Lookalike> {
     let mut found = BTreeSet::new();
     let mut add = |kind, names: Vec<Name>| {
         found.extend(names.into_iter().map(|name| Lookalike { kind, name }));
@@ -744,6 +813,7 @@ fn lookalikes(ours: &State, theirs: &State) -> Vec<Lookalike> {
             |i| &i.name,
         ),
     );
+    add(Kind::Tag, same_tags(&ours.labels.tags, &merged.labels.tags));
     let mut listings: BTreeMap<_, Vec<_>> = BTreeMap::new();
     for link in ours.links.live().chain(theirs.links.live()) {
         let Listing { source, symbol } = &link.listing;
@@ -760,6 +830,24 @@ fn lookalikes(ours: &State, theirs: &State) -> Vec<Lookalike> {
         alike(&ours.assets, &theirs.assets, marks, |a| &a.name),
     );
     found.into_iter().collect()
+}
+
+/// Names that several tags have now, and only one had here: also when a tag of both sides was renamed.
+fn same_tags(ours: &Rows<TagRow>, merged: &Rows<TagRow>) -> Vec<Name> {
+    let by_name = |rows: &Rows<TagRow>| {
+        let mut found: BTreeMap<_, Vec<_>> = BTreeMap::new();
+        for name in rows.live().map(|row| &row.tag.name) {
+            found.entry(name.key()).or_default().push(name.clone());
+        }
+        found.retain(|_, names| names.len() > 1);
+        found
+    };
+    let known = by_name(ours);
+    let names = by_name(merged).into_iter();
+    let names = names.filter(|(name, _)| !known.contains_key(name));
+    names
+        .filter_map(|(_, tags)| Some(tags.first()?.as_name().clone()))
+        .collect()
 }
 
 /// Names of our records that only we have, and that share a mark with one that only they have.
