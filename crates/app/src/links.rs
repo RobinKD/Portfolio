@@ -60,6 +60,8 @@ fn start(program: &[&str], address: &str) -> bool {
     command.args(options).arg(address);
     command.stdin(Stdio::null()).stdout(Stdio::null());
     if let Some(folder) = env::var_os("APPDIR") {
+        // Its current folder is inside the image, which could not be released before the browser ends.
+        command.current_dir("/");
         for (name, value) in without_appimage(Path::new(&folder), env::vars_os()) {
             match value {
                 Some(value) => command.env(name, value),
