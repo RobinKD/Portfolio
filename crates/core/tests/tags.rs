@@ -179,6 +179,11 @@ fn deleted_records_keep_no_tag_nor_note() {
     assert!(store.notes().unwrap().assets.is_empty());
     assert!(store.set_tags(TagTarget::Asset(asset), &[tag]).is_err());
     assert!(store.set_note(targets[0], "Late").is_err());
+    for entry in store.cash_entries(Scope::Account(account)).unwrap() {
+        store.delete_cash(entry.id).unwrap();
+    }
+    store.delete_account(account).unwrap();
+    assert!(store.notes().unwrap().accounts.is_empty());
 }
 
 #[test]
@@ -229,16 +234,23 @@ fn what_is_malformed_hides_only_itself() {
     drop(store);
     let path = folder.path().join("portfolio.db");
     let db = Connection::open(&path).unwrap();
-    let (at, other) = ("2027-01-01T00:00:00Z", TagId::random());
+    let (at, other) = ("2027-01-01T00:00:00.000000Z", TagId::random());
     let loops = [TagId::random(), TagId::random()];
     db.execute_batch(&format!(
         "PRAGMA foreign_keys = OFF;
          INSERT INTO tag VALUES ('no id', 'a', NULL, '{at}', NULL), ('{other}', 'a;b', NULL, '{at}', NULL),
+             ('{2}', '{3}', NULL, '{at}', NULL), ('{4}', 'time', NULL, 'never', 'never'),
              ('{0}', 'one', '{1}', '{at}', '{at}'), ('{1}', 'two', '{0}', '{at}', '{at}');
          INSERT INTO asset_tag VALUES ('{asset}', 'no id', '{at}', NULL), ('{asset}', '{other}', '{at}', NULL),
              ('{asset}', '{0}', '{at}', NULL);
+         INSERT INTO asset_note SELECT id, '{5}', '{at}', NULL FROM asset WHERE id <> '{asset}';
          UPDATE account_note SET note = CAST(x'ff' AS TEXT);",
-        loops[0], loops[1]
+        loops[0],
+        loops[1],
+        TagId::random(),
+        "x".repeat(MAX_TAG_NAME + 1),
+        TagId::random(),
+        "x".repeat(MAX_NOTE + 1),
     ))
     .unwrap();
     drop(db);
@@ -247,7 +259,10 @@ fn what_is_malformed_hides_only_itself() {
         assert_eq!(uses(store), [("👩\u{200d}🚀 טווח".into(), [1, 1, 0])]);
         let notes = store.notes().unwrap();
         assert!(notes.accounts.is_empty());
-        assert_eq!(notes.assets[&asset], "Kept");
+        assert_eq!(
+            notes.assets.into_iter().collect::<Vec<_>>(),
+            [(asset, "Kept".into())]
+        );
     };
     let store = Store::open(&path, clock()).unwrap();
     check(&store);
@@ -256,4 +271,8 @@ fn what_is_malformed_hides_only_itself() {
     let backup = Backup::of_database(&path, copy.path()).unwrap();
     let restored = copy.path().join("portfolio.db");
     check(&Store::restore(&restored, &backup, clock()).unwrap());
+    // From and into a portfolio with them.
+    let mut store = Store::open(&path, clock()).unwrap();
+    store.merge(&path, &backup).unwrap();
+    check(&store);
 }
