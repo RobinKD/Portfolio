@@ -377,7 +377,7 @@ describe("transactions", () => {
     ).toBeTruthy();
     await click("Next");
     await click("Next");
-    expect(screen.getByRole("status").textContent).toBe("201–201 of 201");
+    expect(screen.getByText("201–201 of 201")).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Edit: .* 1 ×/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Next" })).toHaveProperty(
       "disabled",

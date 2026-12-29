@@ -167,6 +167,22 @@ export const en = {
   },
   noteLength: (length: number, most: number) =>
     `${length.toLocaleString("en")} of ${most.toLocaleString("en")} characters`,
+  filters: {
+    search: "Search",
+    searched: (text: string) => `Text: ${text}`,
+    anyAsset: "All assets",
+    tag: "Tag",
+    anyTag: "Any or none",
+    anotherTag: "Add another one",
+    tagHint:
+      "The tags of an asset count for its operations. Several tags: only what has all of them. Cash has no tags; it is in Accounts.",
+    active: "Active filters",
+    remove: (name: string) => `Remove the filter ${name}`,
+    clear: "Remove all filters",
+    count: (shown: number, total: number) =>
+      `${shown.toLocaleString("en")} of ${total.toLocaleString("en")} operations shown`,
+    nothing: "No operation matches these filters.",
+  },
   tags: {
     title: "Tags",
     hint: "Type a name, then press Enter. A new tag is created when you save.",
@@ -830,7 +846,7 @@ export const en = {
           : `${String(count)} interest payments`,
     },
     none: "No operation on this day.",
-    hidden: "The filter hides the operations of this day.",
+    hidden: "The filters hide the operations of this day.",
     add: "Add on this day",
     addIncome: "Add income on this day",
     addAnyIncome: "Add income or a cost on this day",

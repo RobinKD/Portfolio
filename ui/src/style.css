@@ -289,7 +289,7 @@ section > header {
 
 .filters {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
   gap: 0.75rem;
   max-width: 48rem;
 }
@@ -1059,6 +1059,16 @@ textarea {
   min-width: 2.75rem;
   border: 0;
   background: none;
+}
+
+.active-filters {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
+.active-filters > p {
+  margin: 0;
 }
 
 .options:not([hidden]) {

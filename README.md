@@ -44,7 +44,7 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M5.5 | Analyse des risques, avec des limites modifiables | Terminé |
 | M5.6 | Simulateur d'indépendance financière (FIRE) | Terminé |
 | M5.7 | Humeur du marché, désactivée par défaut | Terminé |
-| M5.4 | Étiquettes et notes : enregistrement, fusion, export et import ; leur saisie et les filtres viendront ensuite | En cours |
+| M5.4 | Étiquettes, notes et filtres des transactions | Terminé |
 
 ## Installation
 
@@ -546,7 +546,16 @@ Avec au moins deux comptes, la vue d'ensemble, les transactions et l'analyse mon
 
 *Transactions* s'ouvre sur un calendrier : le mois en cours, ou le dernier qui a des opérations. Un achat, une vente, un dividende et des intérêts y ont chacun leur marque. Les ventes à découvert, les rachats et leurs coûts ont les mêmes marques, creuses. Les opérations du jour choisi sont dessous, à modifier ou à supprimer, et *Ajouter ce jour-là* en saisit une à cette date ; le bouton *Ajouter* du haut propose toujours aujourd'hui.
 
-*Précédent avec opérations* et *Suivant avec opérations* sautent les mois vides. *Liste* montre toutes les opérations à la suite ; ce choix est gardé sur l'appareil. Le filtre *Afficher* vaut pour les deux.
+*Précédent avec opérations* et *Suivant avec opérations* sautent les mois vides. *Liste* montre toutes les opérations à la suite ; ce choix est gardé sur l'appareil. Les filtres valent pour les deux.
+
+| Filtre | Ce qu'il garde |
+|---|---|
+| *Rechercher* | Les opérations dont l'actif, le symbole ou la note contient tous les mots, sans tenir compte des accents ni des majuscules |
+| *Afficher* | Achats et ventes, dividendes et intérêts, ou un seul type |
+| *Actif* | Celles de cet actif |
+| *Étiquette* | Celles qui la portent, ou dont l'actif la porte ; avec plusieurs étiquettes, celles qui les ont toutes. Les espèces n'en ont pas et restent dans *Comptes* |
+
+Ils s'ajoutent au compte affiché et ne changent aucun chiffre. Ceux qui sont actifs restent visibles avec le nombre d'opérations montrées, et *Enlever tous les filtres* les retire. Ils sont oubliés à la fermeture de l'application, et retirés quand une nouvelle opération est saisie, pour qu'elle se voie.
 
 | Au clavier, dans le calendrier | Effet |
 |---|---|

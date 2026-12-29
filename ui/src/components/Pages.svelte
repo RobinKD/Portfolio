@@ -8,15 +8,19 @@
     items: T[];
     /** Most items to show at once. */
     size?: number;
+    /** What the items answer: another question starts at the first page. */
+    question?: string;
     children: Snippet<[T[]]>;
   }
 
-  let { items, size = 100, children }: Props = $props();
+  let { items, size = 100, question = "", children }: Props = $props();
 
-  let chosen = $state(0);
+  let chosen = $state({ page: 0, question: "" });
   const last = $derived(Math.max(0, Math.ceil(items.length / size) - 1));
   // A deletion can empty the last page.
-  const page = $derived(Math.min(chosen, last));
+  const page = $derived(
+    chosen.question === question ? Math.min(chosen.page, last) : 0,
+  );
   const from = $derived(page * size);
   const to = $derived(Math.min(from + size, items.length));
 </script>
@@ -28,7 +32,7 @@
     <button
       type="button"
       disabled={page === 0}
-      onclick={() => (chosen = page - 1)}
+      onclick={() => (chosen = { page: page - 1, question })}
     >
       {t().pages.previous}
     </button>
@@ -36,7 +40,7 @@
     <button
       type="button"
       disabled={page === last}
-      onclick={() => (chosen = page + 1)}
+      onclick={() => (chosen = { page: page + 1, question })}
     >
       {t().pages.next}
     </button>

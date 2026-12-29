@@ -165,6 +165,22 @@ export const fr: Messages = {
   },
   noteLength: (length, most) =>
     `${length.toLocaleString("fr")} sur ${most.toLocaleString("fr")} caractères`,
+  filters: {
+    search: "Rechercher",
+    searched: (text) => `Texte : ${text}`,
+    anyAsset: "Tous les actifs",
+    tag: "Étiquette",
+    anyTag: "Avec ou sans",
+    anotherTag: "En ajouter une autre",
+    tagHint:
+      "Les étiquettes d’un actif comptent pour ses opérations. Avec plusieurs étiquettes, seul ce qui les a toutes est montré. Les espèces n’ont pas d’étiquettes ; elles sont dans Comptes.",
+    active: "Filtres actifs",
+    remove: (name) => `Enlever le filtre ${name}`,
+    clear: "Enlever tous les filtres",
+    count: (shown, total) =>
+      `${shown.toLocaleString("fr")} sur ${total.toLocaleString("fr")} opérations montrées`,
+    nothing: "Aucune opération ne correspond à ces filtres.",
+  },
   tags: {
     title: "Étiquettes",
     hint: "Saisissez un nom, puis Entrée. Une nouvelle étiquette est créée à l’enregistrement.",
@@ -818,7 +834,7 @@ export const fr: Messages = {
           : `${String(count)} versements d’intérêts`,
     },
     none: "Aucune opération ce jour-là.",
-    hidden: "Le filtre masque les opérations de ce jour.",
+    hidden: "Les filtres masquent les opérations de ce jour.",
     add: "Ajouter ce jour-là",
     addIncome: "Ajouter un revenu ce jour-là",
     addAnyIncome: "Ajouter un revenu ou un coût ce jour-là",

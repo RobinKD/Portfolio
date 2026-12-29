@@ -2,15 +2,22 @@
   import { tick } from "svelte";
 
   import Calendar from "../components/Calendar.svelte";
-  import Choice from "../components/Choice.svelte";
   import DeleteDialog from "../components/DeleteDialog.svelte";
   import IncomeForm from "../components/IncomeForm.svelte";
+  import OperationFilters from "../components/OperationFilters.svelte";
   import Pages from "../components/Pages.svelte";
   import RowActions from "../components/RowActions.svelte";
   import RowLabels from "../components/RowLabels.svelte";
   import TransactionForm from "../components/TransactionForm.svelte";
   import { api, type Income, type Transaction } from "../lib/api";
-  import { countByDay, formatDay, openingDay } from "../lib/calendar";
+  import {
+    countByDay,
+    formatDay,
+    openingDay,
+    OPERATIONS,
+  } from "../lib/calendar";
+  import { activeFilters, clearFilters, filters } from "../lib/filters.svelte";
+  import { searchable, searchedNames } from "../lib/searchable";
   import { formatPrice, formatQuantity, isSome, today } from "../lib/format";
   import {
     language,
@@ -35,8 +42,6 @@
     | { date: string; transaction: Transaction; income?: never }
     | { date: string; income: Income; transaction?: never };
 
-  const FILTERS = ["all", "trades", "incomes"] as const;
-
   /** The date is that of a new entry, today without one. */
   let editing = $state.raw<{
     transaction: Transaction | null;
@@ -47,7 +52,6 @@
     date?: string;
   } | null>(null);
   let deleting = $state.raw<Entry | null>(null);
-  let filter = $state<(typeof FILTERS)[number]>("all");
 
   const account = $derived(chosenAccount());
   const isShown = (entry: Transaction | Income) =>
@@ -55,32 +59,54 @@
   const ready = $derived(
     entities.accounts.length > 0 && entities.assets.length > 0,
   );
+  const names = $derived(searchedNames());
   const trades = $derived(
-    entities.transactions.filter(isShown).map((transaction): Entry => {
-      return { date: transaction.date, transaction };
+    entities.transactions.filter(isShown).map((transaction) => {
+      const entry: Entry = { date: transaction.date, transaction };
+      return searchable(entry, "transaction", transaction, names);
     }),
   );
   const incomes = $derived(
-    entities.incomes
-      .filter(isShown)
-      .map((income): Entry => ({ date: income.date, income })),
+    entities.incomes.filter(isShown).map((income) => {
+      const entry: Entry = { date: income.date, income };
+      return searchable(entry, "income", income, names);
+    }),
   );
-  /** With one kind only, there is nothing to choose. */
-  const filtered = $derived(trades.length > 0 && incomes.length > 0);
-  const shown = $derived(filtered ? filter : "all");
   // Both lists are sorted by date already, and those of one day keep their order.
-  const newestFirst = $derived(
-    [
-      ...(shown === "incomes" ? [] : trades),
-      ...(shown === "trades" ? [] : incomes),
-    ]
+  const all = $derived(
+    [...trades, ...incomes]
       .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
       .reverse(),
   );
+  const kindOf = ({ transaction, income }: Entry) =>
+    (transaction ?? income).kind;
+  const kinds = $derived.by(() => {
+    const used = new Set(all.map(kindOf));
+    return OPERATIONS.filter((kind) => used.has(kind));
+  });
+  const assets = $derived(
+    new Set(
+      all.map((entry) => (entry.transaction ?? entry.income).asset ?? ""),
+    ),
+  );
+  const newestFirst = $derived.by(() => {
+    const { words, asset, tags } = activeFilters();
+    const { kind } = filters;
+    return all.filter(
+      (entry) =>
+        (kind === "all" ||
+          (kind === "trades" && entry.transaction) ||
+          (kind === "incomes" && entry.income) ||
+          kindOf(entry) === kind) &&
+        (!asset || (entry.transaction ?? entry.income).asset === asset.id) &&
+        tags.every((tag) => entry.tags.has(tag)) &&
+        words.every((word) => entry.text.includes(word)),
+    );
+  });
   const counts = $derived(
     countByDay(
-      newestFirst.map(({ date, transaction, income }) => {
-        return { date, operation: (transaction ?? income).kind };
+      newestFirst.map((entry) => {
+        return { date: entry.date, operation: kindOf(entry) };
       }),
     ),
   );
@@ -95,8 +121,7 @@
   });
   const ofDay = $derived(newestFirst.filter(({ date }) => date === day));
   const hidden = $derived(
-    ofDay.length === 0 &&
-      [...trades, ...incomes].some(({ date }) => date === day),
+    ofDay.length === 0 && all.some(({ date }) => date === day),
   );
   let dayBox = $state<HTMLElement>();
   let addButton: HTMLButtonElement;
@@ -104,7 +129,8 @@
   interface Saved {
     date: string;
     account: string;
-    kind: typeof filter;
+    kind: "trades" | "incomes";
+    isNew: boolean;
   }
   /** What was saved in an account that is not shown, until another one is chosen. */
   let elsewhere = $state.raw<(Saved & { shown: string }) | null>(null);
@@ -116,14 +142,21 @@
     chosen = { account, day };
   }
 
-  /** The calendar goes to what was saved, and the filter does not hide it. */
+  /** A day without any match would look like a search that found nothing. */
+  function showMatch() {
+    if (newestFirst.length > 0 && ofDay.length === 0) goTo(opening);
+  }
+
+  /** The calendar goes to what was saved, and the filters do not hide what is new. */
   function onsaved(saved: Saved) {
-    const { date, kind } = saved;
+    const { date, kind, isNew } = saved;
     const isElsewhere = account !== "" && saved.account !== account;
     elsewhere = isElsewhere ? { ...saved, shown: account } : null;
     if (isElsewhere) return;
     goTo(date);
-    if (settings.transactions === "calendar" && shown !== kind) filter = "all";
+    if (isNew) clearFilters();
+    else if (settings.transactions === "calendar" && filters.kind !== kind)
+      filters.kind = "all";
   }
 
   async function showSaved(saved: Saved) {
@@ -225,7 +258,7 @@
 {/snippet}
 
 {#snippet operations(entries: Entry[])}
-  <Pages items={entries}>
+  <Pages items={entries} question={JSON.stringify(filters)}>
     {#snippet children(page: Entry[])}
       <table>
         <thead>
@@ -313,21 +346,21 @@
     {/if}
   </div>
 {/if}
-{#if filtered}
-  <div class="filters">
-    <Choice
-      label={t().income.show}
-      bind:value={filter}
-      options={FILTERS.map((value) => ({
-        value,
-        label: t().income.filters[value],
-      }))}
-    />
-  </div>
+{#if all.length > 0}
+  <OperationFilters
+    {kinds}
+    {assets}
+    isMixed={trades.length > 0 && incomes.length > 0}
+    shown={newestFirst.length}
+    total={all.length}
+    onchange={showMatch}
+  />
 {/if}
 {#if newestFirst.length === 0}
   <p class="empty">
-    {#if !ready}
+    {#if all.length > 0}
+      {t().filters.nothing}
+    {:else if !ready}
       {t().transactions.needs}
     {:else}
       {account
@@ -393,7 +426,8 @@
     transaction={editing.transaction}
     date={editing.date}
     onsaved={(date: string, account: string) => {
-      onsaved({ date, account, kind: "trades" });
+      const isNew = editing?.transaction === null;
+      onsaved({ date, account, kind: "trades", isNew });
     }}
     onclose={() => {
       editing = null;
@@ -406,7 +440,8 @@
     income={editingIncome.income}
     date={editingIncome.date}
     onsaved={(date: string, account: string) => {
-      onsaved({ date, account, kind: "incomes" });
+      const isNew = editingIncome?.income === null;
+      onsaved({ date, account, kind: "incomes", isNew });
     }}
     onclose={() => {
       editingIncome = null;
