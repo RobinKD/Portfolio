@@ -207,6 +207,14 @@ fn a_record_and_a_portfolio_have_a_limited_number_of_tags() {
         unreachable!()
     };
     assert_eq!(before.assets[&id].len(), MAX_TAGS_PER_RECORD);
+
+    // Two of its tags joined count once.
+    store.join_tags(tags[50], tags[51]).unwrap();
+    store
+        .set_tags(asset, &tags[51..=50 + MAX_TAGS_PER_RECORD])
+        .unwrap();
+    let after = store.tags_by_record().unwrap();
+    assert_eq!(after.assets[&id].len(), MAX_TAGS_PER_RECORD);
 }
 
 /// Also after a backup: a file can come from anywhere.

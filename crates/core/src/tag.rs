@@ -229,6 +229,9 @@ impl Store {
     /// [`Error::TooManyTags`] beyond [`MAX_TAGS_PER_RECORD`].
     pub fn set_tags(&mut self, of: TagTarget, tags: &[TagId]) -> Result<()> {
         let wanted: BTreeSet<_> = tags.iter().copied().collect();
+        if wanted.len() > MAX_TAGS_PER_RECORD {
+            return Err(Error::TooManyTags);
+        }
         self.write(|db, now| match of {
             TagTarget::Asset(id) => {
                 select_id::<Asset>(db, &id.to_string())?;
@@ -359,9 +362,6 @@ fn set_links<T: Taggable>(
     wanted.retain(|tag| !kept.contains(tag));
     for tag in wanted {
         upsert(db, &TagLink { record, tag }, now)?;
-    }
-    if select::<TagLink<T>>(db, &own, &[&id])?.len() > MAX_TAGS_PER_RECORD {
-        return Err(Error::TooManyTags);
     }
     Ok(())
 }
