@@ -182,6 +182,7 @@ export const en = {
     count: (shown: number, total: number) =>
       `${shown.toLocaleString("en")} of ${total.toLocaleString("en")} operations shown`,
     nothing: "No operation matches these filters.",
+    gone: "What you just changed is saved, but no longer matches these filters.",
   },
   tags: {
     title: "Tags",

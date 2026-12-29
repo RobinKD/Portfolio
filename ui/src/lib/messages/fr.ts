@@ -180,6 +180,7 @@ export const fr: Messages = {
     count: (shown, total) =>
       `${shown.toLocaleString("fr")} sur ${total.toLocaleString("fr")} opérations montrées`,
     nothing: "Aucune opération ne correspond à ces filtres.",
+    gone: "Votre modification est enregistrée, mais l’opération ne correspond plus à ces filtres.",
   },
   tags: {
     title: "Étiquettes",
