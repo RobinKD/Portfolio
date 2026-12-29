@@ -79,7 +79,7 @@ const command = (name: string, args: unknown): unknown => {
     );
   }
   // Shown elsewhere: they have tests of their own.
-  if (["overview", "allocation", "ranking", "risks"].includes(name))
+  if (/^(overview|allocation|ranking|streaks|risks)$/.test(name))
     return new Promise(() => undefined);
   return answers[name] ?? [];
 };

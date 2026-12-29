@@ -115,6 +115,7 @@ async function open(assets: object[] = ASSETS) {
       case "risks":
       case "evolution":
       case "ranking":
+      case "streaks":
         return new Promise(() => undefined);
       case "blockers":
         // Corrected by any new quantity.

@@ -57,6 +57,7 @@ beforeEach(() => {
       "overview",
       "allocation",
       "ranking",
+      "streaks",
       "risks",
       "fire_start",
     ];

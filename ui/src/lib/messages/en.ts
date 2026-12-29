@@ -135,6 +135,26 @@ export const en = {
     sum: (count: number) => `Assets with a known result (${String(count)})`,
     interest: "Interest of the accounts",
   },
+  streaks: {
+    title: "Months in a row with a purchase",
+    hint: "Up to today, whatever the chosen period. A month counts from its first purchase, or once its purchases reach your goal, without fees. Short sales and what buys them back do not count.",
+    current: "Current streak",
+    longest: "Longest streak",
+    months: (count: number) =>
+      count === 1 ? "1 month" : `${String(count)} months`,
+    range: (first: string, last: string) => `${first} to ${last}`,
+    lastMonths: "Last 12 months",
+    none: "no purchase",
+    purchases: (count: number, sum: string) =>
+      count === 1 ? `1 purchase, ${sum}` : `${String(count)} purchases, ${sum}`,
+    unknown: "amount not known",
+    counts: "counts",
+    countsNot: "does not count",
+    running: "in progress, does not count yet",
+    empty: "No purchase yet.",
+    incomplete:
+      "An exchange rate is missing: some amounts are not known, and a month may be missing from the streaks.",
+  },
   unsaved: {
     title: "Discard what you entered?",
     text: "It has not been saved.",
@@ -168,6 +188,7 @@ export const en = {
     largest_account: "Largest account",
     largest_asset: "Largest asset",
     monthly_expenses: "Expenses per month",
+    monthly_goal: "Goal per month",
     name: "Name",
     note: "Note",
     numerator: "Units after",

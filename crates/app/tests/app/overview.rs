@@ -509,7 +509,7 @@ fn the_demo_computes_every_period_in_both_currencies() {
             let arguments = json!({ "period": { "kind": kind }, "currency": currency });
             let result = app.ok("overview", arguments);
             assert!(result["portfolio"]["performance"].is_object(), "{result}");
-            assert_eq!(result["holdings"].as_array().unwrap().len(), 4);
+            assert_eq!(result["holdings"].as_array().unwrap().len(), 5);
             let worth = &result["netWorth"]["worth"];
             if currency == "EUR" {
                 assert_eq!(worth["manualAssets"], "224000");
@@ -524,7 +524,7 @@ fn the_demo_computes_every_period_in_both_currencies() {
 /// The figures of the overview and of the charts of the portfolio, from before returns were named
 /// after their period. The assets have random identifiers, so the amounts are added in any order and
 /// their last decimals, of 28 digits, can differ. They are also those from before units could be sold
-/// short, so what the demo sold short is deleted first.
+/// short, so what the demo sold short is deleted first, like the fund it buys every month since.
 #[test]
 fn the_demo_keeps_every_digit() {
     fn figures(value: &Value, found: &mut String) {
@@ -572,7 +572,11 @@ fn the_demo_keeps_every_digit() {
         // The buy back before the sale.
         let entries = entries.as_array_mut().unwrap().iter().rev();
         const SHORT: [&str; 4] = ["short_sell", "buy_back", "borrow_fee", "owed_dividend"];
-        for entry in entries.filter(|entry| SHORT.contains(&entry["kind"].as_str().unwrap())) {
+        let is_new = |entry: &&Value| {
+            let kind = entry["kind"].as_str().unwrap();
+            SHORT.contains(&kind) || (kind == "buy" && entry["date"].as_str() > Some("2024-03-31"))
+        };
+        for entry in entries.filter(is_new) {
             app.ok(delete, json!({ "id": entry["id"] }));
         }
     }

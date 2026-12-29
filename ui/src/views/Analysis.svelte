@@ -5,6 +5,7 @@
   import Mood from "../components/Mood.svelte";
   import Ranking from "../components/Ranking.svelte";
   import Risks from "../components/Risks.svelte";
+  import Streaks from "../components/Streaks.svelte";
   import { t } from "../lib/state.svelte";
 </script>
 
@@ -13,6 +14,7 @@
 <Mood />
 <Allocation />
 <Ranking />
+<Streaks />
 <Benchmark />
 <Risks />
 <Fire />

@@ -6,6 +6,7 @@ import type { AppError } from "./errors";
 import type { Language } from "./format";
 import type { Ranking } from "./ranking";
 import type { RiskEntries, Risks } from "./risks.svelte";
+import type { Streaks } from "./streaks";
 
 export const CURRENCIES = ["EUR", "USD"] as const;
 export type Currency = (typeof CURRENCIES)[number];
@@ -1173,6 +1174,9 @@ export const api = {
   /** The best and worst assets of the portfolio or of an account over a period. */
   ranking: ({ account }: Scope, period: PeriodChoice, currency: Currency) =>
     invoke<Ranking>("ranking", { account, period, currency }),
+  /** The goal is what the purchases of a month must reach. Without one, any purchase counts. */
+  streaks: ({ account }: Scope, goal: string | null, currency: Currency) =>
+    invoke<Streaks>("streaks", { account, goal, currency }),
   /** With `visible`, only for these days, whose figures still are those of the period. */
   evolution: (
     scope: Scope,

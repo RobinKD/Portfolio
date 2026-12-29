@@ -134,6 +134,25 @@ export const fr: Messages = {
     sum: (count) => `Actifs au résultat connu (${String(count)})`,
     interest: "Intérêts des comptes",
   },
+  streaks: {
+    title: "Mois de suite avec un achat",
+    hint: "Jusqu’à aujourd’hui, quelle que soit la période choisie. Un mois compte dès son premier achat, ou quand ses achats atteignent votre objectif, sans les frais. Les ventes à découvert et leurs rachats ne comptent pas.",
+    current: "Série actuelle",
+    longest: "Plus longue série",
+    months: (count) => `${String(count)} mois`,
+    range: (first, last) => `${first} à ${last}`,
+    lastMonths: "12 derniers mois",
+    none: "aucun achat",
+    purchases: (count, sum) =>
+      count === 1 ? `1 achat, ${sum}` : `${String(count)} achats, ${sum}`,
+    unknown: "montant inconnu",
+    counts: "compte",
+    countsNot: "ne compte pas",
+    running: "en cours, ne compte pas encore",
+    empty: "Aucun achat pour l’instant.",
+    incomplete:
+      "Un taux de change manque : certains montants sont inconnus, et un mois peut manquer aux séries.",
+  },
   unsaved: {
     title: "Abandonner votre saisie ?",
     text: "Elle n’a pas été enregistrée.",
@@ -167,6 +186,7 @@ export const fr: Messages = {
     largest_account: "Plus gros compte",
     largest_asset: "Plus gros actif",
     monthly_expenses: "Dépenses par mois",
+    monthly_goal: "Objectif par mois",
     name: "Nom",
     note: "Note",
     numerator: "Unités après",

@@ -33,6 +33,8 @@ const DEFAULTS = {
   account: "",
   /** The asset the portfolio is compared with, or an empty text for none. */
   index: "",
+  /** What to invest each month, as it was typed, or an empty text. One amount for each currency. */
+  goals: { EUR: "", USD: "" } as Record<Currency, string>,
   period: "all" as PeriodKind,
   /** Custom period. */
   start: `${today().slice(0, 4)}-01-01`,
@@ -78,6 +80,7 @@ function load(): typeof DEFAULTS {
       .filter((symbol) => typeof symbol === "string"),
     account: typeof stored["account"] === "string" ? stored["account"] : "",
     index: typeof stored["index"] === "string" ? stored["index"] : "",
+    goals: goals(stored["goals"]),
     period: pick(PERIODS, "period", DEFAULTS.period),
     start: day("start", DEFAULTS.start),
     end: day("end", DEFAULTS.end),
@@ -87,6 +90,12 @@ function load(): typeof DEFAULTS {
       DEFAULTS.transactions,
     ),
   };
+}
+
+function goals(stored: unknown): typeof DEFAULTS.goals {
+  const { EUR, USD } = Object(stored) as Record<string, unknown>;
+  const text = (value: unknown) => (typeof value === "string" ? value : "");
+  return { EUR: text(EUR), USD: text(USD) };
 }
 
 function listings(stored: unknown): typeof DEFAULTS.onlyCurrent {

@@ -25,6 +25,7 @@ mod overview;
 mod ranking;
 mod risks;
 mod store_file;
+mod streak;
 mod sync;
 mod sync_peer;
 mod update;

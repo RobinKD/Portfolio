@@ -37,6 +37,7 @@ mod risk;
 mod series;
 mod stamp;
 mod store;
+mod streak;
 mod worth;
 
 pub use alert::{AlertStatus, Fired, FiredAlert, Reading, Unchecked, WatchedAsset};
@@ -67,4 +68,5 @@ pub use risk::{
 };
 pub use series::{Series, SeriesInput, Trade};
 pub use store::{Clock, Scope, Store, Units};
+pub use streak::{InvestedMonth, Streak, Streaks};
 pub use worth::NetWorth;
