@@ -101,7 +101,7 @@ impl Labels {
         if comes_back {
             self.bring_back_joined();
         }
-        self.tags.limit(MAX_TAGS, |_| ());
+        self.tags.limit(MAX_TAGS);
         let tags = self.tags.0.values().map(|row| (&row.record, row.live));
         let tags = resolved(tags);
         follow(&mut self.of_assets, &live.assets, &tags, comes_back);
@@ -168,7 +168,19 @@ fn follow<T: Taggable>(
     links.follow_if(comes_back, |link| {
         live.contains(&link.record) && tags.contains_key(&link.tag)
     });
-    links.limit(MAX_TAGS_PER_RECORD, |link| link.record);
+    // Several links can be to tags that are one now.
+    let mut shown: BTreeMap<T, BTreeSet<TagId>> = BTreeMap::new();
+    links.hide(|link| {
+        let Some(tag) = tags.get(&link.tag) else {
+            return true;
+        };
+        let shown = shown.entry(link.record).or_default();
+        let is_beyond = shown.len() >= MAX_TAGS_PER_RECORD && !shown.contains(tag);
+        if !is_beyond {
+            shown.insert(*tag);
+        }
+        is_beyond
+    });
 }
 
 /// Copies the tags, links and notes of a file that can come from anyone, after its records.

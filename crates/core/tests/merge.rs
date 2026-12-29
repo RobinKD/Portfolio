@@ -1701,6 +1701,28 @@ fn a_tag_joined_into_one_that_goes_with_another_elsewhere_comes_back() {
     }
 }
 
+/// A record keeps a link to each tag that was joined, which counts once.
+#[test]
+fn joined_tags_take_no_room_on_a_record() {
+    let (mut a, mut b, _, asset) = pair();
+    let ids: Vec<_> = (0..=MAX_TAGS_PER_RECORD).map(|_| TagId::random()).collect();
+    let store = a.at(START + 1);
+    for (number, id) in ids.iter().enumerate() {
+        store.add_tag(&tag(*id, &number.to_string())).unwrap();
+    }
+    let of = TagTarget::Asset(asset.id);
+    store.set_tags(of, &ids[1..]).unwrap();
+    store.join_tags(ids[1], ids[2]).unwrap();
+    let mut wanted: Vec<_> = ids[2..].to_vec();
+    wanted.push(ids[0]);
+    store.set_tags(of, &wanted).unwrap();
+    exchange(&mut a, &mut b);
+    for store in [&a.store, &b.store, &a.copy().store] {
+        let shown = store.tags_by_record().unwrap().assets.remove(&asset.id);
+        assert_eq!(shown.unwrap().len(), MAX_TAGS_PER_RECORD);
+    }
+}
+
 #[test]
 fn a_merge_tells_the_notes_that_change() {
     let (mut a, mut b, account, asset) = pair();
