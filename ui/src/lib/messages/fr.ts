@@ -224,6 +224,9 @@ export const fr: Messages = {
     same: (name, count) =>
       `${String(count)} étiquettes portent le nom ${name}, sans doute parce que chaque appareil en a créé une.`,
     joinSame: (name) => `Réunir : ${name}`,
+    joinSameTitle: (name) => `Réunir les étiquettes ${name}`,
+    joinSameText: (name) =>
+      `Tout ce qui porte l’une de ces étiquettes en portera une seule, ${name}. Les autres seront supprimées.`,
   },
   pages: {
     previous: "Précédent",

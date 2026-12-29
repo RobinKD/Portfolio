@@ -3,7 +3,7 @@
 
   import { api, type Tag, type TagUse } from "../lib/api";
   import { isolated } from "../lib/format";
-  import { entities, errorText, reload, t } from "../lib/state.svelte";
+  import { entities, reload, t } from "../lib/state.svelte";
   import { sameNamed } from "../lib/tags";
   import Choice from "./Choice.svelte";
   import DeleteDialog from "./DeleteDialog.svelte";
@@ -14,18 +14,25 @@
   /** All tags: the only place that changes them for everything that has them. */
   const texts = $derived(t().tags);
   let renaming = $state<Tag | null>(null);
-  let joining = $state<{ from: TagUse; into: string } | null>(null);
+  let joining = $state<{
+    from: Tag[];
+    into: string;
+    /** Those of `from` that are still to join: a second try goes on from there. */
+    left: string[];
+    /** Whether they all have one name, so that there is nothing to choose. */
+    isSame: boolean;
+  } | null>(null);
   let deleting = $state.raw<TagUse | null>(null);
-  let error = $state.raw<unknown>(null);
-  /** A second press would join again. */
-  let busy = $state(false);
   let box: HTMLElement;
 
   const uses = (tag: TagUse) =>
     texts.uses(tag.assets, tag.transactions, tag.incomes);
   const others = $derived(
-    entities.tags.filter(({ id }) => id !== joining?.from.id),
+    entities.tags.filter(({ id }) => id !== joining?.from[0]?.id),
   );
+  /** As it is now: a synchronisation can change it while a dialog is open. */
+  const current = <T extends Tag>(tag: T): T | TagUse =>
+    entities.tags.find(({ id }) => id === tag.id) ?? tag;
 
   /** What opened a dialog, or the button itself, can be gone: the keyboard stays here. */
   async function keepFocus() {
@@ -43,31 +50,18 @@
 
   async function join() {
     if (!joining) return;
-    const { from, into } = joining;
-    // If only the refresh failed, there is nothing left to join.
-    if (entities.tags.some(({ id }) => id === from.id))
-      await api.joinTags(from.id, into);
+    for (const id of [...joining.left]) {
+      await api.joinTags(id, joining.into);
+      joining.left = joining.left.filter((other) => other !== id);
+    }
     await reload();
     joining = null;
     await keepFocus();
   }
 
-  async function joinSame([kept, ...same]: Tag[]) {
-    if (!kept) return;
-    busy = true;
-    error = null;
-    try {
-      for (const { id } of same) await api.joinTags(id, kept.id);
-    } catch (cause) {
-      error = cause;
-    }
-    try {
-      await reload();
-    } catch (cause) {
-      error ??= cause;
-    }
-    busy = false;
-    await keepFocus();
+  function ask(from: Tag[], into: Tag | undefined, isSame: boolean) {
+    const left = from.map(({ id }) => id);
+    joining = { from, into: into?.id ?? "", left, isSame };
   }
 </script>
 
@@ -78,12 +72,15 @@
     {const name = $derived(isolated(same[0]?.name ?? ""))}
     <div class="update">
       <p>{texts.same(name, same.length)}</p>
-      <button disabled={busy} onclick={() => joinSame(same)}>
+      <button
+        onclick={() => {
+          ask(same.slice(1), same[0], true);
+        }}
+      >
         {texts.joinSame(name)}
       </button>
     </div>
   {/each}
-  {#if error !== null}<p class="error" role="alert">{errorText(error)}</p>{/if}
   {#if entities.tags.length === 0}
     <p class="empty">{texts.empty}</p>
   {:else}
@@ -104,7 +101,7 @@
                         const into = entities.tags.find(
                           ({ id }) => id !== tag.id,
                         );
-                        joining = { from: tag, into: into?.id ?? "" };
+                        ask([tag], into, false);
                       }}
                     >
                       {texts.join}
@@ -139,28 +136,36 @@
   </FormDialog>
 {/if}
 {#if joining}
-  {const from = $derived(isolated(joining.from.name))}
-  {const into = $derived(others.find(({ id }) => id === joining?.into))}
+  {const { from, isSame } = $derived(joining)}
+  {const name = $derived(isolated(from[0] ? current(from[0]).name : ""))}
+  {const into = $derived(entities.tags.find(({ id }) => id === joining?.into))}
+  {const kept = $derived(isolated(into?.name ?? ""))}
   <FormDialog
-    title={texts.joinTitle(from)}
+    title={isSame ? texts.joinSameTitle(kept) : texts.joinTitle(name)}
     submitLabel={texts.joinConfirm}
     danger
     submit={join}
     onclose={() => (joining = null)}
   >
-    <Choice
-      label={texts.joinWith}
-      bind:value={joining.into}
-      options={others.map(({ id, name }) => ({
-        value: id,
-        label: isolated(name),
-      }))}
-    />
-    <p>{texts.joinText(from, isolated(into?.name ?? ""))}</p>
+    {#if !isSame}
+      <Choice
+        label={texts.joinWith}
+        bind:value={joining.into}
+        options={others.map(({ id, name }) => ({
+          value: id,
+          label: isolated(name),
+        }))}
+      />
+    {/if}
+    {#if into}
+      <p>
+        {isSame ? texts.joinSameText(kept) : texts.joinText(name, kept)}
+      </p>
+    {/if}
   </FormDialog>
 {/if}
 {#if deleting}
-  {const tag = $derived(deleting)}
+  {const tag = $derived(current(deleting))}
   {const isUsed = $derived(tag.assets + tag.transactions + tag.incomes > 0)}
   <DeleteDialog
     title={texts.delete}

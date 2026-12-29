@@ -227,6 +227,9 @@ export const en = {
     same: (name: string, count: number) =>
       `${String(count)} tags have the name ${name}, probably because each device created one.`,
     joinSame: (name: string) => `Join: ${name}`,
+    joinSameTitle: (name: string) => `Join the tags ${name}`,
+    joinSameText: (name: string) =>
+      `Everything that has one of these tags gets a single one, ${name}. The others are deleted.`,
   },
   pages: {
     previous: "Previous",
