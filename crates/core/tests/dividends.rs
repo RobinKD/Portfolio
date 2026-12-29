@@ -13,7 +13,7 @@ use common::{account, add_holding, buy, clock, date, dec, price, rate, sell, spl
 use costs::paid;
 use portfolio_core::{
     DividendKey, Error, Period, PriceHistory, ProposedDividend, ReceivedDividend, Recorded, Scope,
-    Store,
+    Store, Tag, TagId, TagName, TagTarget,
     domain::{Account, Amount, Asset, Currency, IncomeKind, Listing, Name, Source, Split},
     exchange::{Choices, Format, ImportFile, Layout},
 };
@@ -510,10 +510,16 @@ fn an_imported_dividend_was_already_confirmed() {
 
     // Deleted without an answer, it is proposed again and can be confirmed again.
     let income = copy.incomes(Scope::Account(broker.id)).unwrap()[0].id;
+    let (id, name) = (TagId::random(), TagName::new("Fund").unwrap());
+    copy.add_tag(&Tag { id, name }).unwrap();
+    copy.set_tags(TagTarget::Income(income), &[id]).unwrap();
     copy.delete_income(income).unwrap();
+    assert!(copy.tags_by_record().unwrap().incomes.is_empty());
     assert_eq!(proposed(&copy).len(), 1);
     copy.confirm_dividends(&[confirmed]).unwrap();
     assert_eq!(copy.incomes(Scope::Portfolio).unwrap().len(), 1);
+    // With the tags it had.
+    assert_eq!(copy.tags_by_record().unwrap().incomes[&income], [id]);
 }
 
 #[test]
