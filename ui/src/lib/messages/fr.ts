@@ -1262,6 +1262,8 @@ export const fr: Messages = {
       `La dernière modification de cette sauvegarde est datée du ${time}, un moment encore à venir sur cet appareil. L’une des deux horloges est fausse : la modification qui gagne n’est donc pas forcément la plus récente. Vérifiez la date et l’heure des deux appareils.`,
     lookalikes: (names) =>
       `Ces éléments existent séparément des deux côtés, sans doute parce que les deux portefeuilles ont été commencés chacun de leur côté : ${names}. Ils resteront séparés et peuvent compter deux fois. Si vous voulez un seul portefeuille, annulez, puis importez plutôt la sauvegarde d’un appareil sur l’autre.`,
+    sameTags: (names) =>
+      `Ces étiquettes portent le même nom mais restent séparées : ${names}.`,
     counts: {
       account: "Comptes",
       asset: "Actifs",
@@ -1277,6 +1279,9 @@ export const fr: Messages = {
       answer: "Fractionnements ignorés, réponses sur les dividendes",
       alert: "Alertes",
       watched: "Actifs suivis",
+      tag: "Étiquettes",
+      tagged: "Étiquettes posées sur des actifs, transactions et revenus",
+      note: "Notes des comptes et des actifs",
       fetched: "Cours, taux et événements automatiques",
     },
     counted: {
@@ -1302,6 +1307,8 @@ export const fr: Messages = {
       rate: "Taux de change",
       link: "Lien avec une source",
       alert: "Alerte",
+      tag: "Étiquette",
+      note: "Note",
     },
     effects: {
       added: "Ajouté",

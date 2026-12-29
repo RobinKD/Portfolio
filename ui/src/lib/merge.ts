@@ -173,6 +173,14 @@ function fields(change: MergeChange, side: "old" | "new"): Field[] {
         [labels.note, alert.note],
       ];
     }
+    case "tag": {
+      const tag = change[side];
+      return tag ? [[labels.name, tag.name]] : [];
+    }
+    case "note": {
+      const note = change[side];
+      return note ? [[labels.note, note.note]] : [];
+    }
     case "link": {
       const listing = change[side];
       return listing ? [[texts.merge.source, listingText(listing)]] : [];

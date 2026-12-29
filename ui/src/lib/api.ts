@@ -658,6 +658,9 @@ export const MERGE_KINDS = [
   "answer",
   "alert",
   "watched",
+  "tag",
+  "tagged",
+  "note",
   "fetched",
 ] as const;
 export type MergeKind = (typeof MERGE_KINDS)[number];
@@ -762,7 +765,9 @@ export type MergeChange =
   | Changed<"price", Price, Currency>
   | Changed<"rate", ExchangeRate>
   | Changed<"link", Listing, Currency>
-  | Changed<"alert", Alert>;
+  | Changed<"alert", Alert>
+  | Changed<"tag", { name: string }>
+  | Changed<"note", { note: string }>;
 
 export interface AutomaticBackup {
   /** File name, unique. */

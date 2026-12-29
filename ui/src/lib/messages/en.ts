@@ -1268,6 +1268,8 @@ export const en = {
       `The last change of this backup is dated ${time}, which is still to come on this device. One of the two clocks is wrong, so the change that wins may not be the latest one. Check the date and time of both devices.`,
     lookalikes: (names: string) =>
       `Both sides have these as separate entries, probably because the two portfolios were started separately: ${names}. They will stay separate, and may count twice. If you want one portfolio, cancel, and import a backup of one device on the other instead.`,
+    sameTags: (names: string) =>
+      `These tags have the same name but stay separate: ${names}.`,
     counts: {
       account: "Accounts",
       asset: "Assets",
@@ -1283,6 +1285,9 @@ export const en = {
       answer: "Ignored splits, answers about dividends",
       alert: "Alerts",
       watched: "Assets followed",
+      tag: "Tags",
+      tagged: "Tags on assets, transactions and income",
+      note: "Notes on accounts and assets",
       fetched: "Automatic prices, rates and events",
     },
     counted: {
@@ -1306,6 +1311,8 @@ export const en = {
       rate: "Exchange rate",
       link: "Link to a source",
       alert: "Alert",
+      tag: "Tag",
+      note: "Note",
     },
     effects: {
       added: "Added",
