@@ -178,8 +178,13 @@ export function titleOf(title: string, account: string): string {
   return account ? t().accounts.titleOf(title, accountName(account)) : title;
 }
 
+/** A page of a list asks for hundreds of names: looking through all the assets each time is slow. */
+const assetNames = $derived(
+  new Map(entities.assets.map(({ id, name }) => [id, name])),
+);
+
 export function assetName(id: string): string {
-  return entities.assets.find((asset) => asset.id === id)?.name ?? "?";
+  return assetNames.get(id) ?? "?";
 }
 
 export function listingText({ source, symbol }: Listing): string {

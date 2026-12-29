@@ -7,9 +7,15 @@ import { entities } from "./state.svelte";
 /** Characters, as the user counts them: a picture is not two. */
 export const lengthOf = (text: string) => Array.from(text).length;
 
-/** For a search, where neither case nor accents matter. */
+/**
+ * For a search, where neither case nor accents matter, nor hidden characters: a name copied from the
+ * screen has some around it.
+ */
 export const folded = (text: string) =>
-  text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+  text
+    .normalize("NFKD")
+    .replace(/[\p{M}\p{Cf}]/gu, "")
+    .toLowerCase();
 
 /** On one line. */
 export const nameOf = (text: string) => text.replace(/\s+/g, " ").trim();

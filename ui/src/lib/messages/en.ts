@@ -182,6 +182,7 @@ export const en = {
     count: (shown: number, total: number) =>
       `${shown.toLocaleString("en")} of ${total.toLocaleString("en")} operations shown`,
     nothing: "No operation matches these filters.",
+    gone: "What you just changed is saved, but no longer matches these filters.",
   },
   tags: {
     title: "Tags",
@@ -227,6 +228,9 @@ export const en = {
     same: (name: string, count: number) =>
       `${String(count)} tags have the name ${name}, probably because each device created one.`,
     joinSame: (name: string) => `Join: ${name}`,
+    joinSameTitle: (name: string) => `Join the tags ${name}`,
+    joinSameText: (name: string) =>
+      `Everything that has one of these tags gets a single one, ${name}. The others are deleted.`,
   },
   pages: {
     previous: "Previous",

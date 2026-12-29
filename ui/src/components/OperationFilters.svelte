@@ -36,10 +36,13 @@
       active.tags.length > 0 ||
       filters.kind !== "all",
   );
-  const choices = $derived([
-    ...(isMixed ? (["all", "trades", "incomes"] as const) : ["all" as const]),
-    ...kinds,
-  ]);
+  const choices = $derived.by(() => {
+    const several = isMixed ? (["trades", "incomes"] as const) : [];
+    // Also the chosen one, if the account shown has nothing of it.
+    return [
+      ...new Set<KindFilter>(["all", ...several, ...kinds, filters.kind]),
+    ];
+  });
   let search: HTMLInputElement;
   /** Back to nothing at once: the list only adds, and what it added is no longer in it. */
   let added = $state("");
@@ -91,7 +94,7 @@
       oninput={onchange}
     />
   </label>
-  {#if kinds.length > 1}
+  {#if kinds.length > 1 || filters.kind !== "all"}
     <Choice
       label={t().income.show}
       bind:value={filters.kind}

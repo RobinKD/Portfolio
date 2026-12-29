@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../src/App.svelte";
 import type { Notes, RecordTags, Tag } from "../src/lib/api";
 import { settings } from "../src/lib/settings.svelte";
-import { entities } from "../src/lib/state.svelte";
+import { entities, reload } from "../src/lib/state.svelte";
 import { folded, sameNamed, tagNamed } from "../src/lib/tags";
 
 const user = userEvent.setup();
@@ -157,6 +157,8 @@ describe("names", () => {
       ["a", "b"],
     ]);
     expect(folded("ÉNERGIE")).toBe("energie");
+    // As copied from the screen.
+    expect(folded("\u2068World\u2069")).toBe("world");
   });
 });
 
@@ -415,7 +417,7 @@ describe("the settings", () => {
     expect(document.activeElement).not.toBe(document.body);
   });
 
-  it("join two tags, and those with the same name in one press", async () => {
+  it("join two tags, and those with the same name after asking", async () => {
     tags.push({ id: "g0", name: "risk" });
     await open("Settings");
     expect(plain(screen.getByText(/have the name/).textContent)).toMatch(
@@ -423,9 +425,13 @@ describe("the settings", () => {
     );
     expect(sent).toEqual([]);
     await click(/^Join: .*risk/);
-    await waitFor(() => {
-      expect(rows()).toHaveLength(3);
-    });
+    expect(plain(screen.getByRole("dialog").textContent)).toMatch(
+      /^Join the tags risk.*gets a single one, risk\. The others are deleted/,
+    );
+    expect(sent).toEqual([]);
+    await click("Join");
+    await closed();
+    expect(rows()).toHaveLength(3);
     expect(sent).toEqual([["join_tags", { from: "g3", into: "g0" }]]);
     await click(/^Join…: .*Énergie/);
     await user.selectOptions(screen.getByLabelText("Tag to keep"), "g0");
@@ -433,5 +439,39 @@ describe("the settings", () => {
     await closed();
     expect(sent.at(-1)).toEqual(["join_tags", { from: "g1", into: "g0" }]);
     expect(rows()).toEqual(["Long term: 1 asset", "risk: 1 transaction"]);
+  });
+
+  it("goes on with a join that stopped halfway", async () => {
+    tags.push({ id: "g0", name: "risk" }, { id: "g4", name: "RISK" });
+    await open("Settings");
+    await click(/^Join: .*risk/);
+    CHANGES.join_tags = ({ from, into }: { from: string; into: string }) => {
+      rename(from, into);
+      refused = { join_tags: { code: "not_found", entity: "tag" } };
+    };
+    await click("Join");
+    await message();
+    refused = {};
+    await click("Join");
+    await closed();
+    expect(sent.map(([, args]) => args.from)).toEqual(["g3", "g4", "g4"]);
+    expect(rows()).toHaveLength(3);
+  });
+
+  it("tells what a synchronisation changed while a dialog is open", async () => {
+    await open("Settings");
+    await click(/^Delete: .*Long term/);
+    tagged.assets = { s1: ["g2"], s2: ["g2"] };
+    await reload();
+    expect(plain(screen.getByRole("dialog").textContent)).toContain("2 assets");
+    await click("Cancel");
+    // A tag that another device deleted was not joined: it must not look so.
+    await click(/^Join…: .*Risk/);
+    rename("g3");
+    await reload();
+    refused = { join_tags: { code: "not_found", entity: "tag" } };
+    await click("Join");
+    expect(await message()).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeTruthy();
   });
 });

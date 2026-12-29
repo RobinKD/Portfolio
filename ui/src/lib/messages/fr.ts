@@ -180,6 +180,7 @@ export const fr: Messages = {
     count: (shown, total) =>
       `${shown.toLocaleString("fr")} sur ${total.toLocaleString("fr")} opérations montrées`,
     nothing: "Aucune opération ne correspond à ces filtres.",
+    gone: "Votre modification est enregistrée, mais l’opération ne correspond plus à ces filtres.",
   },
   tags: {
     title: "Étiquettes",
@@ -224,6 +225,9 @@ export const fr: Messages = {
     same: (name, count) =>
       `${String(count)} étiquettes portent le nom ${name}, sans doute parce que chaque appareil en a créé une.`,
     joinSame: (name) => `Réunir : ${name}`,
+    joinSameTitle: (name) => `Réunir les étiquettes ${name}`,
+    joinSameText: (name) =>
+      `Tout ce qui porte l’une de ces étiquettes en portera une seule, ${name}. Les autres seront supprimées.`,
   },
   pages: {
     previous: "Précédent",

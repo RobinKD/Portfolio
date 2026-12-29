@@ -129,13 +129,27 @@
   interface Saved {
     date: string;
     account: string;
-    kind: "trades" | "incomes";
-    isNew: boolean;
+    /** That of a changed operation, `null` for a new one. */
+    id: string | null;
   }
   /** What was saved in an account that is not shown, until another one is chosen. */
   let elsewhere = $state.raw<(Saved & { shown: string }) | null>(null);
   $effect(() => {
     if (elsewhere && elsewhere.shown !== account) elsewhere = null;
+  });
+
+  /** Names the filters, to tell others apart. */
+  const question = $derived(JSON.stringify(filters));
+  /** The last changed operation, with the filters of that moment. */
+  let changed = $state.raw({ id: "", question: "" });
+  /** Whether that change took it out of the filters: it would seem to be lost. */
+  const isGone = $derived.by(() => {
+    if (changed.id === "" || changed.question !== question) return false;
+    const has = (entries: Entry[]) =>
+      entries.some(
+        ({ transaction, income }) => (transaction ?? income).id === changed.id,
+      );
+    return has(all) && !has(newestFirst);
   });
 
   function goTo(day: string) {
@@ -149,14 +163,13 @@
 
   /** The calendar goes to what was saved, and the filters do not hide what is new. */
   function onsaved(saved: Saved) {
-    const { date, kind, isNew } = saved;
+    const { date, id } = saved;
     const isElsewhere = account !== "" && saved.account !== account;
     elsewhere = isElsewhere ? { ...saved, shown: account } : null;
     if (isElsewhere) return;
     goTo(date);
-    if (isNew) clearFilters();
-    else if (settings.transactions === "calendar" && filters.kind !== kind)
-      filters.kind = "all";
+    if (id === null) clearFilters();
+    else changed = { id, question };
   }
 
   async function showSaved(saved: Saved) {
@@ -258,7 +271,7 @@
 {/snippet}
 
 {#snippet operations(entries: Entry[])}
-  <Pages items={entries} question={JSON.stringify(filters)}>
+  <Pages items={entries} {question}>
     {#snippet children(page: Entry[])}
       <table>
         <thead>
@@ -355,6 +368,9 @@
     total={all.length}
     onchange={showMatch}
   />
+  <div role="status" class={{ notice: isGone }}>
+    {#if isGone}<p>{t().filters.gone}</p>{/if}
+  </div>
 {/if}
 {#if newestFirst.length === 0}
   <p class="empty">
@@ -426,8 +442,7 @@
     transaction={editing.transaction}
     date={editing.date}
     onsaved={(date: string, account: string) => {
-      const isNew = editing?.transaction === null;
-      onsaved({ date, account, kind: "trades", isNew });
+      onsaved({ date, account, id: editing?.transaction?.id ?? null });
     }}
     onclose={() => {
       editing = null;
@@ -440,8 +455,7 @@
     income={editingIncome.income}
     date={editingIncome.date}
     onsaved={(date: string, account: string) => {
-      const isNew = editingIncome?.income === null;
-      onsaved({ date, account, kind: "incomes", isNew });
+      onsaved({ date, account, id: editingIncome?.income?.id ?? null });
     }}
     onclose={() => {
       editingIncome = null;

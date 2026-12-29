@@ -1,6 +1,12 @@
 /** The filters of the transactions, in the list and in the calendar. */
 import { mockIPC } from "@tauri-apps/api/mocks";
-import { cleanup, render, screen, within } from "@testing-library/svelte";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it } from "vitest";
 
@@ -49,11 +55,16 @@ async function open() {
   };
   mockIPC((command, args) => {
     if (command === "overview") return new Promise(() => undefined);
-    if (command === "save_transaction")
-      trades.push(
-        (args as unknown as { transaction: (typeof trades)[0] & object })
-          .transaction,
-      );
+    if (command === "save_transaction") {
+      const { transaction, isNew } = args as unknown as {
+        transaction: (typeof trades)[0];
+        isNew: boolean;
+      };
+      if (isNew) trades.push(transaction);
+      else
+        trades = trades.map((t) => (t.id === transaction.id ? transaction : t));
+      answers.transactions = trades;
+    }
     return answers[command] ?? [];
   });
   render(App);
@@ -179,6 +190,39 @@ it("brings the calendar to a match, and shows what was just added", async () => 
     await screen.findByRole("button", { name: /^Edit: .*Jan 3, 2024$/ }),
   ).toBeTruthy();
   expect(field("Search").value).toBe("");
+});
+
+it("tells that a change took an operation out of the filters", async () => {
+  await open();
+  await user.type(field("Search"), "premiere");
+  await user.selectOptions(field("Show"), "Purchase");
+  await click(/^Edit: /);
+  await user.clear(field("Note (optional)"));
+  await click("Save");
+  const gone = () => screen.queryByText(/saved, but no longer matches/);
+  await waitFor(() => {
+    expect(gone()).toBeTruthy();
+  });
+  expect(screen.getByText("No operation matches these filters.")).toBeTruthy();
+  await click(/^Remove the filter Text/);
+  expect(gone()).toBeNull();
+  expect(dates()).toEqual([T2, T1]);
+  // A change that leaves it in the filters does not touch them.
+  settings.transactions = "calendar";
+  await user.click(await screen.findByRole("button", { name: /^Edit: / }));
+  await click("Save");
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  expect(active()).toEqual(["Purchase"]);
+});
+
+it("still names a kind that the chosen account does not have", async () => {
+  await open();
+  await user.selectOptions(field("Show"), "Sale");
+  settings.account = "a2";
+  expect(await screen.findByText("0 of 1 operations shown")).toBeTruthy();
+  expect(field("Show").value).toBe("sell");
 });
 
 it("starts other filters at the first page", async () => {
