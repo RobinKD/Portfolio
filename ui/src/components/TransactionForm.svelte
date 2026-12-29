@@ -191,6 +191,7 @@
 <FormDialog
   title={transaction ? t().transactions.edit : t().transactions.add}
   changed={tags.isChanged}
+  committed
   {submit}
   {onclose}
 >
