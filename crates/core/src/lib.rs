@@ -28,6 +28,7 @@ mod merge;
 mod migration;
 mod performance;
 mod position;
+mod ranking;
 mod rates;
 mod record;
 mod report;
@@ -55,6 +56,7 @@ pub use market::{LateHistory, PendingSplit, PriceHistory, PriceRequest, RateRequ
 pub use math::rounded_price;
 pub use merge::{Change, Effect, Entity, Kind, Lookalike, Merge, Problem};
 pub use performance::{Performance, Period, Short};
+pub use ranking::{RankedAsset, Ranking, RankingEnds, RankingOrder, Unranked};
 pub use rates::OldRates;
 pub use report::{OldPrices, Report, is_old_price, recent_until};
 pub use series::{Series, SeriesInput, Trade};
