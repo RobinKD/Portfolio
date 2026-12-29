@@ -1,9 +1,9 @@
 //! Mapping between domain types and database rows, and the queries all tables share.
 
-use std::{num::NonZeroU32, str::FromStr};
+use std::{marker::PhantomData, num::NonZeroU32, str::FromStr};
 
 use jiff::{Timestamp, civil::Date};
-use rusqlite::{Connection, ErrorCode, Row, params_from_iter, types::Value};
+use rusqlite::{Connection, ErrorCode, Row, Statement, params_from_iter, types::Value};
 use rust_decimal::Decimal;
 
 use crate::{
@@ -40,33 +40,55 @@ pub(crate) trait Record: Sized {
 
 /// Inserts a new row.
 pub(crate) fn insert<T: Record>(db: &Connection, record: &T, now: &str) -> Result<()> {
-    execute_insert(db, record, now, "")
+    let mut statement = db.prepare(&insertion::<T>(""))?;
+    statement.execute(params_from_iter(stamped_values(record, now)))?;
+    Ok(())
 }
 
 /// Inserts a row or replaces the one with the same key, even if it was deleted.
 pub(crate) fn upsert<T: Record>(db: &Connection, record: &T, now: &str) -> Result<()> {
-    let assignments: String = T::COLUMNS
-        .iter()
-        .map(|column| format!("{column} = excluded.{column}, "))
-        .collect();
-    let stamp = later(
-        "excluded.updated_at",
-        &format!("\"{}\".updated_at", T::TABLE),
-    );
-    let conflict =
-        format!("ON CONFLICT DO UPDATE SET {assignments} updated_at = {stamp}, deleted_at = NULL");
-    execute_insert(db, record, now, &conflict)
+    Upsert::new(db)?.run(record, now)
 }
 
-fn execute_insert<T: Record>(db: &Connection, record: &T, now: &str, conflict: &str) -> Result<()> {
-    let sql = format!(
+/// [`upsert`] for many rows: preparing the statement takes longer than running it.
+pub(crate) struct Upsert<'a, T> {
+    statement: Statement<'a>,
+    record: PhantomData<T>,
+}
+
+impl<'a, T: Record> Upsert<'a, T> {
+    pub(crate) fn new(db: &'a Connection) -> Result<Self> {
+        let assignments: String = T::COLUMNS
+            .iter()
+            .map(|column| format!("{column} = excluded.{column}, "))
+            .collect();
+        let stamp = later(
+            "excluded.updated_at",
+            &format!("\"{}\".updated_at", T::TABLE),
+        );
+        let conflict = format!(
+            "ON CONFLICT DO UPDATE SET {assignments} updated_at = {stamp}, deleted_at = NULL"
+        );
+        Ok(Self {
+            statement: db.prepare(&insertion::<T>(&conflict))?,
+            record: PhantomData,
+        })
+    }
+
+    pub(crate) fn run(&mut self, record: &T, now: &str) -> Result<()> {
+        let values = params_from_iter(stamped_values(record, now));
+        self.statement.execute(values)?;
+        Ok(())
+    }
+}
+
+fn insertion<T: Record>(conflict: &str) -> String {
+    format!(
         "INSERT INTO \"{}\" ({}, updated_at) VALUES ({}?) {conflict}",
         T::TABLE,
         T::COLUMNS.join(", "),
         "?, ".repeat(T::COLUMNS.len()),
-    );
-    db.execute(&sql, params_from_iter(stamped_values(record, now)))?;
-    Ok(())
+    )
 }
 
 /// Inserts or updates fetched values in one go. What the user entered or deleted by hand stays, and
