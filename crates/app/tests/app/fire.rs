@@ -138,6 +138,31 @@ fn takes_twelve_times_the_monthly_expenses_without_yearly_ones() {
 }
 
 #[test]
+fn monthly_expenses_never_hide_the_rest() {
+    let app = App::in_memory();
+    let mut entries = entries();
+    entries["expenses"] = json!("");
+    // Too much for a year, then for the target only.
+    for monthly in [
+        "79228162514264337593543950335",
+        "6000000000000000000000000000",
+    ] {
+        entries["monthlyExpenses"] = json!(monthly);
+        let found = app.ok("simulate_fire", json!({ "entries": entries }));
+        assert_eq!(found["monthly"], "166.66666666666666666666666667");
+        assert_eq!(
+            (&found["target"], &found["fromMonthly"]),
+            (&json!(null), &json!(null))
+        );
+    }
+    // The first wrong entry is the same as ever: the rate comes before the expenses.
+    entries["expenses"] = json!("x");
+    entries["withdrawalRate"] = json!("x");
+    let error = app.err("simulate_fire", json!({ "entries": entries }));
+    assert_eq!(error["field"], "withdrawal_rate");
+}
+
+#[test]
 fn names_the_entry_that_is_wrong() {
     let app = App::in_memory();
     for (field, value, code, name) in [
