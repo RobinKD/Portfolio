@@ -160,7 +160,7 @@ it("tells each measure, its limit and its side in words", async () => {
   // A mark of its own for each state, that a screen reader does not need.
   const marks = [...document.querySelectorAll(".risks .icon")];
   expect(new Set(marks.map(({ innerHTML }) => innerHTML)).size).toBe(3);
-  expect(marks.every((mark) => mark.ariaHidden !== "false")).toBe(true);
+  expect(marks.every((mark) => mark.matches("[aria-hidden=true]"))).toBe(true);
   screen.getByText(/They are not a standard/);
 });
 
@@ -297,6 +297,7 @@ it("offers what is missing: expenses, or a price", async () => {
   const error = { code: "missing_data", missing };
   outcomes.fees = unknown("failed", error);
   outcomes.crypto = unknown("incomplete");
+  outcomes.short_sales = unknown("failed", { code: "overflow" });
   problems = [error, { code: "overflow" }];
   await open();
   // Once, although two checks lack it.
@@ -304,6 +305,7 @@ it("offers what is missing: expenses, or a price", async () => {
     1,
   );
   expect(document.querySelectorAll("section .error")).toHaveLength(1);
+  card("Short sales").getByText(/^Reason: These numbers are too large/);
   await userEvent.click(
     screen.getByRole("button", { name: "Enter the monthly expenses" }),
   );

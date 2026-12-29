@@ -2,12 +2,13 @@
   import { tick } from "svelte";
 
   import { api } from "../lib/api";
-  import type { MissingData } from "../lib/errors";
+  import type { AppError, MissingData } from "../lib/errors";
   import { formatQuantity, formatShare, isolated } from "../lib/format";
   import { latest } from "../lib/latest.svelte";
   import { firstOf, oldPriceNotes, oldRateNotes } from "../lib/notes";
   import {
     type RiskFinding,
+    type RiskGap,
     riskEntries,
     risks,
     saveRisks,
@@ -110,6 +111,18 @@
     return api.risks(scope, settings.currency, riskEntries());
   }
 
+  /** An error other than missing data tells more than the reason. */
+  const reasonText = ({
+    reason,
+    error,
+  }: {
+    reason: RiskGap;
+    error: AppError | null;
+  }) =>
+    error && error.code !== "missing_data"
+      ? errorText(error)
+      : texts.gaps[reason];
+
   const amount = ({ check }: RiskFinding, value: string) =>
     check === "reserve"
       ? texts.months(formatQuantity(value, language()))
@@ -193,7 +206,7 @@
     <p class="state">
       <Icon name="unknown" /> <span>{texts.unknown}</span>
     </p>
-    <p>{texts.reason(texts.gaps[outcome.reason])}</p>
+    <p>{texts.reason(reasonText(outcome))}</p>
     {#if outcome.reason === "no_expenses"}
       <button onclick={() => (isEditing = true)}>{texts.enterExpenses}</button>
     {/if}
