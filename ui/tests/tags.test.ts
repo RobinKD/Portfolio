@@ -157,6 +157,8 @@ describe("names", () => {
       ["a", "b"],
     ]);
     expect(folded("ÉNERGIE")).toBe("energie");
+    // As copied from the screen.
+    expect(folded("\u2068World\u2069")).toBe("world");
   });
 });
 
