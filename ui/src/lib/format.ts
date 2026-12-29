@@ -174,6 +174,9 @@ export function formatPrice(
   });
 }
 
+/** A text of any direction, which leaves the sentence around it as it is. */
+export const isolate = (text: string) => `\u2068${text}\u2069`;
+
 /** Whether an amount is not zero. */
 export function isSome(value: string): boolean {
   return /[1-9]/.test(value);

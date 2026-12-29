@@ -39,6 +39,7 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M4.4 | Alertes sans fenêtre sur Linux | Terminé |
 | M4.5 | Alertes vérifiées chaque heure quand la fenêtre reste ouverte sur Linux | Terminé |
 | M5.1 | Répartition par actif, type, compte et devise, avec une carte | Terminé |
+| M5.2 | Meilleurs et moins bons actifs (les séries de mois avec achat suivront) | Terminé |
 | M5.3 | Comparaison avec un indice | Terminé |
 | M5.6 | Simulateur d'indépendance financière (FIRE) | Terminé |
 | M5 | Suite : meilleurs et pires actifs, étiquettes et filtres, analyse des risques, humeur du marché | Prévu |
@@ -443,6 +444,22 @@ Tant que la fenêtre est ouverte, même réduite, l'application vérifie elle-m�
 | Devise | Celle du cours, pas de ce qu'un fonds contient : un ETF monde coté en euros compte en euros. |
 | Cours ou taux manquant | L'actif est nommé et laissé de côté ; le total et les parts sont alors incomplets. |
 | Carte | La surface d'un rectangle est sa valeur, sa couleur le rendement depuis l'achat, avec son signe. Un toucher, la souris ou les flèches du clavier donnent le détail. Un groupe qui contient des espèces ou des biens n'a pas de rendement. |
+
+Tout est calculé sur l'appareil : rien n'est demandé ni envoyé. Ceci n'est pas un conseil en investissement.
+
+### Meilleurs et moins bons actifs
+
+*Analyse* montre les cinq actifs qui ont le plus aidé et les cinq qui ont le plus pesé, par gain net ou par rendement. La période est commune avec la vue d'ensemble et la comparaison avec un indice : la changer à un endroit la change partout.
+
+| | |
+|---|---|
+| Une ligne par actif | Ses positions dans plusieurs comptes sont additionnées. Avec un [compte choisi](#choisir-le-compte-affiché), seules les siennes comptent. |
+| Actifs comptés | Ceux détenus, vendus à découvert, achetés, vendus ou qui ont versé un revenu pendant la période, même s'ils sont vendus depuis. Un actif seulement suivi n'y est pas. |
+| Moins de dix actifs | Les listes sont séparées à zéro : seuls des gains d'un côté, seules des pertes de l'autre. Un actif n'est jamais dans les deux. |
+| Vente à découvert | Elle compte pour son gain ou sa perte, et l'actif porte une marque. |
+| Sans rendement | Sans capital investi pendant la période, par exemple un dividende reçu après la vente, l'actif est nommé à part. |
+| Cours ou taux manquant | L'actif est nommé à part avec la raison, et le gain net est dit incomplet. |
+| Total | La somme des actifs et les intérêts des comptes donnent le gain net de la vue d'ensemble. |
 
 Tout est calculé sur l'appareil : rien n'est demandé ni envoyé. Ceci n'est pas un conseil en investissement.
 

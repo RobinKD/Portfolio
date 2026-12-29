@@ -36,6 +36,16 @@ const COMPARISON = {
   leftOut: { short: false, cash: false, items: false, interest: false },
   isEmpty: false,
 };
+const NO_ENDS = { best: [], worst: [], others: [] };
+const RANKING = {
+  ...{ start: "2024-03-31", end: "2025-03-31", ...quiet },
+  byGain: {
+    ...NO_ENDS,
+    best: [{ asset: "s1", short: false, netGain: "1", returnPercent: "1" }],
+  },
+  ...{ byReturn: NO_ENDS, withoutReturn: [], leftOut: [] as object[] },
+  ...{ count: 1, assetsGain: "1", interest: "0", netGain: "1" },
+};
 const START = {
   ...{ withoutGoods: "600", withGoods: "600", goods: "0", debts: "0" },
   ...{ estimated: false, uncertain: false, old: [], oldRates: [] },
@@ -54,7 +64,7 @@ const SIMULATED = {
   },
 };
 
-const COMMANDS = ["allocation", "comparison", "fire_start"] as const;
+const COMMANDS = ["allocation", "ranking", "comparison", "fire_start"] as const;
 let answers: Record<string, unknown>;
 let refused: Record<string, object>;
 let calls: string[];
@@ -77,6 +87,7 @@ async function open() {
 }
 const isShown = {
   allocation: () => document.querySelector(".shares") !== null,
+  ranking: () => screen.queryByRole("table", { name: "Best" }) !== null,
   comparison: () =>
     screen.queryByRole("table", { name: "Comparison with an index" }) !== null,
   fire_start: () => screen.queryByText(/^Starting wealth: €600/) !== null,
@@ -99,21 +110,22 @@ beforeEach(() => {
     assets: [SHARE, WORLD],
     links: { s1: { source: "yahoo", symbol: "SHR" } },
     allocation: ALLOCATION,
+    ranking: RANKING,
     comparison: COMPARISON,
     fire_start: START,
     simulate_fire: SIMULATED,
   };
 });
 
-it("shows the three sections, named apart, and asks for each once", async () => {
+it("shows the sections, named apart, and asks for each once", async () => {
   await open();
   await waitFor(() => {
     expect(shown()).toEqual(COMMANDS);
   });
-  expect(counts()).toEqual([1, 1, 1]);
+  expect(counts()).toEqual([1, 1, 1, 1]);
   const headings = screen.getAllByRole("heading");
   expect(headings.map(({ tagName }) => tagName).join(" ")).toMatch(
-    /^H1 H2( H3)* H2 H2( H3)*$/,
+    /^H1 H2( H3)* H2( H3)* H2 H2( H3)*$/,
   );
   const ids = [...document.querySelectorAll("[id]")].map(({ id }) => id);
   expect(new Set(ids).size).toBe(ids.length);
@@ -126,14 +138,30 @@ it("shows the three sections, named apart, and asks for each once", async () => 
   const names = screen
     .getAllByRole("table")
     .map((table) => table.getAttribute("aria-label"));
-  expect(names).toHaveLength(3);
-  expect(new Set(names).size).toBe(3);
+  expect(names).toHaveLength(4);
+  expect(new Set(names).size).toBe(4);
 
-  // The period is the one of the comparison alone.
-  await userEvent.click(screen.getByRole("button", { name: "One month" }));
+  // The ranking and the comparison share their period, which both show.
+  const month = (more: string) =>
+    screen.getByRole("button", { name: `One month${more}` });
+  const ofRanking = ": Best and worst assets";
+  await userEvent.click(month(""));
+  expect(month(ofRanking).getAttribute("aria-pressed")).toBe("true");
   await waitFor(() => {
-    expect(counts()).toEqual([1, 2, 1]);
+    expect(counts()).toEqual([1, 2, 2, 1]);
   });
+  await userEvent.click(
+    screen.getByRole("button", { name: `One year${ofRanking}` }),
+  );
+  expect(month("").getAttribute("aria-pressed")).toBe("false");
+  await waitFor(() => {
+    expect(counts()).toEqual([1, 3, 3, 1]);
+  });
+  const groups = screen.getAllByRole("group", { name: /^Period/ });
+  expect(groups.map((group) => group.getAttribute("aria-label"))).toEqual([
+    `Period${ofRanking}`,
+    "Period",
+  ]);
   screen.getByText(/2025, whatever the chosen period/);
 });
 
@@ -154,26 +182,32 @@ it("asks every section again once a price is entered in one of them", async () =
     ...{ asset: { all: [], others: null } },
     leftOut: [{ kind: "asset", id: "s1", error: refused["allocation"] }],
   };
+  answers["ranking"] = {
+    ...{ ...RANKING, byGain: NO_ENDS, count: 0, netGain: null },
+    leftOut: [{ asset: "s1", error: refused["ranking"] }],
+  };
   delete refused["allocation"];
+  delete refused["ranking"];
   await open();
   await waitFor(() => {
     expect(
       screen.getAllByRole("button", { name: /^Enter: Price of Share/ }),
-    ).toHaveLength(3);
+    ).toHaveLength(4);
   });
-  for (const place of [0, 1, 2]) {
+  for (const place of [0, 1, 2, 3]) {
     calls = [];
     const buttons = screen.getAllByRole("button", { name: /^Enter: Price/ });
     await userEvent.click(buttons[place] as HTMLElement);
     const dialog = screen.getByRole("dialog");
     await userEvent.type(within(dialog).getByLabelText(/^Price/), "60");
-    if (place === 2) {
+    if (place === 3) {
       refused = {};
       answers["allocation"] = ALLOCATION;
+      answers["ranking"] = RANKING;
     }
     await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => {
-      expect(counts()).toEqual([1, 1, 1]);
+      expect(counts()).toEqual([1, 1, 1, 1]);
     });
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBe(null);
@@ -196,7 +230,7 @@ it("asks each section once after an update", async () => {
   calls = [];
   await userEvent.click(screen.getByRole("button", { name: "Update prices" }));
   await waitFor(() => {
-    expect(counts()).toEqual([1, 1, 1]);
+    expect(counts()).toEqual([1, 1, 1, 1]);
   });
 });
 

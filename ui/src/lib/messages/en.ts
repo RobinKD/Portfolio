@@ -76,6 +76,27 @@ export const en = {
       "gain-2": "+10% or more",
     },
   },
+  ranking: {
+    title: "Best and worst assets",
+    sharedPeriod:
+      "The period is shared: changing it here also changes that of the overview and of the comparison with an index, and the other way round.",
+    order: "Order by",
+    orders: { byGain: "Net gain", byReturn: "Return" },
+    best: "Best",
+    worst: "Worst",
+    short: "with a short sale",
+    noGain: "No asset with a gain.",
+    noLoss: "No asset with a loss.",
+    empty: "No asset was held during this period.",
+    others: (count: number, names: string) =>
+      `Between both lists: ${String(count)} (${names}).`,
+    withoutReturn: (names: string) =>
+      `Without a return, because no capital was invested during the period: ${names}.`,
+    leftOut:
+      "Not ranked, because their result is not known. The net gain is incomplete.",
+    sum: (count: number) => `Assets with a known result (${String(count)})`,
+    interest: "Interest of the accounts",
+  },
   unsaved: {
     title: "Discard what you entered?",
     text: "It has not been saved.",

@@ -1759,3 +1759,8 @@ dialog h3 {
 .calendar + section > header h2::first-letter {
   text-transform: uppercase;
 }
+
+/* Two tables beside each other, or one under the other if large texts leave them too little room. */
+.allocation.ranking {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+}

@@ -63,6 +63,7 @@ async function open() {
     // Shown elsewhere: they have tests of their own.
     overview: () => new Promise(() => undefined),
     allocation: () => new Promise(() => undefined),
+    ranking: () => new Promise(() => undefined),
     fire_start: () => new Promise(() => undefined),
     simulate_fire: () => new Promise(() => undefined),
     update_steps: () => [
