@@ -21,8 +21,8 @@ use crate::{
     },
     exchange::is_hidden,
     record::{
-        Record, copy_rows, insert, select, select_id, select_rows, tombstone,
-        tombstone_with_parent, update, upsert,
+        Record, bring_back_with_parent, copy_rows, insert, select, select_id, select_rows,
+        tombstone, tombstone_with_parent, update, upsert,
     },
     stamp::later,
 };
@@ -380,6 +380,18 @@ pub(crate) fn copy_labels(from: &Connection, to: &Connection) -> Result<()> {
 pub(crate) fn delete_links<T: Taggable>(db: &Connection, record: T) -> Result<()> {
     let own = format!("{} = ?1", T::COLUMNS[0]);
     tombstone_with_parent::<TagLink<T>>(db, &own, &record.to_string())
+}
+
+/// Gives a record that was deleted and is recorded again the tags it had.
+pub(crate) fn bring_back_links<T: Taggable>(db: &Connection, record: T) -> Result<()> {
+    let own = format!("{} = ?1", T::COLUMNS[0]);
+    bring_back_with_parent::<TagLink<T>>(db, &own, &record.to_string())
+}
+
+/// Like [`bring_back_links`], for the note.
+pub(crate) fn bring_back_note<T: Noted>(db: &Connection, of: T) -> Result<()> {
+    let own = format!("{} = ?1", T::COLUMNS[0]);
+    bring_back_with_parent::<Notes<T>>(db, &own, &of.to_string())
 }
 
 fn read_notes<T: Noted>(db: &Connection) -> Result<BTreeMap<T, String>> {

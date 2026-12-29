@@ -7,6 +7,7 @@ use jiff::Timestamp;
 use portfolio_core::{
     Backup, Clock, Error, MAX_NOTE, MAX_TAG_NAME, MAX_TAGS, MAX_TAGS_PER_RECORD, NoteTarget, Scope,
     Store, Tag, TagId, TagName, TagTarget,
+    exchange::{Choices, Format, ImportFile, Layout},
 };
 use rusqlite::Connection;
 use tempfile::TempDir;
@@ -179,6 +180,42 @@ fn deleted_records_keep_no_tag_nor_note() {
     assert!(store.notes().unwrap().assets.is_empty());
     assert!(store.set_tags(TagTarget::Asset(asset), &[tag]).is_err());
     assert!(store.set_note(targets[0], "Late").is_err());
+}
+
+/// A merge brings them back too: without this, they would only show after the next one.
+#[test]
+fn what_is_imported_again_has_its_tags_and_notes_again() {
+    let folder = TempDir::new().unwrap();
+    let mut store = portfolio(&folder);
+    let [asset, trade, income] = targets(&store);
+    let (kept, removed) = (add(&mut store, "Kept"), add(&mut store, "Removed"));
+    for target in [asset, trade, income] {
+        store.set_tags(target, &[kept, removed]).unwrap();
+        store.set_tags(target, &[kept]).unwrap();
+    }
+    let TagTarget::Asset(asset) = asset else {
+        unreachable!()
+    };
+    store.set_note(NoteTarget::Asset(asset), "Note").unwrap();
+    let file = store.export(Format::Json).unwrap();
+    let before = (store.tags_by_record().unwrap(), store.notes().unwrap());
+
+    for income in store.incomes(Scope::Portfolio).unwrap() {
+        store.delete_income(income.id).unwrap();
+    }
+    let mut trades = store.transactions(Scope::Portfolio).unwrap();
+    trades.reverse();
+    for trade in trades {
+        store.delete_transaction(trade.id).unwrap();
+    }
+    store.delete_asset(asset).unwrap();
+    assert_eq!(store.tags_by_record().unwrap(), Default::default());
+
+    let file = ImportFile::read(file.as_bytes(), Layout::default()).unwrap();
+    let plan = store.plan_import(&file, &Choices::default()).unwrap();
+    store.import(&plan).unwrap();
+    let after = (store.tags_by_record().unwrap(), store.notes().unwrap());
+    assert_eq!(after, before);
 }
 
 #[test]

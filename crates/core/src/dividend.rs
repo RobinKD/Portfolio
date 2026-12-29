@@ -18,6 +18,7 @@ use crate::{
     position::{Position, check, timeline},
     record::{Record, select, select_id, tombstone, upsert},
     store::{read_dated, read_incomes, read_transactions},
+    tag::bring_back_links,
 };
 
 /// Brokers pay whole cents.
@@ -143,6 +144,7 @@ impl Store {
                 if proposed.iter().any(is_proposed) {
                     // It can be there as deleted, if it was imported.
                     upsert(db, &income, now)?;
+                    bring_back_links(db, income.id)?;
                     let answer = DividendAnswer {
                         dividend: dividend.key,
                         income: Some(income.id),
