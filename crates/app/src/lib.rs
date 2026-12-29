@@ -30,6 +30,7 @@ mod overview;
 mod password;
 mod portfolio;
 mod proposal;
+mod ranking;
 mod store_file;
 mod sync;
 mod sync_commands;
@@ -172,6 +173,7 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::delete_exchange_rate,
         commands::overview,
         allocation::allocation,
+        ranking::ranking,
         alert_commands::alerts,
         alert_commands::read_alert,
         alert_commands::save_alert,
