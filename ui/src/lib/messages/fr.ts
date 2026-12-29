@@ -84,8 +84,14 @@ export const fr: Messages = {
     best: "Meilleurs",
     worst: "Moins bons",
     short: "avec vente à découvert",
-    noGain: "Aucun actif en gain.",
-    noLoss: "Aucun actif en perte.",
+    noBest: {
+      byGain: "Aucun actif en gain.",
+      byReturn: "Aucun actif au rendement positif.",
+    },
+    noWorst: {
+      byGain: "Aucun actif en perte.",
+      byReturn: "Aucun actif au rendement négatif.",
+    },
     empty: "Aucun actif n’était détenu pendant cette période.",
     others: (count, names) =>
       `Entre les deux listes : ${String(count)} (${names}).`,

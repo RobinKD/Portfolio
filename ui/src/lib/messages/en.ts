@@ -85,8 +85,14 @@ export const en = {
     best: "Best",
     worst: "Worst",
     short: "with a short sale",
-    noGain: "No asset with a gain.",
-    noLoss: "No asset with a loss.",
+    noBest: {
+      byGain: "No asset with a gain.",
+      byReturn: "No asset with a positive return.",
+    },
+    noWorst: {
+      byGain: "No asset with a loss.",
+      byReturn: "No asset with a negative return.",
+    },
     empty: "No asset was held during this period.",
     others: (count: number, names: string) =>
       `Between both lists: ${String(count)} (${names}).`,

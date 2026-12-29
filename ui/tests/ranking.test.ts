@@ -101,6 +101,22 @@ it("shows both ends by gain, then by return without asking again", async () => {
   expect(asked).toHaveLength(1);
 });
 
+it("does not deny a gain that has no return", async () => {
+  const none = { best: [], worst: [], others: [] };
+  Object.assign(found, {
+    ...{ byGain: { ...none, best: [paid] }, byReturn: none },
+    ...{ count: 1, assetsGain: "3", interest: "0", netGain: "3" },
+  });
+  await open();
+  expect(await rows("Best")).toEqual(["Paid +€3.00 –"]);
+  screen.getByText("No asset with a loss.");
+  const order = screen.getByRole("combobox", { name: "Order by" });
+  await userEvent.selectOptions(order, "Return");
+  screen.getByText("No asset with a positive return.");
+  screen.getByText("No asset with a negative return.");
+  expect(screen.queryByText("No asset with a gain.")).toBe(null);
+});
+
 it("follows the account, the currency and the period", async () => {
   Object.assign(settings, { account: "a1", currency: "USD" });
   await open();

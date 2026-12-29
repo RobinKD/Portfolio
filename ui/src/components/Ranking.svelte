@@ -140,8 +140,8 @@
         {#if problems.length === 0}<p class="empty">{texts.empty}</p>{/if}
       {:else}
         <div class="allocation ranking">
-          {@render list(texts.best, found[order].best, texts.noGain)}
-          {@render list(texts.worst, found[order].worst, texts.noLoss)}
+          {@render list(texts.best, found[order].best, texts.noBest[order])}
+          {@render list(texts.worst, found[order].worst, texts.noWorst[order])}
           <div>
             {#each notes as note (note)}
               <p class="hint named">{note}</p>
