@@ -2,8 +2,11 @@
 
 use std::{collections::BTreeMap, io::Read, iter::Peekable, str::Chars};
 
-use super::text::{lines, unguard};
-use crate::{Error, Result, domain::code_enum};
+use super::{
+    tags::tag_text,
+    text::{lines, unguard},
+};
+use crate::{Error, Result, domain::code_enum, tag::JOINERS};
 
 /// Largest file: many times the events of a lifetime, and small enough for a phone.
 const MAX_SIZE: u64 = 20 << 20;
@@ -63,6 +66,8 @@ pub struct Sheet {
     /// Rows before the header, which are left out.
     pub preamble: usize,
     pub rows: Vec<Line>,
+    /// The cells that a [tag](super::tags) would read in another way, by line and column.
+    joined: BTreeMap<(u32, usize), String>,
 }
 
 /// Reads a file up to the size allowed. A larger one gives [`Error::TooLarge`].
@@ -98,9 +103,13 @@ impl Sheet {
         };
         let mut rows = Vec::new();
         let mut cells = 0;
+        let mut joined = BTreeMap::new();
         for line in Lines::new(text, separator) {
             let mut line = line?;
-            for cell in &mut line.cells {
+            for (cell, column) in line.cells.iter_mut().zip(0..) {
+                if cell.contains(JOINERS) {
+                    joined.insert((line.number, column), tag_text(unguard(cell)));
+                }
                 *cell = lines(unguard(cell));
             }
             if line.is_empty() {
@@ -119,12 +128,19 @@ impl Sheet {
             width,
             preamble: 0,
             rows,
+            joined,
         };
         sheet.take_header(layout.has_header);
         if sheet.rows.len() > MAX_ROWS {
             return Err(Error::TooLarge);
         }
         Ok(sheet)
+    }
+
+    /// The text of a cell as tags.
+    pub(super) fn tags_in<'a>(&'a self, line: &'a Line, column: usize) -> Option<&'a str> {
+        let joined = self.joined.get(&(line.number, column));
+        joined.or(line.cells.get(column)).map(String::as_str)
     }
 
     fn take_header(&mut self, wanted: Option<bool>) {

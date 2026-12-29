@@ -369,7 +369,7 @@ fn a_file_of_the_first_pre_release_keeps_its_rows_and_results() {
         db.pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap()
     };
-    assert_eq!((version(&kept), version(&path)), (1, 7));
+    assert_eq!((version(&kept), version(&path)), (1, 8));
 
     // A backup made by the pre-release can be read too.
     let old = Backup::read(&content[..], folder.path()).unwrap();

@@ -13,7 +13,7 @@ mod received;
 #[path = "common/short.rs"]
 mod short;
 
-use std::time::Instant;
+use std::{collections::BTreeMap, time::Instant};
 
 use jiff::ToSpan;
 
@@ -21,7 +21,8 @@ use common::{account, add_holding, asset, buy, clock, date, dec, price, rate, se
 use entries::cash;
 use items::{add_item, item};
 use portfolio_core::{
-    AutomaticBackups, Clock, Error, Period, Reason, Scope, Store,
+    AutomaticBackups, Clock, Error, MAX_TAG_NAME, MAX_TAGS, MAX_TAGS_PER_RECORD, NoteTarget,
+    Period, Reason, Scope, Store, Tag, TagId, TagName, TagTarget,
     domain::{AccountId, Amount, AssetKind, Currency, IncomeKind, ItemKind, Name, Transaction},
     exchange::{
         Choices, DateOrder, DecimalSign, Detected, EventKind, Field, Format, ImportFile, Layout,
@@ -1091,4 +1092,170 @@ fn short_sales_have_words_and_need_what_they_close() {
     // Bought before the short sale of the portfolio: it is the purchase that cannot be.
     let early = "2024-01-05;buy;Broker;S;EUR;1;80\n";
     assert_eq!(planned(early), ["held_and_short"]);
+}
+
+/// The names of the tags of every record, by its identifier.
+fn tag_names(store: &Store) -> BTreeMap<String, Vec<String>> {
+    let names: BTreeMap<_, _> = store
+        .tags()
+        .unwrap()
+        .into_iter()
+        .map(|used| (used.tag.id, used.tag.name.as_str().to_owned()))
+        .collect();
+    let named = |tags: Vec<TagId>| tags.iter().map(|tag| names[tag].clone()).collect();
+    let found = store.tags_by_record().unwrap();
+    let mut tags = BTreeMap::new();
+    tags.extend(
+        found
+            .assets
+            .into_iter()
+            .map(|(id, tags)| (id.to_string(), named(tags))),
+    );
+    let trades = found.transactions.into_iter();
+    tags.extend(trades.map(|(id, tags)| (id.to_string(), named(tags))));
+    let incomes = found.incomes.into_iter();
+    tags.extend(incomes.map(|(id, tags)| (id.to_string(), named(tags))));
+    tags
+}
+
+/// The text of each row, as the interface gets it.
+fn shown_tags(plan: &Plan) -> Vec<String> {
+    let rows = serde_json::to_value(plan.rows(None, 0, usize::MAX)).unwrap();
+    let texts = rows.as_array().unwrap().iter();
+    texts
+        .map(|row| row["texts"]["tags"].as_str().unwrap_or_default().to_owned())
+        .collect()
+}
+
+fn add_tag(store: &mut Store, name: &str) -> TagId {
+    let id = TagId::random();
+    let name = TagName::new(name).unwrap();
+    store.add_tag(&Tag { id, name }).unwrap();
+    id
+}
+
+#[test]
+fn tags_come_back_from_every_format() {
+    let mut store = empty();
+    let (broker, fund) = add_holding(&mut store, Currency::Eur);
+    let trade = buy(&broker, &fund, "2024-01-02", "1", "10");
+    store.add_transaction(&trade).unwrap();
+    let plain = buy(&broker, &fund, "2024-01-03", "1", "10");
+    store.add_transaction(&plain).unwrap();
+    let paid = dividend(&broker, &fund, "2024-01-04", "1", "0");
+    store.add_income(&paid).unwrap();
+    let without = store.export(Format::Csv).unwrap();
+    // What a spreadsheet would run, take for a separator or cut.
+    let names = [
+        "=1+1",
+        "-a, \"b\"",
+        "'quoted",
+        "|",
+        "👩\u{200d}🚀",
+        "טווח ארוך",
+        "می\u{200c}خواهم",
+    ];
+    let mut tags: Vec<_> = names.iter().map(|name| add_tag(&mut store, name)).collect();
+    store.set_tags(TagTarget::Asset(fund.id), &tags).unwrap();
+    store
+        .set_tags(TagTarget::Income(paid.id), &tags[1..3])
+        .unwrap();
+    tags.extend((0..50).map(|n| add_tag(&mut store, &format!("{n} {}", "x".repeat(50)))));
+    store
+        .set_tags(TagTarget::Transaction(trade.id), &tags)
+        .unwrap();
+    // A note of an account or asset stays out of the files.
+    store
+        .set_note(NoteTarget::Asset(fund.id), "Secret")
+        .unwrap();
+
+    let expected = tag_names(&store);
+    assert_eq!(expected.len(), 3);
+    for format in [Format::Csv, Format::CsvFrench, Format::Json] {
+        let text = store.export(format).unwrap();
+        assert!(!text.contains("Secret"));
+        let mut copy = empty();
+        let first = plan(&copy, &text);
+        copy.import(&first).unwrap();
+        assert_eq!(tag_names(&copy), expected, "{format:?}");
+        assert_eq!(copy.tags().unwrap().len(), tags.len());
+        // The row shows them before.
+        assert!(
+            shown_tags(&first)
+                .iter()
+                .any(|text| text.contains("\u{200d}"))
+        );
+
+        // What is already there keeps its own.
+        copy.set_tags(TagTarget::Transaction(trade.id), &[])
+            .unwrap();
+        copy.set_tags(TagTarget::Asset(fund.id), &[]).unwrap();
+        let again = plan(&copy, &text);
+        copy.import(&again).unwrap();
+        assert_eq!(tag_names(&copy).len(), 1);
+    }
+    // Without any tag, the file is the same as before.
+    for tag in tags {
+        store.delete_tag(tag).unwrap();
+    }
+    assert_eq!(store.export(Format::Csv).unwrap(), without);
+}
+
+#[test]
+fn a_file_with_tags_needs_a_newer_version() {
+    let mut store = empty();
+    let (_, fund) = add_holding(&mut store, Currency::Eur);
+    let version = |store: &Store| {
+        let text = store.export(Format::Json).unwrap();
+        let file: serde_json::Value = serde_json::from_str(&text).unwrap();
+        (
+            file["version"].clone(),
+            file["assets"][0]["asset_tags"].clone(),
+        )
+    };
+    assert_eq!(version(&store), (1.into(), serde_json::Value::Null));
+    let tags = [add_tag(&mut store, "Risk"), add_tag(&mut store, "Home")];
+    // One that nothing has is not in the file.
+    assert_eq!(version(&store).0, 1);
+    store.set_tags(TagTarget::Asset(fund.id), &tags).unwrap();
+    assert_eq!(version(&store), (3.into(), "Home; Risk".into()));
+}
+
+#[test]
+fn strange_tags_of_a_file_are_left_out_alone() {
+    let mut store = empty();
+    let known = add_tag(&mut store, "Risk");
+    let many: Vec<_> = (0..150).map(|number| format!("n{number}")).collect();
+    let text = format!(
+        "date,type,asset,quantity,price,tags\n\
+         2024-01-02,buy,World,1,10,\" RISK ;risk;;  ;{};a\u{202e}b\"\n\
+         2024-01-03,buy,World,1,10,{}\n",
+        "x".repeat(MAX_TAG_NAME + 1),
+        many.join(";"),
+    );
+    let plan = plan(&store, &text);
+    assert_eq!(statuses(&plan), ["add", "add"]);
+    assert_eq!(shown_tags(&plan)[0], "RISK; ab");
+    store.import(&plan).unwrap();
+    let found = store.tags_by_record().unwrap().transactions;
+    let mut counts: Vec<_> = found.values().map(Vec::len).collect();
+    counts.sort_unstable();
+    assert_eq!(counts, [2, MAX_TAGS_PER_RECORD]);
+    // The one that is there is used, whatever its capitals.
+    assert!(found.values().any(|tags| tags.contains(&known)));
+
+    // Those that the portfolio has no room for.
+    for number in store.tags().unwrap().len()..MAX_TAGS {
+        add_tag(&mut store, &format!("fill {number}"));
+    }
+    let text = "date,type,asset,quantity,price,tags\n2024-03-05,buy,World,7,20,new;RISK\n";
+    let file = read(text);
+    let more = store.plan_import(&file, &choices(&file)).unwrap();
+    assert_eq!(statuses(&more), ["add"]);
+    assert_eq!(shown_tags(&more), ["new; RISK"]);
+    store.import(&more).unwrap();
+    let used = store.tags().unwrap();
+    assert_eq!(used.len(), MAX_TAGS);
+    let risk = used.iter().find(|used| used.tag.id == known).unwrap();
+    assert_eq!(risk.transactions, 2);
 }

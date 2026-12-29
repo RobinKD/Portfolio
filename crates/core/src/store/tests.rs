@@ -17,7 +17,8 @@ use crate::{
 };
 
 const NOW: Timestamp = Timestamp::UNIX_EPOCH;
-const NEXT: Migrations = Migrations::new(&[
+const NEXT: Migrations = Migrations::new(NEXT_SQL);
+const NEXT_SQL: &[&str] = &[
     include_str!("../schema.sql"),
     include_str!("../schema_2.sql"),
     include_str!("../schema_3.sql"),
@@ -25,8 +26,9 @@ const NEXT: Migrations = Migrations::new(&[
     include_str!("../schema_5.sql"),
     include_str!("../schema_6.sql"),
     include_str!("../schema_7.sql"),
+    include_str!("../schema_8.sql"),
     "UPDATE account SET name = name || ' (upgraded)'; CREATE TABLE next (id TEXT) STRICT;",
-]);
+];
 const KILL_FOLDER: &str = "PORTFOLIO_TEST_KILL_FOLDER";
 const KILL_STEP: &str = "PORTFOLIO_TEST_KILL_STEP";
 
@@ -282,6 +284,7 @@ fn a_failed_upgrade_changes_nothing() {
         include_str!("../schema_5.sql"),
         include_str!("../schema_6.sql"),
         include_str!("../schema_7.sql"),
+        include_str!("../schema_8.sql"),
         "DELETE FROM account; CREATE TABLE account (id TEXT);",
     ]);
     let folder = tempfile::tempdir().unwrap();
@@ -290,6 +293,45 @@ fn a_failed_upgrade_changes_nothing() {
     open_upgraded(&path, || NOW, BROKEN).unwrap_err();
     assert_eq!(names_in(&path), ["Old"]);
     assert_eq!(automatic(&path), []);
+}
+
+/// Version 8 needs new pages: a disk that is full at any of them leaves version 7 as it was.
+#[test]
+fn a_full_disk_during_the_upgrade_changes_nothing() {
+    let version_7 = Migrations::new(&NEXT_SQL[..7]);
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("live.db");
+    let mut db = open_upgraded(&path, || NOW, version_7).unwrap();
+    db.execute(
+        "INSERT INTO account VALUES ('c0a80101-0000-4000-8000-000000000001', 'Old', 'EUR', ?1, NULL)",
+        [stamp(NOW)],
+    )
+    .unwrap();
+    let number = |db: &Connection, name| -> i64 {
+        db.pragma_query_value(None, name, |row| row.get(0)).unwrap()
+    };
+    let pages = number(&db, "page_count");
+    let mut failures = 0;
+    loop {
+        db.pragma_update(None, "max_page_count", pages + failures)
+            .unwrap();
+        let Err(error) = MIGRATIONS.apply(&mut db, |_| Ok(())) else {
+            break;
+        };
+        let code = match &error {
+            Error::Sqlite(error) => error.sqlite_error_code(),
+            _ => None,
+        };
+        assert_eq!(code, Some(rusqlite::ErrorCode::DiskFull), "{error:?}");
+        assert_eq!(number(&db, "user_version"), 7);
+        assert_eq!(number(&db, "page_count"), pages);
+        let tags = "SELECT count(*) FROM sqlite_schema WHERE name LIKE '%tag%'";
+        assert_eq!(db.query_row(tags, [], |row| row.get(0)), Ok(0));
+        failures += 1;
+    }
+    assert!(failures > 3, "{failures}");
+    drop(db);
+    assert_eq!(names_in(&path), ["Old"]);
 }
 
 #[test]

@@ -1429,6 +1429,8 @@ export const en = {
       `The last change of this backup is dated ${time}, which is still to come on this device. One of the two clocks is wrong, so the change that wins may not be the latest one. Check the date and time of both devices.`,
     lookalikes: (names: string) =>
       `Both sides have these as separate entries, probably because the two portfolios were started separately: ${names}. They will stay separate, and may count twice. If you want one portfolio, cancel, and import a backup of one device on the other instead.`,
+    sameTags: (names: string) =>
+      `These tags have the same name but stay separate: ${names}.`,
     counts: {
       account: "Accounts",
       asset: "Assets",
@@ -1444,6 +1446,9 @@ export const en = {
       answer: "Ignored splits, answers about dividends",
       alert: "Alerts",
       watched: "Assets followed",
+      tag: "Tags",
+      tagged: "Tags on assets, transactions and income",
+      note: "Notes on accounts and assets",
       fetched: "Automatic prices, rates and events",
     },
     counted: {
@@ -1467,6 +1472,8 @@ export const en = {
       rate: "Exchange rate",
       link: "Link to a source",
       alert: "Alert",
+      tag: "Tag",
+      note: "Note",
     },
     effects: {
       added: "Added",
@@ -1549,6 +1556,12 @@ export const en = {
       no_browser: "No browser could be opened.",
       no_prices: "The source has no recent price for this asset.",
       empty_name: "Enter a name.",
+      invalid_tag:
+        "The name of a tag has at most 60 characters and no semicolon.",
+      tag_name_taken: "Another tag already has this name.",
+      too_many_tags:
+        "There are too many tags: at most 1,000, and 100 on one entry.",
+      note_too_long: "This note is longer than 2,000 characters.",
       invalid_period: "The period ends before it starts.",
       tax_above_gross: "The tax withheld is more than the gross amount.",
       overflow: "These numbers are too large to calculate with.",

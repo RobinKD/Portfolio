@@ -26,6 +26,7 @@ use crate::{
     },
     file::replace_file,
     market::{Link, ReportedSplit},
+    merge::copy_labels,
     migration::Migrations,
     record::{Record, copy_rows, parse_stamp, select},
     store::{MIGRATIONS, Scope, holding_errors},
@@ -78,6 +79,12 @@ impl Summary {
                  UNION ALL SELECT updated_at FROM dividend_answer
                  UNION ALL SELECT updated_at FROM alert
                  UNION ALL SELECT updated_at FROM watched_asset
+                 UNION ALL SELECT updated_at FROM tag
+                 UNION ALL SELECT updated_at FROM asset_tag
+                 UNION ALL SELECT updated_at FROM transaction_tag
+                 UNION ALL SELECT updated_at FROM income_tag
+                 UNION ALL SELECT updated_at FROM account_note
+                 UNION ALL SELECT updated_at FROM asset_note
              )",
             [],
             |row| row.get(0),
@@ -244,7 +251,9 @@ pub(crate) fn replace_content(from: &Connection, to: &Connection) -> Result<()> 
     let states = read_states(to)?;
     // Rows go after those that refer to them, and come back in the opposite order.
     to.execute_batch(
-        "DELETE FROM alert_state; DELETE FROM alert; DELETE FROM watched_asset;
+        "DELETE FROM asset_tag; DELETE FROM transaction_tag; DELETE FROM income_tag; DELETE FROM tag;
+         DELETE FROM account_note; DELETE FROM asset_note;
+         DELETE FROM alert_state; DELETE FROM alert; DELETE FROM watched_asset;
          DELETE FROM dividend_answer; DELETE FROM reported_dividend; DELETE FROM reported_split; DELETE FROM market_link; DELETE FROM exchange_rate;
          DELETE FROM price; DELETE FROM split; DELETE FROM cash_entry; DELETE FROM income; DELETE FROM \"transaction\";
          DELETE FROM manual_value; DELETE FROM manual_item;
@@ -266,6 +275,7 @@ pub(crate) fn replace_content(from: &Connection, to: &Connection) -> Result<()> 
     copy_rows::<DividendAnswer>(from, to)?;
     copy_rows::<Alert>(from, to)?;
     copy_rows::<Watched>(from, to)?;
+    copy_labels(from, to)?;
     let kept: Vec<Alert> = select(to, "TRUE", &[])?;
     let kept: BTreeSet<_> = kept.into_iter().map(|alert| alert.id).collect();
     for state in states.iter().filter(|state| kept.contains(&state.alert)) {

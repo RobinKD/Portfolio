@@ -1422,6 +1422,8 @@ export const fr: Messages = {
       `La dernière modification de cette sauvegarde est datée du ${time}, un moment encore à venir sur cet appareil. L’une des deux horloges est fausse : la modification qui gagne n’est donc pas forcément la plus récente. Vérifiez la date et l’heure des deux appareils.`,
     lookalikes: (names) =>
       `Ces éléments existent séparément des deux côtés, sans doute parce que les deux portefeuilles ont été commencés chacun de leur côté : ${names}. Ils resteront séparés et peuvent compter deux fois. Si vous voulez un seul portefeuille, annulez, puis importez plutôt la sauvegarde d’un appareil sur l’autre.`,
+    sameTags: (names) =>
+      `Ces étiquettes portent le même nom mais restent séparées : ${names}.`,
     counts: {
       account: "Comptes",
       asset: "Actifs",
@@ -1437,6 +1439,9 @@ export const fr: Messages = {
       answer: "Fractionnements ignorés, réponses sur les dividendes",
       alert: "Alertes",
       watched: "Actifs suivis",
+      tag: "Étiquettes",
+      tagged: "Étiquettes posées sur des actifs, transactions et revenus",
+      note: "Notes des comptes et des actifs",
       fetched: "Cours, taux et événements automatiques",
     },
     counted: {
@@ -1462,6 +1467,8 @@ export const fr: Messages = {
       rate: "Taux de change",
       link: "Lien avec une source",
       alert: "Alerte",
+      tag: "Étiquette",
+      note: "Note",
     },
     effects: {
       added: "Ajouté",
@@ -1546,6 +1553,12 @@ export const fr: Messages = {
       no_browser: "Aucun navigateur n’a pu être ouvert.",
       no_prices: "La source n’a pas de cours récent pour cet actif.",
       empty_name: "Saisissez un nom.",
+      invalid_tag:
+        "Le nom d’une étiquette a au plus 60 caractères, sans point-virgule.",
+      tag_name_taken: "Une autre étiquette porte déjà ce nom.",
+      too_many_tags:
+        "Il y a trop d’étiquettes : au plus 1 000, et 100 par élément.",
+      note_too_long: "Cette note dépasse 2 000 caractères.",
       invalid_period: "La période se termine avant de commencer.",
       tax_above_gross: "L’impôt retenu dépasse le montant brut.",
       overflow: "Ces nombres sont trop grands pour le calcul.",

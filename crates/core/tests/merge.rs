@@ -16,11 +16,11 @@ mod received;
 mod short;
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
     sync::{
         Arc,
-        atomic::{AtomicI64, Ordering},
+        atomic::{AtomicI64, AtomicUsize, Ordering},
     },
     time::Instant,
 };
@@ -32,11 +32,13 @@ use entries::cash;
 use items::{add_item, item, value};
 use jiff::Timestamp;
 use portfolio_core::{
-    AutomaticBackups, Backup, BlockedSale, Edit, Effect, Entity, Error, Kind, Merge, NoBalance,
-    Period, PriceHistory, Problem, Reason, ReceivedDividend, Recorded, Result, Scope, Store,
+    AutomaticBackups, Backup, BlockedSale, Edit, Effect, Entity, Error, Kind, MAX_TAGS,
+    MAX_TAGS_PER_RECORD, Merge, NoBalance, NoteTarget, Period, PriceHistory, Problem, Reason,
+    ReceivedDividend, Recorded, Result, Scope, Store, Tag, TagId, TagName, TagTarget,
     domain::{
-        Account, Amount, Asset, AssetId, Currency, IncomeKind, ItemKind, Listing, Name, Origin,
-        Payment, Quantity, Side, Source, Transaction, TransactionKind,
+        Account, AccountId, Amount, Asset, AssetId, Currency, IncomeId, IncomeKind, ItemKind,
+        Listing, Name, Origin, Payment, Quantity, Side, Source, Transaction, TransactionId,
+        TransactionKind,
     },
 };
 use received::{dividend, interest};
@@ -89,6 +91,10 @@ impl Device {
 
     fn backup(&self) -> Backup {
         Backup::of_database(&self.path(), self.folder.path()).unwrap()
+    }
+
+    fn take(&mut self, other: &Backup) {
+        self.store.merge(&self.path(), other).unwrap();
     }
 
     #[track_caller]
@@ -215,6 +221,11 @@ fn price_of(store: &Store, asset: AssetId, day: &str) -> Option<(String, bool)> 
         price.price.get().to_string(),
         price.origin == Origin::Fetched,
     ))
+}
+
+fn tag(id: TagId, name: &str) -> Tag {
+    let name = TagName::new(name).unwrap();
+    Tag { id, name }
 }
 
 /// Two devices with the same account, and the same asset bought and linked.
@@ -442,7 +453,8 @@ fn a_backup_without_alerts_deletes_none() {
     let old = Connection::open(&path).unwrap();
     old.execute_batch(
         "DROP TABLE alert_state; DROP TABLE alert; DROP TABLE watched_asset;
-         PRAGMA user_version = 5",
+         DROP TABLE asset_tag; DROP TABLE transaction_tag; DROP TABLE income_tag; DROP TABLE tag;
+         DROP TABLE account_note; DROP TABLE asset_note; PRAGMA user_version = 5",
     )
     .unwrap();
     drop(old);
@@ -1356,10 +1368,48 @@ fn change_alert(store: &mut Store, random: &mut Random) -> Result<()> {
     }
 }
 
+/// One change of a tag, or of the tags or the note of something.
+fn change_label(store: &mut Store, random: &mut Random) -> Result<()> {
+    let tags: Vec<_> = store.tags()?.iter().map(|used| used.tag.id).collect();
+    let picked = [random.pick(&tags), random.pick(&tags)];
+    let picked: Vec<_> = picked.into_iter().flatten().copied().collect();
+    let all = Scope::Portfolio;
+    let record = match random.below(4) {
+        0 => random
+            .pick(&store.assets()?)
+            .map(|it| Labelled::Asset(it.id)),
+        1 => random
+            .pick(&store.accounts()?)
+            .map(|it| Labelled::Account(it.id)),
+        2 => random
+            .pick(&store.transactions(all)?)
+            .map(|it| Labelled::Trade(it.id)),
+        _ => random
+            .pick(&store.incomes(all)?)
+            .map(|it| Labelled::Income(it.id)),
+    };
+    let text = random.number();
+    match (random.below(8), record, &picked[..]) {
+        (0, _, [from, into]) => store.join_tags(*from, *into),
+        (1, _, [one, _]) => store.delete_tag(*one),
+        (2, _, [one, _]) => store.rename_tag(&tag(*one, &text)),
+        (3..=6, Some(record), _) => match (record.tagged(), record.noted()) {
+            (Some(of), None) => store.set_tags(of, &picked),
+            (Some(of), _) if random.below(2) == 0 => store.set_tags(of, &picked),
+            (_, Some(of)) => store.set_note(of, &text),
+            _ => Ok(()),
+        },
+        _ => store.add_tag(&tag(TagId::random(), &text)),
+    }
+}
+
 /// One change like those of the application, which can be refused.
 fn change(store: &mut Store, random: &mut Random, is_quiet: bool) -> Result<()> {
     if random.below(6) == 0 {
         return change_alert(store, random);
+    }
+    if random.below(6) == 0 {
+        return change_label(store, random);
     }
     let (accounts, assets) = (store.accounts()?, store.assets()?);
     let transactions = store.transactions(Scope::Portfolio)?;
@@ -1491,7 +1541,8 @@ fn random_devices(random: &mut Random) -> [Device; 3] {
                     Error::InUse(_)
                     | Error::NotFound(_)
                     | Error::DateTaken(_)
-                    | Error::BalanceTaken(_),
+                    | Error::BalanceTaken(_)
+                    | Error::TagNameTaken,
                 ) => true,
                 Err(error) => error.is_impossible_holding(),
                 Ok(()) => false,
@@ -1550,6 +1601,519 @@ fn every_order_of_merging_gives_the_same_rows() {
     }
     // The histories reach the special cases.
     assert!(brought_back > 0 && hidden > 0);
+}
+
+#[test]
+fn tags_with_the_same_name_both_stay_and_are_told() {
+    let (mut a, mut b, _, asset) = pair();
+    let (ours, theirs) = (TagId::random(), TagId::random());
+    for (device, second, id, name) in [(&mut a, 1, ours, "Risk"), (&mut b, 2, theirs, "RISK")] {
+        let store = device.at(START + second);
+        store.add_tag(&tag(id, name)).unwrap();
+        store.set_tags(TagTarget::Asset(asset.id), &[id]).unwrap();
+    }
+    let (merge, other) = exchange(&mut a, &mut b);
+    for merge in [&merge, &other] {
+        let [alike] = &merge.lookalikes[..] else {
+            panic!("{:?}", merge.lookalikes);
+        };
+        assert_eq!(alike.kind, Kind::Tag);
+        assert!(alike.name.as_str().eq_ignore_ascii_case("risk"));
+        assert_eq!(count(merge, Kind::Tag, Effect::Added), 1);
+        assert_eq!(count(merge, Kind::Tagged, Effect::Added), 1);
+    }
+    let both = |store: &Store| store.tags_by_record().unwrap().assets[&asset.id].len();
+    assert_eq!((both(&a.store), both(&b.store)), (2, 2));
+
+    // Also a tag that both already have, when it gets the name of another one.
+    let shared = TagId::random();
+    a.at(START + 5).add_tag(&tag(shared, "Shared")).unwrap();
+    exchange(&mut a, &mut b);
+    a.at(START + 6).rename_tag(&tag(shared, "Same")).unwrap();
+    let same = tag(TagId::random(), "same");
+    b.at(START + 6).add_tag(&same).unwrap();
+    let (merge, other) = exchange(&mut a, &mut b);
+    assert_eq!((merge.lookalikes.len(), other.lookalikes.len()), (1, 1));
+}
+
+/// Whoever deletes a tag also deletes those joined into it, but only those they know of.
+#[test]
+fn a_tag_joined_into_one_that_is_deleted_elsewhere_comes_back() {
+    let [first, second, last] = [(); 3].map(|()| TagId::random());
+    let names = |store: &Store| -> Vec<_> {
+        let tags = store.tags().unwrap().into_iter();
+        tags.map(|used| (used.tag.name.as_str().to_owned(), used.assets))
+            .collect()
+    };
+    for knows in [false, true] {
+        let (mut a, mut b, _, asset) = pair();
+        let store = a.at(START + 1);
+        for (id, name) in [(first, "First"), (second, "Second"), (last, "Last")] {
+            store.add_tag(&tag(id, name)).unwrap();
+        }
+        let of = TagTarget::Asset(asset.id);
+        store.set_tags(of, &[first]).unwrap();
+        exchange(&mut a, &mut b);
+        let store = a.at(START + 2);
+        store.join_tags(first, second).unwrap();
+        store.join_tags(second, last).unwrap();
+        if knows {
+            exchange(&mut a, &mut b);
+        }
+        b.at(START + 3).delete_tag(last).unwrap();
+        exchange(&mut a, &mut b);
+        if knows {
+            assert_eq!(names(&a.store), []);
+            continue;
+        }
+        // The last of the chain, with what was joined into it.
+        assert_eq!(names(&a.store), [("Second".to_owned(), 1)]);
+
+        // It is a tag like any other: once deleted, it stays so.
+        a.at(START + 4).delete_tag(second).unwrap();
+        exchange(&mut a, &mut b);
+        exchange(&mut a, &mut b);
+        assert_eq!((names(&a.store), names(&b.store)), (vec![], vec![]));
+    }
+}
+
+#[test]
+fn a_merge_tells_the_notes_that_change() {
+    let (mut a, mut b, account, asset) = pair();
+    let (of_account, of_asset) = (NoteTarget::Account(account.id), NoteTarget::Asset(asset.id));
+    let store = a.at(START + 1);
+    store.set_note(of_account, "Old").unwrap();
+    store.set_note(of_asset, "Fund").unwrap();
+    exchange(&mut a, &mut b);
+    let store = b.at(START + 2);
+    store.set_note(of_account, "New").unwrap();
+    store.set_note(of_asset, "").unwrap();
+    let merge = a.merge(&b);
+    let [change, _] = &merge.changes[..] else {
+        panic!("{:?}", merge.changes);
+    };
+    let note = |text: &str| Some(Entity::Note(text.to_owned()));
+    assert_eq!((&change.old, &change.new), (&note("Old"), &note("New")));
+    assert_eq!(change.names, [account.name]);
+    assert_eq!(count(&merge, Kind::Note, Effect::Deleted), 1);
+}
+
+/// Whether they come from a backup or from two devices that each have fewer.
+#[test]
+fn too_many_tags_are_hidden_in_the_same_way_on_every_device() {
+    let (a, b, _, asset) = pair();
+    let fill = |device: &Device, from: usize, to: usize| {
+        let db = Connection::open(device.path()).unwrap();
+        let id = "printf('00000000-0000-4000-8000-%012x', n)";
+        let at = "2024-07-01T00:00:01.000000Z";
+        let numbers = format!(
+            "WITH RECURSIVE c(n) AS (SELECT {from} UNION ALL SELECT n + 1 FROM c WHERE n < {to})"
+        );
+        db.execute_batch(&format!(
+            "{numbers} INSERT INTO tag SELECT {id}, 'Tag ' || n, NULL, '{at}', NULL FROM c;
+             {numbers} INSERT INTO asset_tag SELECT '{}', {id}, '{at}', NULL FROM c;",
+            asset.id
+        ))
+        .unwrap();
+    };
+    fill(&a, 1, 700);
+    fill(&b, 600, 1_300);
+    let shown = |store: &Store| {
+        let of_asset = store.tags_by_record().unwrap().assets.remove(&asset.id);
+        (store.tags().unwrap().len(), of_asset.unwrap().len())
+    };
+    let most = (MAX_TAGS, MAX_TAGS_PER_RECORD);
+    // A backup of a file with too many on one record.
+    assert_eq!(shown(&a.store), (700, 700));
+    assert_eq!(shown(&a.copy().store), (700, MAX_TAGS_PER_RECORD));
+    let (mut one, other) = (joined(&a, &b), joined(&b, &a));
+    assert_eq!((shown(&one.store), shown(&other.store)), (most, most));
+    assert_eq!(one.rows(), other.rows());
+    fill(&a, 1_301, 2_000);
+    assert_eq!(shown(&a.copy().store), most);
+
+    // Deleting some of them makes room for others at the next merge.
+    let gone = one.store.tags().unwrap()[0].tag.id;
+    one.at(START + 100).delete_tag(gone).unwrap();
+    assert_eq!(shown(&joined(&one, &other).store), most);
+}
+
+/// Something that a tag or a note is on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Labelled {
+    Trade(TransactionId),
+    Income(IncomeId),
+    Asset(AssetId),
+    Account(AccountId),
+}
+
+impl Labelled {
+    /// An account has no tags.
+    fn tagged(self) -> Option<TagTarget> {
+        match self {
+            Self::Trade(id) => Some(TagTarget::Transaction(id)),
+            Self::Income(id) => Some(TagTarget::Income(id)),
+            Self::Asset(id) => Some(TagTarget::Asset(id)),
+            Self::Account(_) => None,
+        }
+    }
+
+    /// The others have a note among their own fields.
+    fn noted(self) -> Option<NoteTarget> {
+        match self {
+            Self::Asset(id) => Some(NoteTarget::Asset(id)),
+            Self::Account(id) => Some(NoteTarget::Account(id)),
+            _ => None,
+        }
+    }
+
+    fn delete(self, store: &mut Store) -> Result<()> {
+        match self {
+            Self::Trade(id) => store.delete_transaction(id),
+            Self::Income(id) => store.delete_income(id),
+            Self::Asset(id) => store.delete_asset(id),
+            Self::Account(id) => store.delete_account(id),
+        }
+    }
+
+    fn save_again(self, store: &mut Store) -> Result<()> {
+        match self {
+            Self::Trade(id) => store.update_transaction(&store.transaction(id)?),
+            Self::Income(id) => store.update_income(&store.income(id)?),
+            Self::Asset(id) => store.update_asset(&store.asset(id)?),
+            Self::Account(id) => store.update_account(&store.account(id)?),
+        }
+    }
+}
+
+#[derive(Clone)]
+struct TagFact {
+    /// With whether the tag it was joined into was deleted by someone who knew of it.
+    time: (i64, bool),
+    name: String,
+    state: TagState,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum TagState {
+    Live,
+    Deleted,
+    Joined(TagId),
+}
+
+impl TagFact {
+    fn new(time: i64, name: &str, state: TagState) -> Self {
+        let name = name.to_owned();
+        Self {
+            time: (time, false),
+            name,
+            state,
+        }
+    }
+}
+
+/// What the rules say, apart from how rows are stored and marked: for each fact, the latest change of
+/// any device. Whether a tag shows on a record follows from the facts alone.
+#[derive(Clone, Default)]
+struct Facts {
+    tags: BTreeMap<TagId, TagFact>,
+    links: BTreeMap<(Labelled, TagId), (i64, bool)>,
+    /// The second number orders a change after what was only kept in the same second.
+    records: BTreeMap<Labelled, ((i64, u8), bool)>,
+    /// The changes to make, not a fact.
+    mostly_joins: bool,
+    /// With whether it was deleted with its record, which is no change of the note.
+    notes: BTreeMap<Labelled, ((i64, bool), Option<String>)>,
+}
+
+impl Facts {
+    fn learn(&mut self, other: &Self) {
+        fn latest<K: Ord + Copy, V: Clone, T: Ord>(
+            ours: &mut BTreeMap<K, V>,
+            theirs: &BTreeMap<K, V>,
+            time: impl Fn(&V) -> T,
+        ) {
+            for (key, fact) in theirs {
+                let known = ours.entry(*key).or_insert_with(|| fact.clone());
+                if time(fact) > time(known) {
+                    *known = fact.clone();
+                }
+            }
+        }
+        latest(&mut self.tags, &other.tags, |fact| fact.time);
+        latest(&mut self.links, &other.links, |fact| fact.0);
+        latest(&mut self.records, &other.records, |fact| fact.0);
+        latest(&mut self.notes, &other.notes, |fact| fact.0);
+    }
+
+    /// A deleted record is back for a note that whoever deleted it did not know.
+    fn is_live(&self, record: Labelled) -> bool {
+        let note = self.notes.get(&record);
+        self.records[&record].1 || note.is_some_and(|note| !note.0.1 && note.1.is_some())
+    }
+
+    fn shown_notes(&self) -> BTreeMap<Labelled, String> {
+        let notes = self.notes.iter().filter(|(of, _)| self.is_live(**of));
+        let notes = notes.filter_map(|(of, note)| Some((*of, note.1.clone()?)));
+        notes.collect()
+    }
+
+    /// Also one joined into a tag that was deleted by someone who did not know it.
+    fn is_shown(&self, tag: TagId) -> bool {
+        let fact = &self.tags[&tag];
+        match fact.state {
+            TagState::Live => true,
+            TagState::Deleted => false,
+            TagState::Joined(into) => !fact.time.1 && self.tags[&into].state == TagState::Deleted,
+        }
+    }
+
+    fn target(&self, tag: TagId) -> Option<TagId> {
+        match self.tags[&tag].state {
+            _ if self.is_shown(tag) => Some(tag),
+            TagState::Joined(into) => self.target(into),
+            _ => None,
+        }
+    }
+
+    fn shown(&self) -> BTreeMap<Labelled, BTreeSet<TagId>> {
+        let mut shown: BTreeMap<_, BTreeSet<_>> = BTreeMap::new();
+        for ((record, tag), (_, is_on)) in &self.links {
+            if let Some(tag) = self.target(*tag)
+                && *is_on
+                && self.is_live(*record)
+            {
+                shown.entry(*record).or_default().insert(tag);
+            }
+        }
+        shown
+    }
+
+    /// Once the user goes on with a record that is back for its note, it stays without the note too.
+    /// This is as old as its deletion, for what happened elsewhere.
+    fn keep_brought_back(&mut self) {
+        let back = self.records.iter().filter(|(_, fact)| !fact.1);
+        let back = back.filter(|(record, _)| self.is_live(**record));
+        let kept: Vec<_> = back
+            .map(|(record, fact)| (*record, ((fact.0.0 + 1, 0), true)))
+            .collect();
+        self.records.extend(kept);
+    }
+
+    /// The same change here and in the application.
+    fn change(&mut self, store: &mut Store, random: &mut Random, now: i64) -> Result<()> {
+        self.keep_brought_back();
+        let tags: Vec<_> = self.tags.keys().copied().collect();
+        let live = tags.iter().copied().filter(|tag| self.is_shown(*tag));
+        let live: Vec<_> = live.collect();
+        let records = self.records.keys().copied();
+        let records: Vec<_> = records.filter(|id| self.is_live(*id)).collect();
+        let name = now.to_string();
+        let (Some(&one), Some(&other)) = (random.pick(&live), random.pick(&live)) else {
+            return self.add(store, random, now);
+        };
+        let action = if self.mostly_joins {
+            *random.pick(&[0, 0, 1, 1, 1, 1, 8, 8, 13]).unwrap()
+        } else {
+            random.below(14)
+        };
+        match (action, random.pick(&records)) {
+            (0, _) => {
+                for tag in tags.into_iter().filter(|tag| *tag != one) {
+                    if self.target(tag) == Some(one) {
+                        self.tags.get_mut(&tag).unwrap().time.1 = true;
+                    }
+                }
+                let name = self.tags[&one].name.clone();
+                let fact = TagFact::new(now, &name, TagState::Deleted);
+                self.tags.insert(one, fact);
+                store.delete_tag(one)
+            }
+            (1 | 2, _) if one != other => {
+                for (tag, state) in [(one, TagState::Joined(other)), (other, TagState::Live)] {
+                    let name = self.tags[&tag].name.clone();
+                    self.tags.insert(tag, TagFact::new(now, &name, state));
+                }
+                store.join_tags(one, other)
+            }
+            (3, _) => {
+                self.tags
+                    .insert(one, TagFact::new(now, &name, TagState::Live));
+                store.rename_tag(&tag(one, &name))
+            }
+            (4, Some(&record)) => {
+                self.records.insert(record, ((now, 1), false));
+                if let Some(((_, with_record), Some(_))) = self.notes.get_mut(&record) {
+                    *with_record = true;
+                }
+                record.delete(store)
+            }
+            (5, Some(&record)) => {
+                self.records.insert(record, ((now, 1), true));
+                record.save_again(store)
+            }
+            (6 | 7, Some(&record)) if record.noted().is_some() => {
+                let text = (random.below(4) > 0).then_some(name);
+                let written = text.clone().unwrap_or_default();
+                if text.is_some() || self.shown_notes().contains_key(&record) {
+                    self.notes.insert(record, ((now, false), text));
+                }
+                store.set_note(record.noted().unwrap(), &written)
+            }
+            (6..=12, Some(&record)) if record.tagged().is_some() => {
+                let wanted = BTreeSet::from([one, other]);
+                let mut kept = BTreeSet::new();
+                for tag in tags {
+                    let Some(shown) = self.target(tag) else {
+                        continue;
+                    };
+                    match self.links.get_mut(&(record, tag)) {
+                        Some((_, true)) if wanted.contains(&shown) => {
+                            kept.insert(shown);
+                        }
+                        Some(link) if link.1 => *link = (now, false),
+                        _ => {}
+                    }
+                }
+                for tag in wanted.difference(&kept) {
+                    self.links.insert((record, *tag), (now, true));
+                }
+                store.set_tags(record.tagged().unwrap(), &[one, other])
+            }
+            _ => self.add(store, random, now),
+        }
+    }
+
+    fn add(&mut self, store: &mut Store, random: &mut Random, now: i64) -> Result<()> {
+        // Its place among the others decides which one is picked next.
+        let id = format!("00000000-0000-4000-8000-{:012x}", random.below(1 << 40));
+        let (id, name) = (id.parse().unwrap(), now.to_string());
+        self.tags
+            .insert(id, TagFact::new(now, &name, TagState::Live));
+        store.add_tag(&tag(id, &name))
+    }
+
+    #[track_caller]
+    fn require(&self, device: &Device, seed: u64) {
+        let found = device.store.tags_by_record().unwrap();
+        let set = |tags: Vec<_>| tags.into_iter().collect::<BTreeSet<_>>();
+        let assets = found.assets.into_iter();
+        let mut tags: BTreeMap<_, _> = assets
+            .map(|(id, tags)| (Labelled::Asset(id), set(tags)))
+            .collect();
+        let trades = found.transactions.into_iter();
+        tags.extend(trades.map(|(id, tags)| (Labelled::Trade(id), set(tags))));
+        let incomes = found.incomes.into_iter();
+        tags.extend(incomes.map(|(id, tags)| (Labelled::Income(id), set(tags))));
+        assert_eq!(tags, self.shown(), "{seed}");
+        let mut notes = self.shown_notes();
+        let found = device.store.notes().unwrap();
+        for (id, note) in found.assets {
+            assert_eq!(notes.remove(&Labelled::Asset(id)), Some(note), "{seed}");
+        }
+        for (id, note) in found.accounts {
+            assert_eq!(notes.remove(&Labelled::Account(id)), Some(note), "{seed}");
+        }
+        assert!(notes.is_empty(), "{seed}: {notes:?}");
+        let names = device.store.tags().unwrap().into_iter();
+        let names = names.map(|used| (used.tag.id, used.tag.name.as_str().to_owned()));
+        let names: BTreeMap<_, _> = names.collect();
+        let expected = self.tags.iter().filter(|(id, _)| self.is_shown(**id));
+        let expected = expected.map(|(id, fact)| (*id, fact.name.clone()));
+        assert!(names.into_iter().eq(expected), "{seed}");
+    }
+}
+
+/// Hundreds of histories on three devices that sometimes merge, compared with [`Facts`].
+#[test]
+fn tags_are_what_the_latest_changes_say_in_any_order() {
+    let mut device = Device::new();
+    let (account, asset) = add_holding(&mut device.store, Currency::Eur);
+    let trade = buy(&account, &asset, "2024-06-03", "1", "1");
+    device.store.add_transaction(&trade).unwrap();
+    let income = dividend(&account, &asset, "2024-06-04", "1", "0");
+    device.store.add_income(&income).unwrap();
+    // Without anything that keeps them from being deleted.
+    let (alone, empty) = add_holding(&mut device.store, Currency::Eur);
+    let records = [
+        Labelled::Trade(trade.id),
+        Labelled::Income(income.id),
+        Labelled::Asset(empty.id),
+        Labelled::Account(alone.id),
+    ];
+    let start = Facts {
+        records: records.map(|record| (record, ((0, 1), true))).into(),
+        ..Facts::default()
+    };
+    let first = device.path();
+    let seen = [const { AtomicUsize::new(0) }; 4];
+    std::thread::scope(|scope| {
+        for part in 0..4 {
+            let (path, start, seen) = (first.as_path(), &start, &seen);
+            let seeds = (part..240).step_by(4);
+            scope.spawn(move || seeds.for_each(|seed| history(seed, path, start, seen)));
+        }
+    });
+    // The histories do not end without any tag, and reach what comes back.
+    let [tags, kept, back, chains] = seen.map(AtomicUsize::into_inner);
+    let is_enough = tags > 240 && kept > 5 && back > 5 && chains > 0;
+    assert!(is_enough, "{tags} {kept} {back} {chains}");
+}
+
+/// Counts what it ends with: tags on records, deleted records that are back for their note, joined
+/// tags that are back, and those of them that others were joined into.
+fn history(seed: u64, first: &Path, start: &Facts, seen: &[AtomicUsize; 4]) {
+    let mut random = Random(seed);
+    let new = || {
+        let mut device = Device::new();
+        let backup = Backup::of_database(first, device.folder.path()).unwrap();
+        device.store = Store::restore(&device.path(), &backup, clock_of(&device.seconds)).unwrap();
+        device
+    };
+    let mut devices = [new(), new(), new()];
+    let mut start = start.clone();
+    start.mostly_joins = seed % 8 >= 4;
+    let mut facts = [start.clone(), start.clone(), start];
+    for now in 1..=random.below(30) + 12 {
+        let now = i64::try_from(now).unwrap();
+        let at = random.below(3);
+        if random.below(if facts[at].mostly_joins { 4 } else { 8 }) == 0 {
+            let from = (at + 1 + random.below(2)) % 3;
+            let (backup, theirs) = (devices[from].backup(), facts[from].clone());
+            devices[at].take(&backup);
+            facts[at].learn(&theirs);
+        } else {
+            let store = devices[at].at(START + now);
+            facts[at].change(store, &mut random, now).unwrap();
+        }
+        facts[at].require(&devices[at], seed);
+    }
+    let mut all = facts[0].clone();
+    facts.iter().for_each(|known| all.learn(known));
+    let [a, b, c] = devices.each_ref().map(Device::backup);
+    // Each way of merging three devices ends with the same rows.
+    let [mut one, mut two, _] = devices;
+    one.take(&c);
+    one.take(&b);
+    two.take(&a);
+    two.take(&c);
+    assert_eq!(one.rows(), two.rows(), "{seed}");
+    all.require(&one, seed);
+    let records = all.records.iter();
+    let kept = records.filter(|(id, fact)| !fact.1 && all.is_live(**id));
+    seen[0].fetch_add(all.shown().values().flatten().count(), Ordering::Relaxed);
+    seen[1].fetch_add(kept.count(), Ordering::Relaxed);
+    let tags = all.tags.keys().filter(|tag| all.is_shown(**tag));
+    let back: Vec<_> = tags
+        .filter(|tag| all.tags[tag].state != TagState::Live)
+        .collect();
+    seen[2].fetch_add(back.len(), Ordering::Relaxed);
+    let has_joined = |into: &TagId| {
+        let mut states = all.tags.values().map(|fact| fact.state);
+        states.any(|state| state == TagState::Joined(*into))
+    };
+    let chains = back.iter().filter(|tag| has_joined(tag));
+    seen[3].fetch_add(chains.count(), Ordering::Relaxed);
 }
 
 /// Prints how long a large merge takes: `cargo test --release -- --ignored --nocapture`.

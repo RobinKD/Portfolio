@@ -249,6 +249,37 @@ fn merges_a_file_and_says_what_to_check() {
     assert_eq!(accounts(&to).as_array().unwrap().len(), 2);
 }
 
+/// Tags and notes are written as another device leaves them.
+#[test]
+fn merges_tags_and_notes() {
+    let folder = tempdir().unwrap();
+    let (release, own) = pair(folder.path());
+    let broker = accounts(&own)[0]["id"].clone();
+    let write = |app: &str, tag: &str, name: &str| {
+        let db = Connection::open(folder.path().join(app).join("portfolio.db")).unwrap();
+        let at = format!("2024-01-0{tag}T00:00:00.000000Z");
+        db.execute_batch(&format!(
+            "INSERT INTO tag VALUES ('00000000-0000-4000-8000-00000000000{tag}', '{name}', NULL, '{at}', NULL);
+             INSERT INTO account_note VALUES ('{}', '{name}', '{at}', NULL);",
+            broker.as_str().unwrap(),
+        ))
+        .unwrap();
+    };
+    write("own", "1", "risk");
+    write("release", "2", "Risk");
+    drop(release);
+    let id = own.ok("open_other_installation", json!({}))["id"].clone();
+    let merge = own.ok("preview_merge", json!({ "id": id }));
+    assert_eq!(merge["lookalikes"][0]["kind"], "tag");
+    assert_eq!(merge["counts"][0]["kind"], "tag");
+    let changes = own.ok("merge_changes", json!({ "id": id, "start": 0 }));
+    let expected = json!([{
+        "kind": "note", "effect": "replaced", "old": { "note": "risk" }, "new": { "note": "Risk" },
+        "names": ["Broker"], "currency": null,
+    }]);
+    assert_eq!(changes, expected);
+}
+
 #[test]
 fn a_file_with_times_no_clock_gives_is_damaged() {
     let folder = tempdir().unwrap();

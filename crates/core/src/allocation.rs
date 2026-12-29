@@ -8,7 +8,7 @@ use rust_decimal::Decimal;
 use crate::{
     CashBalance, Error, Missing, NoBalance, OldPrices, OldRates, Result,
     cash::Ledger,
-    domain::{AccountId, AssetId, AssetKind, Currency, ManualItemId},
+    domain::{AccountId, AssetId, AssetKind, Currency, ManualItemId, TagId},
     manual::ValuedItem,
     math::{add, div, mul, sub},
     performance::{Holding, held_at_cost},
@@ -51,6 +51,9 @@ pub enum GroupKey {
     Item(ManualItemId),
     /// All manual items together. They belong to no account.
     Items,
+    Tag(TagId),
+    /// The assets without a tag.
+    Untagged,
     /// The smallest groups together: see [`Allocation::merged`].
     Others,
 }
@@ -177,14 +180,32 @@ impl Part {
 impl Allocation {
     /// The groups, from the largest.
     pub fn groups(&self, by: Grouping) -> Result<Vec<Group>> {
+        self.grouped(|part| vec![part.key(by)])
+    }
+
+    /// The groups of each tag, from the largest. An asset counts whole in each of its tags, so the
+    /// shares can add up to more than everything.
+    pub fn groups_by_tag(&self, tags: &BTreeMap<AssetId, Vec<TagId>>) -> Result<Vec<Group>> {
+        self.grouped(|part| match part.what {
+            What::Asset(asset, _) => match tags.get(&asset) {
+                Some(tags) if !tags.is_empty() => tags.iter().copied().map(GroupKey::Tag).collect(),
+                _ => vec![GroupKey::Untagged],
+            },
+            What::Cash | What::Item(_) => vec![part.key(Grouping::Kind)],
+        })
+    }
+
+    fn grouped(&self, keys: impl Fn(&Part) -> Vec<GroupKey>) -> Result<Vec<Group>> {
         let mut groups = BTreeMap::new();
-        for part in &self.parts {
+        let parts = self.parts.iter();
+        for (part, key) in parts.flat_map(|part| keys(part).into_iter().map(move |key| (part, key)))
+        {
             let asset = match part.what {
                 What::Asset(asset, _) => Some(asset),
                 What::Cash | What::Item(_) => None,
             };
             let group = Group {
-                key: part.key(by),
+                key,
                 value: part.value,
                 share: self.share(part.value)?,
                 assets: asset.into_iter().collect(),

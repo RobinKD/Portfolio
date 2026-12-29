@@ -258,6 +258,20 @@ impl Parties {
         shown.collect()
     }
 
+    /// This text of each one that would be created.
+    pub(super) fn texts_of_new<T: Entity>(
+        &self,
+        destinations: &[Destination<T>],
+        field: Field,
+    ) -> BTreeMap<T::Id, String> {
+        let all = self.all.iter().zip(destinations);
+        let texts = all.filter_map(|(party, to)| match to {
+            Destination::New(id, _) => Some((*id, party.described.get(field)?.to_owned())),
+            _ => None,
+        });
+        texts.collect()
+    }
+
     /// What to create: what an export describes, and what the rows at these positions need.
     pub(super) fn new_ones<T: Entity>(
         &self,

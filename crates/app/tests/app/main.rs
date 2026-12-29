@@ -28,4 +28,5 @@ mod store_file;
 mod streak;
 mod sync;
 mod sync_peer;
+mod tags;
 mod update;

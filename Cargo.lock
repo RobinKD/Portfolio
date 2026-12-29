@@ -3074,6 +3074,7 @@ dependencies = [
 name = "portfolio-core"
 version = "0.1.0"
 dependencies = [
+ "icu_normalizer",
  "jiff",
  "rusqlite",
  "rust_decimal",

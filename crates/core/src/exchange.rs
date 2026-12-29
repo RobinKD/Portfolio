@@ -15,6 +15,7 @@ mod party;
 mod plan;
 mod sheet;
 mod source;
+mod tags;
 mod text;
 mod words;
 mod write;
@@ -28,6 +29,7 @@ pub use number::{DecimalSign, WrittenNumber};
 pub use plan::{KindFound, PartyFound, Plan, ShownRow, Status};
 pub use sheet::{Encoding, Layout, Line, Sheet, receive};
 pub use source::ImportFile;
+pub(crate) use text::is_hidden;
 
 /// What the cells of a column say about how they are written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

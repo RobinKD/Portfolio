@@ -9,6 +9,7 @@ use super::{
     entry::{Entry, Field},
     export::{JSON_FORMAT, JSON_VERSION},
     sheet::{Layout, MAX_CELL, MAX_ROWS, Sheet},
+    tags::tag_text,
     text::lines,
     words,
 };
@@ -126,7 +127,12 @@ fn entries(list: Vec<Texts>) -> Result<Vec<Entry>> {
                 return Err(Error::MalformedTable(number));
             }
             if let Some(field) = Field::from_code(&name) {
-                entry.set(field, lines(&text));
+                let text = if field.is_tags() {
+                    tag_text(&text)
+                } else {
+                    lines(&text)
+                };
+                entry.set(field, text);
             }
         }
         Ok(entry)

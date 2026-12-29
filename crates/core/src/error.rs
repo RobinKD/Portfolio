@@ -97,6 +97,14 @@ pub enum Error {
     /// A quote that never ends, or a row or cell without end.
     #[error("the file cannot be read as a table from line {0}")]
     MalformedTable(u32),
+    #[error("the name of a tag is too long or has a semicolon")]
+    InvalidTag,
+    #[error("another tag has this name")]
+    TagNameTaken,
+    #[error("there are too many tags")]
+    TooManyTags,
+    #[error("the note is too long")]
+    NoteTooLong,
     /// What was shown to the user no longer is what would happen.
     #[error("the portfolio changed since the import was prepared")]
     Outdated,
@@ -116,6 +124,19 @@ impl Error {
                 self,
                 Self::BuyWhileShort { .. } | Self::ShortWhileHeld { .. }
             )
+    }
+
+    /// Whether a value of the database is none that the application writes, and nothing else failed.
+    pub(crate) const fn is_malformed(&self) -> bool {
+        matches!(
+            self,
+            Self::Corrupt { .. }
+                | Self::Sqlite(
+                    rusqlite::Error::FromSqlConversionFailure(..)
+                        | rusqlite::Error::InvalidColumnType(..)
+                        | rusqlite::Error::Utf8Error(..)
+                )
+        )
     }
 
     /// Whether a sale or a purchase takes away more units than there are, so that a smaller quantity

@@ -1718,6 +1718,32 @@ describe("backups", () => {
     expect(calls.at(-1)).toEqual(["forget_backup", {}]);
   });
 
+  it("tells tags with the same name apart from what counts twice", async () => {
+    const replaced = { effect: "replaced", names: ["Broker"], currency: null };
+    await open({
+      import_backup: () => COMPARISON,
+      preview_merge: () => ({
+        ...MERGE,
+        counts: [{ kind: "tagged", effect: "added", count: 3 }],
+        lookalikes: [
+          { kind: "tag", name: "Risk" },
+          { kind: "account", name: "Twin" },
+        ],
+      }),
+      merge_changes: () => [
+        { ...replaced, kind: "tag", old: { name: "A" }, new: { name: "B" } },
+        { ...replaced, kind: "note", old: { note: "C" }, new: { note: "D" } },
+      ],
+    });
+    await click("Settings");
+    await click("Merge a backup");
+    await screen.findByText(/same name but stay separate: Risk\./);
+    screen.getByText(/started separately: Twin\./);
+    screen.getByText("Tags on assets, transactions and income");
+    await screen.findByText(/Name: B instead of A/);
+    screen.getByText(/Note: D instead of C/);
+  });
+
   it("does not merge what is already there", async () => {
     await open({
       import_backup: () => COMPARISON,

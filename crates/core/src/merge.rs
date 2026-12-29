@@ -15,7 +15,7 @@
 //!
 //! | Table | What wins | Beyond the latest change |
 //! |---|---|---|
-//! | `account`, `asset`, `manual_item` | latest | Brought back while a live transaction, income, cash entry, split, manual price or value, alert or watch mark needs it |
+//! | `account`, `asset`, `manual_item` | latest | Brought back while a live transaction, income, cash entry, split, manual price or value, alert, watch mark or note needs it |
 //! | `transaction`, `income`, `cash_entry` | latest | A dividend confirmed on two devices has one identifier, so it is one income |
 //! | `split`, `manual_value` | latest for the day | Go and come back with their asset or item, with the last value entered for the day |
 //! | `price`, `exchange_rate` | what the user entered, deleted or gave back, then what was fetched | Whatever the times. A value given back lets the later fetched one win over what was entered before |
@@ -24,10 +24,12 @@
 //! | `reported_dividend` | latest | |
 //! | `dividend_answer` | latest | An ignored dividend that was confirmed elsewhere is not proposed, but its income stays |
 //! | `alert`, `watched_asset` | latest | Go and come back with their asset |
+//! | tags and notes | latest | See [`labels`] |
 //!
 //! `alert_state` belongs to one device: it is neither read nor changed.
 
 mod changes;
+mod labels;
 mod state;
 #[cfg(test)]
 mod tests;
@@ -37,6 +39,7 @@ use std::path::Path;
 use rusqlite::TransactionBehavior;
 
 pub use changes::{Change, Effect, Entity, Kind, Lookalike, Merge, Problem};
+pub(crate) use labels::copy_labels;
 use state::State;
 
 use crate::{AutomaticBackups, Backup, Reason, Result, Store, fault::checkpoint};

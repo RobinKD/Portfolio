@@ -6,6 +6,7 @@
     type Merge,
     MERGE_KINDS,
     type MergeEffect,
+    type MergeKind,
     type MergeProblem,
   } from "../lib/api";
   import { dateText, errorText, t, timeText } from "../lib/state.svelte";
@@ -76,12 +77,19 @@
   const counted = (effect: MergeEffect, count: number) =>
     texts.counted[effect](count);
 
-  const alike = $derived.by(() => {
-    const names = (merge?.lookalikes ?? []).map(({ name }) => name);
+  /** Tags with the same name count nothing twice, so they have a message of their own. */
+  const alike = $derived({
+    tags: namesOf((kind) => kind === "tag"),
+    others: namesOf((kind) => kind !== "tag"),
+  });
+
+  function namesOf(isShown: (kind: MergeKind) => boolean): string {
+    const found = (merge?.lookalikes ?? []).filter(({ kind }) => isShown(kind));
+    const names = found.map(({ name }) => name);
     const shown = names.slice(0, MAX_NAMES).join(", ");
     const others = names.length - MAX_NAMES;
     return others > 0 ? t().overview.andOthers(shown, others) : shown;
-  });
+  }
 
   function problemText(problem: MergeProblem): string {
     switch (problem.kind) {
@@ -140,10 +148,13 @@
     {#if merge.ahead !== null}
       <p class="error">{texts.ahead(timeText(merge.ahead))}</p>
     {/if}
-    {#if merge.lookalikes.length > 0 && (received || !done)}
+    {#if alike.others && (received || !done)}
       <p class="error">
-        {(received ? t().sync : texts).lookalikes(alike)}
+        {(received ? t().sync : texts).lookalikes(alike.others)}
       </p>
+    {/if}
+    {#if alike.tags}
+      <p>{texts.sameTags(alike.tags)}</p>
     {/if}
     {#if summary.length > 0}
       <dl class="summary">

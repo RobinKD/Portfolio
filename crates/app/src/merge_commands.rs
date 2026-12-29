@@ -115,6 +115,8 @@ enum EntityData {
     Rate(RateData),
     Link(ListingData),
     Alert(AlertData),
+    Tag { name: String },
+    Note { note: String },
 }
 
 impl From<&Merge> for MergeData {
@@ -178,6 +180,9 @@ const fn kind_code(kind: Kind) -> &'static str {
         Kind::Answer => "answer",
         Kind::Alert => "alert",
         Kind::Watched => "watched",
+        Kind::Tag => "tag",
+        Kind::Tagged => "tagged",
+        Kind::Note => "note",
         _ => "fetched",
     }
 }
@@ -263,6 +268,10 @@ fn entity(entity: Entity) -> Option<EntityData> {
         Entity::Rate(rate) => EntityData::Rate(rate.into()),
         Entity::Link(listing) => EntityData::Link((&listing).into()),
         Entity::Alert(alert) => EntityData::Alert(alert.into()),
+        Entity::Tag(tag) => EntityData::Tag {
+            name: tag.name.as_str().to_owned(),
+        },
+        Entity::Note(note) => EntityData::Note { note },
         _ => return None,
     })
 }

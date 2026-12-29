@@ -3,7 +3,7 @@
 use std::{num::NonZeroU32, str::FromStr};
 
 use jiff::{Timestamp, civil::Date};
-use rusqlite::{Connection, Row, params_from_iter, types::Value};
+use rusqlite::{Connection, ErrorCode, Row, params_from_iter, types::Value};
 use rust_decimal::Decimal;
 
 use crate::{
@@ -17,7 +17,10 @@ use crate::{
         Split, Sum, Transaction, TransactionKind,
     },
     market::{Link, ReportedSplit},
-    stamp::{GIVEN_BACK, Stamp, later, of_fetched, with_digits, with_parent},
+    stamp::{
+        GIVEN_BACK, Stamp, WENT_WITH_PARENT, later, of_fetched, with_digits, with_parent,
+        without_digits,
+    },
 };
 
 /// A type stored as one row of a table.
@@ -25,6 +28,9 @@ pub(crate) trait Record: Sized {
     const TABLE: &'static str;
     /// Columns of the values, starting with the primary key.
     const COLUMNS: &'static [&'static str];
+    /// Whether a row that the application could not have written is left out alone. Otherwise it
+    /// makes the whole file unreadable, because figures would be wrong without it.
+    const OPTIONAL: bool = false;
 
     /// Values in the order of `COLUMNS`.
     fn values(&self) -> Vec<Value>;
@@ -131,12 +137,8 @@ pub(crate) fn copy_rows<T: Record>(from: &Connection, to: &Connection) -> Result
         "?, ".repeat(T::COLUMNS.len()),
     ))?;
     let mut rows = source.query([])?;
-    while let Some(row) = rows.next()? {
-        let record = T::read(&Fields {
-            row,
-            table: T::TABLE,
-            columns: T::COLUMNS,
-        })?;
+    let mut copy = |row: &Row<'_>| {
+        let record: T = read_row(row)?;
         let updated: String = row.get("updated_at")?;
         let deleted: Option<String> = row.get("deleted_at")?;
         for (column, text) in [
@@ -153,7 +155,19 @@ pub(crate) fn copy_rows<T: Record>(from: &Connection, to: &Connection) -> Result
             }
         }
         let stamps = [updated.into(), deleted.into()];
-        target.execute(params_from_iter(record.values().into_iter().chain(stamps)))?;
+        match target.execute(params_from_iter(record.values().into_iter().chain(stamps))) {
+            // What it belongs to was left out, or its key has two texts.
+            Err(error)
+                if T::OPTIONAL
+                    && error.sqlite_error_code() == Some(ErrorCode::ConstraintViolation) => {}
+            done => {
+                done?;
+            }
+        }
+        Ok(())
+    };
+    while let Some(row) = rows.next()? {
+        if_readable::<T, _>(copy(row))?;
     }
     Ok(())
 }
@@ -219,6 +233,22 @@ pub(crate) fn tombstone_with_parent<T: Record>(
     Ok(())
 }
 
+/// Undoes [`tombstone_with_parent`] when the user records again what the rows belong to. Otherwise
+/// they would stay away until the next merge, which brings them back.
+pub(crate) fn bring_back_with_parent<T: Record>(
+    db: &Connection,
+    condition: &str,
+    parent: &str,
+) -> Result<usize> {
+    let sql = format!(
+        "UPDATE \"{}\" SET deleted_at = NULL, updated_at = {}
+         WHERE {WENT_WITH_PARENT} AND {condition}",
+        T::TABLE,
+        without_digits("updated_at"),
+    );
+    Ok(db.execute(&sql, [parent])?)
+}
+
 fn delete_as<T: Record>(
     db: &Connection,
     stamp: &str,
@@ -248,9 +278,29 @@ pub(crate) fn select<T: Record>(
     condition: &str,
     values: &[&str],
 ) -> Result<Vec<T>> {
-    db.prepare(&selection::<T>(condition))?
-        .query_and_then(params_from_iter(values), read_row)?
+    select_rows(db, &selection::<T>(condition), values)
+}
+
+/// Reads the rows of a query for the columns of a type.
+pub(crate) fn select_rows<T: Record>(
+    db: &Connection,
+    sql: &str,
+    values: &[&str],
+) -> Result<Vec<T>> {
+    db.prepare(sql)?
+        .query_and_then(params_from_iter(values), |row| {
+            if_readable::<T, _>(read_row(row))
+        })?
+        .filter_map(Result::transpose)
         .collect()
+}
+
+/// Nothing instead of an error about a row that can be [left out](Record::OPTIONAL).
+pub(crate) fn if_readable<T: Record, R>(read: Result<R>) -> Result<Option<R>> {
+    match read {
+        Err(error) if T::OPTIONAL && error.is_malformed() => Ok(None),
+        read => read.map(Some),
+    }
 }
 
 /// Reads the first live row matching `condition` for each set of values.
@@ -308,13 +358,13 @@ impl Fields<'_> {
         }
     }
 
-    fn get<T>(&self, index: usize, parse: impl FnOnce(&str) -> Option<T>) -> Result<T> {
+    pub(crate) fn get<T>(&self, index: usize, parse: impl FnOnce(&str) -> Option<T>) -> Result<T> {
         let text: String = self.row.get(index)?;
         parse(&text).ok_or_else(|| self.corrupt(index))
     }
 
     /// Like [`get`](Self::get), or `None` without a value.
-    fn optional<T>(
+    pub(crate) fn optional<T>(
         &self,
         index: usize,
         parse: impl FnOnce(&str) -> Option<T>,
@@ -324,7 +374,7 @@ impl Fields<'_> {
             .transpose()
     }
 
-    fn id<T: FromStr>(&self, index: usize) -> Result<T> {
+    pub(crate) fn id<T: FromStr>(&self, index: usize) -> Result<T> {
         self.get(index, |text| text.parse().ok())
     }
 
