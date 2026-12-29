@@ -35,6 +35,7 @@ export const fr: Messages = {
       `Plus élevé que ${percent} des ${String(others)} autres jours de bourse de l’année écoulée.`,
     meaning:
       "Le VIX dit quels mouvements les prix des options prévoient pour le S&P 500, les grandes entreprises américaines, sur les 30 prochains jours. Élevé veut dire nerveux, pas « vendre » ; bas veut dire calme, pas « acheter ». Source : Yahoo Finance.",
+    explanation: "Ce que disent ces chiffres",
     coins: "Cryptomonnaies : Fear & Greed",
     value: (value, sentiment) =>
       sentiment ? `${value} sur 100 : ${sentiment}.` : `${value} sur 100.`,
@@ -50,7 +51,7 @@ export const fr: Messages = {
       "Indice de CoinGecko, de 0 à 100. « Peur » (fear) et « avidité » (greed) sont les mots de la source : ils décrivent, et ne conseillent ni d’acheter ni de vendre.",
     link: "Ouvrir le Fear & Greed de CNN",
     linkHint:
-      "Pour la bourse. Cette page s’ouvre dans votre navigateur, hors de l’application, qui n’en reçoit rien.",
+      "Pour la bourse. S’ouvre dans votre navigateur, hors de l’application.",
     failed: "La dernière valeur n’a pas pu être obtenue.",
     ask: "Demander les dernières valeurs",
     choice: "Afficher l’humeur du marché dans Analyse",

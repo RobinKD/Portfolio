@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { untrack } from "svelte";
   import { openMoodPage } from "../lib/android";
   import {
     api,
@@ -11,6 +11,7 @@
   import { formatQuantity, formatShare } from "../lib/format";
   import { language, settings } from "../lib/settings.svelte";
   import { dateText, errorText, t, timeText } from "../lib/state.svelte";
+  import { update } from "../lib/update.svelte";
 
   /** How nervous the markets are. It is about no asset nor account of the user. */
 
@@ -48,9 +49,16 @@
 
   let linkFailure = $state.raw<{ error: unknown } | null>(null);
 
-  onMount(() => {
-    if (settings.mood === "on")
-      ask(sources, isAutomatic ? "when_due" : "never");
+  let isAsked = false;
+  // The sources accept few requests: those for the prices come first.
+  $effect(() => {
+    if (settings.mood !== "on" || isAsked) return;
+    const isWaiting = isAutomatic && update.running;
+    isAsked = !isWaiting;
+    const request = isAutomatic && !isWaiting ? "when_due" : "never";
+    untrack(() => {
+      ask(sources, request);
+    });
   });
 
   function ask(asked: { ask: typeof stocks.ask }[], request: MoodRequest) {
@@ -90,7 +98,6 @@
       </p>
     {/if}
     {@render state(stocks)}
-    <p class="hint spaced">{texts.meaning}</p>
     <h3>{texts.coins}</h3>
     {#if coins.mood}
       <p class="spaced">
@@ -99,7 +106,11 @@
       </p>
     {/if}
     {@render state(coins)}
-    <p class="hint spaced">{texts.coinMeaning}</p>
+    <details>
+      <summary>{texts.explanation}</summary>
+      <p class="hint">{texts.meaning}</p>
+      <p class="hint spaced">{texts.coinMeaning}</p>
+    </details>
     {#if !isAutomatic || failed.length > 0}
       <button
         disabled={sources.some(({ running }) => running)}

@@ -34,6 +34,7 @@ export const en = {
       `Higher than ${percent} of the ${String(others)} other trading days of the past year.`,
     meaning:
       "The VIX tells how much the prices of options expect the S&P 500, the large American companies, to move over the next 30 days. High means nervous, not “sell”; low means calm, not “buy”. Source: Yahoo Finance.",
+    explanation: "What these numbers say",
     coins: "Cryptocurrencies: Fear & Greed",
     value: (value: string, sentiment: string | null) =>
       sentiment ? `${value} out of 100: ${sentiment}.` : `${value} out of 100.`,
@@ -49,7 +50,7 @@ export const en = {
       "Index of CoinGecko, from 0 to 100. “Fear” and “greed” are the words of the source: they describe, and advise neither to buy nor to sell.",
     link: "Open CNN’s Fear & Greed",
     linkHint:
-      "For the stock market. This page opens in your browser, outside the application, which receives nothing from it.",
+      "For the stock market. Opens in your browser, outside the application.",
     failed: "The latest value could not be fetched.",
     ask: "Ask for the latest values",
     choice: "Show the mood of the market in Analysis",

@@ -42,7 +42,7 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M5.3 | Comparaison avec un indice | Terminé |
 | M5.6 | Simulateur d'indépendance financière (FIRE) | Terminé |
 | M5.7 | Humeur du marché, désactivée par défaut | Terminé |
-| M5 | Suite : meilleurs et pires actifs, étiquettes et filtres, analyse des risques, humeur du marché | Prévu |
+| M5 | Suite : meilleurs et pires actifs, étiquettes et filtres, analyse des risques | Prévu |
 
 ## Installation
 
@@ -441,7 +441,7 @@ Désactivée par défaut, elle s'affiche en haut d'*Analyse* si vous la choisiss
 | Actions : le VIX | Les mouvements que les prix des options prévoient pour les 30 prochains jours sur le S&P 500, les grandes entreprises américaines. La dernière clôture avec sa date, et sa place : par exemple « plus élevé que 80 % des 250 autres jours de bourse de l'année écoulée », arrondi vers le bas. Élevé veut dire nerveux, pas « vendre » ; bas veut dire calme, pas « acheter ». |
 | Cryptomonnaies : Fear & Greed de CoinGecko | Une valeur de 0 à 100, avec sa date et sa classe, de « peur extrême » à « avidité extrême ». Ce sont les mots de la source, pas un conseil. L'historique est réservé à ses abonnés. |
 | Lien vers le Fear & Greed de CNN | Ouvre la page dans votre navigateur, **hors de l'application**, qui n'affiche aucun de ses chiffres et ne contacte jamais ce site. |
-| Demandes | En ouvrant *Analyse*, au plus toutes les 6 heures ; seulement avec un bouton si les mises à jour automatiques sont désactivées. Jamais en arrière-plan. |
+| Demandes | En ouvrant *Analyse*, au plus toutes les 6 heures, et après la mise à jour des cours si elle est en cours ; seulement avec un bouton si les mises à jour automatiques sont désactivées. Jamais en arrière-plan. |
 | Sans réseau | Les dernières valeurs obtenues depuis l'ouverture de l'application, s'il y en a. Si une source ne répond pas, l'autre reste affichée. |
 
 Elle n'est ni enregistrée, ni sauvegardée, ni synchronisée, et ne change aucun chiffre du portefeuille. La démo en montre des exemples inventés.

@@ -1,10 +1,11 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 import App from "../src/App.svelte";
 import { settings } from "../src/lib/settings.svelte";
+import { update } from "../src/lib/update.svelte";
 
 const MOOD = {
   ...{ date: "2026-12-28", close: "15.43" },
@@ -137,6 +138,26 @@ it("tells the index of cryptocurrencies in the words of its source", async () =>
   shown.getByText(/Indice de CoinGecko.*sont les mots de la source/);
 });
 
+it("lets an update of the prices go first, and asks once after it", async () => {
+  render(App);
+  await screen.findByRole("button", { name: "Analysis" });
+  update.running = true;
+  try {
+    await go("Analysis");
+    await section();
+    await expect.poll(() => asked).toEqual(["never"]);
+  } finally {
+    update.running = false;
+  }
+  await expect.poll(() => asked).toEqual(["never", "when_due"]);
+  expect(askedCoins).toEqual(asked);
+  update.running = true;
+  await Promise.resolve();
+  update.running = false;
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(asked).toEqual(["never", "when_due"]);
+});
+
 it("shows the number alone for an unknown class", async () => {
   coins = { ...COINS, mood: { ...COINS.mood, sentiment: null } };
   answer = { mood: null, failure: { code: "offline" } };
@@ -153,11 +174,23 @@ it("opens the page of CNN outside the application", async () => {
   const shown = within(await section());
   const name = "Open CNN’s Fear & Greed";
   const link = shown.getByRole("button", { name });
-  shown.getByText(/opens in your browser, outside the application/);
+  shown.getByText(/Opens in your browser, outside the application/);
   await userEvent.click(link);
   expect(opened).toBe(1);
   expect(shown.queryByRole("alert")).toBe(null);
   refusal = Object.assign(new Error(), { code: "no_browser" });
   await userEvent.click(link);
   await shown.findByText("No browser could be opened.");
+
+  // On Android, the activity opens it.
+  const open = vi.fn(() => true);
+  vi.stubGlobal("moodPage", { open });
+  await userEvent.click(link);
+  expect(shown.queryByRole("alert")).toBe(null);
+  open.mockReturnValue(false);
+  await userEvent.click(link);
+  await shown.findByText("No browser could be opened.");
+  expect(open).toHaveBeenCalledTimes(2);
+  expect(opened).toBe(2);
+  vi.unstubAllGlobals();
 });
