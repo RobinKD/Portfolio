@@ -79,7 +79,8 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 | Allocation | Of the holdings by default, with a switch to the net worth (default announced to the owner); always the portfolio of today, whatever the period of the overview; in M5.1 |
 | Comparison with an index | None until the owner chooses one (default announced to the owner); in M5.3 |
 | Starting wealth of the FIRE simulator | The whole net worth by default: the home, its mortgage and the savings entered as goods all count; the switch that leaves the goods out stays; in M5.6 |
-| Rest of M5 | Started on 2026-12-29 at the owner's request, with the recommendations of the briefs announced to the owner: streaks count any purchase, with an optional goal (M5.2); tags on assets, transactions and income (M5.4); limits of the brief, all editable (M5.5); VIX from Yahoo only, off by default (M5.7) |
+| Rest of M5 | Started on 2026-12-29 at the owner's request, with the recommendations of the briefs announced to the owner: streaks count any purchase, with an optional goal (M5.2); tags on assets, transactions and income (M5.4); limits of the brief, all editable (M5.5) |
+| Market mood | The owner asked for the Fear & Greed index of CNN. It has no official access, so the application shows the Fear & Greed of CoinGecko for cryptocurrencies and the VIX of Yahoo for shares, with a link that opens CNN's page in the browser; it never contacts CNN itself. Off by default; in M5.7 |
 | Linux installation | A `flake.nix` is one of the supported ways to install |
 
 ## Status and next steps
