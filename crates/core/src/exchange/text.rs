@@ -45,7 +45,7 @@ fn is_formula(text: &str) -> bool {
 
 /// Control characters, and those that take no place or change the direction of the text: the same
 /// as for the texts of a source, in `portfolio-market`.
-fn is_hidden(c: char) -> bool {
+pub(crate) fn is_hidden(c: char) -> bool {
     c.is_control()
         || matches!(
             c,

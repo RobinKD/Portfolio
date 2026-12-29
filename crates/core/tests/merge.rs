@@ -442,7 +442,8 @@ fn a_backup_without_alerts_deletes_none() {
     let old = Connection::open(&path).unwrap();
     old.execute_batch(
         "DROP TABLE alert_state; DROP TABLE alert; DROP TABLE watched_asset;
-         PRAGMA user_version = 5",
+         DROP TABLE asset_tag; DROP TABLE transaction_tag; DROP TABLE income_tag; DROP TABLE tag;
+         DROP TABLE account_note; DROP TABLE asset_note; PRAGMA user_version = 5",
     )
     .unwrap();
     drop(old);

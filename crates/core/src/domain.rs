@@ -99,6 +99,11 @@ id_type!(
     AlertId
 );
 
+id_type!(
+    /// Identifies a [`Tag`](crate::Tag).
+    TagId
+);
+
 impl IncomeId {
     /// The same on every device, so that a dividend confirmed on two of them is one income.
     pub(crate) fn of_dividend(account: AccountId, asset: AssetId, ex_date: Date) -> Self {

@@ -37,6 +37,7 @@ use crate::{
     report::latest_prices,
     series::{self, SeriesInput},
     stamp::{BROUGHT_BACK, later},
+    tag::{Notes, delete_links},
 };
 
 /// Migration `n` (from 0) brings a file from schema version `n` to `n + 1`.
@@ -48,6 +49,7 @@ pub(crate) const MIGRATIONS: Migrations = Migrations::new(&[
     include_str!("schema_5.sql"),
     include_str!("schema_6.sql"),
     include_str!("schema_7.sql"),
+    include_str!("schema_8.sql"),
 ]);
 
 /// Source of the current time, used to stamp changes.
@@ -217,6 +219,7 @@ impl Store {
             let id = account.to_string();
             let values = [now, &id];
             tombstone_with_parent::<DividendAnswer>(db, "account_id = ?1", &id)?;
+            tombstone_with_parent::<Notes<AccountId>>(db, "account_id = ?1", &id)?;
             let deleted = tombstone::<Account>(db, "id = ?2", &values)?;
             require_change::<Account>(deleted)
         })
@@ -254,7 +257,7 @@ impl Store {
         })
     }
 
-    /// Deletes an asset with its splits, prices, reported dividends, link and alerts; refused with [`Error::InUse`] while it has
+    /// Deletes an asset with its splits, prices, reported dividends, link, alerts, note and tags; refused with [`Error::InUse`] while it has
     /// transactions or income.
     pub fn delete_asset(&mut self, asset: AssetId) -> Result<()> {
         self.write(|db, now| {
@@ -271,6 +274,8 @@ impl Store {
             tombstone_with_parent::<DividendAnswer>(db, "asset_id = ?1", &id)?;
             tombstone_with_parent::<Alert>(db, "asset_id = ?1", &id)?;
             tombstone_with_parent::<Watched>(db, "asset_id = ?1", &id)?;
+            tombstone_with_parent::<Notes<AssetId>>(db, "asset_id = ?1", &id)?;
+            delete_links(db, asset)?;
             require_change::<Asset>(tombstone::<Asset>(db, "id = ?2", &values)?)
         })
     }
@@ -322,7 +327,8 @@ impl Store {
     pub fn delete_income(&mut self, income: IncomeId) -> Result<()> {
         self.write(|db, now| {
             let deleted = tombstone::<Income>(db, "id = ?2", &[now, &income.to_string()])?;
-            require_change::<Income>(deleted)
+            require_change::<Income>(deleted)?;
+            delete_links(db, income)
         })
     }
 

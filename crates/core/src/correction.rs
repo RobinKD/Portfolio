@@ -14,6 +14,7 @@ use crate::{
     position::{Event, Position, timeline},
     record::{insert, require_change, select_id, stamp, tombstone, update, upsert},
     store::{holding_errors, read_dated, read_transactions, require_scope},
+    tag::delete_links,
 };
 
 /// A change of the units held.
@@ -168,7 +169,8 @@ impl Edit<'_> {
 
 fn delete_transaction(db: &Connection, id: TransactionId, now: &str) -> Result<()> {
     let deleted = tombstone::<Transaction>(db, "id = ?2", &[now, &id.to_string()])?;
-    require_change::<Transaction>(deleted)
+    require_change::<Transaction>(deleted)?;
+    delete_links(db, id)
 }
 
 fn delete_split(db: &Connection, asset: AssetId, date: Date, now: &str) -> Result<()> {

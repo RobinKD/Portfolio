@@ -34,6 +34,7 @@ mod report;
 mod series;
 mod stamp;
 mod store;
+mod tag;
 mod worth;
 
 pub use alert::{AlertStatus, Fired, FiredAlert, Reading, Unchecked, WatchedAsset};
@@ -59,4 +60,8 @@ pub use rates::OldRates;
 pub use report::{OldPrices, Report, is_old_price, recent_until};
 pub use series::{Series, SeriesInput, Trade};
 pub use store::{Clock, Scope, Store, Units};
+pub use tag::{
+    MAX_NOTE, MAX_TAG_NAME, MAX_TAGS, MAX_TAGS_PER_RECORD, NoteTarget, NotesByRecord, Tag, TagId,
+    TagName, TagTarget, TagUse, TagsByRecord,
+};
 pub use worth::NetWorth;
