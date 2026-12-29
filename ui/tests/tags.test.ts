@@ -1,6 +1,6 @@
-/** Tags and notes in the forms. */
+/** Tags and notes in the forms, and the place that renames, joins and deletes tags. */
 import { mockIPC } from "@tauri-apps/api/mocks";
-import { render, screen, waitFor } from "@testing-library/svelte";
+import { render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,7 +8,7 @@ import App from "../src/App.svelte";
 import type { Notes, RecordTags, Tag } from "../src/lib/api";
 import { settings } from "../src/lib/settings.svelte";
 import { entities } from "../src/lib/state.svelte";
-import { folded, tagNamed } from "../src/lib/tags";
+import { folded, sameNamed, tagNamed } from "../src/lib/tags";
 
 const user = userEvent.setup();
 
@@ -40,6 +40,15 @@ let refused: Record<string, unknown>;
 
 const isUsed = (kind: keyof RecordTags, id: string) =>
   Object.values(tagged[kind]).filter((tags) => tags.includes(id)).length;
+const rename = (from: string, into?: string) => {
+  for (const records of Object.values(tagged))
+    for (const [id, own] of Object.entries(records))
+      records[id] = own.flatMap((tag) =>
+        tag === from ? (into ? [into] : []) : [tag],
+      );
+  tags = tags.filter(({ id }) => id !== from);
+};
+
 const READS: Record<string, () => unknown> = {
   app_info: () => ({ name: "Test build", demo: true }),
   accounts: () => [{ id: "a1", name: "Broker", currency: "EUR" }],
@@ -71,12 +80,18 @@ const CHANGES: Record<string, (args: never) => void> = {
   set_note: (args: { kind: "asset"; id: string; note: string }) => {
     notes[`${args.kind}s`][args.id] = args.note;
   },
+  join_tags: ({ from, into }: { from: string; into: string }) => {
+    rename(from, into);
+  },
+  delete_tag: ({ id }: { id: string }) => {
+    rename(id);
+  },
 };
 
 async function open(section: string) {
   mockIPC((command, args) => {
     if (command in READS) return READS[command]?.();
-    if (!/^(save|set|confirm)_/.test(command)) return [];
+    if (!/^(save|set|join|delete|confirm)_/.test(command)) return [];
     sent.push([command, args as Record<string, unknown>]);
     if (command in refused) throw refused[command];
     CHANGES[command]?.(args as never);
@@ -134,9 +149,13 @@ describe("names", () => {
     entities.tags = [
       { id: "b", name: "Énergie" },
       { id: "c", name: "Risk" },
+      { id: "a", name: "e\u0301nergie" },
     ].map((tag) => ({ ...tag, assets: 0, transactions: 0, incomes: 0 }));
     expect(tagNamed("  RISK\u200b ")?.id).toBe("c");
     expect(tagNamed("Rişk")).toBeUndefined();
+    expect(sameNamed().map((same) => same.map(({ id }) => id))).toEqual([
+      ["a", "b"],
+    ]);
     expect(folded("ÉNERGIE")).toBe("energie");
   });
 });
@@ -347,5 +366,72 @@ describe("a form", () => {
       ...["confirm_dividends", "set_tags", "save_income", "set_tags"],
     ]);
     expect(tagged.incomes).toEqual({ i9: ["g3"] });
+  });
+});
+
+describe("the settings", () => {
+  const rows = () =>
+    within(screen.getByRole("table", { name: "Tags" }))
+      .getAllByRole("row")
+      .map((row) =>
+        [...row.children]
+          .slice(0, 2)
+          .map((cell) => plain(cell.textContent))
+          .join(": "),
+      );
+
+  it("rename a tag, unless another one has the name", async () => {
+    await open("Settings");
+    expect(rows()).toEqual([
+      ...["Énergie: 1 transaction", "Long term: 1 asset"],
+      "Risk: 1 transaction",
+    ]);
+    await click(/^Rename: .*Risk/);
+    const name = screen.getByLabelText("Name");
+    await user.clear(name);
+    await user.type(name, "Danger");
+    refused = { save_tag: { code: "tag_name_taken" } };
+    await click("Save");
+    expect(await message()).toBe("Another tag already has this name.");
+    refused = {};
+    await click("Save");
+    await closed();
+    expect(sent.at(-1)).toEqual([
+      "save_tag",
+      { tag: { id: "g3", name: "Danger" }, isNew: false },
+    ]);
+  });
+
+  it("delete a tag after telling what has it", async () => {
+    await open("Settings");
+    await click(/^Delete: .*Long term/);
+    expect(plain(screen.getByRole("dialog").textContent)).toMatch(
+      /Long term. 1 asset\. The tag is removed from them; they stay\./,
+    );
+    await click("Delete");
+    await closed();
+    expect(sent).toEqual([["delete_tag", { id: "g2" }]]);
+    expect(rows()).toHaveLength(2);
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it("join two tags, and those with the same name in one press", async () => {
+    tags.push({ id: "g0", name: "risk" });
+    await open("Settings");
+    expect(plain(screen.getByText(/have the name/).textContent)).toMatch(
+      /^2 tags have the name risk/,
+    );
+    expect(sent).toEqual([]);
+    await click(/^Join: .*risk/);
+    await waitFor(() => {
+      expect(rows()).toHaveLength(3);
+    });
+    expect(sent).toEqual([["join_tags", { from: "g3", into: "g0" }]]);
+    await click(/^Join…: .*Énergie/);
+    await user.selectOptions(screen.getByLabelText("Tag to keep"), "g0");
+    await click("Join");
+    await closed();
+    expect(sent.at(-1)).toEqual(["join_tags", { from: "g1", into: "g0" }]);
+    expect(rows()).toEqual(["Long term: 1 asset", "risk: 1 transaction"]);
   });
 });

@@ -1,5 +1,5 @@
 /** Names of tags, and the records that have them. */
-import type { Tagged } from "./api";
+import type { Tag, Tagged } from "./api";
 import { isolated } from "./format";
 import { firstOf } from "./notes";
 import { entities } from "./state.svelte";
@@ -32,3 +32,15 @@ export const tagsOf = (kind: Tagged, id: string): string[] =>
 /** The first ones, for a row. */
 export const tagNames = (kind: Tagged, id: string) =>
   firstOf(tagsOf(kind, id).map(tagName));
+
+/** The tags that have the name of another one, together, the one to keep first on every device. */
+export function sameNamed(): Tag[][] {
+  const groups = new Map<string, Tag[]>();
+  for (const tag of entities.tags) {
+    const key = keyOf(tag.name);
+    groups.set(key, [...(groups.get(key) ?? []), tag]);
+  }
+  return [...groups.values()]
+    .filter(({ length }) => length > 1)
+    .map((tags) => tags.toSorted((a, b) => (a.id < b.id ? -1 : 1)));
+}

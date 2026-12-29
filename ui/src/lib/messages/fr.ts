@@ -173,6 +173,37 @@ export const fr: Messages = {
     more: (count) =>
       `Encore ${String(count)} : saisissez une partie du nom pour les trouver.`,
     nothing: "Pas d’autre étiquette. Saisissez un nom pour en créer une.",
+    explained:
+      "Les étiquettes classent vos actifs, transactions et revenus à votre façon. Elles ne changent aucun chiffre. Créez-les dans le formulaire d’un actif, d’une transaction ou d’un revenu.",
+    empty: "Aucune étiquette pour l’instant.",
+    uses: (assets, transactions, incomes) => {
+      const parts = [
+        [assets, "actif", "actifs"],
+        [transactions, "transaction", "transactions"],
+        [incomes, "revenu", "revenus"],
+      ] as const;
+      const used = parts
+        .filter(([count]) => count > 0)
+        .map(
+          ([count, one, many]) => `${String(count)} ${count > 1 ? many : one}`,
+        );
+      return used.length > 0 ? used.join(", ") : "Inutilisée";
+    },
+    rename: "Renommer",
+    renameTitle: "Renommer l’étiquette",
+    join: "Réunir…",
+    joinTitle: (name) => `Réunir ${name} avec une autre étiquette`,
+    joinWith: "Étiquette à garder",
+    joinText: (from, into) =>
+      `Tout ce qui porte ${from} portera ${into}, et ${from} sera supprimée.`,
+    joinConfirm: "Réunir",
+    delete: "Supprimer l’étiquette ?",
+    deleteText: (name, uses) =>
+      `${name}. ${uses}. L’étiquette en est retirée ; ils restent.`,
+    deleteUnused: (name) => `${name}. Rien ne la porte.`,
+    same: (name, count) =>
+      `${String(count)} étiquettes portent le nom ${name}, sans doute parce que chaque appareil en a créé une.`,
+    joinSame: (name) => `Réunir : ${name}`,
   },
   pages: {
     previous: "Précédent",
@@ -1415,6 +1446,8 @@ export const fr: Messages = {
       count > 1
         ? `${String(count)} points à corriger sont dans les détails.`
         : "Un point à corriger est dans les détails.",
+    sameTags:
+      "Des étiquettes portent le même nom : réunissez-les dans Réglages.",
     failed: (device) => `La synchronisation avec ${device} s’est arrêtée.`,
     received:
       "Voici ce que cet appareil a reçu. Pour revenir en arrière, restaurez la sauvegarde automatique « Avant une fusion » de ce moment. La synchronisation suivante le ramènerait : corrigez d’abord sur l’autre appareil ce dont vous ne voulez pas.",
@@ -1438,7 +1471,7 @@ export const fr: Messages = {
     lookalikes: (names) =>
       `Ces éléments existent séparément des deux côtés, sans doute parce que les deux portefeuilles ont été commencés chacun de leur côté : ${names}. Ils resteront séparés et peuvent compter deux fois. Si vous voulez un seul portefeuille, annulez, puis importez plutôt la sauvegarde d’un appareil sur l’autre.`,
     sameTags: (names) =>
-      `Ces étiquettes portent le même nom mais restent séparées : ${names}.`,
+      `Ces étiquettes portent le même nom mais restent séparées : ${names}. Vous pouvez les réunir dans Réglages.`,
     counts: {
       account: "Comptes",
       asset: "Actifs",

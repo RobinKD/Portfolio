@@ -34,7 +34,7 @@
     title: string;
   } | null>(null);
 
-  function summary({ counts, problems }: Merge): string {
+  function summary({ counts, problems, lookalikes }: Merge): string {
     const entered = counts.filter(({ kind }) => kind !== "fetched");
     const effects = EFFECTS.flatMap((effect) => {
       const same = entered.filter((count) => count.effect === effect);
@@ -48,6 +48,7 @@
           ? texts.onlyPrices
           : texts.nothing,
       problems.length > 0 ? texts.problems(problems.length) : "",
+      lookalikes.some(({ kind }) => kind === "tag") ? texts.sameTags : "",
     ];
     return parts.filter(Boolean).join(" ");
   }
