@@ -868,6 +868,7 @@ dialog :is(h2, p) {
   align-items: center;
   justify-content: space-between;
   padding-top: 0.5rem;
+  overflow-wrap: anywhere;
 }
 
 table {
@@ -1797,6 +1798,13 @@ dialog h3 {
   gap: 0.5rem;
   align-items: center;
   font-weight: 600;
+}
+
+/* The mark is not the label of a box to tick, which has the same class. */
+.risks .icon {
+  min-width: 0;
+  min-height: 0;
+  cursor: inherit;
 }
 
 .risks .crossed .icon {

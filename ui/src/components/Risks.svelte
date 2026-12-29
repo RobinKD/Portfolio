@@ -23,7 +23,6 @@
     titleOf,
   } from "../lib/state.svelte";
   import { afterUpdates, refreshSections } from "../lib/update.svelte";
-  import Choice from "./Choice.svelte";
   import Icon from "./Icon.svelte";
   import Missing from "./Missing.svelte";
   import RiskSettings from "./RiskSettings.svelte";
@@ -195,11 +194,19 @@
   {#if check === "largest_asset"}
     <details bind:this={leaveOut}>
       <summary>{texts.excluded(excluded.length)}</summary>
-      <Choice
-        label={texts.exclude}
-        bind:value={() => "", exclude}
-        options={choices}
-      />
+      <label>
+        {texts.exclude}
+        <select
+          onchange={({ currentTarget }) => {
+            exclude(currentTarget.value);
+            currentTarget.value = "";
+          }}
+        >
+          {#each choices as { value, label } (value)}
+            <option {value}>{label}</option>
+          {/each}
+        </select>
+      </label>
       <p class="hint">{texts.excludeHint}</p>
       {#each excluded as id (id)}
         <button
