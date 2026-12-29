@@ -6,7 +6,7 @@ For the next session, on any account or tool. `AGENTS.md` stays the source of tr
 
 1. Read `AGENTS.md`, then this file, then the brief of the increment in [`m5/`](m5/).
 2. Fetch `agent/dev` and check that "Status and next steps" matches its last commits. M1 to M4 are complete.
-3. Ask the owner the open questions of the increment (table below) in one batch, record the answers in the decisions log, and wait for a clear go. M5.1, M5.3 and M5.6 are implemented (see "Status and next steps" in `AGENTS.md`); the others are not started.
+3. Ask the owner the open questions of the increment (table below) in one batch, record the answers in the decisions log, and wait for a clear go. Only M5.4 is left; its state is in "Status and next steps" of `AGENTS.md`.
 4. Follow the workflow: Implementer, Reviewer, then Regression tester if Risky. Ask before every push.
 
 The owner writes French and wants answers in French, with « tu », in plain words.
