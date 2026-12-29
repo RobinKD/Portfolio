@@ -41,6 +41,7 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M5.1 | Répartition par actif, type, compte et devise, avec une carte | Terminé |
 | M5.3 | Comparaison avec un indice | Terminé |
 | M5.6 | Simulateur d'indépendance financière (FIRE) | Terminé |
+| M5.4 | Étiquettes et notes : enregistrement, fusion, export et import ; leur saisie et les filtres viendront ensuite | En cours |
 | M5 | Suite : meilleurs et pires actifs, étiquettes et filtres, analyse des risques, humeur du marché | Prévu |
 
 ## Installation
@@ -123,6 +124,7 @@ Sous Linux, *Fusionner les données de Portfolio* remplace les étapes 1 et 2.
 | Un fractionnement ou un dividende a reçu une réponse | Elle reste. Un dividende confirmé des deux côtés ne compte qu'une fois. |
 | Les ventes réunies dépassent la quantité détenue, ou un jour a deux soldes d'espèces différents | Rien n'est perdu. Les résultats concernés affichent une erreur qui dit quoi corriger ; les autres restent affichés. Pour des ventes, *Détails* de la position, puis *Corriger les ventes* propose des quantités possibles. |
 | Un compte se retrouve avec des unités à la fois détenues et vendues à découvert du même actif | L'erreur donne la date : corrigez ou supprimez une de ces transactions. Pour des rachats en trop, *Détails*, puis *Corriger les rachats*. |
+| Une étiquette ou une note a changé | Voir [Étiquettes et notes](#étiquettes-et-notes). |
 | L'horloge de l'autre appareil était en avance | L'application vous prévient. |
 
 - **Commencez un nouvel appareil par un import**, pas par une fusion. Deux portefeuilles commencés séparément gardent leurs comptes et leurs actifs en double, même s'ils ont le même nom. L'application vous prévient alors avant de fusionner.
@@ -220,10 +222,11 @@ Les deux tableaux sont en UTF-8. Leurs colonnes ont toujours ces noms, dans les 
 | `split_from`, `split_to` | Unités avant et après un fractionnement |
 | `account_currency`, `asset_kind`, `asset_currency` | Devise du compte ; type (`stock`, `etf`, `crypto`, `other`, ou celui du bien) et devise de l'actif |
 | `id`, `account_id`, `asset_id` | Identifiants dans l'application |
+| `tags`, `asset_tags` | [Étiquettes](#étiquettes-et-notes) de la transaction ou du revenu, et de son actif, séparées par des points-virgules. Seulement si le portefeuille en a |
 
 Une apostrophe précède un texte que le tableur prendrait pour une formule, comme un nom qui commence par `=`, `+`, `-` ou `@`.
 
-Le fichier JSON contient `format` (`portfolio-exchange`), `version` (`1`, ou `2` s'il contient des ventes à découvert ou leurs coûts), et les listes `accounts`, `assets` et `events`. Leurs éléments ont les noms de ces colonnes ; un événement désigne son compte et son actif par `account_id` et `asset_id`. Toutes les valeurs sont des textes, pour rester exactes.
+Le fichier JSON contient `format` (`portfolio-exchange`), `version` (`1`, `2` s'il contient des ventes à découvert ou leurs coûts, ou `3` s'il contient des étiquettes), et les listes `accounts`, `assets` et `events`. Leurs éléments ont les noms de ces colonnes ; un événement désigne son compte et son actif par `account_id` et `asset_id`. Toutes les valeurs sont des textes, pour rester exactes.
 
 ## Ce que fait déjà l'application
 
@@ -445,6 +448,21 @@ Tant que la fenêtre est ouverte, même réduite, l'application vérifie elle-m�
 | Carte | La surface d'un rectangle est sa valeur, sa couleur le rendement depuis l'achat, avec son signe. Un toucher, la souris ou les flèches du clavier donnent le détail. Un groupe qui contient des espèces ou des biens n'a pas de rendement. |
 
 Tout est calculé sur l'appareil : rien n'est demandé ni envoyé. Ceci n'est pas un conseil en investissement.
+
+### Étiquettes et notes
+
+Un actif, une transaction, un dividende ou un intérêt peut porter des étiquettes, et un compte ou un actif une note. **Il n'y a pas encore d'écran pour les saisir** : pour l'instant, seul l'import d'un fichier avec une colonne `tags` crée des étiquettes. Elles ne changent aucun chiffre.
+
+| | |
+|---|---|
+| Nom | 60 caractères au plus, sans point-virgule. *Risque* et *risque* sont le même nom. |
+| Limites | 1 000 étiquettes, 100 par élément ; 2 000 caractères par note. À la lecture d'un fichier, seul ce qui dépasse est laissé de côté. |
+| Fusion et synchronisation | La modification la plus récente gagne. Une étiquette supprimée disparaît partout. Une note écrite sur un compte ou un actif supprimé de l'autre côté le fait revenir. |
+| Même nom créé sur deux appareils | Les deux étiquettes restent, et l'application le signale. |
+| Export CSV et JSON | Avec les étiquettes, **sans les notes des comptes et des actifs** : seule une sauvegarde les contient. |
+| Import | Un nouvel élément reçoit ses étiquettes ; un élément déjà présent garde les siennes. |
+
+Une version de l'application qui ne connaît pas les étiquettes refuse la base de données, une sauvegarde, une synchronisation et un JSON qui en contient, sans rien changer. Elle lit un CSV en ignorant les étiquettes. Mettez donc à jour les deux appareils, après une sauvegarde.
 
 ### Choisir le compte affiché
 
