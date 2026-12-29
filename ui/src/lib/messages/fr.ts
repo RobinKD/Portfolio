@@ -68,10 +68,14 @@ export const fr: Messages = {
       kind: "Type",
       account: "Compte",
       currency: "Devise",
+      tag: "Étiquette",
     },
     base: "De quoi",
     bases: { holdings: "Positions", net_worth: "Patrimoine net" },
     currencies: { EUR: "Euro", USD: "Dollar américain" },
+    untagged: "Sans étiquette",
+    tagHint:
+      "Un actif avec plusieurs étiquettes compte en entier dans chacune : le total des parts peut dépasser 100 %. La carte n’est donc pas dessinée.",
     currencyHint:
       "La devise est celle du cours, pas de ce qu’un fonds contient : un ETF monde coté en euros compte en euros.",
     accountHint:
@@ -158,6 +162,68 @@ export const fr: Messages = {
     text: "Elle n’a pas été enregistrée.",
     stay: "Continuer la saisie",
     leave: "Abandonner",
+  },
+  noteLength: (length, most) =>
+    `${length.toLocaleString("fr")} sur ${most.toLocaleString("fr")} caractères`,
+  filters: {
+    search: "Rechercher",
+    searched: (text) => `Texte : ${text}`,
+    anyAsset: "Tous les actifs",
+    tag: "Étiquette",
+    anyTag: "Avec ou sans",
+    anotherTag: "En ajouter une autre",
+    tagHint:
+      "Les étiquettes d’un actif comptent pour ses opérations. Avec plusieurs étiquettes, seul ce qui les a toutes est montré. Les espèces n’ont pas d’étiquettes ; elles sont dans Comptes.",
+    active: "Filtres actifs",
+    remove: (name) => `Enlever le filtre ${name}`,
+    clear: "Enlever tous les filtres",
+    count: (shown, total) =>
+      `${shown.toLocaleString("fr")} sur ${total.toLocaleString("fr")} opérations montrées`,
+    nothing: "Aucune opération ne correspond à ces filtres.",
+  },
+  tags: {
+    title: "Étiquettes",
+    hint: "Saisissez un nom, puis Entrée. Une nouvelle étiquette est créée à l’enregistrement.",
+    choose: "Choisir une étiquette",
+    create: (name) => `Créer « ${name} »`,
+    remove: (name) => `Retirer l’étiquette ${name}`,
+    added: (name) => `${name} ajoutée`,
+    removed: (name) => `${name} retirée`,
+    found: (count) => `${String(count)} choix`,
+    more: (count) =>
+      `Encore ${String(count)} : saisissez une partie du nom pour les trouver.`,
+    nothing: "Pas d’autre étiquette. Saisissez un nom pour en créer une.",
+    explained:
+      "Les étiquettes classent vos actifs, transactions et revenus à votre façon. Elles ne changent aucun chiffre. Créez-les dans le formulaire d’un actif, d’une transaction ou d’un revenu.",
+    empty: "Aucune étiquette pour l’instant.",
+    uses: (assets, transactions, incomes) => {
+      const parts = [
+        [assets, "actif", "actifs"],
+        [transactions, "transaction", "transactions"],
+        [incomes, "revenu", "revenus"],
+      ] as const;
+      const used = parts
+        .filter(([count]) => count > 0)
+        .map(
+          ([count, one, many]) => `${String(count)} ${count > 1 ? many : one}`,
+        );
+      return used.length > 0 ? used.join(", ") : "Inutilisée";
+    },
+    rename: "Renommer",
+    renameTitle: "Renommer l’étiquette",
+    join: "Réunir…",
+    joinTitle: (name) => `Réunir ${name} avec une autre étiquette`,
+    joinWith: "Étiquette à garder",
+    joinText: (from, into) =>
+      `Tout ce qui porte ${from} portera ${into}, et ${from} sera supprimée.`,
+    joinConfirm: "Réunir",
+    delete: "Supprimer l’étiquette ?",
+    deleteText: (name, uses) =>
+      `${name}. ${uses}. L’étiquette en est retirée ; ils restent.`,
+    deleteUnused: (name) => `${name}. Rien ne la porte.`,
+    same: (name, count) =>
+      `${String(count)} étiquettes portent le nom ${name}, sans doute parce que chaque appareil en a créé une.`,
+    joinSame: (name) => `Réunir : ${name}`,
   },
   pages: {
     previous: "Précédent",
@@ -768,7 +834,7 @@ export const fr: Messages = {
           : `${String(count)} versements d’intérêts`,
     },
     none: "Aucune opération ce jour-là.",
-    hidden: "Le filtre masque les opérations de ce jour.",
+    hidden: "Les filtres masquent les opérations de ce jour.",
     add: "Ajouter ce jour-là",
     addIncome: "Ajouter un revenu ce jour-là",
     addAnyIncome: "Ajouter un revenu ou un coût ce jour-là",
@@ -1195,6 +1261,8 @@ export const fr: Messages = {
       id: "Identifiant",
       account_id: "Identifiant du compte",
       asset_id: "Identifiant de l’actif",
+      tags: "Étiquettes de l’opération",
+      asset_tags: "Étiquettes de l’actif",
     },
     choose: "À choisir",
     dates: "Dates comme 03/04/2024",
@@ -1400,6 +1468,8 @@ export const fr: Messages = {
       count > 1
         ? `${String(count)} points à corriger sont dans les détails.`
         : "Un point à corriger est dans les détails.",
+    sameTags:
+      "Des étiquettes portent le même nom : réunissez-les dans Réglages.",
     failed: (device) => `La synchronisation avec ${device} s’est arrêtée.`,
     received:
       "Voici ce que cet appareil a reçu. Pour revenir en arrière, restaurez la sauvegarde automatique « Avant une fusion » de ce moment. La synchronisation suivante le ramènerait : corrigez d’abord sur l’autre appareil ce dont vous ne voulez pas.",
@@ -1423,7 +1493,7 @@ export const fr: Messages = {
     lookalikes: (names) =>
       `Ces éléments existent séparément des deux côtés, sans doute parce que les deux portefeuilles ont été commencés chacun de leur côté : ${names}. Ils resteront séparés et peuvent compter deux fois. Si vous voulez un seul portefeuille, annulez, puis importez plutôt la sauvegarde d’un appareil sur l’autre.`,
     sameTags: (names) =>
-      `Ces étiquettes portent le même nom mais restent séparées : ${names}.`,
+      `Ces étiquettes portent le même nom mais restent séparées : ${names}. Vous pouvez les réunir dans Réglages.`,
     counts: {
       account: "Comptes",
       asset: "Actifs",
@@ -1518,6 +1588,17 @@ export const fr: Messages = {
       `Le ${date}, ${asset} est vendu à découvert dans « ${account} ». Pour rendre ces unités, choisissez « Rachat à découvert ». Un achat n’est possible qu’une fois tout racheté.`,
     short_while_held: (asset, account, date) =>
       `Le ${date}, « ${account} » détient déjà ${asset}. Pour vendre ce que vous détenez, choisissez « Vente ». Une vente à découvert n’est possible qu’une fois tout vendu.`,
+    partlySaved: {
+      records: {
+        account: "Le compte est enregistré",
+        asset: "L’actif est enregistré",
+        transaction: "La transaction est enregistrée",
+        income: "Le revenu est enregistré",
+      },
+      parts: { tags: "ses étiquettes", note: "sa note" },
+      text: (record, missing) =>
+        `${record}, mais pas ${missing.join(" ni ")}. Vous pouvez enregistrer à nouveau.`,
+    },
     missingData: "Il manque des cours ou des taux de change.",
     notFound: "Cet élément n’existe plus.",
     accountInUse:

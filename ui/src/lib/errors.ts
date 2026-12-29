@@ -36,6 +36,12 @@ export type AppError =
   | { code: "only_current_price"; name: string }
   | { code: "malformed_table"; line: number }
   | { code: "clocks_differ"; minutes: number }
+  | {
+      code: "partly_saved";
+      record: keyof Messages["errors"]["partlySaved"]["records"];
+      missing: (keyof Messages["errors"]["partlySaved"]["parts"])[];
+      reason: unknown;
+    }
   | { code: SimpleCode };
 
 /** Why the transactions of an account cannot have happened. */
@@ -135,6 +141,17 @@ export function describeError(
       return errors.listingCurrency(error.currency);
     case "clocks_differ":
       return errors.clocksDiffer(Math.abs(error.minutes), error.minutes > 0);
+    case "partly_saved": {
+      const { records, parts, text } = errors.partlySaved;
+      const { record, missing, reason } = error;
+      const saved = text(
+        records[record],
+        missing.map((part) => parts[part]),
+      );
+      return reason === null
+        ? saved
+        : `${saved} ${describeError(reason, messages, language, names)}`;
+    }
     default:
       return errors.simple[error.code] || errors.unexpected;
   }

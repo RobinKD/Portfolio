@@ -68,10 +68,14 @@ export const en = {
       kind: "Type",
       account: "Account",
       currency: "Currency",
+      tag: "Tag",
     },
     base: "Of what",
     bases: { holdings: "Holdings", net_worth: "Net worth" },
     currencies: { EUR: "Euro", USD: "US dollar" },
+    untagged: "Without a tag",
+    tagHint:
+      "An asset with several tags counts whole in each of them, so the shares can add up to more than 100%. No map is drawn for this reason.",
     currencyHint:
       "The currency is that of the price, not of what a fund holds: a world ETF listed in euros counts as euros.",
     accountHint:
@@ -160,6 +164,69 @@ export const en = {
     text: "It has not been saved.",
     stay: "Keep editing",
     leave: "Discard",
+  },
+  noteLength: (length: number, most: number) =>
+    `${length.toLocaleString("en")} of ${most.toLocaleString("en")} characters`,
+  filters: {
+    search: "Search",
+    searched: (text: string) => `Text: ${text}`,
+    anyAsset: "All assets",
+    tag: "Tag",
+    anyTag: "Any or none",
+    anotherTag: "Add another one",
+    tagHint:
+      "The tags of an asset count for its operations. Several tags: only what has all of them. Cash has no tags; it is in Accounts.",
+    active: "Active filters",
+    remove: (name: string) => `Remove the filter ${name}`,
+    clear: "Remove all filters",
+    count: (shown: number, total: number) =>
+      `${shown.toLocaleString("en")} of ${total.toLocaleString("en")} operations shown`,
+    nothing: "No operation matches these filters.",
+  },
+  tags: {
+    title: "Tags",
+    hint: "Type a name, then press Enter. A new tag is created when you save.",
+    choose: "Choose a tag",
+    create: (name: string) => `Create “${name}”`,
+    remove: (name: string) => `Remove the tag ${name}`,
+    added: (name: string) => `${name} added`,
+    removed: (name: string) => `${name} removed`,
+    found: (count: number) =>
+      count === 1 ? "1 choice" : `${String(count)} choices`,
+    more: (count: number) =>
+      `${String(count)} more: type a part of the name to find them.`,
+    nothing: "No other tag. Type a name to create one.",
+    explained:
+      "Tags sort your assets, transactions and income your way. They change no figure. Create them in the form of an asset, a transaction or an income.",
+    empty: "No tag yet.",
+    uses: (assets: number, transactions: number, incomes: number) => {
+      const parts = [
+        [assets, "asset", "assets"],
+        [transactions, "transaction", "transactions"],
+        [incomes, "income entry", "income entries"],
+      ] as const;
+      const used = parts
+        .filter(([count]) => count > 0)
+        .map(
+          ([count, one, many]) => `${String(count)} ${count > 1 ? many : one}`,
+        );
+      return used.length > 0 ? used.join(", ") : "Not used";
+    },
+    rename: "Rename",
+    renameTitle: "Rename the tag",
+    join: "Join…",
+    joinTitle: (name: string) => `Join ${name} with another tag`,
+    joinWith: "Tag to keep",
+    joinText: (from: string, into: string) =>
+      `Everything that has ${from} gets ${into}, and ${from} is deleted.`,
+    joinConfirm: "Join",
+    delete: "Delete the tag?",
+    deleteText: (name: string, uses: string) =>
+      `${name}. ${uses}. The tag is removed from them; they stay.`,
+    deleteUnused: (name: string) => `${name}. Nothing has it.`,
+    same: (name: string, count: number) =>
+      `${String(count)} tags have the name ${name}, probably because each device created one.`,
+    joinSame: (name: string) => `Join: ${name}`,
   },
   pages: {
     previous: "Previous",
@@ -779,7 +846,7 @@ export const en = {
           : `${String(count)} interest payments`,
     },
     none: "No operation on this day.",
-    hidden: "The filter hides the operations of this day.",
+    hidden: "The filters hide the operations of this day.",
     add: "Add on this day",
     addIncome: "Add income on this day",
     addAnyIncome: "Add income or a cost on this day",
@@ -1203,6 +1270,8 @@ export const en = {
       id: "Identifier",
       account_id: "Identifier of the account",
       asset_id: "Identifier of the asset",
+      tags: "Tags of the operation",
+      asset_tags: "Tags of the asset",
     },
     choose: "To choose",
     dates: "Dates such as 03/04/2024",
@@ -1407,6 +1476,7 @@ export const en = {
       count > 1
         ? `${String(count)} points to correct are in the details.`
         : "One point to correct is in the details.",
+    sameTags: "Some tags have the same name: join them in Settings.",
     failed: (device: string) => `Synchronisation with ${device} stopped.`,
     received:
       "Here is what this device received. To undo it, restore the automatic backup “Before a merge” of this moment. The next synchronisation would bring it back: first correct on the other device what you do not want.",
@@ -1430,7 +1500,7 @@ export const en = {
     lookalikes: (names: string) =>
       `Both sides have these as separate entries, probably because the two portfolios were started separately: ${names}. They will stay separate, and may count twice. If you want one portfolio, cancel, and import a backup of one device on the other instead.`,
     sameTags: (names: string) =>
-      `These tags have the same name but stay separate: ${names}.`,
+      `These tags have the same name but stay separate: ${names}. You can join them in Settings.`,
     counts: {
       account: "Accounts",
       asset: "Assets",
@@ -1522,6 +1592,17 @@ export const en = {
       `On ${date}, ${asset} is sold short in “${account}”. To give these units back, choose “Buy back”. A purchase is possible only once everything is bought back.`,
     short_while_held: (asset: string, account: string, date: string) =>
       `On ${date}, “${account}” already holds ${asset}. To sell what you hold, choose “Sale”. A short sale is possible only once everything is sold.`,
+    partlySaved: {
+      records: {
+        account: "The account is saved",
+        asset: "The asset is saved",
+        transaction: "The transaction is saved",
+        income: "The income is saved",
+      },
+      parts: { tags: "its tags", note: "its note" },
+      text: (record: string, missing: string[]) =>
+        `${record}, but not ${missing.join(" or ")}. You can save again.`,
+    },
     missingData: "Prices or exchange rates are missing.",
     notFound: "This item no longer exists.",
     accountInUse:

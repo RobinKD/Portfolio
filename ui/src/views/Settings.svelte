@@ -4,6 +4,7 @@
   import Choice from "../components/Choice.svelte";
   import Devices from "../components/Devices.svelte";
   import Exchange from "../components/Exchange.svelte";
+  import Tags from "../components/Tags.svelte";
   import {
     background,
     chooseBackground,
@@ -112,6 +113,7 @@
     <BackgroundState />
   </section>
 {/if}
+<Tags />
 <Devices {demo} />
 <Exchange />
 {#if demo}

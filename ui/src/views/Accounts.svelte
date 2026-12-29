@@ -3,6 +3,7 @@
   import CashEntries from "../components/CashEntries.svelte";
   import DeleteDialog from "../components/DeleteDialog.svelte";
   import RowActions from "../components/RowActions.svelte";
+  import RowLabels from "../components/RowLabels.svelte";
   import { type Account, api } from "../lib/api";
   import { latest } from "../lib/latest.svelte";
   import { balanceNotes, balanceText } from "../lib/notes";
@@ -93,6 +94,7 @@
             {#each balanceNotes(balancesOf(account.id)) as note (note)}
               <small>{note}</small>
             {/each}
+            <RowLabels kind="account" id={account.id} />
           </th>
           <td data-label={t().fields.currency}>{account.currency}</td>
           {#if followed.length > 0}

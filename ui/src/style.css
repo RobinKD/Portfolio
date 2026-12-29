@@ -72,7 +72,8 @@ h3 {
 
 button,
 input,
-select {
+select,
+textarea {
   min-height: 2.75rem;
   padding: 0.5rem 0.875rem;
   border: 1px solid var(--control);
@@ -288,7 +289,7 @@ section > header {
 
 .filters {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
   gap: 0.75rem;
   max-width: 48rem;
 }
@@ -950,6 +951,15 @@ header.wrap {
   }
 }
 
+/* The whole note is in the form. */
+small.note {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
 .row-actions {
   text-align: right;
   white-space: nowrap;
@@ -983,6 +993,103 @@ label {
 label > * {
   width: 100%;
   font-weight: 400;
+}
+
+textarea {
+  max-height: 40vh;
+  resize: vertical;
+}
+
+.note-field > .hint:empty {
+  display: none;
+}
+
+.tag-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+}
+
+.tag-field > .hint {
+  margin: 0;
+}
+
+.entry {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.entry > input {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.entry > button {
+  flex: none;
+  min-width: 2.75rem;
+  padding-inline: 0.5rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chips > li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--page);
+}
+
+.chips span {
+  min-width: 0;
+  padding-left: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.chips button {
+  flex: none;
+  min-width: 2.75rem;
+  border: 0;
+  background: none;
+}
+
+.active-filters {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
+.active-filters > p {
+  margin: 0;
+}
+
+.options:not([hidden]) {
+  display: grid;
+  max-height: 14rem;
+  overflow: hidden auto;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.options button {
+  border: 0;
+  border-radius: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* A bar as well as a colour. */
+.options button[aria-selected="true"] {
+  background: var(--page);
+  box-shadow: inset 4px 0 var(--accent);
 }
 
 .amount {

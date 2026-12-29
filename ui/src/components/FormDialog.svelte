@@ -16,6 +16,8 @@
     wide?: boolean;
     /** What its fields choose applies at once: closing it loses nothing. */
     informative?: boolean;
+    /** Whether the user changed something that no field holds. */
+    changed?: boolean;
     /** Too late to leave once it is sent: closing it would suggest that nothing was done. */
     committed?: boolean;
     /** A menu rather than a form: a tap outside closes it, and reaches nothing below. */
@@ -33,6 +35,7 @@
     danger,
     wide = false,
     informative = false,
+    changed = false,
     committed = false,
     menu = false,
     submit,
@@ -51,7 +54,7 @@
   /** Closes the dialog, unless that loses input: then it asks first. Returns `false` if it stays open. */
   function leave(): boolean {
     if (committed && busy) return false;
-    if (informative || !input?.isChanged()) {
+    if (informative || !(changed || input?.isChanged())) {
       onclose();
       return true;
     }

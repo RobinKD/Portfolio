@@ -44,7 +44,7 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M5.5 | Analyse des risques, avec des limites modifiables | Terminé |
 | M5.6 | Simulateur d'indépendance financière (FIRE) | Terminé |
 | M5.7 | Humeur du marché, désactivée par défaut | Terminé |
-| M5.4 | Étiquettes et notes : enregistrement, fusion, export et import ; leur saisie et les filtres viendront ensuite | En cours |
+| M5.4 | Étiquettes, notes et filtres des transactions | Terminé |
 
 ## Installation
 
@@ -510,14 +510,20 @@ Un mois compte dès son premier achat, ou, avec un objectif, quand ses achats l'
 
 ### Étiquettes et notes
 
-Un actif, une transaction, un dividende ou un intérêt peut porter des étiquettes, et un compte ou un actif une note. **Il n'y a pas encore d'écran pour les saisir** : pour l'instant, seul l'import d'un fichier avec une colonne `tags` crée des étiquettes. Elles ne changent aucun chiffre.
+Un actif, une transaction, un dividende ou un intérêt peut porter des étiquettes, et un compte ou un actif une note. Elles se saisissent dans leur formulaire et ne changent aucun chiffre.
+
+Tapez le début d'un nom pour choisir une étiquette existante, sans vous soucier des accents ni des majuscules, ou un nom nouveau pour en créer une. Elle n'est créée qu'à l'enregistrement : annuler ne laisse rien. L'élément est enregistré d'abord ; si ses étiquettes ou sa note échouent ensuite, le formulaire reste ouvert et le dit, et réessayer ne crée pas de doublon.
+
+La [répartition](#répartition) peut se faire par étiquette, dès qu'il en existe une. Un actif avec plusieurs étiquettes compte en entier dans chacune : le total des parts peut donc dépasser 100 %, et la carte n'est pas dessinée.
+
+*Réglages*, *Étiquettes* renomme, réunit et supprime : chaque étiquette y dit combien d'actifs, de transactions et de revenus la portent.
 
 | | |
 |---|---|
 | Nom | 60 caractères au plus, sans point-virgule. *Risque* et *risque* sont le même nom. |
 | Limites | 1 000 étiquettes, 100 par élément ; 2 000 caractères par note. À la lecture d'un fichier, seul ce qui dépasse est laissé de côté. |
 | Fusion et synchronisation | La modification la plus récente gagne. Une étiquette supprimée disparaît partout ; si un autre appareil venait d'y réunir une autre étiquette, celle-ci revient. Une note écrite sur un compte ou un actif supprimé de l'autre côté le fait revenir. |
-| Même nom créé sur deux appareils | Les deux étiquettes restent, et l'application le signale. |
+| Même nom créé sur deux appareils | Les deux étiquettes restent. L'application le signale, et un bouton de *Réglages* les réunit ; elle ne le fait jamais seule. |
 | Export CSV et JSON | Avec les étiquettes, **sans les notes des comptes et des actifs** : seule une sauvegarde les contient. |
 | Import | Un nouvel élément reçoit ses étiquettes ; un élément déjà présent garde les siennes. |
 
@@ -540,7 +546,16 @@ Avec au moins deux comptes, la vue d'ensemble, les transactions et l'analyse mon
 
 *Transactions* s'ouvre sur un calendrier : le mois en cours, ou le dernier qui a des opérations. Un achat, une vente, un dividende et des intérêts y ont chacun leur marque. Les ventes à découvert, les rachats et leurs coûts ont les mêmes marques, creuses. Les opérations du jour choisi sont dessous, à modifier ou à supprimer, et *Ajouter ce jour-là* en saisit une à cette date ; le bouton *Ajouter* du haut propose toujours aujourd'hui.
 
-*Précédent avec opérations* et *Suivant avec opérations* sautent les mois vides. *Liste* montre toutes les opérations à la suite ; ce choix est gardé sur l'appareil. Le filtre *Afficher* vaut pour les deux.
+*Précédent avec opérations* et *Suivant avec opérations* sautent les mois vides. *Liste* montre toutes les opérations à la suite ; ce choix est gardé sur l'appareil. Les filtres valent pour les deux.
+
+| Filtre | Ce qu'il garde |
+|---|---|
+| *Rechercher* | Les opérations dont l'actif, le symbole ou la note contient tous les mots, sans tenir compte des accents ni des majuscules |
+| *Afficher* | Achats et ventes, dividendes et intérêts, ou un seul type |
+| *Actif* | Celles de cet actif |
+| *Étiquette* | Celles qui la portent, ou dont l'actif la porte ; avec plusieurs étiquettes, celles qui les ont toutes. Les espèces n'en ont pas et restent dans *Comptes* |
+
+Ils s'ajoutent au compte affiché et ne changent aucun chiffre. Ceux qui sont actifs restent visibles avec le nombre d'opérations montrées, et *Enlever tous les filtres* les retire. Ils sont oubliés à la fermeture de l'application, et retirés quand une nouvelle opération est saisie, pour qu'elle se voie.
 
 | Au clavier, dans le calendrier | Effet |
 |---|---|

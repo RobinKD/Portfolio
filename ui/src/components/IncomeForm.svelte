@@ -23,9 +23,11 @@
     reload,
     t,
   } from "../lib/state.svelte";
+  import { saveParts, TagDraft } from "../lib/drafts.svelte";
   import AmountField from "./AmountField.svelte";
   import Choice from "./Choice.svelte";
   import FormDialog from "./FormDialog.svelte";
+  import TagField from "./TagField.svelte";
 
   interface Props {
     /** Entry to edit. */
@@ -52,7 +54,7 @@
   const known = income ?? proposed;
   // svelte-ignore state_referenced_locally
   const draft = $state({
-    id: income?.id ?? newId(),
+    id: income?.id ?? proposed?.incomeId ?? newId(),
     kind:
       income?.kind ??
       (proposed?.owed
@@ -68,6 +70,7 @@
     tax: editDecimal(income?.tax ?? proposed?.usualTax ?? "0", language()),
     note: income?.note ?? "",
   });
+  const tags = new TagDraft("income", draft.id);
   // svelte-ignore state_referenced_locally
   let isNew = income === null;
   let chosen = $state<Currency | null>(known?.currency ?? null);
@@ -121,6 +124,7 @@
     items.map(({ id, name }) => ({ value: id, label: name }));
 
   async function submit() {
+    tags.add();
     const entered = {
       ...draft,
       gross: readDecimal(draft.gross, "gross"),
@@ -128,7 +132,8 @@
       tax: isPaid ? "0" : readDecimal(draft.tax, "tax"),
       currency,
     };
-    if (proposed) {
+    // Once confirmed, it is an income like the others.
+    if (proposed && isNew) {
       const { account, asset, exDate, owed } = proposed;
       const { date, gross, tax, note } = entered;
       await api.confirmDividends([
@@ -140,7 +145,9 @@
     // If only the refresh fails, saving again must change this entry.
     isNew = false;
     onsaved?.(entered.date, entered.account);
+    const failure = await saveParts("income", draft.id, { tags });
     await reload();
+    if (failure) throw failure;
     onclose(true);
   }
 </script>
@@ -156,6 +163,7 @@
         ? texts.addAnyTitle
         : texts.addTitle}
   submitLabel={proposed ? reported.save : t().actions.save}
+  changed={tags.isChanged}
   {submit}
   onclose={() => {
     // It can be saved even if the refresh failed.
@@ -223,6 +231,7 @@
     {t().optional(t().fields.note)}
     <input bind:value={draft.note} autocomplete="off" />
   </label>
+  <TagField draft={tags} />
   <p class="hint">
     {proposed
       ? reported.dateHint

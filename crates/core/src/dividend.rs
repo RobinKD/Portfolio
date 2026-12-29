@@ -90,15 +90,19 @@ pub struct ReceivedDividend {
     pub note: Option<String>,
 }
 
+impl DividendKey {
+    /// The income it becomes once confirmed.
+    #[must_use]
+    pub fn income(&self) -> IncomeId {
+        IncomeId::of_dividend(self.account, self.asset, self.ex_date)
+    }
+}
+
 impl ReceivedDividend {
     fn income(&self) -> Income {
-        let DividendKey {
-            account,
-            asset,
-            ex_date,
-        } = self.key;
+        let DividendKey { account, asset, .. } = self.key;
         Income {
-            id: IncomeId::of_dividend(account, asset, ex_date),
+            id: self.key.income(),
             account,
             kind: if self.owed {
                 IncomeKind::OwedDividend(asset)

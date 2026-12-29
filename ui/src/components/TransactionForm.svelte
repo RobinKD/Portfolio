@@ -23,12 +23,14 @@
     reload,
     t,
   } from "../lib/state.svelte";
+  import { saveParts, TagDraft } from "../lib/drafts.svelte";
   import { updateAfterChange } from "../lib/update.svelte";
   import AmountField from "./AmountField.svelte";
   import Choice from "./Choice.svelte";
   import FormDialog from "./FormDialog.svelte";
   import PriceField from "./PriceField.svelte";
   import SalesDialog from "./SalesDialog.svelte";
+  import TagField from "./TagField.svelte";
 
   interface Props {
     transaction: Transaction | null;
@@ -74,6 +76,7 @@
     fee: editDecimal(transaction?.fee ?? "0", language()),
     note: transaction?.note ?? "",
   });
+  const tags = new TagDraft("transaction", draft.id);
   // svelte-ignore state_referenced_locally
   let isNew = transaction === null;
   const assetCurrency = $derived(
@@ -142,6 +145,7 @@
   async function submit() {
     // Without its minutes, a time on screen reads as an empty field.
     if (timeInput?.validity.badInput) throw new FieldError("invalid", "time");
+    tags.add();
     const entered = {
       ...draft,
       time,
@@ -173,8 +177,10 @@
     // If only the refresh fails, saving again must change this entry.
     isNew = false;
     onsaved?.(date, draft.account);
+    const failure = await saveParts("transaction", draft.id, { tags });
     await reload();
     if (needsPrices()) updateAfterChange(draft.asset);
+    if (failure) throw failure;
     blocked = null;
     // One after the other, so that the focus ends on what opened this form.
     await tick();
@@ -184,6 +190,7 @@
 
 <FormDialog
   title={transaction ? t().transactions.edit : t().transactions.add}
+  changed={tags.isChanged}
   {submit}
   {onclose}
 >
@@ -244,6 +251,7 @@
     {t().optional(t().fields.note)}
     <input bind:value={draft.note} autocomplete="off" />
   </label>
+  <TagField draft={tags} />
   {#if (draft.kind === "sell" || draft.kind === "buy_back") && transaction === null}
     <div>
       <button type="button" onclick={closeAll}>

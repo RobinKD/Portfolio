@@ -16,6 +16,7 @@ import {
   weeksOf,
   yearsToChoose,
 } from "../src/lib/calendar";
+import { clearFilters } from "../src/lib/filters.svelte";
 import { today } from "../src/lib/format";
 import { settings } from "../src/lib/settings.svelte";
 import { reload } from "../src/lib/state.svelte";
@@ -115,6 +116,7 @@ const rows = () =>
 
 beforeEach(() => {
   localStorage.clear();
+  clearFilters();
   Object.assign(settings, { language: "en", updated: "", automatic: "off" });
   settings.transactions = "calendar";
   trades = [
@@ -333,7 +335,8 @@ describe("the calendar", () => {
     expect(chosen()).toBe(FEBRUARY_5);
     await user.selectOptions(field("Year"), "2019");
     expect(chosen()).toBe("Tuesday, February 5, 2019");
-    expect(screen.getByRole("status").textContent).toBe("February 2019");
+    const said = screen.getAllByRole("status").map((line) => line.textContent);
+    expect(said).toContain("February 2019");
   });
 
   it("is used with the keyboard", async () => {
@@ -488,7 +491,7 @@ describe("the calendar", () => {
     expect(chosen()).toBe("Tuesday, January 2, 2024");
     expect(screen.queryByText("No operation on this day.")).toBeNull();
     expect(
-      screen.getByText("The filter hides the operations of this day."),
+      screen.getByText("The filters hide the operations of this day."),
     ).toBeTruthy();
     await click("Wednesday, January 3, 2024");
     expect(screen.getByText("No operation on this day.")).toBeTruthy();
