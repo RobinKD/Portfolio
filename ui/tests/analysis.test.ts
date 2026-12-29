@@ -118,7 +118,7 @@ beforeEach(() => {
   localStorage.clear();
   Object.assign(settings, {
     ...{ language: "en", currency: "EUR", automatic: "off" },
-    ...{ account: "", index: "s2", period: "all" },
+    ...{ account: "", index: "s2", period: "all", mood: "off" },
   });
   fire.amounts.EUR = { start: "", saving: "1000", expenses: "24000" };
   fire.goods = true;
@@ -184,6 +184,29 @@ it("shows the sections, named apart, and asks for each once", async () => {
     "Period",
   ]);
   screen.getByText(/2025, whatever the chosen period/);
+});
+
+it("asks no source by itself", async () => {
+  await open();
+  await waitFor(() => {
+    expect(shown()).toEqual(COMMANDS);
+  });
+  const online = ["update_steps", "run_update_step", "search_listings"];
+  for (const name of [...online, "propose_price", "stock_mood", "coin_mood"])
+    expect(calls).not.toContain(name);
+});
+
+it("shows the mood of the market first, and the others without it", async () => {
+  settings.mood = "on";
+  refused["stock_mood"] = refused["coin_mood"] = { code: "database" };
+  await open();
+  await waitFor(() => {
+    expect(shown()).toEqual(COMMANDS);
+  });
+  const headings = screen.getAllByRole("heading", { level: 2 });
+  expect(headings[0]?.textContent).toBe("Market mood");
+  const ids = [...document.querySelectorAll("[id]")].map(({ id }) => id);
+  expect(new Set(ids).size).toBe(ids.length);
 });
 
 it.each(COMMANDS)("keeps the other sections if %s fails", async (failed) => {

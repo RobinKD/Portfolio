@@ -43,7 +43,8 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M5.3 | Comparaison avec un indice | Terminé |
 | M5.5 | Analyse des risques, avec des limites modifiables | Terminé |
 | M5.6 | Simulateur d'indépendance financière (FIRE) | Terminé |
-| M5 | Suite : séries de mois avec achat, étiquettes et filtres, humeur du marché | Prévu |
+| M5.7 | Humeur du marché, désactivée par défaut | Terminé |
+| M5 | Suite : séries de mois avec achat, étiquettes et filtres | Prévu |
 
 ## Installation
 
@@ -454,6 +455,20 @@ Tant que la fenêtre est ouverte, même réduite, l'application vérifie elle-m�
 - **Après une veille** : une seule vérification, dans la minute qui suit le réveil. Sans réseau à ce moment, les cours attendent la suivante.
 - **Plus tard** : pendant une mise à jour, une synchronisation, ou tant qu'un fichier à importer, à restaurer ou à fusionner est ouvert, la vérification attend la fin.
 
+### Humeur du marché
+
+Désactivée par défaut, elle s'affiche en haut d'*Analyse* si vous la choisissez dans *Réglages*.
+
+| | |
+|---|---|
+| Actions : le VIX | Les mouvements que les prix des options prévoient pour les 30 prochains jours sur le S&P 500, les grandes entreprises américaines. La dernière clôture avec sa date, et sa place : par exemple « plus élevé que 80 % des 250 autres jours de bourse de l'année écoulée », arrondi vers le bas. Élevé veut dire nerveux, pas « vendre » ; bas veut dire calme, pas « acheter ». |
+| Cryptomonnaies : Fear & Greed de CoinGecko | Une valeur de 0 à 100, avec sa date et sa classe, de « peur extrême » à « avidité extrême ». Ce sont les mots de la source, pas un conseil. L'historique est réservé à ses abonnés. |
+| Lien vers le Fear & Greed de CNN | Ouvre la page dans votre navigateur, **hors de l'application**, qui n'affiche aucun de ses chiffres et ne contacte jamais ce site. |
+| Demandes | En ouvrant *Analyse*, au plus toutes les 6 heures, et après la mise à jour des cours si elle est en cours ; seulement avec un bouton si les mises à jour automatiques sont désactivées. Jamais en arrière-plan. |
+| Sans réseau | Les dernières valeurs obtenues depuis l'ouverture de l'application, s'il y en a. Si une source ne répond pas, l'autre reste affichée. |
+
+Elle n'est ni enregistrée, ni sauvegardée, ni synchronisée, et ne change aucun chiffre du portefeuille. La démo en montre des exemples inventés.
+
 ### Répartition
 
 *Analyse* montre de quoi le portefeuille est fait aujourd'hui, regroupé par actif, type, compte ou devise. Une liste donne la part et le montant de chaque groupe, du plus grand au plus petit ; au-delà de dix, les plus petits sont réunis dans *Autres*, et un bouton les affiche tous. Une ligne ouvre la position, ou les transactions du compte, qui devient alors le [compte affiché](#choisir-le-compte-affiché) partout.
@@ -607,7 +622,7 @@ Les gains réalisé et latent, moins les frais, plus les dividendes et intérêt
 
 - Les données sont dans un fichier SQLite local, **non chiffré**, que seul votre utilisateur peut lire : protégez l'accès à votre appareil.
 - Avec un appareil associé, la clé qui l'authentifie est dans le fichier `devices.json`, à côté des données, avec la même protection.
-- Sur Internet, l'application ne contacte que Yahoo Finance et CoinGecko. Ils reçoivent le texte de vos recherches, les symboles des actifs associés, les dates et heures demandées et votre adresse IP, jamais les quantités, les montants, les comptes ni les notes. Une [vérification des alertes en arrière-plan](#alertes-en-arrière-plan) les contacte environ toutes les heures, seulement si vous l'avez activée. Sous Linux, [une fenêtre qui reste ouverte](#fenêtre-ouverte-sous-linux) le fait aussi, pour vos alertes actives, sauf si vous désactivez à la fois la mise à jour automatique et ces vérifications. Les mises à jour à l'ouverture et ces vérifications se désactivent dans *Réglages* : seuls la recherche, l'association d'un actif, le suivi d'une cotation trouvée et les boutons de mise à jour, de proposition d'un prix et de retour au cours automatique contactent alors ces services. Sinon, une nouvelle transaction demande aussi le prix de l'actif au moment choisi, et un changement de la devise affichée demande les taux de change et le choix d'un [indice à comparer](#comparaison-avec-un-indice) ses cours, dont la date de début révèle à peu près celle de votre première transaction. Le mode démo n'en contacte aucun.
+- Sur Internet, l'application ne contacte que Yahoo Finance et CoinGecko. Ils reçoivent le texte de vos recherches, les symboles des actifs associés, les dates et heures demandées et votre adresse IP, jamais les quantités, les montants, les comptes ni les notes. Une [vérification des alertes en arrière-plan](#alertes-en-arrière-plan) les contacte environ toutes les heures, seulement si vous l'avez activée. Sous Linux, [une fenêtre qui reste ouverte](#fenêtre-ouverte-sous-linux) le fait aussi, pour vos alertes actives, sauf si vous désactivez à la fois la mise à jour automatique et ces vérifications. Les mises à jour à l'ouverture et ces vérifications se désactivent dans *Réglages* : seuls la recherche, l'association d'un actif, le suivi d'une cotation trouvée et les boutons de mise à jour, de proposition d'un prix et de retour au cours automatique contactent alors ces services. Sinon, une nouvelle transaction demande aussi le prix de l'actif au moment choisi, et un changement de la devise affichée demande les taux de change et le choix d'un [indice à comparer](#comparaison-avec-un-indice) ses cours, dont la date de début révèle à peu près celle de votre première transaction. Si vous affichez l'[humeur du marché](#humeur-du-marché), *Analyse* demande aussi l'indice VIX à Yahoo Finance et l'indice Fear & Greed à CoinGecko, avec des demandes identiques pour tout le monde ; son lien vers CNN ouvre votre navigateur, et ce site reçoit alors ce que reçoit tout site que vous visitez. Le mode démo n'en contacte aucun.
 
 ## Développement
 

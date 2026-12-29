@@ -27,6 +27,38 @@ export const fr: Messages = {
     close: "Fermer",
     of: (action, name) => `${action} : ${name}`,
   },
+  mood: {
+    title: "Humeur du marché",
+    stocks: "Actions : le VIX",
+    close: (value, day) => `${value} à la clôture du ${day}.`,
+    place: (percent, others) =>
+      `Plus élevé que ${percent} des ${String(others)} autres jours de bourse de l’année écoulée.`,
+    meaning:
+      "Le VIX dit quels mouvements les prix des options prévoient pour le S&P 500, les grandes entreprises américaines, sur les 30 prochains jours. Élevé veut dire nerveux, pas « vendre » ; bas veut dire calme, pas « acheter ». Source : Yahoo Finance.",
+    explanation: "Ce que disent ces chiffres",
+    coins: "Cryptomonnaies : Fear & Greed",
+    value: (value, sentiment) =>
+      sentiment ? `${value} sur 100 : ${sentiment}.` : `${value} sur 100.`,
+    updated: (time) => `Valeur du ${time}.`,
+    sentiments: {
+      extreme_fear: "peur extrême",
+      fear: "peur",
+      neutral: "neutre",
+      greed: "avidité",
+      extreme_greed: "avidité extrême",
+    },
+    coinMeaning:
+      "Indice de CoinGecko, de 0 à 100. « Peur » (fear) et « avidité » (greed) sont les mots de la source : ils décrivent, et ne conseillent ni d’acheter ni de vendre.",
+    link: "Ouvrir le Fear & Greed de CNN",
+    linkHint:
+      "Pour la bourse. S’ouvre dans votre navigateur, hors de l’application.",
+    failed: "La dernière valeur n’a pas pu être obtenue.",
+    ask: "Demander les dernières valeurs",
+    choice: "Afficher l’humeur du marché dans Analyse",
+    choices: { on: "Oui", off: "Non" },
+    privacy:
+      "Si l’humeur du marché est affichée, ouvrir Analyse demande le VIX à Yahoo Finance et l’indice Fear & Greed à CoinGecko, au plus toutes les 6 heures, ou seulement à la demande si la mise à jour ci-dessus est désactivée. Ces demandes sont les mêmes pour tout le monde. Le lien vers CNN ouvre votre navigateur : l’application elle-même ne contacte jamais ce site.",
+  },
   allocation: {
     title: "Répartition",
     hint: (day) => `Aux cours du ${day}, quelle que soit la période choisie.`,
@@ -1491,6 +1523,7 @@ export const fr: Messages = {
         "La source ne donne que les cours de la dernière année pour cet actif.",
       in_future: "Ce moment est encore à venir.",
       no_rate: "Le taux de change de ce jour manque.",
+      no_browser: "Aucun navigateur n’a pu être ouvert.",
       no_prices: "La source n’a pas de cours récent pour cet actif.",
       empty_name: "Saisissez un nom.",
       invalid_period: "La période se termine avant de commencer.",

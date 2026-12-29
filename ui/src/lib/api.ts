@@ -510,6 +510,34 @@ export interface PriceEvolution {
   late: { needed: string; first: string } | null;
 }
 
+/** When the source can be asked: `when_due` is at most every 6 hours. */
+export type MoodRequest = "never" | "when_due" | "now";
+
+/** What is known since the application opened, and why the last request gave nothing. */
+export interface MoodAnswer<T> {
+  mood: T | null;
+  failure: AppError | null;
+}
+
+/** The Fear & Greed index of cryptocurrencies, from 0 to 100. */
+export interface CoinMood {
+  time: string;
+  value: number;
+  /** `null` if the class the source gives is not known. */
+  sentiment:
+    "extreme_fear" | "fear" | "neutral" | "greed" | "extreme_greed" | null;
+}
+
+/** The last close of the VIX. */
+export interface StockMood {
+  date: string;
+  close: string;
+  /** Number of other closes in the past year. */
+  others: number;
+  /** Whole percentage of them that are lower. `null` if there are none. */
+  higherThan: string | null;
+}
+
 /** Figures of one side of a comparison. */
 export interface ComparedSide {
   marketValue: string;
@@ -1133,6 +1161,12 @@ export const api = {
     invoke<UpdateFailure[]>("run_update_step", { step, currency, index }),
   overview: (period: PeriodChoice, currency: Currency) =>
     invoke<Overview>("overview", { period, currency }),
+  stockMood: (ask: MoodRequest) =>
+    invoke<MoodAnswer<StockMood>>("stock_mood", { ask }),
+  coinMood: (ask: MoodRequest) =>
+    invoke<MoodAnswer<CoinMood>>("coin_mood", { ask }),
+  /** Opens the page of CNN in the browser of the user, except on Android. */
+  openFearAndGreed: () => invoke<null>("open_fear_and_greed"),
   /** What the portfolio or an account is made of today. */
   allocation: ({ account }: Scope, base: Base, currency: Currency) =>
     invoke<Allocation>("allocation", { account, base, currency }),

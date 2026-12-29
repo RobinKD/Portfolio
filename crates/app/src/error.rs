@@ -78,6 +78,7 @@ pub enum ApiError {
     SourceChanged,
     ListingNotFound,
     NoPrices,
+    NoBrowser,
     /// An update got the current price, and the source has no other for this listing, which it calls
     /// so. No failure: asking again changes nothing.
     OnlyCurrentPrice {

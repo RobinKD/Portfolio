@@ -9,7 +9,7 @@ use std::{
 
 use jiff::{Timestamp, ZonedDateTime, tz::TimeZone};
 use portfolio_app::{
-    ApiError, FileChooser, Files, OtherInstallation, Portfolio, Synchroniser,
+    ApiError, Browser, FileChooser, Files, OtherInstallation, Portfolio, Synchroniser,
     background::Scheduler, set_in_front, start_synchroniser, with_commands,
 };
 use portfolio_core::{Store, domain::AccountId};
@@ -52,6 +52,8 @@ pub struct App {
     pub window: Window,
     /// The last thing sent through a channel.
     pub told: Arc<Mutex<Value>>,
+    /// Addresses given to the browser.
+    pub opened: Arc<Mutex<Vec<String>>>,
     app: tauri::App<MockRuntime>,
 }
 
@@ -137,6 +139,12 @@ impl App {
         };
         let told = Arc::new(Mutex::new(Value::Null));
         let last = Arc::clone(&told);
+        let opened = Arc::new(Mutex::new(Vec::new()));
+        let addresses = Arc::clone(&opened);
+        let browser = Browser(Box::new(move |address| {
+            addresses.lock().unwrap().push(address.to_owned());
+            true
+        }));
         let mut context = mock_context(noop_assets());
         context.package_info_mut().name = "Test build".to_owned();
         let mut builder = with_commands(mock_builder());
@@ -146,6 +154,7 @@ impl App {
         let app = builder
             .manage(portfolio)
             .manage(client)
+            .manage(browser)
             .manage(Synchroniser::new(settings))
             .channel_interceptor(move |_, _, _, body| {
                 if let InvokeResponseBody::Json(text) = body {
@@ -161,7 +170,12 @@ impl App {
             .unwrap();
         start_synchroniser(app.handle());
         let window = Window(window);
-        Self { window, told, app }
+        Self {
+            window,
+            told,
+            opened,
+            app,
+        }
     }
 
     pub fn handle(&self) -> &tauri::AppHandle<MockRuntime> {

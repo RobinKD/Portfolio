@@ -20,11 +20,13 @@ mod exchange_commands;
 mod files;
 mod fire_commands;
 mod import_commands;
+mod links;
 #[cfg(target_os = "linux")]
 pub mod linux;
 mod manual_commands;
 mod market_commands;
 mod merge_commands;
+mod mood;
 mod notice;
 mod overview;
 mod password;
@@ -51,6 +53,7 @@ use tauri::{
 
 pub use error::ApiError;
 pub use files::{FileChooser, Files};
+pub use links::Browser;
 pub use notice::{Language, Notice, Notices};
 pub use portfolio::{OtherInstallation, Portfolio};
 pub use store_file::open as open_store;
@@ -127,8 +130,9 @@ fn follow_window(app: &tauri::AppHandle, event: &tauri::WindowEvent) {
 }
 
 /// Registers every command the interface can call. They need a managed [`Portfolio`], [`Files`],
-/// [`Client`] and [`Synchroniser`].
+/// [`Browser`], [`Client`] and [`Synchroniser`].
 pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
+    let builder = builder.manage(mood::Memory::default());
     builder.invoke_handler(tauri::generate_handler![
         commands::app_info,
         commands::accounts,
@@ -200,6 +204,9 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         watch_commands::watched,
         watch_commands::watch_asset,
         watch_commands::watch_listing,
+        mood::stock_mood,
+        mood::coin_mood,
+        links::open_fear_and_greed,
         proposal::propose_price,
         update::update_steps,
         update::run_update_step,
@@ -263,6 +270,7 @@ fn setup(app: &App, demo_folder: Option<&Path>) -> tauri::Result<()> {
     #[cfg(target_os = "linux")]
     linux::open::start(app.handle(), linux::Application::new(app.config()));
     app.manage(Files(Box::new(SystemChooser(app.handle().clone()))));
+    app.manage(links::browser());
 
     for window in &app.config().app.windows {
         let mut window = WebviewWindowBuilder::from_config(app.handle(), window)?

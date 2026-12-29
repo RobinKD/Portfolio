@@ -26,6 +26,8 @@ use crate::{
 pub(crate) use quote::quote;
 
 const EUR_USD: &str = "EURUSD=X";
+/// Volatility that the prices of options expect for the S&P 500, published by Cboe.
+const VIX: &str = "^VIX";
 const DAILY: &str = "1d";
 /// Asked for, and not exceeded whatever comes.
 const MAX_RESULTS: usize = 10;
@@ -349,6 +351,24 @@ pub(crate) fn rates(server: &Server, from: Date, today: Date) -> Result<BTreeMap
         Ok((date, rate))
     });
     rates.collect()
+}
+
+/// Closes of the past year of the [`VIX`]. The day in progress is left out: its value still moves.
+pub(crate) fn volatility(server: &Server, today: Date) -> Result<BTreeMap<Date, Amount>> {
+    let query = [("range", "1y"), ("interval", DAILY)];
+    let result = chart(server, VIX, Currency::Usd, &query)?;
+    let zone = zone(&result.meta)?;
+    let mut closes = closes(&result, &zone, today.saturating_sub(1.year()), today)?;
+    let meta = &result.meta;
+    // Without them, nobody knows whether the last value is a close.
+    let time = meta.regular_market_time.ok_or(Error::Unexpected)?;
+    let periods = meta.current_trading_period.as_ref();
+    let session = &periods.ok_or(Error::Unexpected)?.regular;
+    // After the close, that time is the one of the close.
+    if time < session.end {
+        closes.remove(&day(session.start, &zone)?);
+    }
+    Ok(closes)
 }
 
 fn history(

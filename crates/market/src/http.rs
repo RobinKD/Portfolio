@@ -2,7 +2,7 @@
 
 use std::{
     io::Read,
-    sync::{Mutex, MutexGuard, PoisonError},
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::{Duration, Instant},
 };
 
@@ -23,12 +23,17 @@ const MAX_SIZE: u64 = 8 << 20;
 const PAUSE: Duration = Duration::from_secs(60);
 const MAX_PAUSE: Duration = Duration::from_secs(3600);
 
+/// Until then, nothing is asked.
+type Pause = Arc<Mutex<Option<Instant>>>;
+
 #[derive(Debug)]
 pub(crate) struct Server {
     address: String,
     agent: Agent,
-    /// Until then, it is not asked anything.
-    paused_until: Mutex<Option<Instant>>,
+    /// Starts when it asks to wait.
+    pause: Pause,
+    /// The one of the requests that matter more, for [`Server::for_extras`].
+    first: Option<Pause>,
 }
 
 impl Server {
@@ -54,13 +59,28 @@ impl Server {
         Self {
             address: address.to_owned(),
             agent: config.into(),
-            paused_until: Mutex::new(None),
+            pause: Pause::default(),
+            first: None,
+        }
+    }
+
+    /// The same server for what the user can do without. These requests wait when the others do. If
+    /// they are the ones asked to wait, the others go on.
+    pub(crate) fn for_extras(&self) -> Self {
+        Self {
+            address: self.address.clone(),
+            agent: self.agent.clone(),
+            pause: Pause::default(),
+            first: Some(Arc::clone(&self.pause)),
         }
     }
 
     /// Reads a JSON answer. `path` is encoded where it holds a value.
     pub(crate) fn get<T: DeserializeOwned>(&self, path: &str, query: &[(&str, &str)]) -> Result<T> {
-        if lock(&self.paused_until).is_some_and(|until| Instant::now() < until) {
+        let mut pauses = [Some(&self.pause), self.first.as_ref()]
+            .into_iter()
+            .flatten();
+        if pauses.any(|pause| lock(pause).is_some_and(|until| Instant::now() < until)) {
             return Err(Error::Throttled);
         }
         let request = self.agent.get(format!("{}{path}", self.address));
@@ -70,7 +90,7 @@ impl Server {
             StatusCode::OK => {}
             StatusCode::NOT_FOUND => return Err(Error::NotFound),
             StatusCode::TOO_MANY_REQUESTS => {
-                *lock(&self.paused_until) = Instant::now().checked_add(pause(&response));
+                *lock(&self.pause) = Instant::now().checked_add(pause(&response));
                 return Err(Error::Throttled);
             }
             status if status.is_server_error() => return Err(Error::Unavailable),
