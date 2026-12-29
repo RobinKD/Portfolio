@@ -35,6 +35,7 @@ mod report;
 mod series;
 mod stamp;
 mod store;
+mod streak;
 mod worth;
 
 pub use alert::{AlertStatus, Fired, FiredAlert, Reading, Unchecked, WatchedAsset};
@@ -61,4 +62,5 @@ pub use rates::OldRates;
 pub use report::{OldPrices, Report, is_old_price, recent_until};
 pub use series::{Series, SeriesInput, Trade};
 pub use store::{Clock, Scope, Store, Units};
+pub use streak::{InvestedMonth, Streak, Streaks};
 pub use worth::NetWorth;
