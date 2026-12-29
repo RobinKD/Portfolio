@@ -101,7 +101,7 @@ impl Labels {
         if comes_back {
             self.bring_back_joined();
         }
-        self.tags.limit(MAX_TAGS, |_| ());
+        self.tags.limit(MAX_TAGS);
         let tags = self.tags.0.values().map(|row| (&row.record, row.live));
         let tags = resolved(tags);
         follow(&mut self.of_assets, &live.assets, &tags, comes_back);
@@ -122,12 +122,15 @@ impl Labels {
     /// Brings back the tags joined into one that is deleted, unless they went with it. Of a chain,
     /// only the last one: the others are joined into it.
     fn bring_back_joined(&mut self) {
-        let rows = self.tags.0.values();
-        let kept = rows.filter(|row| row.live || row.record.joined_into.is_some());
-        let kept: BTreeSet<_> = kept.map(|row| row.record.tag.id).collect();
+        // One that went with another tag only leads to where that one is.
+        let rows = self.tags.0.values().map(|row| {
+            let is_own = row.record.joined_into.is_some() && !row.stamp.with_parent;
+            (&row.record, row.live || is_own)
+        });
+        let kept = resolved(rows);
         self.tags.bring_back_own(|tag| {
             let into = tag.joined_into;
-            into.is_some_and(|into| !kept.contains(&into))
+            into.is_some_and(|into| !kept.contains_key(&into))
         });
     }
 
@@ -165,7 +168,19 @@ fn follow<T: Taggable>(
     links.follow_if(comes_back, |link| {
         live.contains(&link.record) && tags.contains_key(&link.tag)
     });
-    links.limit(MAX_TAGS_PER_RECORD, |link| link.record);
+    // Several links can be to tags that are one now.
+    let mut shown: BTreeMap<T, BTreeSet<TagId>> = BTreeMap::new();
+    links.hide(|link| {
+        let Some(tag) = tags.get(&link.tag) else {
+            return true;
+        };
+        let shown = shown.entry(link.record).or_default();
+        let is_beyond = shown.len() >= MAX_TAGS_PER_RECORD && !shown.contains(tag);
+        if !is_beyond {
+            shown.insert(*tag);
+        }
+        is_beyond
+    });
 }
 
 /// Copies the tags, links and notes of a file that can come from anyone, after its records.

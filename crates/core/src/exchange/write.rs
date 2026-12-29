@@ -16,7 +16,7 @@ use crate::{
     AutomaticBackups, Error, Reason, Result, Scope, Store,
     correction::keep_covered,
     fault::checkpoint,
-    record::{stamp, upsert},
+    record::{Upsert, stamp, upsert},
     tag::bring_back_note,
 };
 
@@ -86,14 +86,15 @@ impl Plan {
         for item in &self.new_items {
             upsert(db, item, now)?;
         }
+        let (mut trades, mut incomes) = (Upsert::new(db)?, Upsert::new(db)?);
         for row in self.rows.iter().filter(|row| row.status == Status::Add) {
             match &row.event {
                 Some(Event::Trade(trade)) => {
-                    upsert(db, trade, now)?;
+                    trades.run(trade, now)?;
                     tags.add(trade.id, row.entry.get(Field::Tags))?;
                 }
                 Some(Event::Income(income)) => {
-                    upsert(db, income, now)?;
+                    incomes.run(income, now)?;
                     tags.add(income.id, row.entry.get(Field::Tags))?;
                 }
                 Some(Event::Cash(entry)) => upsert(db, entry, now)?,

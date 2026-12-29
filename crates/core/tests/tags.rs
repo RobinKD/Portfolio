@@ -372,14 +372,15 @@ fn what_is_malformed_hides_only_itself() {
     let path = folder.path().join("portfolio.db");
     let db = Connection::open(&path).unwrap();
     let (at, other) = ("2027-01-01T00:00:00.000000Z", TagId::random());
-    let loops = [TagId::random(), TagId::random()];
+    let loops = [TagId::random(), TagId::random(), TagId::random()];
     db.execute_batch(&format!(
         "PRAGMA foreign_keys = OFF;
          INSERT INTO tag VALUES ('no id', 'a', NULL, '{at}', NULL), ('{other}', 'a;b', NULL, '{at}', NULL),
              ('{2}', '{3}', NULL, '{at}', NULL), ('{4}', 'time', NULL, 'never', 'never'),
-             ('{0}', 'one', '{1}', '{at}', '{at}'), ('{1}', 'two', '{0}', '{at}', '{at}');
+             ('{0}', 'one', '{1}', '{at}', '{at}'), ('{1}', 'two', '{0}', '{at}', '{at}'),
+             ('{6}', 'itself', '{6}', '{at}', '{at}');
          INSERT INTO asset_tag VALUES ('{asset}', 'no id', '{at}', NULL), ('{asset}', '{other}', '{at}', NULL),
-             ('{asset}', '{0}', '{at}', NULL);
+             ('{asset}', '{0}', '{at}', NULL), ('{asset}', '{6}', '{at}', NULL);
          INSERT INTO asset_note SELECT id, '{5}', '{at}', NULL FROM asset WHERE id <> '{asset}';
          UPDATE account_note SET note = CAST(x'ff' AS TEXT);",
         loops[0],
@@ -388,12 +389,14 @@ fn what_is_malformed_hides_only_itself() {
         "x".repeat(MAX_TAG_NAME + 1),
         TagId::random(),
         "x".repeat(MAX_NOTE + 1),
+        loops[2],
     ))
     .unwrap();
     drop(db);
 
     let check = |store: &Store| {
         assert_eq!(uses(store), [("👩\u{200d}🚀 טווח".into(), [1, 1, 0])]);
+        assert_eq!(store.tags_by_record().unwrap().assets[&asset], [tag]);
         let notes = store.notes().unwrap();
         assert!(notes.accounts.is_empty());
         assert_eq!(

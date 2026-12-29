@@ -264,7 +264,7 @@ impl<T: Mergeable + PartialEq> Rows<T> {
     }
 
     /// Hides live rows, like those of something deleted.
-    fn hide(&mut self, mut is_hidden: impl FnMut(&T) -> bool) {
+    pub(super) fn hide(&mut self, mut is_hidden: impl FnMut(&T) -> bool) {
         for row in self.0.values_mut() {
             if row.live && is_hidden(&row.record) {
                 match row.stamp.merged {
@@ -276,13 +276,12 @@ impl<T: Mergeable + PartialEq> Rows<T> {
         }
     }
 
-    /// Keeps this many live rows of each group, the first ones by their key.
-    pub(super) fn limit<G: Ord>(&mut self, most: usize, group: impl Fn(&T) -> G) {
-        let mut counts = BTreeMap::new();
-        self.hide(|record| {
-            let count = counts.entry(group(record)).or_insert(0_usize);
-            *count += 1;
-            *count > most
+    /// Keeps this many live rows, the first ones by their key.
+    pub(super) fn limit(&mut self, most: usize) {
+        let mut count = 0_usize;
+        self.hide(|_| {
+            count += 1;
+            count > most
         });
     }
 }
