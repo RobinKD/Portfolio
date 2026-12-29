@@ -7,10 +7,11 @@ use rusqlite::Connection;
 use super::text::one_line_with;
 use crate::{
     Result,
+    domain::{AssetId, IncomeId, TransactionId},
     record::{insert, upsert},
     tag::{
         JOINERS, MAX_TAGS, MAX_TAGS_PER_RECORD, TAG_SEPARATOR, Tag, TagId, TagLink, TagName,
-        TagRow, Taggable, Tags, bring_back_links,
+        TagRow, Taggable, Tags, bring_back_links, deleted_with_tags,
     },
 };
 
@@ -43,6 +44,8 @@ pub(super) struct TagImporter<'a> {
     now: &'a str,
     by_name: BTreeMap<String, TagId>,
     count: usize,
+    /// The records with tags to give back: asking for each one would be slow.
+    deleted: BTreeSet<String>,
 }
 
 impl<'a> TagImporter<'a> {
@@ -51,18 +54,26 @@ impl<'a> TagImporter<'a> {
         let count = tags.len();
         // The first of two with the same name.
         let by_name = tags.into_iter().rev();
+        let mut deleted = deleted_with_tags::<AssetId>(db)?;
+        deleted.extend(deleted_with_tags::<TransactionId>(db)?);
+        deleted.extend(deleted_with_tags::<IncomeId>(db)?);
         Ok(Self {
             db,
             now,
             by_name: by_name.map(|tag| (tag.name.key(), tag.id)).collect(),
             count,
+            deleted,
         })
     }
 
     /// Also gives back those it had, if it was deleted. Creates the tags that are new, as long as the
     /// portfolio can have more.
     pub(super) fn add<T: Taggable>(&mut self, record: T, text: Option<&str>) -> Result<()> {
-        let had = bring_back_links(self.db, record)?;
+        let had = if self.deleted.contains(&record.to_string()) {
+            bring_back_links(self.db, record)?
+        } else {
+            0
+        };
         let names = tag_names(text.unwrap_or_default()).into_iter();
         for name in names.take(MAX_TAGS_PER_RECORD.saturating_sub(had)) {
             let known = self.by_name.get(&name.key()).copied();

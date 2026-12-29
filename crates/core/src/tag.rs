@@ -25,7 +25,7 @@ use crate::{
         Record, bring_back_with_parent, insert, select, select_id, select_rows, tombstone,
         tombstone_with_parent, update, upsert,
     },
-    stamp::{later, with_parent},
+    stamp::{WENT_WITH_PARENT, later, with_parent},
 };
 
 pub use crate::domain::TagId;
@@ -396,6 +396,15 @@ pub(crate) fn delete_links<T: Taggable>(db: &Connection, record: T) -> Result<()
 pub(crate) fn bring_back_links<T: Taggable>(db: &Connection, record: T) -> Result<usize> {
     let own = format!("{} = ?1", T::COLUMNS[0]);
     bring_back_with_parent::<TagLink<T>>(db, &own, &record.to_string())
+}
+
+/// The records that [`bring_back_links`] changes.
+pub(crate) fn deleted_with_tags<T: Taggable>(db: &Connection) -> Result<BTreeSet<String>> {
+    let (id, table) = (T::COLUMNS[0], T::TABLE);
+    let sql = format!("SELECT DISTINCT {id} FROM {table} WHERE {WENT_WITH_PARENT}");
+    let mut statement = db.prepare(&sql)?;
+    let ids = statement.query_map([], |row| row.get(0))?;
+    Ok(ids.collect::<rusqlite::Result<_>>()?)
 }
 
 /// Like [`bring_back_links`], for the note.
