@@ -122,12 +122,15 @@ impl Labels {
     /// Brings back the tags joined into one that is deleted, unless they went with it. Of a chain,
     /// only the last one: the others are joined into it.
     fn bring_back_joined(&mut self) {
-        let rows = self.tags.0.values();
-        let kept = rows.filter(|row| row.live || row.record.joined_into.is_some());
-        let kept: BTreeSet<_> = kept.map(|row| row.record.tag.id).collect();
+        // One that went with another tag only leads to where that one is.
+        let rows = self.tags.0.values().map(|row| {
+            let is_own = row.record.joined_into.is_some() && !row.stamp.with_parent;
+            (&row.record, row.live || is_own)
+        });
+        let kept = resolved(rows);
         self.tags.bring_back_own(|tag| {
             let into = tag.joined_into;
-            into.is_some_and(|into| !kept.contains(&into))
+            into.is_some_and(|into| !kept.contains_key(&into))
         });
     }
 

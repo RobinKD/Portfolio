@@ -1677,6 +1677,30 @@ fn a_tag_joined_into_one_that_is_deleted_elsewhere_comes_back() {
     }
 }
 
+/// The user who deletes the last tag of a chain knows only its end.
+#[test]
+fn a_tag_joined_into_one_that_goes_with_another_elsewhere_comes_back() {
+    let [first, second, last] = [(); 3].map(|()| TagId::random());
+    let (mut a, mut b, _, asset) = pair();
+    let store = a.at(START + 1);
+    for (id, name) in [(first, "First"), (second, "Second"), (last, "Last")] {
+        store.add_tag(&tag(id, name)).unwrap();
+    }
+    let of = TagTarget::Asset(asset.id);
+    store.set_tags(of, &[first]).unwrap();
+    exchange(&mut a, &mut b);
+    a.at(START + 2).join_tags(first, second).unwrap();
+    let store = b.at(START + 3);
+    store.join_tags(second, last).unwrap();
+    store.delete_tag(last).unwrap();
+    exchange(&mut a, &mut b);
+    for store in [&a.store, &b.store] {
+        let tags = store.tags().unwrap();
+        let tags: Vec<_> = tags.iter().map(|used| (used.tag.id, used.assets)).collect();
+        assert_eq!(tags, [(first, 1)]);
+    }
+}
+
 #[test]
 fn a_merge_tells_the_notes_that_change() {
     let (mut a, mut b, account, asset) = pair();
@@ -1864,7 +1888,7 @@ impl Facts {
         match fact.state {
             TagState::Live => true,
             TagState::Deleted => false,
-            TagState::Joined(into) => !fact.time.1 && self.tags[&into].state == TagState::Deleted,
+            TagState::Joined(into) => !fact.time.1 && self.target(into).is_none(),
         }
     }
 
