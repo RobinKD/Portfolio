@@ -11,14 +11,21 @@ export const lengthOf = (text: string) => Array.from(text).length;
 export const folded = (text: string) =>
   text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 
-/** On one line. */
-export const nameOf = (text: string) => text.replace(/\s+/g, " ").trim();
+/** On one line and without hidden characters, except those that join letters or pictures. */
+export const nameOf = (text: string) =>
+  text
+    .replace(/\s+/g, " ")
+    .replace(/(?![\u200c\u200d])[\p{Cc}\p{Cf}]/gu, "")
+    .replace(/ +/g, " ")
+    .trim();
+
+/** Whether nothing of it would be visible. */
+export const isBlank = (text: string) =>
+  /^[ \u200c\u200d]*$/.test(nameOf(text));
 
 /** Two names with the same key are the same tag, as in the core. */
 export const keyOf = (name: string) =>
-  nameOf(name.replace(/(?![\u200c\u200d])[\p{Cc}\p{Cf}]/gu, ""))
-    .normalize("NFC")
-    .toLowerCase();
+  nameOf(name).toLowerCase().normalize("NFC");
 
 export const tagNamed = (name: string) =>
   entities.tags.find((tag) => keyOf(tag.name) === keyOf(name));
