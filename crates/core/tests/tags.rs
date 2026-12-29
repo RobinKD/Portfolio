@@ -259,6 +259,65 @@ fn a_record_and_a_portfolio_have_a_limited_number_of_tags() {
     assert_eq!(after.assets[&id].len(), MAX_TAGS_PER_RECORD);
 }
 
+#[test]
+fn an_accent_written_in_two_ways_makes_one_name() {
+    let folder = TempDir::new().unwrap();
+    let mut store = portfolio(&folder);
+    add(&mut store, "\u{c9}pargne");
+    let name = TagName::new("e\u{301}pargne").unwrap();
+    // It is kept as it was typed.
+    assert_eq!(name.as_str(), "e\u{301}pargne");
+    let id = TagId::random();
+    let refused = store.add_tag(&Tag { id, name });
+    assert!(matches!(refused, Err(Error::TagNameTaken)));
+    add(&mut store, "epargne");
+}
+
+/// A link that is not deleted, unlike its record or tag, is not something this application writes.
+#[test]
+fn a_file_made_elsewhere_tags_nothing_that_is_deleted() {
+    let folder = TempDir::new().unwrap();
+    let mut store = portfolio(&folder);
+    let [asset, trade, income] = targets(&store);
+    let (kept, gone) = (add(&mut store, "Kept"), add(&mut store, "Gone"));
+    let backup = |name: &str| {
+        Backup::of_database(
+            &folder.path().join("portfolio.db"),
+            &folder.path().join(name),
+        )
+        .unwrap()
+    };
+    for part in ["before", "after"] {
+        std::fs::create_dir(folder.path().join(part)).unwrap();
+    }
+    let before = backup("before");
+    for target in [asset, trade, income] {
+        store.set_tags(target, &[kept, gone]).unwrap();
+    }
+    drop(store);
+    let db = Connection::open(folder.path().join("portfolio.db")).unwrap();
+    let at = "2027-02-01T00:00:00.000000Z";
+    db.execute_batch(&format!(
+        "UPDATE income SET updated_at = '{at}', deleted_at = '{at}';
+         UPDATE tag SET updated_at = '{at}', deleted_at = '{at}' WHERE id = '{gone}';"
+    ))
+    .unwrap();
+    drop(db);
+    let foreign = backup("after");
+
+    let copy = folder.path().join("copy.db");
+    let restored = Store::restore(&copy, &foreign, clock()).unwrap();
+    let merged = folder.path().join("merged.db");
+    let mut other = Store::restore(&merged, &before, clock()).unwrap();
+    other.merge(&merged, &foreign).unwrap();
+    for store in [&restored, &other] {
+        assert_eq!(uses(store), [("Kept".into(), [1, 1, 0])]);
+        let found = store.tags_by_record().unwrap();
+        assert!(found.incomes.is_empty());
+        assert!(found.assets.values().all(|tags| *tags == [kept]));
+    }
+}
+
 /// Also after a backup: a file can come from anywhere.
 #[test]
 fn what_is_malformed_hides_only_itself() {

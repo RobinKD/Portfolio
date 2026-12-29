@@ -10,6 +10,7 @@ use std::{
     fmt::Display,
 };
 
+use icu_normalizer::ComposingNormalizerBorrowed;
 use rusqlite::Connection;
 
 pub(crate) use link::{Noted, Notes, TagLink, TagRow, Taggable, resolved};
@@ -79,9 +80,13 @@ impl TagName {
         &self.0
     }
 
-    /// Two names with the same key are the same for the user.
+    /// Two names with the same key are the same for the user. An accent can be written as one
+    /// character with its letter or as two, which look alike.
     pub(crate) fn key(&self) -> String {
-        self.as_str().to_lowercase()
+        let name = self.as_str().to_lowercase();
+        ComposingNormalizerBorrowed::new_nfc()
+            .normalize(&name)
+            .into_owned()
     }
 }
 
