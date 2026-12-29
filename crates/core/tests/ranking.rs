@@ -12,9 +12,8 @@ mod short;
 use std::collections::BTreeSet;
 
 use common::{account, add_holding, asset, buy, clock, date, dec, price, rate, sell, split};
-use jiff::{ToSpan, civil::Date};
 use portfolio_core::{
-    Error, Period, RankedAsset, Ranking, RankingOrder, Scope, Store,
+    Error, Performance, Period, RankedAsset, Ranking, RankingOrder, Scope, Store,
     domain::{Account, Asset, AssetId, Currency},
 };
 use received::{dividend, interest};
@@ -235,50 +234,6 @@ fn what_has_no_return_or_no_result_is_told_apart() {
     assert_eq!(found.old_opening[&held.id], date("2024-01-31"));
 }
 
-const FIRST_DAY: Date = Date::constant(2023, 12, 1);
-const DAYS: usize = 60;
-
-/// One purchase and maybe one sale of an asset in an account: units, days and prices.
-struct Lot {
-    asset: usize,
-    account: usize,
-    units: i64,
-    bought: (usize, i64),
-    sold: Option<(usize, i64)>,
-}
-
-/// Net gain and return in percent of these lots, from what moved on each day.
-#[cfg(test)]
-fn model(
-    lots: &[&Lot],
-    prices: [i64; 2],
-    (start, end): (usize, usize),
-) -> Option<(f64, Option<f64>)> {
-    let (mut gain, mut capital_days) = (0, 0);
-    let mut days = BTreeSet::new();
-    let mut is_active = false;
-    for lot in lots {
-        let last = lot.sold.map_or(usize::MAX, |(day, _)| day);
-        if lot.bought.0 > end || last < start {
-            continue;
-        }
-        is_active = true;
-        let is_older = lot.bought.0 < start;
-        let from = if is_older { prices[0] } else { lot.bought.1 };
-        let to = lot.sold.filter(|(day, _)| *day <= end);
-        let to = to.map_or(prices[1], |(_, price)| price);
-        gain += lot.units * (to - from);
-        for day in start.max(lot.bought.0)..=end.min(last) {
-            capital_days += lot.units * from;
-            days.insert(day);
-        }
-    }
-    let number = |value: i64| f64::from(i32::try_from(value).unwrap());
-    let average = number(capital_days) / f64::from(u32::try_from(days.len()).unwrap());
-    let percent = (capital_days > 0).then(|| number(gain) * 100.0 / average);
-    is_active.then_some((number(gain), percent))
-}
-
 /// Takes the greatest value left again and again, instead of sorting.
 #[cfg(test)]
 fn take(values: &mut Vec<f64>, sign: f64, is_few: bool) -> Vec<f64> {
@@ -298,111 +253,82 @@ fn take(values: &mut Vec<f64>, sign: f64, is_few: bool) -> Vec<f64> {
     taken
 }
 
+/// The order only: `short_model.rs` compares the figures with a model of their own.
 #[test]
 fn random_rankings_match_an_independent_model() {
     let mut state = 0x9e37_79b9_7f4a_7c15_u64;
-    let mut below = |limit: usize| {
+    let mut below = |limit: u64| {
         state ^= state << 13;
         state ^= state >> 7;
         state ^= state << 17;
-        usize::try_from(state % u64::try_from(limit).unwrap()).unwrap()
+        i64::try_from(state % limit).unwrap()
     };
     let (mut few, mut many) = (0, 0);
-    for case in 0..300 {
+    for case in 0..400 {
         let mut store = Store::open_in_memory(clock()).unwrap();
         let accounts = [account("One"), account("Two")];
         for account in &accounts {
             store.add_account(account).unwrap();
         }
-        let (a, b) = (below(DAYS), below(DAYS));
-        let days = (a.min(b), a.max(b));
-        let on = |day: usize| (FIRST_DAY + i64::try_from(day).unwrap().days()).to_string();
-        let mut amount = |limit| i64::try_from(1 + below(limit)).unwrap();
-        let mut lots = Vec::new();
-        let mut assets = Vec::new();
-        for number in 0..usize::try_from(amount(16) - 1).unwrap() {
+        let mut expected = Vec::new();
+        for number in 0..below(16) {
             let asset = add_asset(&mut store, &format!("Asset {number}"));
             // Few different prices, so that some gains are equal or zero.
-            let prices = [amount(4), amount(4)];
-            if days.0 > 0 {
-                let opening = price(&asset, &on(days.0 - 1), &prices[0].to_string());
-                store.set_price(&opening).unwrap();
+            let (cost, close) = (1 + below(4), 1 + below(4));
+            let close_text = close.to_string();
+            store
+                .set_price(&price(&asset, "2024-01-31", &close_text))
+                .unwrap();
+            let mut units = 0;
+            for account in &accounts {
+                let bought = 1 + below(3);
+                let (quantity, cost) = (bought.to_string(), cost.to_string());
+                let trade = buy(account, &asset, "2024-01-10", &quantity, &cost);
+                store.add_transaction(&trade).unwrap();
+                units += bought;
             }
-            let closing = price(&asset, &on(days.1), &prices[1].to_string());
-            store.set_price(&closing).unwrap();
-            for (place, account) in accounts.iter().enumerate() {
-                if amount(3) == 1 {
-                    continue;
-                }
-                let day = usize::try_from(amount(DAYS) - 1).unwrap();
-                let later = day + usize::try_from(amount(DAYS) - 1).unwrap();
-                let lot = Lot {
-                    asset: number,
-                    account: place,
-                    units: amount(3),
-                    bought: (day, amount(4)),
-                    sold: (amount(2) == 1).then(|| (later, amount(4))),
-                };
-                let units = lot.units.to_string();
-                let cost = lot.bought.1.to_string();
-                let bought = buy(account, &asset, &on(day), &units, &cost);
-                store.add_transaction(&bought).unwrap();
-                if let Some((day, for_price)) = lot.sold {
-                    let sold = sell(account, &asset, &on(day), &units, &for_price.to_string());
-                    store.add_transaction(&sold).unwrap();
-                }
-                lots.push(lot);
-            }
-            assets.push((asset, prices));
+            let number = |value: i64| f64::from(i32::try_from(value).unwrap());
+            let percent = number(100 * (close - cost)) / number(cost);
+            expected.push((number(units * (close - cost)), percent));
         }
-        for scope in [Scope::Portfolio, Scope::Account(accounts[1].id)] {
-            let found = ranking(&store, scope, &on(days.0), &on(days.1));
-            assert!(found.left_out.is_empty());
-            let expected = assets
-                .iter()
-                .enumerate()
-                .filter_map(|(number, (_, prices))| {
-                    let is_in = |lot: &&Lot| {
-                        lot.asset == number && (scope == Scope::Portfolio || lot.account == 1)
+        let found = ranking(&store, Scope::Portfolio, "2024-01-01", "2024-01-31");
+        let total: f64 = expected.iter().map(|(gain, _)| gain).sum();
+        assert_eq!(found.net_gain, Some(dec(&total.to_string())));
+        assert_eq!(found.assets_gain, found.net_gain);
+        for order in [RankingOrder::NetGain, RankingOrder::Return] {
+            let is_gain = order == RankingOrder::NetGain;
+            let values = expected.iter();
+            let mut values: Vec<f64> = values
+                .map(|&(gain, percent)| if is_gain { gain } else { percent })
+                .collect();
+            let is_few = values.len() < 10;
+            *(if is_few { &mut few } else { &mut many }) += 1;
+            let best = take(&mut values, 1.0, is_few);
+            let worst = take(&mut values, -1.0, is_few);
+            values.sort_by(|a, b| b.total_cmp(a));
+            let ends = found.ends(order);
+            let mut seen = BTreeSet::new();
+            let lists = [
+                (&ends.best, best),
+                (&ends.worst, worst),
+                (&ends.others, values),
+            ];
+            for (list, expected) in lists {
+                assert_eq!(list.len(), expected.len(), "case {case} {order:?}");
+                for (ranked, expected) in list.iter().zip(expected) {
+                    assert!(seen.insert(ranked.asset), "twice in case {case}");
+                    let Performance {
+                        net_gain,
+                        return_percent,
+                        ..
+                    } = ranked.performance;
+                    let value = if is_gain {
+                        net_gain
+                    } else {
+                        return_percent.unwrap()
                     };
-                    let own: Vec<_> = lots.iter().filter(is_in).collect();
-                    model(&own, *prices, days)
-                });
-            let expected: Vec<_> = expected.collect();
-            assert_eq!(found.assets.len(), expected.len(), "case {case}");
-            let total: f64 = expected.iter().map(|(gain, _)| gain).sum();
-            let total: Decimal = total.to_string().parse().unwrap();
-            assert_eq!(found.net_gain, Some(total));
-            assert_eq!(found.assets_gain, Some(total));
-            for order in [RankingOrder::NetGain, RankingOrder::Return] {
-                let is_gain = order == RankingOrder::NetGain;
-                let values = expected
-                    .iter()
-                    .filter_map(|&(gain, percent)| if is_gain { Some(gain) } else { percent });
-                let mut values: Vec<f64> = values.collect();
-                let is_few = values.len() < 10;
-                *(if is_few { &mut few } else { &mut many }) += 1;
-                let best = take(&mut values, 1.0, is_few);
-                let worst = take(&mut values, -1.0, is_few);
-                values.sort_by(|a, b| b.total_cmp(a));
-                let ends = found.ends(order);
-                let mut seen = BTreeSet::new();
-                for (list, expected) in [
-                    (&ends.best, best),
-                    (&ends.worst, worst),
-                    (&ends.others, values),
-                ] {
-                    assert_eq!(list.len(), expected.len(), "case {case} {order:?}");
-                    for (ranked, expected) in list.iter().zip(expected) {
-                        assert!(seen.insert(ranked.asset), "twice in case {case}");
-                        let value = if is_gain {
-                            ranked.performance.net_gain
-                        } else {
-                            ranked.performance.return_percent.unwrap()
-                        };
-                        let value: f64 = value.to_string().parse().unwrap();
-                        assert!((value - expected).abs() < 1e-9, "case {case} {order:?}");
-                    }
+                    let value: f64 = value.to_string().parse().unwrap();
+                    assert!((value - expected).abs() < 1e-9, "case {case} {order:?}");
                 }
             }
         }
