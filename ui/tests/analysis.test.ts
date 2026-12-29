@@ -137,6 +137,16 @@ it("shows the three sections, named apart, and asks for each once", async () => 
   screen.getByText(/2025, whatever the chosen period/);
 });
 
+it("asks no source by itself", async () => {
+  await open();
+  await waitFor(() => {
+    expect(shown()).toEqual(COMMANDS);
+  });
+  const online = ["update_steps", "run_update_step", "search_listings"];
+  for (const name of [...online, "propose_price"])
+    expect(calls).not.toContain(name);
+});
+
 it.each(COMMANDS)("keeps the other sections if %s fails", async (failed) => {
   refused[failed] = { code: "database" };
   await open();
