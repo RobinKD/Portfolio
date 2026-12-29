@@ -914,3 +914,44 @@ fn every_day_of_an_evolution_is_the_figure_of_its_period() {
         }
     }
 }
+
+#[test]
+fn a_ranking_has_the_figures_of_the_model_and_adds_up() {
+    let mut short = 0;
+    for seed in 0..150 {
+        let world = World::new(3_000 + seed);
+        let mut numbers = Numbers(seed + 77);
+        let (a, b) = (numbers.below(DAYS), numbers.below(DAYS));
+        let days = (a.min(b), a.max(b));
+        let period = Period::new(day(days.0), day(days.1)).unwrap();
+        for currency in CURRENCIES {
+            let report = world.store.report(period, currency).unwrap();
+            let account = world.accounts[1].id;
+            for scope in [Scope::Portfolio, Scope::Account(account)] {
+                let found = report.ranking(scope).unwrap();
+                assert!(found.left_out.is_empty());
+                let mut total = Decimal::ZERO;
+                for asset in &world.assets {
+                    let own = match scope {
+                        Scope::Portfolio => Scope::Asset(asset.id),
+                        _ => Scope::Holding(account, asset.id),
+                    };
+                    let figures = world.figures(own, days, currency);
+                    total += figures.net;
+                    let mut ranked = found.assets.iter();
+                    if let Some(ranked) = ranked.find(|ranked| ranked.asset == asset.id) {
+                        compare(&ranked.performance, &figures, &format!("{seed} {own:?}"));
+                        short += usize::from(ranked.short);
+                    } else {
+                        assert!(figures.open_days.is_empty() && figures.net.is_zero());
+                    }
+                }
+                is_close(found.net_gain.unwrap(), total, "total");
+                is_close(found.assets_gain.unwrap(), total, "sum");
+                let overview = report.performance(scope).unwrap();
+                assert_eq!(found.net_gain, Some(overview.net_gain));
+            }
+        }
+    }
+    assert!(short > 100, "{short}");
+}

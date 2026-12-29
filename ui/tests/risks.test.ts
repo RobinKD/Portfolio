@@ -112,7 +112,7 @@ async function open(section = "Analysis") {
       return { monthly: null, target: null, outlook: null, ...fromMonthly };
     }
     // Shown elsewhere: they have tests of their own.
-    if (["overview", "allocation", "fire_start"].includes(command))
+    if (["overview", "allocation", "ranking", "fire_start"].includes(command))
       return new Promise(() => undefined);
     return records[command] ?? [];
   });

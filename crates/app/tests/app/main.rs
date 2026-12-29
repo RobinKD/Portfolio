@@ -21,6 +21,7 @@ mod notice;
 #[cfg(target_os = "linux")]
 mod open;
 mod overview;
+mod ranking;
 mod risks;
 mod store_file;
 mod sync;

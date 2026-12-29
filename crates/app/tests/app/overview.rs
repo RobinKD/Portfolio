@@ -82,6 +82,51 @@ fn reports_the_portfolio_its_accounts_and_its_holdings() {
 }
 
 #[test]
+fn lists_the_holdings_by_account_then_by_name() {
+    let app = App::with_holding();
+    let account = json!({ "name": "A broker", "currency": "EUR" });
+    app.ok("save_account", json!({ "account": account }));
+    for name in ["Zinc", "Copper"] {
+        let asset = json!({ "name": name, "symbol": null, "kind": "stock", "currency": "EUR" });
+        let request = json!({ "asset": asset, "currencyConfirmed": false });
+        app.ok("save_asset", request);
+    }
+    let accounts = app.ok("accounts", json!({}));
+    let assets = app.ok("assets", json!({}));
+    // The greatest gain is neither first nor last.
+    for (asset, price) in assets.as_array().unwrap().iter().zip(["30", "10", "90"]) {
+        for account in accounts.as_array().unwrap() {
+            let mut request = trade_of(&app, "buy", asset, "2025-03-01", "1", "20");
+            request["transaction"]["account"] = account["id"].clone();
+            app.ok("save_transaction", request);
+        }
+        set_price(&app, asset, "2025-03-31", price);
+    }
+
+    let result = overview(&app, "all");
+    let name = |entities: &Value, id: &Value| {
+        let entities = entities.as_array().unwrap();
+        let entity = entities.iter().find(|entity| entity["id"] == *id).unwrap();
+        entity["name"].as_str().unwrap().to_owned()
+    };
+    let rows = result["holdings"].as_array().unwrap().iter().map(|held| {
+        let gain = held["outcome"]["performance"]["netGain"].as_str().unwrap();
+        let (account, asset) = (&held["account"], &held["asset"]);
+        let (account, asset) = (name(&accounts, account), name(&assets, asset));
+        format!("{account} {asset} {gain}")
+    });
+    let expected = [
+        "A broker Copper 9",
+        "A broker World -11",
+        "A broker Zinc 69",
+        "Broker Copper 9",
+        "Broker World -11",
+        "Broker Zinc 69",
+    ];
+    assert_eq!(rows.collect::<Vec<_>>(), expected);
+}
+
+#[test]
 fn compares_with_the_purchase_price_in_a_short_period() {
     let app = App::with_holding();
     let asset = app.ok("assets", json!({}))[0].clone();

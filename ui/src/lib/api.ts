@@ -4,6 +4,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import type { Allocation, Base } from "./allocation";
 import type { AppError } from "./errors";
 import type { Language } from "./format";
+import type { Ranking } from "./ranking";
 import type { RiskEntries, Risks } from "./risks.svelte";
 
 export const CURRENCIES = ["EUR", "USD"] as const;
@@ -1135,6 +1136,9 @@ export const api = {
   /** What the portfolio or an account is made of today. */
   allocation: ({ account }: Scope, base: Base, currency: Currency) =>
     invoke<Allocation>("allocation", { account, base, currency }),
+  /** The best and worst assets of the portfolio or of an account over a period. */
+  ranking: ({ account }: Scope, period: PeriodChoice, currency: Currency) =>
+    invoke<Ranking>("ranking", { account, period, currency }),
   /** With `visible`, only for these days, whose figures still are those of the period. */
   evolution: (
     scope: Scope,

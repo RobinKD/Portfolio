@@ -75,6 +75,33 @@ export const fr: Messages = {
       "gain-2": "+10 % ou plus",
     },
   },
+  ranking: {
+    title: "Meilleurs et moins bons actifs",
+    sharedPeriod:
+      "La période est commune : la changer ici change aussi celle de la vue d’ensemble et de la comparaison avec un indice, et inversement.",
+    order: "Classer par",
+    orders: { byGain: "Gain net", byReturn: "Rendement" },
+    best: "Meilleurs",
+    worst: "Moins bons",
+    short: "avec vente à découvert",
+    noBest: {
+      byGain: "Aucun actif en gain.",
+      byReturn: "Aucun actif au rendement positif.",
+    },
+    noWorst: {
+      byGain: "Aucun actif en perte.",
+      byReturn: "Aucun actif au rendement négatif.",
+    },
+    empty: "Aucun actif n’était détenu pendant cette période.",
+    others: (count, names) =>
+      `Entre les deux listes : ${String(count)} (${names}).`,
+    withoutReturn: (names) =>
+      `Sans rendement, car aucun capital n’était investi pendant la période : ${names}.`,
+    leftOut:
+      "Non classés, car leur résultat n’est pas connu. Le gain net est incomplet.",
+    sum: (count) => `Actifs au résultat connu (${String(count)})`,
+    interest: "Intérêts des comptes",
+  },
   unsaved: {
     title: "Abandonner votre saisie ?",
     text: "Elle n’a pas été enregistrée.",

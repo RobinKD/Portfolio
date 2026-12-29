@@ -93,7 +93,11 @@ impl Report {
 
     /// The performance, and the old exchange rates it uses.
     pub fn performance_with_old(&self, scope: Scope) -> Result<(Performance, OldRates)> {
-        let mut computed = self.compute(scope)?;
+        Self::last_of(self.compute(scope)?)
+    }
+
+    /// The performance at the last end, or the data it lacks.
+    fn last_of(mut computed: Computed) -> Result<(Performance, OldRates)> {
         let last = computed.performances.pop().flatten();
         let missing = || Error::MissingData(computed.missing.into_iter().collect());
         Ok((last.ok_or_else(missing)?, computed.old_rates))
@@ -151,6 +155,54 @@ impl Report {
         Ok(old)
     }
 
+    /// Assets of the scope of which units were held or owed during the period, up to its last end, or
+    /// that paid something then, and whether units sold short were part of it. A holding whose
+    /// transactions cannot have happened is one of them.
+    pub(crate) fn active_assets(&self, scope: Scope) -> BTreeMap<AssetId, bool> {
+        let end = self.ends.last().copied().unwrap_or(self.start);
+        let is_during = |date: Date| (self.start..=end).contains(&date);
+        let mut active = BTreeMap::new();
+        for Holding { data, transactions } in self.holdings(scope) {
+            let traded = transactions.iter().filter(|trade| is_during(trade.date));
+            let traded: Vec<_> = traded.map(|trade| trade.kind).collect();
+            let short = if traded.is_empty() {
+                let events = timeline(transactions, &data.splits).into_iter();
+                let mut position = Position::EMPTY;
+                let held = events
+                    .take_while(|event| event.date() <= end)
+                    .try_for_each(|event| position.apply(event, Decimal::ZERO).map(|_| ()));
+                if held.is_ok() && position.is_empty() {
+                    continue;
+                }
+                position.is_short()
+            } else {
+                let mut kinds = traded.iter();
+                kinds.any(|kind| {
+                    matches!(kind, TransactionKind::ShortSell | TransactionKind::BuyBack)
+                })
+            };
+            *active.entry(data.asset.id).or_default() |= short;
+        }
+        for income in &self.incomes {
+            if let Some(asset) = income.kind.asset()
+                && scope.covers(income.account, Some(asset))
+                && is_during(income.date)
+            {
+                *active.entry(asset).or_default() |= income.kind.is_cost();
+            }
+        }
+        active
+    }
+
+    /// The part of the performance that belongs to no asset: interest of the accounts of the scope.
+    pub(crate) fn income_of_accounts(&self, scope: Scope) -> Result<(Performance, OldRates)> {
+        let incomes = self.incomes.iter();
+        let incomes: Vec<_> = incomes
+            .filter(|income| income.kind.asset().is_none() && scope.covers(income.account, None))
+            .collect();
+        Self::last_of(self.compute_parts(&[], &incomes, false)?)
+    }
+
     /// The performance from the start to each end.
     pub(crate) fn compute(&self, scope: Scope) -> Result<Computed> {
         let holdings = self.holdings(scope);
@@ -158,14 +210,25 @@ impl Report {
         let incomes: Vec<_> = incomes
             .filter(|income| scope.covers(income.account, income.kind.asset()))
             .collect();
+        self.compute_parts(&holdings, &incomes, scope.asset().is_some())
+    }
+
+    fn compute_parts(
+        &self,
+        holdings: &[Holding<'_>],
+        incomes: &[&Income],
+        single_asset: bool,
+    ) -> Result<Computed> {
+        let (start, ends) = (self.start, &self.ends);
+        let (rates, currency) = (&self.rates, self.currency);
         compute(
-            &holdings,
-            &incomes,
-            &self.rates,
-            self.start,
-            &self.ends,
-            self.currency,
-            scope.asset().is_some(),
+            holdings,
+            incomes,
+            rates,
+            start,
+            ends,
+            currency,
+            single_asset,
         )
     }
 
