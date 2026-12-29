@@ -23,6 +23,10 @@ use crate::{
 pub enum Base {
     /// The units held.
     Holdings,
+    /// Also cash, but nothing without an account.
+    HoldingsAndCash,
+    /// Only the cash of the accounts.
+    Cash,
     /// Also cash and what the user owns without a market price.
     NetWorth,
 }
@@ -71,6 +75,8 @@ pub struct Allocation {
     pub old_rates: OldRates,
     /// Whether some of the cash is an [estimate](CashBalance::estimated).
     pub estimated: bool,
+    /// Accounts with a known cash balance, if cash counts.
+    pub balances: BTreeSet<AccountId>,
 }
 
 /// What counts in the overview but is no part of a whole. All but the shorts are zero for the
@@ -275,6 +281,7 @@ impl Valuation<'_> {
             old_prices: OldPrices::new(),
             old_rates: OldRates::new(),
             estimated: false,
+            balances: BTreeSet::new(),
         };
         let mut shorts = BTreeMap::<_, Vec<_>>::new();
         for holding in content.holdings {
@@ -412,6 +419,7 @@ impl Valuation<'_> {
     fn add_cash(&self, balance: CashBalance, found: &mut Allocation) -> Result<()> {
         let mut old_rates = OldRates::new();
         let (account, currency) = (balance.account, balance.currency);
+        found.balances.insert(account);
         let amount = match balance.amount {
             Ok(amount) => self.convert(amount, currency, &mut old_rates),
             Err(NoBalance::Missing(missing)) => Err(Error::MissingData(missing)),

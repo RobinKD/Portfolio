@@ -10,11 +10,13 @@ use crate::{
     Allocation, Base, Error, GainParts, OldRates, Performance, Result, Scope,
     allocation::{Content, Valuation},
     cash::Ledger,
-    domain::{AccountId, AssetId, CashEntry, Currency, Income, PricePoint, Transaction},
+    domain::{
+        AccountId, AssetId, CashEntry, Currency, Income, PricePoint, Transaction, TransactionKind,
+    },
     gain::gain_parts,
     manual::{ValuedItem, read_manual},
     performance::{AssetData, Computed, Holding, compute, opening_day},
-    position::{Position, timeline},
+    position::{Event, Position, timeline},
     rates::Rates,
     record::{select_first_of_each, select_id},
     store::{read_cash, read_dated, read_incomes, read_transactions},
@@ -203,12 +205,17 @@ impl Report {
             day: self.ends.last().copied().unwrap_or(self.start),
             currency: self.currency,
         };
+        let holdings = match base {
+            Base::Cash => Vec::new(),
+            _ => self.holdings(scope),
+        };
         let (ledgers, items) = match base {
             Base::Holdings => (BTreeMap::new(), [].as_slice()),
+            Base::HoldingsAndCash | Base::Cash => (self.ledgers(scope)?, [].as_slice()),
             Base::NetWorth => (self.ledgers(scope)?, self.items(scope)),
         };
         valuation.allocate(Content {
-            holdings: self.holdings(scope),
+            holdings,
             ledgers,
             items,
         })
@@ -261,6 +268,36 @@ impl Report {
             }
         }
         Ok(held)
+    }
+
+    pub(crate) const fn currency(&self) -> Currency {
+        self.currency
+    }
+
+    /// Whether the last transaction of the account with this asset is about units it owes.
+    pub(crate) fn owes(&self, account: AccountId, asset: AssetId) -> bool {
+        let is_counted = |trade: &&Transaction| {
+            (trade.account, trade.asset) == (account, asset)
+                && Some(&trade.date) <= self.ends.last()
+        };
+        let events = timeline(self.transactions.iter().filter(is_counted), &[]);
+        matches!(events.last(), Some(Event::Trade(trade))
+            if matches!(trade.kind, TransactionKind::ShortSell | TransactionKind::BuyBack))
+    }
+
+    /// Assets with a fee in the scope since the start, from the latest.
+    pub(crate) fn assets_with_fees(&self, scope: Scope) -> Vec<AssetId> {
+        let mut assets = Vec::new();
+        for trade in self.transactions.iter().rev() {
+            let is_counted = trade.date >= self.start
+                && Some(&trade.date) <= self.ends.last()
+                && scope.covers(trade.account, Some(trade.asset));
+            let is_new = !trade.fee.get().is_zero() && !assets.contains(&trade.asset);
+            if is_counted && is_new {
+                assets.push(trade.asset);
+            }
+        }
+        assets
     }
 
     /// The transactions of the scope, by account and asset.

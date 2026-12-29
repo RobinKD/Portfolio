@@ -76,6 +76,11 @@ impl WithdrawalRate {
     }
 }
 
+/// Expenses of a year that is like this month.
+pub fn yearly_expenses(monthly: Sum) -> Result<Sum> {
+    Sum::new(mul(monthly.get(), MONTHS_PER_YEAR)?)
+}
+
 /// From where to where, and how.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FirePlan {

@@ -69,7 +69,7 @@ impl World {
         if found.left_out.is_empty() {
             let expected = match base {
                 Base::Holdings => report.performance(Scope::Portfolio).unwrap().market_value,
-                Base::NetWorth => report.net_worth(Scope::Portfolio).unwrap().unwrap().total,
+                _ => report.net_worth(Scope::Portfolio).unwrap().unwrap().total,
             };
             assert_eq!(found.overall, expected);
         }
