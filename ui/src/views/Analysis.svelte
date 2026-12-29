@@ -2,6 +2,7 @@
   import Allocation from "../components/Allocation.svelte";
   import Benchmark from "../components/Benchmark.svelte";
   import Fire from "../components/Fire.svelte";
+  import Risks from "../components/Risks.svelte";
   import { t } from "../lib/state.svelte";
 </script>
 
@@ -9,4 +10,5 @@
 <header><h1>{t().nav.analysis}</h1></header>
 <Allocation />
 <Benchmark />
+<Risks />
 <Fire />

@@ -112,6 +112,7 @@ async function open(assets: object[] = ASSETS) {
         return found;
       case "overview":
         return results ?? new Promise(() => undefined);
+      case "risks":
       case "evolution":
         return new Promise(() => undefined);
       case "blockers":

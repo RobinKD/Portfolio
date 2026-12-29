@@ -31,6 +31,7 @@ mod position;
 mod rates;
 mod record;
 mod report;
+mod risk;
 mod series;
 mod stamp;
 mod store;
@@ -49,7 +50,7 @@ pub use correction::{BlockedSale, Blockers, Edit, NewQuantity};
 pub use dividend::{DividendKey, ProposedDividend, ReceivedDividend};
 pub use error::{Error, Missing, Result};
 pub use file::replace_file;
-pub use fire::{Course, FirePlan, Simulation, WithdrawalRate, YearlyRate};
+pub use fire::{Course, FirePlan, Simulation, WithdrawalRate, YearlyRate, yearly_expenses};
 pub use gain::GainParts;
 pub use market::{LateHistory, PendingSplit, PriceHistory, PriceRequest, RateRequest, Recorded};
 pub use math::rounded_price;
@@ -57,6 +58,9 @@ pub use merge::{Change, Effect, Entity, Kind, Lookalike, Merge, Problem};
 pub use performance::{Performance, Period, Short};
 pub use rates::OldRates;
 pub use report::{OldPrices, Report, is_old_price, recent_until};
+pub use risk::{
+    RiskCheck, RiskFinding, RiskGap, RiskMeasure, RiskReport, RiskSettings, risk_period,
+};
 pub use series::{Series, SeriesInput, Trade};
 pub use store::{Clock, Scope, Store, Units};
 pub use worth::NetWorth;

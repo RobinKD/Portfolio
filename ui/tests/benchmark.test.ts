@@ -63,6 +63,7 @@ async function open() {
     // Shown elsewhere: they have tests of their own.
     overview: () => new Promise(() => undefined),
     allocation: () => new Promise(() => undefined),
+    risks: () => new Promise(() => undefined),
     fire_start: () => new Promise(() => undefined),
     simulate_fire: () => new Promise(() => undefined),
     update_steps: () => [
@@ -212,7 +213,7 @@ it("asks for the missing prices of the holdings, or of an index without a source
   };
   const choice = await open();
   await userEvent.selectOptions(choice, "World");
-  await screen.findByText(/Price of Share/);
+  await screen.findByText(/Price of .Share/);
   expect(screen.queryByRole("table", { name: /^Comparison/ })).toBe(null);
   refusal = noPrice("s1");
   await userEvent.selectOptions(choice, "Share");

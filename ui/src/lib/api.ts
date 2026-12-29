@@ -4,6 +4,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import type { Allocation, Base } from "./allocation";
 import type { AppError } from "./errors";
 import type { Language } from "./format";
+import type { RiskEntries, Risks } from "./risks.svelte";
 
 export const CURRENCIES = ["EUR", "USD"] as const;
 export type Currency = (typeof CURRENCIES)[number];
@@ -450,6 +451,8 @@ export interface FireEntries {
   start: string | null;
   saving: string | null;
   expenses: string | null;
+  /** Used without the expenses of a year. */
+  monthlyExpenses?: string;
   withdrawalRate: string;
   annualReturn: string;
   inflation: string;
@@ -472,6 +475,8 @@ export interface FirePoint {
 
 /** In the money of today. `null` as long as an entry is missing. */
 export interface FireResult {
+  /** The expenses of a year, if they come from those of a month. */
+  fromMonthly?: string;
   /** What the wealth pays for each month. */
   monthly: string | null;
   target: string | null;
@@ -1035,6 +1040,11 @@ export const api = {
     invoke<FireStart>("fire_start", { currency }),
   simulateFire: (entries: FireEntries) =>
     invoke<FireResult>("simulate_fire", { entries }),
+  risks: ({ account }: Scope, currency: Currency, entries: RiskEntries) =>
+    invoke<Risks>("risks", { account, currency, entries }),
+  /** Refuses what the risk analysis could not use. */
+  checkRiskEntries: (entries: RiskEntries) =>
+    invoke<null>("check_risk_entries", { entries }),
   manualItems: () => invoke<KnownItem[]>("manual_items"),
   /** Both or none. */
   addManualItem: (item: ManualItem, value: ManualValue) =>

@@ -95,17 +95,23 @@ export const fr: Messages = {
     annual_return: "Rendement par an, avant inflation",
     asset: "Actif",
     condition: "Condition",
+    crypto: "Cryptomonnaies",
     currency: "Devise",
     date: "Date",
     denominator: "Unités avant",
     expenses: "Dépenses par an une fois indépendant",
     fee: "Frais",
+    fees: "Frais sur 12 mois",
     gross: "Montant brut",
     inflation: "Inflation par an",
     kind: "Type",
+    largest_account: "Plus gros compte",
+    largest_asset: "Plus gros actif",
+    monthly_expenses: "Dépenses par mois",
     name: "Nom",
     note: "Note",
     numerator: "Unités après",
+    other_currency: "Autre devise",
     owed: "Reste dû",
     password: "Mot de passe",
     password_repeated: "Répétez le mot de passe",
@@ -114,7 +120,9 @@ export const fr: Messages = {
     quantity: "Quantité",
     rate: "Dollars pour un euro",
     received: "Montant reçu",
+    reserve: "Réserve de sécurité",
     saving: "Épargne par mois",
+    short_sales: "Ventes à découvert",
     start: "Patrimoine de départ",
     symbol: "Symbole",
     tax: "Impôt retenu",
@@ -511,6 +519,77 @@ export const fr: Messages = {
     },
     advice:
       "Ceci ne regarde que le passé, qui ne dit rien de l’avenir. Ceci n’est pas un conseil en investissement.",
+  },
+  risks: {
+    title: "Analyse des risques",
+    explained:
+      "Des mesures simples de ce que vous possédez aujourd’hui, chacune comparée à une limite. Les limites de départ ne sont que des points de départ, choisis par un agent IA à l’écriture de l’application. Ce n’est pas une norme : changez-les à votre guise. Ces mesures décrivent, sans rien conseiller.",
+    settings: "Limites et dépenses",
+    limit: (limit, minimum) =>
+      minimum ? `Limite : au moins ${limit}` : `Limite : au plus ${limit}`,
+    months: (count) => `${count} mois`,
+    monthsUnit: "mois",
+    sides: {
+      below: "Sous la limite",
+      at: "Exactement à la limite, qui est respectée",
+      above: "Au-dessus de la limite",
+    },
+    minimumSides: {
+      below: "Sous la limite, qui est un minimum",
+      at: "Exactement à la limite, qui est respectée",
+      above: "Au-dessus de la limite, qui est un minimum",
+    },
+    unknown: "Non calculable",
+    meanings: {
+      largest_asset:
+        "La part de vos positions qui dépend du cours d’un seul actif. Un ETF large compte ici pour un seul actif, alors qu’il contient des centaines d’entreprises.",
+      largest_account:
+        "La part de toutes vos positions et espèces connues qui se trouve sur un seul compte, quel que soit le compte choisi. Avec un seul compte, elle est de 100 %.",
+      other_currency:
+        "La part de vos positions dont le cours est dans une autre devise que celle affichée, et dont la valeur suit le taux de change. La devise est celle du cours, pas de ce qu’un fonds contient.",
+      crypto: "La part de vos positions dans des actifs de type cryptomonnaie.",
+      fees: "Les frais de vos transactions des 12 derniers mois, comparés au capital investi en moyenne sur ces mois, comme pour le rendement. Les frais courants d’un fonds et les frais d’emprunt ne sont pas comptés.",
+      reserve:
+        "Le temps pendant lequel les espèces de vos comptes paieraient vos dépenses. Seuls les comptes dont un solde est connu comptent. L’épargne saisie dans « Biens et dettes » ne compte pas.",
+      short_sales:
+        "Ce que coûterait aujourd’hui le rachat des unités vendues à découvert, comparé à la valeur de ce que vous détenez. Ce coût monte avec leur cours.",
+    },
+    gaps: {
+      nothing_held: "rien qui ait une valeur n’est détenu.",
+      nothing_owned: "aucune unité qui ait une valeur ni espèces connues.",
+      nothing_invested: "rien n’a été détenu pendant les 12 derniers mois.",
+      all_excluded: "vous avez écarté tous les actifs que vous détenez.",
+      only_shorts:
+        "il n’y a que des ventes à découvert, et rien de détenu à quoi les comparer.",
+      no_balance: "aucun solde d’espèces n’est connu.",
+      no_expenses: "aucune dépense mensuelle n’est saisie.",
+      incomplete: "une valeur n’est pas connue.",
+      failed: "une valeur n’est pas connue.",
+    },
+    reason: (reason) => `Raison : ${reason}`,
+    assets: (names) => `Actifs concernés : ${names}`,
+    accounts: (names) => `Comptes concernés : ${names}`,
+    enterExpenses: "Saisir les dépenses mensuelles",
+    excluded: (count) => `Actifs écartés (${String(count)})`,
+    exclude: "Écarter un actif de cette mesure",
+    leaveOut: "Écarter",
+    chooseAsset: "Choisir un actif",
+    excludeHint:
+      "Il ne peut plus être le plus gros, mais compte toujours dans le total des positions.",
+    include: (name) => `Compter à nouveau ${name}`,
+    off: (names) => `Désactivées : ${names}`,
+    allOff: "Toutes les mesures sont désactivées.",
+    oldOpening: (prices) =>
+      `Cours anciens il y a 12 mois, utilisés pour les frais : ${prices}`,
+    check: (name) => `Afficher « ${name} »`,
+    limitOf: (name, unit) => `Limite (${unit}) : ${name}`,
+    expensesHint:
+      "Dans la devise affichée seulement. Le simulateur FIRE utilise aussi ces dépenses, multipliées par douze, tant que les siennes sont vides.",
+    ranges:
+      "Une limite va de 0 à 100 %, jusqu’à 1 000 % pour les ventes à découvert et jusqu’à 120 mois pour la réserve.",
+    restore: "Rétablir les valeurs de départ",
+    restored:
+      "Les limites de départ sont rétablies, et toutes les mesures et tous les actifs comptent à nouveau. Les dépenses restent. Enregistrez pour appliquer.",
   },
   transactions: {
     empty: "Aucune transaction pour l’instant.",
@@ -911,6 +990,8 @@ export const fr: Messages = {
     result: "Estimation",
     needsExpenses:
       "Saisissez les dépenses que vous auriez par an pour connaître l’objectif.",
+    fromMonthly: (amount) =>
+      `Dépenses par an : ${amount}, soit douze fois les dépenses mensuelles saisies dans « Analyse des risques ».`,
     needsSaving:
       "Saisissez votre épargne par mois, ou zéro, pour savoir quand il pourrait être atteint.",
     target: "Objectif",

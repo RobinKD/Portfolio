@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use jiff::{ToSpan, civil::Date};
 use portfolio_core::{
     Course, FirePlan, Period, Scope, Simulation, WithdrawalRate, YearlyRate, domain::Sum,
+    yearly_expenses,
 };
 use serde::{Deserialize, Serialize};
 use tauri::{State, command};
@@ -15,6 +16,7 @@ use crate::{
     evolution::{OldPrice, held, is_uncertain, old_prices},
     manual_commands::{OldItem, old_items},
     overview::{OldRateData, old_rates_data},
+    risk_commands::monthly_expenses,
 };
 
 type Result<T> = std::result::Result<T, ApiError>;
@@ -70,6 +72,8 @@ pub struct FireEntries {
     start: Option<String>,
     saving: Option<String>,
     expenses: Option<String>,
+    /// Those of the risk analysis, as the device remembers them. Only used without the above.
+    monthly_expenses: Option<String>,
     withdrawal_rate: String,
     annual_return: String,
     inflation: String,
@@ -77,7 +81,11 @@ pub struct FireEntries {
 
 /// In the money of today. Each part is `None` as long as an entry it needs is missing.
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FireResult {
+    /// The expenses of a year, if they come from those of a month.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    from_monthly: Option<String>,
     /// What the wealth pays for each month.
     monthly: Option<String>,
     target: Option<String>,
@@ -123,6 +131,14 @@ pub fn simulate_fire(portfolio: State<'_, Portfolio>, entries: FireEntries) -> R
     let saving = entered(entries.saving, "saving")?;
     let expenses = filled(entries.expenses);
     let expenses = expenses.map(|text| number(&text, "expenses", Sum::new));
+    let expenses = expenses.transpose()?;
+    let from_monthly = if expenses.is_none() {
+        // This page cannot correct what is wrong with them: the risk analysis tells it.
+        let monthly = monthly_expenses(entries.monthly_expenses).ok().flatten();
+        monthly.map(yearly_expenses).transpose()?
+    } else {
+        None
+    };
     let rate = number(
         &entries.withdrawal_rate,
         "withdrawal_rate",
@@ -131,7 +147,8 @@ pub fn simulate_fire(portfolio: State<'_, Portfolio>, entries: FireEntries) -> R
     let annual_return = number(&entries.annual_return, "annual_return", YearlyRate::new)?;
     let inflation = number(&entries.inflation, "inflation", YearlyRate::new)?;
 
-    let target = expenses.transpose()?.map(|expenses| rate.target(expenses));
+    let expenses = expenses.or(from_monthly);
+    let target = expenses.map(|expenses| rate.target(expenses));
     let target = target.transpose()?;
     let outlook = if let (Some(start), Some(saving), Some(target)) = (start, saving, target) {
         let plan = FirePlan {
@@ -147,6 +164,7 @@ pub fn simulate_fire(portfolio: State<'_, Portfolio>, entries: FireEntries) -> R
     };
     let monthly = start.map(|start| rate.monthly(start)).transpose()?;
     Ok(FireResult {
+        from_monthly: from_monthly.map(|expenses| decimal_text(expenses.get())),
         monthly: monthly.map(decimal_text),
         target: target.map(decimal_text),
         outlook,

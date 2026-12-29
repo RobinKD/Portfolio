@@ -40,8 +40,9 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M4.5 | Alertes vérifiées chaque heure quand la fenêtre reste ouverte sur Linux | Terminé |
 | M5.1 | Répartition par actif, type, compte et devise, avec une carte | Terminé |
 | M5.3 | Comparaison avec un indice | Terminé |
+| M5.5 | Analyse des risques, avec des limites modifiables | Terminé |
 | M5.6 | Simulateur d'indépendance financière (FIRE) | Terminé |
-| M5 | Suite : meilleurs et pires actifs, étiquettes et filtres, analyse des risques, humeur du marché | Prévu |
+| M5 | Suite : meilleurs et pires actifs, étiquettes et filtres, humeur du marché | Prévu |
 
 ## Installation
 
@@ -356,6 +357,27 @@ Le **patrimoine net** est la valeur des positions, plus les espèces et les [bie
 
 Avant sa première valeur, un élément ne compte pas : le graphique du patrimoine net monte ou descend d'un coup ce jour-là. Une valeur de plus d'un an est signalée avec sa date. L'application ne calcule pas l'échéancier d'un crédit. Un livret déjà suivi dans les espèces d'un compte ne doit pas être ajouté ici : il compterait deux fois.
 
+### Analyse des risques
+
+*Analyse*, dans *Plus* sur téléphone, compare sept mesures simples de votre portefeuille d'aujourd'hui à une limite. **Les limites de départ ont été choisies par un agent IA : ce n'est pas une norme.** *Limites et dépenses* les change, masque une mesure ou rétablit les valeurs de départ.
+
+| Mesure | Ce qui est comparé | Limite de départ |
+|---|---|---|
+| Plus gros actif | Sa part des positions détenues. Un ETF compte pour un seul actif ; *Actifs écartés* permet de ne pas le retenir ici, mais il reste dans le total. | 25 % au plus |
+| Plus gros compte | Sa part des positions et des espèces de tous les comptes, quel que soit le [compte affiché](#choisir-le-compte-affiché) | 60 % au plus |
+| Autre devise | La part des positions dont le cours n'est pas dans la devise affichée | 60 % au plus |
+| Cryptomonnaies | Leur part des positions | 10 % au plus |
+| Frais sur 12 mois | Les frais des transactions, divisés par le capital investi moyen ; ni les frais courants d'un fonds, ni les frais d'emprunt | 1 % au plus |
+| Réserve de sécurité | Les espèces des comptes dont un solde est connu, divisées par vos dépenses mensuelles. L'épargne saisie dans [Biens et dettes](#biens-et-dettes) ne compte pas. | 3 mois au moins |
+| Ventes à découvert | Le coût de leur rachat, comparé à la valeur des positions détenues | 20 % au plus |
+
+- **Exactement à la limite** : elle est respectée.
+- **Non calculable** : s'il manque un cours, un solde ou vos dépenses, l'application dit pourquoi, et jamais que tout va bien.
+- **Dépenses mensuelles** : le [simulateur FIRE](#indépendance-financière-fire) les multiplie par douze tant que ses propres dépenses par an sont vides.
+- **Données** : ces réglages restent sur cet appareil, les dépenses séparément en euros et en dollars. Ils ne sont ni sauvegardés ni synchronisés, et rien n'est envoyé.
+
+Ces mesures décrivent le portefeuille. Ce n'est **pas un conseil en investissement**.
+
 ### Indépendance financière (FIRE)
 
 *Analyse*, dans *Plus* sur téléphone, contient un simulateur : quand votre patrimoine pourrait-il payer vos dépenses, et combien pourriez-vous en retirer par mois aujourd'hui ? Le résultat change pendant la saisie.
@@ -363,7 +385,7 @@ Avant sa première valeur, un élément ne compte pas : le graphique du patrimoi
 | Entrée | Au départ |
 |---|---|
 | Patrimoine de départ | Le [patrimoine net](#espèces-et-patrimoine-net) entier : biens et épargne compris, moins toutes les dettes. Une case retire les biens, mais pas leurs dettes, et un montant saisi le remplace. Tout est supposé rapporter le rendement saisi, même le logement où vous vivez : le résultat peut alors être trop optimiste. S'il manque un cours ou un taux, l'application le dit et ne devine rien. |
-| Épargne par mois, dépenses par an | Vides : rien n'est deviné. Une épargne négative est un retrait. |
+| Épargne par mois, dépenses par an | Vides : rien n'est deviné. Une épargne négative est un retrait. Des dépenses vides deviennent douze fois les dépenses mensuelles de l'[analyse des risques](#analyse-des-risques), si vous les y avez saisies. |
 | Taux de retrait, rendement et inflation par an | 4 %, 5 % et 2 % |
 
 - **Calcul** : l'objectif est la dépense annuelle divisée par le taux de retrait. Chaque mois, le patrimoine grandit du rendement moins l'inflation, puis l'épargne s'ajoute, pendant cent ans au plus. Tout est en monnaie d'aujourd'hui. Un patrimoine négatif ne rapporte rien, et les intérêts des dettes ne sont pas comptés.

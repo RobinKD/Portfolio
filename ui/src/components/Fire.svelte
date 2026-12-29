@@ -5,12 +5,14 @@
   import { fire, saveFire, showExample } from "../lib/fire.svelte";
   import {
     formatAxisDate,
+    formatMoney,
     formatShare,
     formatWhole,
     isSome,
   } from "../lib/format";
   import { latest } from "../lib/latest.svelte";
   import { oldItemNotes, seriesNotes } from "../lib/notes";
+  import { risks } from "../lib/risks.svelte";
   import { language, settings } from "../lib/settings.svelte";
   import {
     accountName,
@@ -152,10 +154,13 @@
     const optional = (text: string, field: "start" | "saving" | "expenses") =>
       text.trim() === "" ? null : readDecimal(text, field);
     const { withdrawalRate, annualReturn, inflation } = fire.rates;
+    const expenses = optional(amounts.expenses, "expenses");
+    const monthly = risks.expenses[currency];
     return api.simulateFire({
       start: optional(amounts.start, "start") ?? own,
       saving: optional(amounts.saving, "saving"),
-      expenses: optional(amounts.expenses, "expenses"),
+      expenses,
+      ...(expenses === null && monthly ? { monthlyExpenses: monthly } : {}),
       withdrawalRate: readDecimal(withdrawalRate, "withdrawal_rate"),
       annualReturn: readDecimal(annualReturn, "annual_return"),
       inflation: readDecimal(inflation, "inflation"),
@@ -255,10 +260,15 @@
 </section>
 
 {#if loaded.value}
-  {const { target, monthly } = $derived(loaded.value)}
+  {const { target, monthly, fromMonthly } = $derived(loaded.value)}
   <section class={{ waiting: !loaded.isCurrent }}>
     <header><h3>{texts.result}</h3></header>
     {#if target === null}<p class="hint">{texts.needsExpenses}</p>{/if}
+    {#if fromMonthly !== undefined}
+      <p class="hint">
+        {texts.fromMonthly(formatMoney(fromMonthly, currency, language()))}
+      </p>
+    {/if}
     {#if amounts.saving.trim() === ""}
       <p class="hint">{texts.needsSaving}</p>
     {/if}

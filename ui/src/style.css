@@ -868,6 +868,7 @@ dialog :is(h2, p) {
   align-items: center;
   justify-content: space-between;
   padding-top: 0.5rem;
+  overflow-wrap: anywhere;
 }
 
 table {
@@ -1758,4 +1759,67 @@ dialog h3 {
 
 .calendar + section > header h2::first-letter {
   text-transform: uppercase;
+}
+
+/* Risk analysis: one card for each check. */
+.risks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.risks > li {
+  display: grid;
+  gap: 0.375rem;
+  align-content: start;
+  justify-items: start;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.risks :is(h3, p) {
+  margin: 0;
+}
+
+.risks strong {
+  margin-right: 0.75rem;
+  font-size: 1.125rem;
+}
+
+.risks .state {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-weight: 600;
+}
+
+/* The mark is not the label of a box to tick, which has the same class. */
+.risks .icon {
+  min-width: 0;
+  min-height: 0;
+  cursor: inherit;
+}
+
+.risks .crossed .icon {
+  color: var(--danger);
+}
+
+.risks details {
+  width: 100%;
+}
+
+.risks details > * + * {
+  margin-top: 0.5rem;
+}
+
+.risk-limit {
+  display: grid;
+  gap: 0.25rem;
 }

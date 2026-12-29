@@ -30,6 +30,7 @@ mod overview;
 mod password;
 mod portfolio;
 mod proposal;
+mod risk_commands;
 mod store_file;
 mod sync;
 mod sync_commands;
@@ -203,6 +204,8 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         exchange_commands::export_data,
         fire_commands::fire_start,
         fire_commands::simulate_fire,
+        risk_commands::risks,
+        risk_commands::check_risk_entries,
         import_commands::open_import,
         import_commands::read_import,
         import_commands::plan_import,
