@@ -37,8 +37,13 @@ export const tagsOf = (kind: Tagged, id: string): string[] =>
   entities.tagged[`${kind}s`][id] ?? [];
 
 /** The first ones, for a row. */
-export const tagNames = (kind: Tagged, id: string) =>
-  firstOf(tagsOf(kind, id).map(tagName));
+export function tagNames(kind: Tagged, id: string): string {
+  const own = new Set(tagsOf(kind, id));
+  if (own.size === 0) return "";
+  // Once through all tags, which are in the same order, and not once for each.
+  const tags = entities.tags.filter((tag) => own.has(tag.id));
+  return firstOf(tags.map(({ name }) => isolated(name)));
+}
 
 /** The tags that have the name of another one, together, the one to keep first on every device. */
 export function sameNamed(): Tag[][] {
