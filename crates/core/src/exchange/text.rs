@@ -8,10 +8,15 @@ const GUARD: char = '\'';
 
 /// Text in one line, without what would hide or rearrange what is around it.
 pub(super) fn one_line(text: &str) -> String {
+    one_line_with(text, &[])
+}
+
+/// Like [`one_line`], but keeps some of the hidden characters.
+pub(super) fn one_line_with(text: &str, kept: &[char]) -> String {
     let visible: String = text
         .chars()
         .map(|c| if c.is_whitespace() { ' ' } else { c })
-        .filter(|&c| !is_hidden(c))
+        .filter(|c| kept.contains(c) || !is_hidden(*c))
         .collect();
     visible.trim().to_owned()
 }

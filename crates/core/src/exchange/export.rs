@@ -9,6 +9,7 @@ use serde::Serialize;
 use super::{
     entry::{Entry, EventKind, Field},
     event::{Event, Place},
+    tags::text_of_names,
     text::guard,
 };
 use crate::{
@@ -20,6 +21,7 @@ use crate::{
     manual::read_manual,
     record::select,
     store::{read_cash, read_dated, read_incomes, read_transactions},
+    tag::{TagId, TagName, Tags, TagsByRecord},
 };
 
 code_enum!(
@@ -47,8 +49,10 @@ impl Format {
 /// Name and version of the JSON format. A change that an older version of the application would
 /// misread needs a new number.
 pub(super) const JSON_FORMAT: &str = "portfolio-exchange";
-pub(super) const JSON_VERSION: u32 = 2;
-/// Version of a file without any unit sold short, which every version of the application reads.
+pub(super) const JSON_VERSION: u32 = 3;
+/// Version of a file without any tag, which a version that knows units sold short reads.
+const SHORT_JSON_VERSION: u32 = 2;
+/// Version of a file without any of both, which every version of the application reads.
 const FIRST_JSON_VERSION: u32 = 1;
 
 /// Tells a spreadsheet that the file is in UTF-8.
@@ -65,8 +69,8 @@ struct JsonFile<'a> {
 }
 
 impl Store {
-    /// Everything the user entered about accounts, assets and manual items, except prices, rates
-    /// and links.
+    /// Everything the user entered about accounts, assets and manual items, except prices, rates,
+    /// links, and the notes of accounts and assets.
     ///
     /// Only JSON has the accounts, assets and manual items without any event. A CSV table has a
     /// byte order mark, and an apostrophe before the texts that a spreadsheet would run.
@@ -91,6 +95,29 @@ impl Store {
     }
 }
 
+/// The names of the tags of each record.
+struct TagTexts {
+    names: BTreeMap<TagId, TagName>,
+    found: TagsByRecord,
+}
+
+impl TagTexts {
+    fn read(db: &Connection) -> Result<Self> {
+        let tags = Tags::read(db)?;
+        let found = tags.by_record(db)?;
+        let names = tags.all.into_iter().map(|tag| (tag.id, tag.name));
+        Ok(Self {
+            names: names.collect(),
+            found,
+        })
+    }
+
+    fn of<T: Ord>(&self, records: &BTreeMap<T, Vec<TagId>>, record: T) -> String {
+        let tags = records.get(&record).into_iter().flatten();
+        text_of_names(tags.filter_map(|tag| self.names.get(tag)))
+    }
+}
+
 struct Content {
     /// What describes each account, by identifier.
     accounts: BTreeMap<String, Entry>,
@@ -105,17 +132,29 @@ impl Content {
         let accounts: Vec<Account> = select(db, "TRUE", &[])?;
         let assets: Vec<Asset> = select(db, "TRUE", &[])?;
         let items = read_manual(db)?;
+        let tags = TagTexts::read(db)?;
         let mut events = Vec::new();
         for asset in &assets {
             events.extend(read_dated(db, asset.id)?.iter().map(split));
         }
         let transactions = read_transactions(db, Scope::Portfolio)?;
-        events.extend(transactions.iter().map(trade));
-        events.extend(read_incomes(db, Scope::Portfolio)?.iter().map(income));
+        events.extend(
+            transactions
+                .iter()
+                .map(|it| trade(it).with(Field::Tags, tags.of(&tags.found.transactions, it.id))),
+        );
+        let incomes = read_incomes(db, Scope::Portfolio)?;
+        events.extend(
+            incomes
+                .iter()
+                .map(|it| income(it).with(Field::Tags, tags.of(&tags.found.incomes, it.id))),
+        );
         events.extend(read_cash(db, Scope::Portfolio)?.iter().map(cash));
         events.extend(items.iter().flat_map(|item| &item.values).map(value));
         events.sort_by(|a, b| a.get(Field::Date).cmp(&b.get(Field::Date)));
-        let described = assets.iter().map(asset);
+        let described = assets
+            .iter()
+            .map(|it| asset(it).with(Field::AssetTags, tags.of(&tags.found.assets, it.id)));
         let described = described.chain(items.iter().map(|item| manual_item(&item.item)));
         Ok(Self {
             accounts: by(Field::AccountId, accounts.iter().map(account)),
@@ -130,20 +169,34 @@ impl Content {
             .iter()
             .filter_map(|event| event.get(Field::Kind));
         let mut kinds = kinds.filter_map(EventKind::from_code);
-        if kinds.any(EventKind::is_short) {
+        if self.has_tags() {
             JSON_VERSION
+        } else if kinds.any(EventKind::is_short) {
+            SHORT_JSON_VERSION
         } else {
             FIRST_JSON_VERSION
         }
     }
 
+    fn has_tags(&self) -> bool {
+        let has = |entry: &Entry, field| entry.get(field).is_some();
+        self.events.iter().any(|event| has(event, Field::Tags))
+            || self.assets.values().any(|it| has(it, Field::AssetTags))
+    }
+
     fn table(&self, separator: char, decimal_sign: char) -> String {
         let mut table = String::from(BYTE_ORDER_MARK);
-        // The portfolio has nothing to put in this column.
-        let columns = Field::ALL.map(|field| (field, field != Field::Isin));
-        let columns: Vec<_> = columns.iter().filter(|(_, written)| *written).collect();
+        let has_tags = self.has_tags();
+        let columns = Field::ALL.into_iter().filter(|field| match field {
+            // The portfolio has nothing to put in this column.
+            Field::Isin => false,
+            // Nor always in these, and a file without them stays as it always was.
+            Field::Tags | Field::AssetTags => has_tags,
+            _ => true,
+        });
+        let columns: Vec<_> = columns.collect();
         let mut write = |cell: &dyn Fn(Field) -> String| {
-            let row: Vec<_> = columns.iter().map(|(field, _)| cell(*field)).collect();
+            let row: Vec<_> = columns.iter().map(|field| cell(*field)).collect();
             table.push_str(&row.join(separator.encode_utf8(&mut [0; 4])));
             table.push_str("\r\n");
         };

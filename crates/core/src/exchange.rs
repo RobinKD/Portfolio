@@ -15,6 +15,7 @@ mod party;
 mod plan;
 mod sheet;
 mod source;
+mod tags;
 mod text;
 mod words;
 mod write;

@@ -44,12 +44,16 @@ code_enum!(
         AccountId = "account_id",
         /// Of the asset or of the manual item.
         AssetId = "asset_id",
+        /// Names of the tags of a transaction or an income, with semicolons between them.
+        Tags = "tags",
+        /// The same for its asset.
+        AssetTags = "asset_tags",
     }
 );
 
 impl Field {
     /// In the order of the columns of a file.
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 25] = [
         Self::Date,
         Self::Time,
         Self::Kind,
@@ -73,7 +77,13 @@ impl Field {
         Self::Id,
         Self::AccountId,
         Self::AssetId,
+        Self::Tags,
+        Self::AssetTags,
     ];
+
+    pub(super) const fn is_tags(self) -> bool {
+        matches!(self, Self::Tags | Self::AssetTags)
+    }
 
     pub(super) const fn is_number(self) -> bool {
         matches!(

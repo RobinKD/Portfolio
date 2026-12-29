@@ -19,6 +19,7 @@ use super::{
     party::{Destination, Entity, Parties},
     sheet::Sheet,
     source::{Content, ImportFile},
+    tags::{tag_names, text_of_names},
     text::one_line,
     words,
 };
@@ -67,7 +68,7 @@ impl Status {
 #[derive(Debug)]
 pub(super) struct Row {
     number: u32,
-    entry: Entry,
+    pub(super) entry: Entry,
     kind: Option<EventKind>,
     /// Positions among the accounts, and among the assets or the manual items.
     account: Option<usize>,
@@ -136,6 +137,8 @@ pub struct Plan {
     pub assets: Vec<PartyFound>,
     pub new_accounts: Vec<Account>,
     pub new_assets: Vec<Asset>,
+    /// The texts with the tags of assets to create. An asset that is already there keeps its own.
+    pub(super) asset_tags: BTreeMap<AssetId, String>,
     /// What the file does not tell for all its rows, or for all it creates: the kind, the account,
     /// the currency, or the kind of an asset. The [`Choices`] have a value for them.
     pub untold: BTreeSet<Field>,
@@ -262,6 +265,7 @@ impl Plan {
             kinds: kinds.found,
             accounts: accounts.shown(&accounts_to, AccountId::to_string, |_| None),
             assets: assets.shown(&assets_to, AssetId::to_string, |asset| Some(asset.kind)),
+            asset_tags: assets.texts_of_new(&assets_to, Field::AssetTags),
             new_accounts: accounts.new_ones(accounts_to, &accounts_needed),
             new_assets: assets.new_ones(assets_to, &assets_needed),
             new_items: items.new_ones(items_to, &items_needed),
@@ -319,6 +323,10 @@ impl Plan {
             let name = place.asset.and_then(|id| asset(id).or(file(Field::Asset)));
             let name = name.or_else(|| place.item.and_then(|id| item(id).or(file(Field::Asset))));
             texts.set(Field::Asset, name.unwrap_or_default());
+            if matches!(event, Event::Trade(_) | Event::Income(_)) {
+                let tags = tag_names(file(Field::Tags).unwrap_or_default());
+                texts.set(Field::Tags, text_of_names(tags.iter()));
+            }
             texts
         });
         ShownRow {
@@ -533,6 +541,11 @@ impl<'a> Texts<'a> {
         let rows = sheet.rows.iter().map(|line| {
             let mut entry = Entry::default();
             for (field, column, currency) in &columns {
+                if field.is_tags() {
+                    let text = sheet.tags_in(line, *column);
+                    entry.set(*field, text.unwrap_or_default());
+                    continue;
+                }
                 let Some(text) = line.cells.get(*column) else {
                     continue;
                 };

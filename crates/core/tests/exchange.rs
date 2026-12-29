@@ -157,7 +157,7 @@ fn only_a_file_with_short_sales_needs_a_newer_version() {
 #[test]
 fn a_file_of_a_newer_version_or_of_another_kind_is_refused() {
     let read = |text: &str| ImportFile::read(text.as_bytes(), Layout::default()).unwrap_err();
-    let newer = r#"{"format": "portfolio-exchange", "version": 3, "events": {}}"#;
+    let newer = r#"{"format": "portfolio-exchange", "version": 4, "events": {}}"#;
     assert!(matches!(read(newer), Error::NewerExport));
     for other in [
         r#"{"format": "other", "version": 1}"#,

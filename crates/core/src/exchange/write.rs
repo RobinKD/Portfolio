@@ -5,10 +5,12 @@ use rusqlite::{Connection, TransactionBehavior};
 
 use super::{
     choices::Choices,
+    entry::Field,
     event::Event,
     known::Known,
     plan::{Plan, Status},
     source::ImportFile,
+    tags::TagImporter,
 };
 use crate::{
     AutomaticBackups, Error, Reason, Result, Scope, Store,
@@ -70,19 +72,27 @@ impl Store {
 impl Plan {
     /// What was deleted in the portfolio and is in the file comes back.
     fn write(&self, db: &Connection, now: &str) -> Result<()> {
+        let mut tags = TagImporter::new(db, now)?;
         for account in &self.new_accounts {
             upsert(db, account, now)?;
         }
         for asset in &self.new_assets {
             upsert(db, asset, now)?;
+            tags.add(asset.id, self.asset_tags.get(&asset.id).map(String::as_str))?;
         }
         for item in &self.new_items {
             upsert(db, item, now)?;
         }
         for row in self.rows.iter().filter(|row| row.status == Status::Add) {
             match &row.event {
-                Some(Event::Trade(trade)) => upsert(db, trade, now)?,
-                Some(Event::Income(income)) => upsert(db, income, now)?,
+                Some(Event::Trade(trade)) => {
+                    upsert(db, trade, now)?;
+                    tags.add(trade.id, row.entry.get(Field::Tags))?;
+                }
+                Some(Event::Income(income)) => {
+                    upsert(db, income, now)?;
+                    tags.add(income.id, row.entry.get(Field::Tags))?;
+                }
                 Some(Event::Cash(entry)) => upsert(db, entry, now)?,
                 Some(Event::Value(value)) => upsert(db, value, now)?,
                 Some(Event::Split(split)) => upsert(db, split, now)?,
