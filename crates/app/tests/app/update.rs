@@ -455,14 +455,18 @@ fn a_reported_dividend_is_proposed_then_confirmed_or_ignored() {
     };
     let first = overview();
     let account = app.ok("accounts", json!({}))[0]["id"].clone();
-    let proposed = |day: &str, amount: &str| {
+    let incomes = [0, 1].map(|index| first["dividends"][index]["incomeId"].clone());
+    let proposed = |income: &Value, day: &str, amount: &str| {
         json!({
-            "account": account, "asset": asset(&app, "SHR"), "exDate": day, "quantity": "1",
-            "adjusted": false, "amount": amount, "gross": amount, "currency": "EUR",
+            "incomeId": income, "account": account, "asset": asset(&app, "SHR"), "exDate": day,
+            "quantity": "1", "adjusted": false, "amount": amount, "gross": amount, "currency": "EUR",
             "usualTax": null, "entered": null, "owed": false,
         })
     };
-    let both = [proposed("2025-03-30", "2.5"), proposed("2025-03-31", "0.5")];
+    let both = [
+        proposed(&incomes[0], "2025-03-30", "2.5"),
+        proposed(&incomes[1], "2025-03-31", "0.5"),
+    ];
     assert_eq!(first["dividends"], json!(both));
     assert_eq!(first["portfolio"]["performance"]["income"], "0");
 
@@ -480,7 +484,10 @@ fn a_reported_dividend_is_proposed_then_confirmed_or_ignored() {
     let mut left = both[1].clone();
     left["usualTax"] = json!("0.15");
     assert_eq!(confirmed["dividends"], json!([left]));
-    assert_eq!(app.ok("incomes", json!({}))[0]["date"], "2025-03-31");
+    let income = app.ok("incomes", json!({}))[0].clone();
+    assert_eq!(income["date"], "2025-03-31");
+    // The tags of the form go to it.
+    assert_eq!(income["id"], incomes[0]);
 
     let gone = json!({ "code": "not_found", "entity": "reported_dividend" });
     received["tax"] = json!("0");

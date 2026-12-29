@@ -360,6 +360,8 @@ impl TryFrom<DividendKeyData> for DividendKey {
 pub struct ProposedDividendData {
     #[serde(flatten)]
     key: DividendKeyData,
+    /// Id of the income it becomes once confirmed.
+    income_id: String,
     /// Units held or owed then, in the units of today.
     quantity: String,
     /// The user owes it to the lender of these units.
@@ -379,6 +381,7 @@ pub struct ProposedDividendData {
 impl From<ProposedDividend> for ProposedDividendData {
     fn from(proposed: ProposedDividend) -> Self {
         Self {
+            income_id: proposed.key.income().to_string(),
             key: proposed.key.into(),
             quantity: decimal_text(proposed.quantity),
             owed: proposed.owed,
