@@ -213,7 +213,7 @@ it("asks for the missing prices of the holdings, or of an index without a source
   };
   const choice = await open();
   await userEvent.selectOptions(choice, "World");
-  await screen.findByText(/Price of Share/);
+  await screen.findByText(/Price of .Share/);
   expect(screen.queryByRole("table", { name: /^Comparison/ })).toBe(null);
   refusal = noPrice("s1");
   await userEvent.selectOptions(choice, "Share");

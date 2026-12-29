@@ -15,6 +15,7 @@ import {
   saveRisks,
 } from "../src/lib/risks.svelte";
 import { settings } from "../src/lib/settings.svelte";
+import { entities } from "../src/lib/state.svelte";
 
 const DEFAULTS = {
   ...{ largest_asset: "25", largest_account: "60", other_currency: "60" },
@@ -87,7 +88,7 @@ beforeEach(() => {
 
 async function open(section = "Analysis") {
   const asset = { symbol: null, kind: "etf", currency: "EUR" };
-  const entities: Record<string, unknown> = {
+  const records: Record<string, unknown> = {
     accounts: ["a1", "a2"].map((id) => ({
       ...{ id, name: `Account ${id}`, currency: "EUR" },
     })),
@@ -113,7 +114,7 @@ async function open(section = "Analysis") {
     // Shown elsewhere: they have tests of their own.
     if (["overview", "allocation", "fire_start"].includes(command))
       return new Promise(() => undefined);
-    return entities[command] ?? [];
+    return records[command] ?? [];
   });
   render(App);
   await userEvent.click(await screen.findByRole("button", { name: section }));
@@ -320,6 +321,23 @@ it("offers what is missing: expenses, or a price", async () => {
   expect(document.activeElement?.textContent.trim()).toBe(
     "Limits and expenses",
   );
+});
+
+it("keeps the direction of a name to itself in the list of missing data", async () => {
+  await open();
+  entities.assets = entities.assets.map((asset) => ({
+    ...asset,
+    name: "Fund \u2069\u202eevil",
+  }));
+  const missing = [{ kind: "price", asset: "s1", date: "2025-03-31" }];
+  problems = [{ code: "missing_data", missing }];
+  settings.currency = "USD";
+  const row = await waitFor(() => {
+    const found = document.querySelector(".missing li");
+    expect(found).not.toBeNull();
+    return found;
+  });
+  expect(row?.textContent).toMatch(/Price of \u2068Fund evil\u2069 on/);
 });
 
 it("follows the chosen account and has an example in the demo", async () => {
