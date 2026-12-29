@@ -84,6 +84,9 @@ pub struct FearAndGreed {
 pub struct Client {
     yahoo: Server,
     coingecko: Server,
+    /// For the mood of the markets, which never delays the prices.
+    yahoo_extras: Server,
+    coingecko_extras: Server,
 }
 
 impl Default for Client {
@@ -96,9 +99,12 @@ impl Client {
     /// Asks other servers, to test without the real ones. Only then can an address be plain HTTP.
     #[must_use]
     pub fn with_servers(yahoo: &str, coingecko: &str, timeout: Duration) -> Self {
+        let (yahoo, coingecko) = (Server::new(yahoo, timeout), Server::new(coingecko, timeout));
         Self {
-            yahoo: Server::new(yahoo, timeout),
-            coingecko: Server::new(coingecko, timeout),
+            yahoo_extras: yahoo.for_extras(),
+            coingecko_extras: coingecko.for_extras(),
+            yahoo,
+            coingecko,
         }
     }
 
@@ -177,7 +183,7 @@ impl Client {
     /// How much the American market is expected to move: closes of the VIX over the past year. The
     /// request is the same for everyone. It is not an asset, so nothing else ever returns it.
     pub fn volatility(&self, today: Date) -> Result<BTreeMap<Date, Amount>> {
-        let closes = yahoo::volatility(&self.yahoo, today)?;
+        let closes = yahoo::volatility(&self.yahoo_extras, today)?;
         (!closes.is_empty())
             .then_some(closes)
             .ok_or(Error::NoPrices)
@@ -185,6 +191,6 @@ impl Client {
 
     /// The index of cryptocurrencies now. The request is the same for everyone.
     pub fn fear_and_greed(&self) -> Result<FearAndGreed> {
-        coingecko::fear_and_greed(&self.coingecko)
+        coingecko::fear_and_greed(&self.coingecko_extras)
     }
 }

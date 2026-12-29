@@ -3,6 +3,7 @@
 
 use std::time::Duration;
 
+use portfolio_core::domain::Source;
 use portfolio_market::{Client, Error};
 
 use crate::{
@@ -87,6 +88,31 @@ fn failures_are_told_apart() {
     let client = Client::with_servers(nowhere, nowhere, Duration::from_secs(5));
     assert_eq!(client.volatility(today), Err(Error::Offline));
     assert_eq!(client.fear_and_greed(), Err(Error::Offline));
+}
+
+#[test]
+fn the_prices_go_on_when_the_mood_is_told_to_wait() {
+    let is_mood = |path: &str| path.contains("VIX") || path.contains("/global");
+    let (client, fake) = answering(move |path| status(if is_mood(path) { 429 } else { 503 }));
+    let today = date("2026-12-29");
+    for _ in 0..2 {
+        assert_eq!(client.volatility(today), Err(Error::Throttled));
+        assert_eq!(client.fear_and_greed(), Err(Error::Throttled));
+    }
+    assert_eq!(fake.requests().len(), 2);
+    for source in [Source::Yahoo, Source::CoinGecko] {
+        assert_eq!(client.search(source, "coin"), Err(Error::Unavailable));
+    }
+    assert_eq!(fake.requests().len(), 4);
+
+    // The other way round, the mood waits too.
+    let (client, fake) = answering(|_| status(429));
+    for source in [Source::Yahoo, Source::CoinGecko] {
+        assert_eq!(client.search(source, "coin"), Err(Error::Throttled));
+    }
+    assert_eq!(client.volatility(today), Err(Error::Throttled));
+    assert_eq!(client.fear_and_greed(), Err(Error::Throttled));
+    assert_eq!(fake.requests().len(), 2);
 }
 
 #[test]
