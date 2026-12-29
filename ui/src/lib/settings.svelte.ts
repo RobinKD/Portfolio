@@ -17,6 +17,8 @@ const DEFAULTS = {
   currency: "EUR" as Currency,
   /** Whether prices are updated when the application opens. */
   automatic: "on" as (typeof AUTOMATIC_CHOICES)[number],
+  /** Whether the analysis shows the mood of the market, which needs a request of its own. */
+  mood: "off" as (typeof AUTOMATIC_CHOICES)[number],
   /** Whether alerts are checked while the application is closed. */
   background: "unasked" as (typeof BACKGROUND_CHOICES)[number],
   /** UTC time of the last update that reached the sources, or nothing. */
@@ -66,6 +68,7 @@ function load(): typeof DEFAULTS {
     theme: pick(THEME_CHOICES, "theme", DEFAULTS.theme),
     currency: pick(CURRENCIES, "currency", DEFAULTS.currency),
     automatic: pick(AUTOMATIC_CHOICES, "automatic", DEFAULTS.automatic),
+    mood: pick(AUTOMATIC_CHOICES, "mood", DEFAULTS.mood),
     background: pick(BACKGROUND_CHOICES, "background", DEFAULTS.background),
     updated: typeof stored["updated"] === "string" ? stored["updated"] : "",
     incomplete: stored["incomplete"] === true,

@@ -26,6 +26,37 @@ export const en = {
     close: "Close",
     of: (action: string, name: string) => `${action}: ${name}`,
   },
+  mood: {
+    title: "Market mood",
+    stocks: "Shares: the VIX",
+    close: (value: string, day: string) => `${value} at the close of ${day}.`,
+    place: (percent: string, others: number) =>
+      `Higher than ${percent} of the ${String(others)} other trading days of the past year.`,
+    meaning:
+      "The VIX tells how much the prices of options expect the S&P 500, the large American companies, to move over the next 30 days. High means nervous, not “sell”; low means calm, not “buy”. Source: Yahoo Finance.",
+    coins: "Cryptocurrencies: Fear & Greed",
+    value: (value: string, sentiment: string | null) =>
+      sentiment ? `${value} out of 100: ${sentiment}.` : `${value} out of 100.`,
+    updated: (time: string) => `Value of ${time}.`,
+    sentiments: {
+      extreme_fear: "extreme fear",
+      fear: "fear",
+      neutral: "neutral",
+      greed: "greed",
+      extreme_greed: "extreme greed",
+    },
+    coinMeaning:
+      "Index of CoinGecko, from 0 to 100. “Fear” and “greed” are the words of the source: they describe, and advise neither to buy nor to sell.",
+    link: "Open CNN’s Fear & Greed",
+    linkHint:
+      "For the stock market. This page opens in your browser, outside the application, which receives nothing from it.",
+    failed: "The latest value could not be fetched.",
+    ask: "Ask for the latest values",
+    choice: "Show the mood of the market in Analysis",
+    choices: { on: "Yes", off: "No" },
+    privacy:
+      "If the mood of the market is shown, opening Analysis asks Yahoo Finance for the VIX and CoinGecko for its Fear & Greed index, at most every 6 hours, or only on request if the update above is off. These requests are the same for everyone. The link to CNN opens your browser: the application itself never contacts that site.",
+  },
   allocation: {
     title: "Allocation",
     hint: (day: string) =>
@@ -1385,6 +1416,7 @@ export const en = {
         "The source only gives the prices of the last year for this asset.",
       in_future: "This moment is still to come.",
       no_rate: "The exchange rate of that day is missing.",
+      no_browser: "No browser could be opened.",
       no_prices: "The source has no recent price for this asset.",
       empty_name: "Enter a name.",
       invalid_period: "The period ends before it starts.",

@@ -69,6 +69,15 @@
       onchange={saveSettings}
       disabled={demo}
     />
+    <Choice
+      label={t().mood.choice}
+      bind:value={settings.mood}
+      options={AUTOMATIC_CHOICES.map((choice) => ({
+        value: choice,
+        label: t().mood.choices[choice],
+      }))}
+      onchange={saveSettings}
+    />
   </div>
   {#each t().update.privacy as text (text)}
     <p>{text}</p>
@@ -76,6 +85,7 @@
   {#if background.schedulable !== null && !demo}
     <p>{t().update.hourly}</p>
   {/if}
+  <p>{t().mood.privacy}</p>
 </section>
 {#if hasBackground()}
   <section aria-labelledby="background-title">
