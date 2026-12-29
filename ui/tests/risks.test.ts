@@ -303,7 +303,17 @@ it("offers what is missing: expenses, or a price", async () => {
   await userEvent.click(
     screen.getByRole("button", { name: "Enter the monthly expenses" }),
   );
-  screen.getByRole("dialog", { name: "Limits and expenses" });
+  const dialog = within(
+    screen.getByRole("dialog", { name: "Limits and expenses" }),
+  );
+  outcomes.reserve = measured("4", "above", true);
+  await userEvent.type(dialog.getByLabelText(/^Expenses per month/), "1500");
+  await userEvent.click(dialog.getByRole("button", { name: "Save" }));
+  await card("Emergency reserve").findByText("4 months");
+  // The button that opened the dialog is gone.
+  expect(document.activeElement?.textContent.trim()).toBe(
+    "Limits and expenses",
+  );
 });
 
 it("follows the chosen account and has an example in the demo", async () => {

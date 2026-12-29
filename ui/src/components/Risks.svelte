@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tick } from "svelte";
+
   import { api } from "../lib/api";
   import type { MissingData } from "../lib/errors";
   import { formatQuantity, formatShare, isolated } from "../lib/format";
@@ -31,6 +33,7 @@
   const account = $derived(chosenAccount());
   let isEditing = $state(false);
   let leaveOut = $state<HTMLElement>();
+  let opener = $state<HTMLElement>();
 
   api.appInfo().then(
     ({ demo }) => {
@@ -111,6 +114,15 @@
       ? texts.months(formatQuantity(value, language()))
       : formatShare(value, language());
 
+  async function closeSettings() {
+    isEditing = false;
+    // Once the dialog has given the focus back: the button that asks for the expenses goes away
+    // when they are known.
+    await tick();
+    if (risks.expenses[settings.currency])
+      opener?.focus({ preventScroll: true });
+  }
+
   function exclude(id: string) {
     if (id) saveRisks({ excluded: [...risks.excluded, id] });
   }
@@ -126,7 +138,9 @@
   <header class="wrap">
     <h2 id="risks-title">{titleOf(texts.title, account)}</h2>
     {#if found}
-      <button onclick={() => (isEditing = true)}>{texts.settings}</button>
+      <button bind:this={opener} onclick={() => (isEditing = true)}>
+        {texts.settings}
+      </button>
     {/if}
   </header>
   <p class="hint spaced">{texts.explained}</p>
@@ -157,7 +171,7 @@
 </section>
 
 {#if isEditing && found}
-  <RiskSettings findings={found.findings} onclose={() => (isEditing = false)} />
+  <RiskSettings findings={found.findings} onclose={closeSettings} />
 {/if}
 
 {#snippet line(finding: RiskFinding)}
