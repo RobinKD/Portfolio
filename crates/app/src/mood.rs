@@ -80,7 +80,7 @@ pub async fn stock_mood<R: Runtime>(app: AppHandle<R>, ask: Ask) -> Result<MoodA
     in_background(app.clone(), move |portfolio, client| {
         let fetch = || stocks(&client.volatility(portfolio.today()).map_err(from_source)?);
         let known = &app.state::<Memory>().stocks;
-        Ok(read(known, ask, portfolio.now().timestamp(), fetch))
+        Ok(read(known, ask, || portfolio.now().timestamp(), fetch))
     })
     .await
 }
@@ -98,7 +98,9 @@ pub async fn coin_mood<R: Runtime>(app: AppHandle<R>, ask: Ask) -> Result<MoodAn
     }
     in_background(app.clone(), move |portfolio, client| {
         let fetch = || {
-            let found = client.fear_and_greed().map_err(from_source)?;
+            let found = client
+                .fear_and_greed(portfolio.now().timestamp())
+                .map_err(from_source)?;
             Ok(CoinMood {
                 time: found.time.to_string(),
                 value: found.value,
@@ -106,19 +108,21 @@ pub async fn coin_mood<R: Runtime>(app: AppHandle<R>, ask: Ask) -> Result<MoodAn
             })
         };
         let known = &app.state::<Memory>().coins;
-        Ok(read(known, ask, portfolio.now().timestamp(), fetch))
+        Ok(read(known, ask, || portfolio.now().timestamp(), fetch))
     })
     .await
 }
 
-/// Locked during the request, so that a second opening waits for its answer.
+/// Locked during the request, so that a second opening waits for its answer. The time is read after
+/// that, or it could be before the one of the request, like after a clock was set back.
 fn read<T: Clone>(
     known: &Mutex<Known<T>>,
     ask: Ask,
-    now: Timestamp,
+    now: impl FnOnce() -> Timestamp,
     fetch: impl FnOnce() -> Result<T>,
 ) -> MoodAnswer<T> {
     let mut known = known.lock().unwrap_or_else(PoisonError::into_inner);
+    let now = now();
     if ask == Ask::Now || (ask == Ask::WhenDue && known.is_due(now)) {
         known.asked = Some(now);
         match fetch() {
@@ -211,10 +215,15 @@ mod tests {
         let now = Timestamp::UNIX_EPOCH;
         let mut asked = 0;
         let mut ask = |ask| {
-            let answer = read(&known, ask, now, || {
-                asked += 1;
-                Err(ApiError::Offline)
-            });
+            let answer = read(
+                &known,
+                ask,
+                || now,
+                || {
+                    asked += 1;
+                    Err(ApiError::Offline)
+                },
+            );
             assert!(answer.mood.is_none());
             (asked, answer.failure.is_some())
         };
@@ -223,5 +232,15 @@ mod tests {
         assert_eq!(ask(Ask::WhenDue), (1, true));
         assert_eq!(ask(Ask::Never), (1, true));
         assert_eq!(ask(Ask::Now), (2, true));
+    }
+
+    #[test]
+    fn an_opening_that_waited_does_not_ask_with_an_older_time() {
+        let known = Mutex::new(Known::<()>::default());
+        let now = || {
+            assert!(known.try_lock().is_err());
+            Timestamp::UNIX_EPOCH
+        };
+        read(&known, Ask::WhenDue, now, || Ok(()));
     }
 }

@@ -360,11 +360,13 @@ pub(crate) fn volatility(server: &Server, today: Date) -> Result<BTreeMap<Date, 
     let zone = zone(&result.meta)?;
     let mut closes = closes(&result, &zone, today.saturating_sub(1.year()), today)?;
     let meta = &result.meta;
-    if let (Some(time), Some(periods)) = (meta.regular_market_time, &meta.current_trading_period)
-        && time < periods.regular.end
-    {
-        // After the close, that time is the one of the close.
-        closes.retain(|&date, _| Ok(date) != day(periods.regular.start, &zone));
+    // Without them, nobody knows whether the last value is a close.
+    let time = meta.regular_market_time.ok_or(Error::Unexpected)?;
+    let periods = meta.current_trading_period.as_ref();
+    let session = &periods.ok_or(Error::Unexpected)?.regular;
+    // After the close, that time is the one of the close.
+    if time < session.end {
+        closes.remove(&day(session.start, &zone)?);
     }
     Ok(closes)
 }

@@ -21,7 +21,8 @@ fn mood(app: &Window, ask: &str) -> Value {
 /// Closes of 10, 12, 14, 16 and 15, from 2025-03-24 to 2025-03-28.
 fn week() -> String {
     r#"{"chart":{"result":[{"meta":{"currency":"USD","symbol":"^VIX",
-        "exchangeTimezoneName":"UTC","dataGranularity":"1d"},
+        "exchangeTimezoneName":"UTC","dataGranularity":"1d","regularMarketTime":1743192000,
+        "currentTradingPeriod":{"regular":{"start":1743163200,"end":1743192000}}},
         "timestamp":[1742817600,1742904000,1742990400,1743076800,1743163200],
         "indicators":{"quote":[{"close":[10,12,14,16,15]}]}}],"error":null}}"#
         .to_owned()

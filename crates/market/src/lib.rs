@@ -190,7 +190,7 @@ impl Client {
     }
 
     /// The index of cryptocurrencies now. The request is the same for everyone.
-    pub fn fear_and_greed(&self) -> Result<FearAndGreed> {
-        coingecko::fear_and_greed(&self.coingecko_extras)
+    pub fn fear_and_greed(&self, now: Timestamp) -> Result<FearAndGreed> {
+        coingecko::fear_and_greed(&self.coingecko_extras, now)
     }
 }

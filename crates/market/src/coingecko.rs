@@ -66,10 +66,13 @@ struct Index {
     sentiment: Value,
 }
 
+/// How late the clock of the user can be.
+const LATE_CLOCK: SignedDuration = SignedDuration::from_hours(24);
+
 /// Classes of the index. Only the first one was seen in an answer (on 2026-12-29).
 const SENTIMENTS: [&str; 5] = ["extreme_fear", "fear", "neutral", "greed", "extreme_greed"];
 
-pub(crate) fn fear_and_greed(server: &Server) -> Result<FearAndGreed> {
+pub(crate) fn fear_and_greed(server: &Server, now: Timestamp) -> Result<FearAndGreed> {
     let GlobalAnswer { data } = server.get("/api/v3/global", &[])?;
     let Index { value, sentiment } = data.fear_and_greed_index;
     if value > 100 {
@@ -77,6 +80,9 @@ pub(crate) fn fear_and_greed(server: &Server) -> Result<FearAndGreed> {
     }
     let sentiment = SENTIMENTS.into_iter().find(|&known| sentiment == known);
     let time = Timestamp::from_second(data.updated_at).map_err(|_| Error::Unexpected)?;
+    if time.duration_since(now) > LATE_CLOCK {
+        return Err(Error::Unexpected);
+    }
     Ok(FearAndGreed {
         value,
         sentiment,

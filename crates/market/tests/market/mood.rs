@@ -3,6 +3,7 @@
 
 use std::time::Duration;
 
+use jiff::Timestamp;
 use portfolio_core::domain::Source;
 use portfolio_market::{Client, Error};
 
@@ -13,6 +14,11 @@ use crate::{
 
 const GLOBAL: &str = include_str!("answers/coingecko-global.json");
 const MOOD: &str = include_str!("answers/yahoo-mood.json");
+
+/// Some minutes after the answers.
+fn now() -> Timestamp {
+    "2026-12-29T07:10:00Z".parse().unwrap()
+}
 
 fn closes_of(answer: String) -> Result<Vec<String>, Error> {
     let (client, _fake) = answering(move |_| ok(answer.clone()));
@@ -68,6 +74,8 @@ fn other_answers_are_refused() {
         ("17.0", "-17.0", Error::Unexpected),
         ("[1766995200,", "[", Error::Unexpected),
         ("{\"chart\"", "<html>", Error::Unexpected),
+        ("\"regularMarketTime\"", "\"time\"", Error::Unexpected),
+        ("\"currentTradingPeriod\"", "\"period\"", Error::Unexpected),
     ] {
         assert!(MOOD.contains(part), "{part}");
         assert_eq!(closes_of(MOOD.replace(part, bad)), Err(error), "{bad}");
@@ -83,11 +91,11 @@ fn failures_are_told_apart() {
     let (client, _fake) = answering(|_| status(429));
     let today = date("2026-12-29");
     assert_eq!(client.volatility(today), Err(Error::Throttled));
-    assert_eq!(client.fear_and_greed(), Err(Error::Throttled));
+    assert_eq!(client.fear_and_greed(now()), Err(Error::Throttled));
     let nowhere = "http://127.0.0.1:9";
     let client = Client::with_servers(nowhere, nowhere, Duration::from_secs(5));
     assert_eq!(client.volatility(today), Err(Error::Offline));
-    assert_eq!(client.fear_and_greed(), Err(Error::Offline));
+    assert_eq!(client.fear_and_greed(now()), Err(Error::Offline));
 }
 
 #[test]
@@ -97,7 +105,7 @@ fn the_prices_go_on_when_the_mood_is_told_to_wait() {
     let today = date("2026-12-29");
     for _ in 0..2 {
         assert_eq!(client.volatility(today), Err(Error::Throttled));
-        assert_eq!(client.fear_and_greed(), Err(Error::Throttled));
+        assert_eq!(client.fear_and_greed(now()), Err(Error::Throttled));
     }
     assert_eq!(fake.requests().len(), 2);
     for source in [Source::Yahoo, Source::CoinGecko] {
@@ -111,14 +119,14 @@ fn the_prices_go_on_when_the_mood_is_told_to_wait() {
         assert_eq!(client.search(source, "coin"), Err(Error::Throttled));
     }
     assert_eq!(client.volatility(today), Err(Error::Throttled));
-    assert_eq!(client.fear_and_greed(), Err(Error::Throttled));
+    assert_eq!(client.fear_and_greed(now()), Err(Error::Throttled));
     assert_eq!(fake.requests().len(), 2);
 }
 
 #[test]
 fn reads_the_index_of_cryptocurrencies() {
     let (client, fake) = answering(|_| ok(GLOBAL));
-    let found = client.fear_and_greed().unwrap();
+    let found = client.fear_and_greed(now()).unwrap();
     assert_eq!((found.value, found.sentiment), (18, Some("extreme_fear")));
     assert_eq!(found.time.to_string(), "2026-12-29T07:04:59Z");
     let line = fake.requests()[0].lines().next().unwrap().to_owned();
@@ -134,11 +142,14 @@ fn reads_the_index_of_cryptocurrencies() {
         (":18", ":null", Err(Error::Unexpected)),
         ("fear_and_greed_index", "other", Err(Error::Unexpected)),
         (":1798527899", ":99999999999999", Err(Error::Unexpected)),
+        // One day late is a wrong clock, and a year is a wrong answer.
+        (":1798527899", ":1798614299", Ok((18, Some("extreme_fear")))),
+        (":1798527899", ":1830063899", Err(Error::Unexpected)),
         ("{\"data\"", "<html>", Err(Error::Unexpected)),
     ] {
         assert!(GLOBAL.contains(part), "{part}");
         let (client, _fake) = answering(move |_| ok(GLOBAL.replace(part, other)));
-        let found = client.fear_and_greed();
+        let found = client.fear_and_greed(now());
         assert_eq!(
             found.map(|it| (it.value, it.sentiment)),
             expected,
