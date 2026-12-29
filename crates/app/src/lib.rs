@@ -33,6 +33,7 @@ mod proposal;
 mod store_file;
 mod sync;
 mod sync_commands;
+mod tag_commands;
 mod update;
 mod watch_commands;
 
@@ -198,6 +199,14 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         watch_commands::watch_asset,
         watch_commands::watch_listing,
         proposal::propose_price,
+        tag_commands::tags,
+        tag_commands::save_tag,
+        tag_commands::join_tags,
+        tag_commands::delete_tag,
+        tag_commands::record_tags,
+        tag_commands::set_tags,
+        tag_commands::notes,
+        tag_commands::set_note,
         update::update_steps,
         update::run_update_step,
         exchange_commands::export_data,

@@ -28,6 +28,12 @@ pub enum ApiError {
     /// More tax withheld than the gross amount.
     TaxAboveGross,
     InvalidPeriod,
+    /// The name of a tag is too long or has a semicolon.
+    InvalidTag,
+    /// Another tag has this name, perhaps with other capitals.
+    TagNameTaken,
+    TooManyTags,
+    NoteTooLong,
     Overflow,
     Oversell {
         account: String,
@@ -240,6 +246,10 @@ impl From<Error> for ApiError {
     fn from(error: Error) -> Self {
         match error {
             Error::EmptyName => Self::EmptyName,
+            Error::InvalidTag => Self::InvalidTag,
+            Error::TagNameTaken => Self::TagNameTaken,
+            Error::TooManyTags => Self::TooManyTags,
+            Error::NoteTooLong => Self::NoteTooLong,
             // `data` names the field itself; these only cover values it does not build.
             Error::NotPositive(_) => Self::NotPositive { field: "amount" },
             Error::Negative(_) => Self::Negative { field: "amount" },

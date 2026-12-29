@@ -1394,6 +1394,12 @@ export const en = {
       no_rate: "The exchange rate of that day is missing.",
       no_prices: "The source has no recent price for this asset.",
       empty_name: "Enter a name.",
+      invalid_tag:
+        "The name of a tag has at most 60 characters and no semicolon.",
+      tag_name_taken: "Another tag already has this name.",
+      too_many_tags:
+        "There are too many tags: at most 1,000, and 100 on one entry.",
+      note_too_long: "This note is longer than 2,000 characters.",
       invalid_period: "The period ends before it starts.",
       tax_above_gross: "The tax withheld is more than the gross amount.",
       overflow: "These numbers are too large to calculate with.",

@@ -39,6 +39,8 @@ pub struct AllocationData {
     kind: GroupsData,
     account: GroupsData,
     currency: GroupsData,
+    /// An asset counts whole in each of its tags, so these shares can add up to more than 100.
+    tag: Vec<GroupData>,
     shorts: Vec<ShortData>,
     /// Zero or below, like the cash.
     debts: String,
@@ -104,6 +106,8 @@ impl From<Group> for GroupData {
             GroupKey::Item(item) => ("item", Some(item.to_string())),
             GroupKey::Cash => ("cash", None),
             GroupKey::Items => ("items", None),
+            GroupKey::Tag(tag) => ("tag", Some(tag.to_string())),
+            GroupKey::Untagged => ("untagged", None),
             GroupKey::Others => ("others", None),
         };
         Self {
@@ -166,7 +170,7 @@ pub fn allocation(
     let account = account.map(|id| parse(id, "account")).transpose()?;
     let scope = account.map_or(Scope::Portfolio, Scope::Account);
     let today = portfolio.today();
-    let (report, uncertain, old_items) = portfolio.with(|store| {
+    let (report, uncertain, old_items, tags) = portfolio.with(|store| {
         let day = Period::new(today, today)?;
         let with_items = matches!((base, scope), (BaseChoice::NetWorth, Scope::Portfolio));
         Ok::<_, ApiError>((
@@ -177,6 +181,7 @@ pub fn allocation(
             } else {
                 Vec::new()
             },
+            store.tags_by_record()?.assets,
         ))
     })?;
     // The other commands do not wait for the calculation.
@@ -195,6 +200,11 @@ pub fn allocation(
         kind: groups(&found, Grouping::Kind)?,
         account: groups(&found, Grouping::Account)?,
         currency: groups(&found, Grouping::Currency)?,
+        tag: found
+            .groups_by_tag(&tags)?
+            .into_iter()
+            .map(GroupData::from)
+            .collect(),
         shorts: found.apart.shorts.iter().map(ShortData::from).collect(),
         debts: decimal_text(found.apart.debts),
         negative_cash: decimal_text(found.apart.negative_cash),

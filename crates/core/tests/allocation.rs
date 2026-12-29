@@ -14,7 +14,8 @@ use entries::cash;
 use items::{add_item, item};
 use jiff::ToSpan;
 use portfolio_core::{
-    Allocation, Base, Error, Grouping, Period, Report, Scope, Store, Unvalued,
+    Allocation, Base, Error, GroupKey, Grouping, Period, Report, Scope, Store, Tag, TagId, TagName,
+    TagTarget, Unvalued,
     domain::{Account, Asset, AssetKind, Currency, ItemKind, Transaction, TransactionId},
 };
 use rust_decimal::Decimal;
@@ -331,4 +332,52 @@ fn many_holdings_and_transactions_add_up() {
     let sum = shares.sum::<Decimal>() + others.share.unwrap();
     assert_eq!(sum.round_dp(20), dec("100"));
     assert_eq!(others.assets.len(), 192);
+}
+
+#[test]
+fn an_asset_counts_whole_in_each_of_its_tags() {
+    let mut world = world();
+    let fund = world
+        .store
+        .assets()
+        .unwrap()
+        .into_iter()
+        .find(|it| it.id != world.share.id);
+    let tags = ["Risk", "World", "Unused"].map(|name| {
+        let (id, name) = (TagId::random(), TagName::new(name).unwrap());
+        world.store.add_tag(&Tag { id, name }).unwrap();
+        id
+    });
+    let of_fund = TagTarget::Asset(fund.unwrap().id);
+    world.store.set_tags(of_fund, &tags[..2]).unwrap();
+    let found = |world: &World, base| -> Vec<_> {
+        let tags = world.store.tags_by_record().unwrap().assets;
+        let groups = world
+            .allocation(base)
+            .groups_by_tag(&tags)
+            .unwrap()
+            .into_iter();
+        let mut found: Vec<_> = groups
+            .map(|group| (group.key, group.value, group.share.unwrap().round_dp(2)))
+            .collect();
+        found.sort_unstable();
+        found
+    };
+    let mut expected = vec![
+        (GroupKey::Tag(tags[0]), dec("600"), dec("65.22")),
+        (GroupKey::Tag(tags[1]), dec("600"), dec("65.22")),
+        (GroupKey::Untagged, dec("320"), dec("34.78")),
+    ];
+    expected.sort_unstable();
+    assert_eq!(found(&world, Base::Holdings), expected);
+    // Cash has no tag, and is no asset without one.
+    let worth = found(&world, Base::NetWorth);
+    assert!(
+        worth.contains(&(GroupKey::Cash, dec("80"), dec("8"))),
+        "{worth:?}"
+    );
+    assert!(
+        worth.contains(&(GroupKey::Untagged, dec("320"), dec("32"))),
+        "{worth:?}"
+    );
 }

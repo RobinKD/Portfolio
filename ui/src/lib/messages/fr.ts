@@ -1392,6 +1392,12 @@ export const fr: Messages = {
       no_rate: "Le taux de change de ce jour manque.",
       no_prices: "La source n’a pas de cours récent pour cet actif.",
       empty_name: "Saisissez un nom.",
+      invalid_tag:
+        "Le nom d’une étiquette a au plus 60 caractères, sans point-virgule.",
+      tag_name_taken: "Une autre étiquette porte déjà ce nom.",
+      too_many_tags:
+        "Il y a trop d’étiquettes : au plus 1 000, et 100 par élément.",
+      note_too_long: "Cette note dépasse 2 000 caractères.",
       invalid_period: "La période se termine avant de commencer.",
       tax_above_gross: "L’impôt retenu dépasse le montant brut.",
       overflow: "Ces nombres sont trop grands pour le calcul.",

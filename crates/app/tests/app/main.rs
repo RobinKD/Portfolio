@@ -24,4 +24,5 @@ mod overview;
 mod store_file;
 mod sync;
 mod sync_peer;
+mod tags;
 mod update;
