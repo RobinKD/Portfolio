@@ -216,6 +216,15 @@ impl<T: Mergeable + PartialEq> Rows<T> {
         }
     }
 
+    /// Like [`bring_back`](Self::bring_back), without those deleted with what they belong to.
+    pub(super) fn bring_back_own(&mut self, is_needed: impl Fn(&T) -> bool) {
+        for row in self.0.values_mut() {
+            if !row.live && !row.stamp.with_parent && is_needed(&row.record) {
+                row.derive(true, Merged::BroughtBack);
+            }
+        }
+    }
+
     /// Marks the rows deleted at the same time as their asset.
     fn mark_deleted_with(
         &mut self,

@@ -17,6 +17,7 @@ use crate::{
     correction::keep_covered,
     fault::checkpoint,
     record::{stamp, upsert},
+    tag::bring_back_note,
 };
 
 impl Store {
@@ -75,9 +76,11 @@ impl Plan {
         let mut tags = TagImporter::new(db, now)?;
         for account in &self.new_accounts {
             upsert(db, account, now)?;
+            bring_back_note(db, account.id)?;
         }
         for asset in &self.new_assets {
             upsert(db, asset, now)?;
+            bring_back_note(db, asset.id)?;
             tags.add(asset.id, self.asset_tags.get(&asset.id).map(String::as_str))?;
         }
         for item in &self.new_items {

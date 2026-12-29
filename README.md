@@ -457,7 +457,7 @@ Un actif, une transaction, un dividende ou un intérêt peut porter des étiquet
 |---|---|
 | Nom | 60 caractères au plus, sans point-virgule. *Risque* et *risque* sont le même nom. |
 | Limites | 1 000 étiquettes, 100 par élément ; 2 000 caractères par note. À la lecture d'un fichier, seul ce qui dépasse est laissé de côté. |
-| Fusion et synchronisation | La modification la plus récente gagne. Une étiquette supprimée disparaît partout. Une note écrite sur un compte ou un actif supprimé de l'autre côté le fait revenir. |
+| Fusion et synchronisation | La modification la plus récente gagne. Une étiquette supprimée disparaît partout ; si un autre appareil venait d'y réunir une autre étiquette, celle-ci revient. Une note écrite sur un compte ou un actif supprimé de l'autre côté le fait revenir. |
 | Même nom créé sur deux appareils | Les deux étiquettes restent, et l'application le signale. |
 | Export CSV et JSON | Avec les étiquettes, **sans les notes des comptes et des actifs** : seule une sauvegarde les contient. |
 | Import | Un nouvel élément reçoit ses étiquettes ; un élément déjà présent garde les siennes. |

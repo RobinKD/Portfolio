@@ -19,7 +19,8 @@ use crate::{
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct TagRow {
     pub(crate) tag: Tag,
-    /// Of a deleted one: the tag that has its records now.
+    /// The tag that has its records now. If it is live all the same, a merge
+    /// [brought it back](crate::Merge).
     pub(crate) joined_into: Option<TagId>,
 }
 
@@ -45,6 +46,8 @@ impl Record for TagRow {
         ]
     }
 
+    // What is refused here disappears from restored backups and merges. So a change of what
+    // `TagName` accepts, or of the characters it hides, needs a new version of the schema.
     fn read(fields: &Fields<'_>) -> Result<Self> {
         let name = |text: &str| {
             let name = TagName::new(text).ok()?;

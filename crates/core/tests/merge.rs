@@ -1636,6 +1636,47 @@ fn tags_with_the_same_name_both_stay_and_are_told() {
     assert_eq!((merge.lookalikes.len(), other.lookalikes.len()), (1, 1));
 }
 
+/// Whoever deletes a tag also deletes those joined into it, but only those they know of.
+#[test]
+fn a_tag_joined_into_one_that_is_deleted_elsewhere_comes_back() {
+    let [first, second, last] = [(); 3].map(|()| TagId::random());
+    let names = |store: &Store| -> Vec<_> {
+        let tags = store.tags().unwrap().into_iter();
+        tags.map(|used| (used.tag.name.as_str().to_owned(), used.assets))
+            .collect()
+    };
+    for knows in [false, true] {
+        let (mut a, mut b, _, asset) = pair();
+        let store = a.at(START + 1);
+        for (id, name) in [(first, "First"), (second, "Second"), (last, "Last")] {
+            store.add_tag(&tag(id, name)).unwrap();
+        }
+        let of = TagTarget::Asset(asset.id);
+        store.set_tags(of, &[first]).unwrap();
+        exchange(&mut a, &mut b);
+        let store = a.at(START + 2);
+        store.join_tags(first, second).unwrap();
+        store.join_tags(second, last).unwrap();
+        if knows {
+            exchange(&mut a, &mut b);
+        }
+        b.at(START + 3).delete_tag(last).unwrap();
+        exchange(&mut a, &mut b);
+        if knows {
+            assert_eq!(names(&a.store), []);
+            continue;
+        }
+        // The last of the chain, with what was joined into it.
+        assert_eq!(names(&a.store), [("Second".to_owned(), 1)]);
+
+        // It is a tag like any other: once deleted, it stays so.
+        a.at(START + 4).delete_tag(second).unwrap();
+        exchange(&mut a, &mut b);
+        exchange(&mut a, &mut b);
+        assert_eq!((names(&a.store), names(&b.store)), (vec![], vec![]));
+    }
+}
+
 #[test]
 fn a_merge_tells_the_notes_that_change() {
     let (mut a, mut b, account, asset) = pair();
@@ -1745,14 +1786,42 @@ impl Labelled {
     }
 }
 
+#[derive(Clone)]
+struct TagFact {
+    /// With whether the tag it was joined into was deleted by someone who knew of it.
+    time: (i64, bool),
+    name: String,
+    state: TagState,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum TagState {
+    Live,
+    Deleted,
+    Joined(TagId),
+}
+
+impl TagFact {
+    fn new(time: i64, name: &str, state: TagState) -> Self {
+        let name = name.to_owned();
+        Self {
+            time: (time, false),
+            name,
+            state,
+        }
+    }
+}
+
 /// What the rules say, apart from how rows are stored and marked: for each fact, the latest change of
 /// any device. Whether a tag shows on a record follows from the facts alone.
 #[derive(Clone, Default)]
 struct Facts {
-    /// The name of a tag, or the one it was joined into, or none of both once deleted.
-    tags: BTreeMap<TagId, (i64, Option<String>, Option<TagId>)>,
+    tags: BTreeMap<TagId, TagFact>,
     links: BTreeMap<(Labelled, TagId), (i64, bool)>,
-    records: BTreeMap<Labelled, (i64, bool)>,
+    /// The second number orders a change after what was only kept in the same second.
+    records: BTreeMap<Labelled, ((i64, u8), bool)>,
+    /// The changes to make, not a fact.
+    mostly_joins: bool,
     /// With whether it was deleted with its record, which is no change of the note.
     notes: BTreeMap<Labelled, ((i64, bool), Option<String>)>,
 }
@@ -1771,7 +1840,7 @@ impl Facts {
                 }
             }
         }
-        latest(&mut self.tags, &other.tags, |fact| fact.0);
+        latest(&mut self.tags, &other.tags, |fact| fact.time);
         latest(&mut self.links, &other.links, |fact| fact.0);
         latest(&mut self.records, &other.records, |fact| fact.0);
         latest(&mut self.notes, &other.notes, |fact| fact.0);
@@ -1789,10 +1858,21 @@ impl Facts {
         notes.collect()
     }
 
+    /// Also one joined into a tag that was deleted by someone who did not know it.
+    fn is_shown(&self, tag: TagId) -> bool {
+        let fact = &self.tags[&tag];
+        match fact.state {
+            TagState::Live => true,
+            TagState::Deleted => false,
+            TagState::Joined(into) => !fact.time.1 && self.tags[&into].state == TagState::Deleted,
+        }
+    }
+
     fn target(&self, tag: TagId) -> Option<TagId> {
-        match self.tags.get(&tag)? {
-            (_, Some(_), _) => Some(tag),
-            (_, None, into) => self.target((*into)?),
+        match self.tags[&tag].state {
+            _ if self.is_shown(tag) => Some(tag),
+            TagState::Joined(into) => self.target(into),
+            _ => None,
         }
     }
 
@@ -1809,39 +1889,67 @@ impl Facts {
         shown
     }
 
+    /// Once the user goes on with a record that is back for its note, it stays without the note too.
+    /// This is as old as its deletion, for what happened elsewhere.
+    fn keep_brought_back(&mut self) {
+        let back = self.records.iter().filter(|(_, fact)| !fact.1);
+        let back = back.filter(|(record, _)| self.is_live(**record));
+        let kept: Vec<_> = back
+            .map(|(record, fact)| (*record, ((fact.0.0 + 1, 0), true)))
+            .collect();
+        self.records.extend(kept);
+    }
+
     /// The same change here and in the application.
     fn change(&mut self, store: &mut Store, random: &mut Random, now: i64) -> Result<()> {
-        let live = self.tags.iter().filter(|(_, fact)| fact.1.is_some());
-        let live: Vec<_> = live.map(|(id, _)| *id).collect();
+        self.keep_brought_back();
+        let tags: Vec<_> = self.tags.keys().copied().collect();
+        let live = tags.iter().copied().filter(|tag| self.is_shown(*tag));
+        let live: Vec<_> = live.collect();
         let records = self.records.keys().copied();
         let records: Vec<_> = records.filter(|id| self.is_live(*id)).collect();
         let name = now.to_string();
         let (Some(&one), Some(&other)) = (random.pick(&live), random.pick(&live)) else {
-            return self.add(store, now);
+            return self.add(store, random, now);
         };
-        match (random.below(14), random.pick(&records)) {
+        let action = if self.mostly_joins {
+            *random.pick(&[0, 0, 1, 1, 1, 1, 8, 8, 13]).unwrap()
+        } else {
+            random.below(14)
+        };
+        match (action, random.pick(&records)) {
             (0, _) => {
-                self.tags.insert(one, (now, None, None));
+                for tag in tags.into_iter().filter(|tag| *tag != one) {
+                    if self.target(tag) == Some(one) {
+                        self.tags.get_mut(&tag).unwrap().time.1 = true;
+                    }
+                }
+                let name = self.tags[&one].name.clone();
+                let fact = TagFact::new(now, &name, TagState::Deleted);
+                self.tags.insert(one, fact);
                 store.delete_tag(one)
             }
             (1 | 2, _) if one != other => {
-                self.tags.insert(one, (now, None, Some(other)));
-                self.tags.get_mut(&other).unwrap().0 = now;
+                for (tag, state) in [(one, TagState::Joined(other)), (other, TagState::Live)] {
+                    let name = self.tags[&tag].name.clone();
+                    self.tags.insert(tag, TagFact::new(now, &name, state));
+                }
                 store.join_tags(one, other)
             }
             (3, _) => {
-                self.tags.insert(one, (now, Some(name.clone()), None));
+                self.tags
+                    .insert(one, TagFact::new(now, &name, TagState::Live));
                 store.rename_tag(&tag(one, &name))
             }
             (4, Some(&record)) => {
-                self.records.insert(record, (now, false));
+                self.records.insert(record, ((now, 1), false));
                 if let Some(((_, with_record), Some(_))) = self.notes.get_mut(&record) {
                     *with_record = true;
                 }
                 record.delete(store)
             }
             (5, Some(&record)) => {
-                self.records.insert(record, (now, true));
+                self.records.insert(record, ((now, 1), true));
                 record.save_again(store)
             }
             (6 | 7, Some(&record)) if record.noted().is_some() => {
@@ -1855,7 +1963,7 @@ impl Facts {
             (6..=12, Some(&record)) if record.tagged().is_some() => {
                 let wanted = BTreeSet::from([one, other]);
                 let mut kept = BTreeSet::new();
-                for tag in self.tags.keys().copied().collect::<Vec<_>>() {
+                for tag in tags {
                     let Some(shown) = self.target(tag) else {
                         continue;
                     };
@@ -1872,14 +1980,17 @@ impl Facts {
                 }
                 store.set_tags(record.tagged().unwrap(), &[one, other])
             }
-            _ => self.add(store, now),
+            _ => self.add(store, random, now),
         }
     }
 
-    fn add(&mut self, store: &mut Store, now: i64) -> Result<()> {
-        let id = TagId::random();
-        self.tags.insert(id, (now, Some(now.to_string()), None));
-        store.add_tag(&tag(id, &now.to_string()))
+    fn add(&mut self, store: &mut Store, random: &mut Random, now: i64) -> Result<()> {
+        // Its place among the others decides which one is picked next.
+        let id = format!("00000000-0000-4000-8000-{:012x}", random.below(1 << 40));
+        let (id, name) = (id.parse().unwrap(), now.to_string());
+        self.tags
+            .insert(id, TagFact::new(now, &name, TagState::Live));
+        store.add_tag(&tag(id, &name))
     }
 
     #[track_caller]
@@ -1907,8 +2018,8 @@ impl Facts {
         let names = device.store.tags().unwrap().into_iter();
         let names = names.map(|used| (used.tag.id, used.tag.name.as_str().to_owned()));
         let names: BTreeMap<_, _> = names.collect();
-        let expected = self.tags.iter();
-        let expected = expected.filter_map(|(id, fact)| Some((*id, fact.1.clone()?)));
+        let expected = self.tags.iter().filter(|(id, _)| self.is_shown(**id));
+        let expected = expected.map(|(id, fact)| (*id, fact.name.clone()));
         assert!(names.into_iter().eq(expected), "{seed}");
     }
 }
@@ -1931,11 +2042,11 @@ fn tags_are_what_the_latest_changes_say_in_any_order() {
         Labelled::Account(alone.id),
     ];
     let start = Facts {
-        records: records.map(|record| (record, (0, true))).into(),
+        records: records.map(|record| (record, ((0, 1), true))).into(),
         ..Facts::default()
     };
     let first = device.path();
-    let seen = [const { AtomicUsize::new(0) }; 2];
+    let seen = [const { AtomicUsize::new(0) }; 4];
     std::thread::scope(|scope| {
         for part in 0..4 {
             let (path, start, seen) = (first.as_path(), &start, &seen);
@@ -1943,13 +2054,15 @@ fn tags_are_what_the_latest_changes_say_in_any_order() {
             scope.spawn(move || seeds.for_each(|seed| history(seed, path, start, seen)));
         }
     });
-    // The histories do not end without any tag, and reach what comes back for its note.
-    let [tags, kept] = seen.map(AtomicUsize::into_inner);
-    assert!(tags > 240 && kept > 5, "{tags} {kept}");
+    // The histories do not end without any tag, and reach what comes back.
+    let [tags, kept, back, chains] = seen.map(AtomicUsize::into_inner);
+    let is_enough = tags > 240 && kept > 5 && back > 5 && chains > 0;
+    assert!(is_enough, "{tags} {kept} {back} {chains}");
 }
 
-/// Counts the tags on records in the end, and the deleted records that are back for their note.
-fn history(seed: u64, first: &Path, start: &Facts, seen: &[AtomicUsize; 2]) {
+/// Counts what it ends with: tags on records, deleted records that are back for their note, joined
+/// tags that are back, and those of them that others were joined into.
+fn history(seed: u64, first: &Path, start: &Facts, seen: &[AtomicUsize; 4]) {
     let mut random = Random(seed);
     let new = || {
         let mut device = Device::new();
@@ -1958,11 +2071,13 @@ fn history(seed: u64, first: &Path, start: &Facts, seen: &[AtomicUsize; 2]) {
         device
     };
     let mut devices = [new(), new(), new()];
-    let mut facts = [start.clone(), start.clone(), start.clone()];
+    let mut start = start.clone();
+    start.mostly_joins = seed % 8 >= 4;
+    let mut facts = [start.clone(), start.clone(), start];
     for now in 1..=random.below(30) + 12 {
         let now = i64::try_from(now).unwrap();
         let at = random.below(3);
-        if random.below(8) == 0 {
+        if random.below(if facts[at].mostly_joins { 4 } else { 8 }) == 0 {
             let from = (at + 1 + random.below(2)) % 3;
             let (backup, theirs) = (devices[from].backup(), facts[from].clone());
             devices[at].take(&backup);
@@ -1988,6 +2103,17 @@ fn history(seed: u64, first: &Path, start: &Facts, seen: &[AtomicUsize; 2]) {
     let kept = records.filter(|(id, fact)| !fact.1 && all.is_live(**id));
     seen[0].fetch_add(all.shown().values().flatten().count(), Ordering::Relaxed);
     seen[1].fetch_add(kept.count(), Ordering::Relaxed);
+    let tags = all.tags.keys().filter(|tag| all.is_shown(**tag));
+    let back: Vec<_> = tags
+        .filter(|tag| all.tags[tag].state != TagState::Live)
+        .collect();
+    seen[2].fetch_add(back.len(), Ordering::Relaxed);
+    let has_joined = |into: &TagId| {
+        let mut states = all.tags.values().map(|fact| fact.state);
+        states.any(|state| state == TagState::Joined(*into))
+    };
+    let chains = back.iter().filter(|tag| has_joined(tag));
+    seen[3].fetch_add(chains.count(), Ordering::Relaxed);
 }
 
 /// Prints how long a large merge takes: `cargo test --release -- --ignored --nocapture`.

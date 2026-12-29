@@ -10,6 +10,7 @@ use std::{
     fmt::Display,
 };
 
+use icu_normalizer::ComposingNormalizerBorrowed;
 use rusqlite::Connection;
 
 pub(crate) use link::{Noted, Notes, TagLink, TagRow, Taggable, resolved};
@@ -21,10 +22,10 @@ use crate::{
     },
     exchange::is_hidden,
     record::{
-        Record, insert, select, select_id, select_rows, tombstone, tombstone_with_parent, update,
-        upsert,
+        Record, bring_back_with_parent, insert, select, select_id, select_rows, tombstone,
+        tombstone_with_parent, update, upsert,
     },
-    stamp::later,
+    stamp::{later, with_parent},
 };
 
 pub use crate::domain::TagId;
@@ -79,9 +80,13 @@ impl TagName {
         &self.0
     }
 
-    /// Two names with the same key are the same for the user.
+    /// Two names with the same key are the same for the user. An accent can be written as one
+    /// character with its letter or as two, which look alike.
     pub(crate) fn key(&self) -> String {
-        self.as_str().to_lowercase()
+        let name = self.as_str().to_lowercase();
+        ComposingNormalizerBorrowed::new_nfc()
+            .normalize(&name)
+            .into_owned()
     }
 }
 
@@ -196,7 +201,7 @@ impl Store {
                 |row| row.get(0),
             )?;
             db.execute(
-                "UPDATE tag SET updated_at = ?1 WHERE id = ?2",
+                "UPDATE tag SET updated_at = ?1, joined_into = NULL WHERE id = ?2",
                 [&stamp, &ids[1]],
             )?;
             db.execute(
@@ -207,7 +212,7 @@ impl Store {
         })
     }
 
-    /// Deletes a tag, also from every record that has it.
+    /// Deletes a tag, also from every record that has it, with those joined into it.
     pub fn delete_tag(&mut self, tag: TagId) -> Result<()> {
         self.write(|db, now| {
             select_id::<TagRow>(db, &tag.to_string())?;
@@ -218,8 +223,19 @@ impl Store {
                 tombstone_with_parent::<TagLink<AssetId>>(db, "tag_id = ?1", &joined)?;
                 tombstone_with_parent::<TagLink<TransactionId>>(db, "tag_id = ?1", &joined)?;
                 tombstone_with_parent::<TagLink<IncomeId>>(db, "tag_id = ?1", &joined)?;
+                // Told apart from a tag that whoever deletes this one does not know to be joined
+                // into it: a merge brings that one back.
+                let stamp = with_parent("updated_at");
+                let sql = format!(
+                    "UPDATE tag SET updated_at = {stamp}, deleted_at = {stamp}
+                     WHERE id = ?1 AND deleted_at IS NOT NULL"
+                );
+                db.execute(&sql, [&joined])?;
             }
-            tombstone::<TagRow>(db, "id = ?2", &[now, &tag.to_string()])?;
+            let id = tag.to_string();
+            tombstone::<TagRow>(db, "id = ?2", &[now, &id])?;
+            // It can be one that a merge brought back.
+            db.execute("UPDATE tag SET joined_into = NULL WHERE id = ?1", [&id])?;
             Ok(())
         })
     }
@@ -233,6 +249,9 @@ impl Store {
     /// [`Error::TooManyTags`] beyond [`MAX_TAGS_PER_RECORD`].
     pub fn set_tags(&mut self, of: TagTarget, tags: &[TagId]) -> Result<()> {
         let wanted: BTreeSet<_> = tags.iter().copied().collect();
+        if wanted.len() > MAX_TAGS_PER_RECORD {
+            return Err(Error::TooManyTags);
+        }
         self.write(|db, now| match of {
             TagTarget::Asset(id) => {
                 select_id::<Asset>(db, &id.to_string())?;
@@ -364,9 +383,6 @@ fn set_links<T: Taggable>(
     for tag in wanted {
         upsert(db, &TagLink { record, tag }, now)?;
     }
-    if select::<TagLink<T>>(db, &own, &[&id])?.len() > MAX_TAGS_PER_RECORD {
-        return Err(Error::TooManyTags);
-    }
     Ok(())
 }
 
@@ -374,6 +390,19 @@ fn set_links<T: Taggable>(
 pub(crate) fn delete_links<T: Taggable>(db: &Connection, record: T) -> Result<()> {
     let own = format!("{} = ?1", T::COLUMNS[0]);
     tombstone_with_parent::<TagLink<T>>(db, &own, &record.to_string())
+}
+
+/// Gives a record that was deleted and is recorded again the tags it had, and returns their number.
+pub(crate) fn bring_back_links<T: Taggable>(db: &Connection, record: T) -> Result<usize> {
+    let own = format!("{} = ?1", T::COLUMNS[0]);
+    bring_back_with_parent::<TagLink<T>>(db, &own, &record.to_string())
+}
+
+/// Like [`bring_back_links`], for the note.
+pub(crate) fn bring_back_note<T: Noted>(db: &Connection, of: T) -> Result<()> {
+    let own = format!("{} = ?1", T::COLUMNS[0]);
+    bring_back_with_parent::<Notes<T>>(db, &own, &of.to_string())?;
+    Ok(())
 }
 
 fn read_notes<T: Noted>(db: &Connection) -> Result<BTreeMap<T, String>> {

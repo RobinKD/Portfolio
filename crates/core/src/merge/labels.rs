@@ -2,7 +2,7 @@
 //!
 //! | Table | What wins | Beyond the latest change |
 //! |---|---|---|
-//! | `tag` | latest | Two with the same name stay two. One [joined](Store::join_tags) on one side and renamed later on the other is back, with its records |
+//! | `tag` | latest | Two with the same name stay two. One [joined](Store::join_tags) on one side and renamed later on the other is back, with its records. So is one joined into a tag that was deleted without knowing it |
 //! | `asset_tag`, `transaction_tag`, `income_tag` | latest | Hidden without a live record or a live tag, which they never bring back |
 //! | `account_note`, `asset_note` | latest | Go and come back with their account or asset, which a note brings back like all that the user typed |
 //!
@@ -98,6 +98,9 @@ impl Labels {
     /// Makes the rows follow what they belong to. Without `comes_back`, it only hides what the
     /// application would not have left, which only a file made elsewhere has.
     pub(super) fn derive(&mut self, live: &Owners, comes_back: bool) {
+        if comes_back {
+            self.bring_back_joined();
+        }
         self.tags.limit(MAX_TAGS, |_| ());
         let tags = self.tags.0.values().map(|row| (&row.record, row.live));
         let tags = resolved(tags);
@@ -114,6 +117,18 @@ impl Labels {
             .follow_if(comes_back, |note| accounts.contains(&note.of));
         self.asset_notes
             .follow_if(comes_back, |note| live.assets.contains(&note.of));
+    }
+
+    /// Brings back the tags joined into one that is deleted, unless they went with it. Of a chain,
+    /// only the last one: the others are joined into it.
+    fn bring_back_joined(&mut self) {
+        let rows = self.tags.0.values();
+        let kept = rows.filter(|row| row.live || row.record.joined_into.is_some());
+        let kept: BTreeSet<_> = kept.map(|row| row.record.tag.id).collect();
+        self.tags.bring_back_own(|tag| {
+            let into = tag.joined_into;
+            into.is_some_and(|into| !kept.contains(&into))
+        });
     }
 
     /// Writes what is not the same in the database, after the records.

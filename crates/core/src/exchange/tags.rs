@@ -10,7 +10,7 @@ use crate::{
     record::{insert, upsert},
     tag::{
         JOINERS, MAX_TAGS, MAX_TAGS_PER_RECORD, TAG_SEPARATOR, Tag, TagId, TagLink, TagName,
-        TagRow, Taggable, Tags,
+        TagRow, Taggable, Tags, bring_back_links,
     },
 };
 
@@ -59,9 +59,12 @@ impl<'a> TagImporter<'a> {
         })
     }
 
-    /// Creates the tags that are new, as long as the portfolio can have more.
+    /// Also gives back those it had, if it was deleted. Creates the tags that are new, as long as the
+    /// portfolio can have more.
     pub(super) fn add<T: Taggable>(&mut self, record: T, text: Option<&str>) -> Result<()> {
-        for name in tag_names(text.unwrap_or_default()) {
+        let had = bring_back_links(self.db, record)?;
+        let names = tag_names(text.unwrap_or_default()).into_iter();
+        for name in names.take(MAX_TAGS_PER_RECORD.saturating_sub(had)) {
             let known = self.by_name.get(&name.key()).copied();
             let Some(tag) = known.map_or_else(|| self.create(name), |tag| Ok(Some(tag)))? else {
                 continue;
