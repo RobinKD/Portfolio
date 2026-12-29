@@ -111,6 +111,33 @@ fn tells_what_the_entries_allow() {
 }
 
 #[test]
+fn takes_twelve_times_the_monthly_expenses_without_yearly_ones() {
+    let app = App::in_memory();
+    let ask = |expenses: &str, monthly: &str| {
+        let mut entries = entries();
+        entries["expenses"] = json!(expenses);
+        entries["monthlyExpenses"] = json!(monthly);
+        app.call("simulate_fire", json!({ "entries": entries }))
+    };
+    let mut found = ask("", "2000").unwrap();
+    assert_eq!(found["fromMonthly"], "24000");
+    let typed = ask("24000", "1").unwrap();
+    // What is typed wins, and gives the same result.
+    found.as_object_mut().unwrap().remove("fromMonthly");
+    assert_eq!(found, typed);
+    // What the device remembers may be anything.
+    for malformed in ["", "x", "-5", "0", "1,5"] {
+        let found = ask("", malformed).unwrap();
+        assert_eq!(
+            (&found["target"], &found["fromMonthly"]),
+            (&json!(null), &json!(null))
+        );
+    }
+    let error = ask("x", "2000").unwrap_err();
+    assert_eq!(error, json!({ "code": "invalid", "field": "expenses" }));
+}
+
+#[test]
 fn names_the_entry_that_is_wrong() {
     let app = App::in_memory();
     for (field, value, code, name) in [
