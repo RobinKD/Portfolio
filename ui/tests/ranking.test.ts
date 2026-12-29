@@ -49,7 +49,7 @@ async function open() {
     if (command === "assets") return ASSETS;
     if (command === "app_info") return { name: "Test build", demo: false };
     // Shown elsewhere: they have tests of their own.
-    return /^(overview|allocation|fire_start)$/.test(command)
+    return /^(overview|allocation|fire_start|streaks)$/.test(command)
       ? new Promise(() => undefined)
       : [];
   });

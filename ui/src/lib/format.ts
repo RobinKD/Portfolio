@@ -247,6 +247,7 @@ const AXIS_DATES = {
   day: { day: "numeric", month: "short" },
   month: { month: "short", year: "numeric" },
   year: { year: "numeric" },
+  short: { month: "short" },
 } as const;
 
 /** Label of a time axis. */

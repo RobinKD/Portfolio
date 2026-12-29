@@ -39,7 +39,7 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M4.4 | Alertes sans fenêtre sur Linux | Terminé |
 | M4.5 | Alertes vérifiées chaque heure quand la fenêtre reste ouverte sur Linux | Terminé |
 | M5.1 | Répartition par actif, type, compte et devise, avec une carte | Terminé |
-| M5.2 | Meilleurs et moins bons actifs (les séries de mois avec achat suivront) | Terminé |
+| M5.2 | Meilleurs et moins bons actifs, mois de suite avec un achat | Terminé |
 | M5.3 | Comparaison avec un indice | Terminé |
 | M5.6 | Simulateur d'indépendance financière (FIRE) | Terminé |
 | M5 | Suite : meilleurs et pires actifs, étiquettes et filtres, analyse des risques, humeur du marché | Prévu |
@@ -462,6 +462,12 @@ Tout est calculé sur l'appareil : rien n'est demandé ni envoyé. Ceci n'est pa
 | Total | La somme des actifs et les intérêts des comptes donnent le gain net de la vue d'ensemble. |
 
 Tout est calculé sur l'appareil : rien n'est demandé ni envoyé. Ceci n'est pas un conseil en investissement.
+
+### Mois de suite avec un achat
+
+*Analyse* montre la série de mois en cours, la plus longue avec ses dates, et les douze derniers mois. Toucher un mois, ou utiliser les flèches du clavier, donne son montant. Ces chiffres vont jusqu'à aujourd'hui, quelle que soit la période choisie, et suivent le [compte affiché](#choisir-le-compte-affiché).
+
+Un mois compte dès son premier achat, ou, avec un objectif, quand ses achats l'atteignent. Ils sont comptés sans les frais, au taux de change de leur jour ; ni les ventes à découvert ni leurs rachats ne comptent. Le mois en cours n'arrête jamais une série avant sa fin. L'objectif est propre à chaque devise affichée ; il reste sur l'appareil, et n'est ni sauvegardé ni synchronisé.
 
 ### Choisir le compte affiché
 

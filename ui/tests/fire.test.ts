@@ -79,7 +79,7 @@ const command = (name: string, args: unknown): unknown => {
     );
   }
   // Shown elsewhere: they have tests of their own.
-  if (name === "overview" || name === "allocation" || name === "ranking")
+  if (/^(overview|allocation|ranking|streaks)$/.test(name))
     return new Promise(() => undefined);
   return answers[name] ?? [];
 };
