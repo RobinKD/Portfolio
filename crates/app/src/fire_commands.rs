@@ -131,14 +131,6 @@ pub fn simulate_fire(portfolio: State<'_, Portfolio>, entries: FireEntries) -> R
     let saving = entered(entries.saving, "saving")?;
     let expenses = filled(entries.expenses);
     let expenses = expenses.map(|text| number(&text, "expenses", Sum::new));
-    let expenses = expenses.transpose()?;
-    let from_monthly = if expenses.is_none() {
-        // This page cannot correct what is wrong with them: the risk analysis tells it.
-        let monthly = monthly_expenses(entries.monthly_expenses).ok().flatten();
-        monthly.map(yearly_expenses).transpose()?
-    } else {
-        None
-    };
     let rate = number(
         &entries.withdrawal_rate,
         "withdrawal_rate",
@@ -147,6 +139,15 @@ pub fn simulate_fire(portfolio: State<'_, Portfolio>, entries: FireEntries) -> R
     let annual_return = number(&entries.annual_return, "annual_return", YearlyRate::new)?;
     let inflation = number(&entries.inflation, "inflation", YearlyRate::new)?;
 
+    let expenses = expenses.transpose()?;
+    let from_monthly = if expenses.is_none() {
+        // This page cannot correct what is wrong with them, so they never fail it.
+        let monthly = monthly_expenses(entries.monthly_expenses).ok().flatten();
+        let yearly = monthly.and_then(|monthly| yearly_expenses(monthly).ok());
+        yearly.filter(|expenses| rate.target(*expenses).is_ok())
+    } else {
+        None
+    };
     let expenses = expenses.or(from_monthly);
     let target = expenses.map(|expenses| rate.target(expenses));
     let target = target.transpose()?;

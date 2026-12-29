@@ -25,7 +25,7 @@ use entries::cash;
 use items::{add_item, item};
 use jiff::{ToSpan, civil::Date};
 use portfolio_core::{
-    Base, GroupKey, Grouping, Performance, Period, Scope, Store,
+    Allocation, Base, GroupKey, Grouping, Performance, Period, Report, Scope, Store,
     domain::{
         Account, AccountId, Amount, Asset, AssetId, CashKind, Currency, Income, IncomeKind,
         ItemKind, Transaction, TransactionKind,
@@ -796,6 +796,31 @@ fn compare_allocation(world: &World, scope: Scope, end: usize, currency: Currenc
     let found = report.allocation(scope, Base::NetWorth).unwrap();
     let total = worth.map_or(performance.market_value, |worth| worth.total);
     is_close(found.overall, total, &format!("{what} net worth"));
+    compare_narrower_bases(&report, scope, &found, what);
+}
+
+/// Without the items, or without the units too, each account has the same parts as in the net worth.
+#[cfg(test)]
+fn compare_narrower_bases(report: &Report, scope: Scope, worth: &Allocation, what: &str) {
+    let of = |found: &Allocation, by| -> BTreeMap<GroupKey, Decimal> {
+        let groups = found.groups(by).unwrap().into_iter();
+        groups.map(|group| (group.key, group.value)).collect()
+    };
+    let known = report.allocation(scope, Base::HoldingsAndCash).unwrap();
+    let mut accounts = of(worth, Grouping::Account);
+    let items = accounts.remove(&GroupKey::Items).unwrap_or_default();
+    assert_eq!(of(&known, Grouping::Account), accounts, "{what}");
+    is_close(known.total + items, worth.total, what);
+    let without_items = worth.overall - items - worth.apart.debts;
+    is_close(known.overall, without_items, what);
+
+    let cash = report.allocation(scope, Base::Cash).unwrap();
+    let mut kinds = of(worth, Grouping::Kind);
+    kinds.retain(|key, _| *key == GroupKey::Cash);
+    assert_eq!(of(&cash, Grouping::Kind), kinds, "{what}");
+    assert_eq!(cash.apart.negative_cash, worth.apart.negative_cash);
+    assert_eq!(cash.balances, worth.balances, "{what}");
+    assert!(cash.apart.shorts.is_empty() && cash.left_out.is_empty());
 }
 
 #[test]
