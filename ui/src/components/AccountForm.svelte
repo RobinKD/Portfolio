@@ -39,6 +39,7 @@
 
 <FormDialog
   title={account ? t().accounts.edit : t().accounts.add}
+  committed
   {submit}
   {onclose}
 >

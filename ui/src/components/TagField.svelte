@@ -25,6 +25,7 @@
   let error = $state.raw<unknown>(null);
   /** What a screen reader could not notice by itself. */
   let said = $state("");
+  let input: HTMLInputElement;
   let opener: HTMLButtonElement;
   let chips = $state<HTMLElement>();
 
@@ -124,6 +125,13 @@
     event.preventDefault();
   }
 
+  /** For the buttons of the field: Escape would otherwise leave the form. */
+  function onbuttonkeydown(event: KeyboardEvent) {
+    const isArrow = event.key === "ArrowDown" || event.key === "ArrowUp";
+    if (isArrow) input.focus();
+    if (isArrow || event.key === "Escape") onkeydown(event);
+  }
+
   function reveal(option: HTMLElement) {
     if (option.ariaSelected === "true")
       option.scrollIntoView({ block: "nearest" });
@@ -140,6 +148,7 @@
           <button
             type="button"
             aria-label={texts.remove(isolated(tag.name))}
+            onkeydown={onbuttonkeydown}
             onclick={() => remove(tag, index)}
           >
             ×
@@ -160,6 +169,7 @@
       autocomplete="off"
       enterkeyhint="enter"
       bind:value={draft.text}
+      bind:this={input}
       oninput={() => {
         error = null;
         show(draft.text.trim() !== "");
@@ -172,6 +182,7 @@
       aria-expanded={isOpen}
       aria-controls="{id}-list"
       bind:this={opener}
+      onkeydown={onbuttonkeydown}
       onclick={() => {
         show(!isOpen);
       }}

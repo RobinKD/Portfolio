@@ -132,6 +132,74 @@ fn tags_are_created_renamed_joined_and_deleted_with_their_records() {
     assert_eq!(uses(&store), [("Risk".into(), [0, 0, 0])]);
 }
 
+/// A form that was open during a synchronisation knows the tags from before it.
+#[test]
+fn a_change_of_tags_keeps_what_happened_meanwhile() {
+    let folder = TempDir::new().unwrap();
+    let mut store = portfolio(&folder);
+    let [a, b, c, d, e] = ["A", "B", "C", "D", "E"].map(|name| add(&mut store, name));
+    let of = |store: &Store, target| {
+        let tags = store.tags_by_record().unwrap();
+        match target {
+            TagTarget::Asset(id) => tags.assets.get(&id).cloned(),
+            TagTarget::Transaction(id) => tags.transactions.get(&id).cloned(),
+            TagTarget::Income(id) => tags.incomes.get(&id).cloned(),
+        }
+        .unwrap_or_default()
+    };
+    for target in targets(&store) {
+        // One added and one removed elsewhere, one added and one removed here.
+        store.set_tags(target, &[b, c]).unwrap();
+        store.change_tags(target, &[a, b], &[a, d]).unwrap();
+        assert_eq!(of(&store, target), [c, d]);
+        // Trying again changes nothing.
+        store.change_tags(target, &[a, b], &[a, d]).unwrap();
+        assert_eq!(of(&store, target), [c, d]);
+    }
+
+    let [asset, trade, income] = targets(&store);
+    store.set_tags(asset, &[a, b]).unwrap();
+    store.set_tags(trade, &[a]).unwrap();
+    store.set_tags(income, &[a]).unwrap();
+    store.join_tags(a, b).unwrap();
+    // Both are one now, and one of both stays.
+    store.change_tags(asset, &[a, b], &[b, c]).unwrap();
+    assert_eq!(of(&store, asset), [b, c]);
+    store.change_tags(trade, &[a], &[a, c]).unwrap();
+    assert_eq!(of(&store, trade), [b, c]);
+    store.change_tags(income, &[a], &[]).unwrap();
+    assert_eq!(of(&store, income), []);
+    // Chosen before the join.
+    store.change_tags(income, &[], &[a]).unwrap();
+    assert_eq!(of(&store, income), [b]);
+
+    // Deleted: the user is told only if they had just chosen it.
+    store.delete_tag(c).unwrap();
+    store.change_tags(trade, &[b, c], &[b, c, e]).unwrap();
+    assert_eq!(of(&store, trade), [b, e]);
+    let gone = store.change_tags(trade, &[b], &[b, c, d]);
+    assert!(matches!(gone, Err(Error::NotFound("tag"))));
+    assert_eq!(of(&store, trade), [b, e]);
+}
+
+#[test]
+fn a_change_of_tags_respects_the_limit() {
+    let folder = TempDir::new().unwrap();
+    let mut store = portfolio(&folder);
+    let [asset, ..] = targets(&store);
+    let tags: Vec<_> = (0..=MAX_TAGS_PER_RECORD)
+        .map(|number| add(&mut store, &number.to_string()))
+        .collect();
+    store.set_tags(asset, &tags[1..]).unwrap();
+    let refused = store.change_tags(asset, &[], &tags[..1]);
+    assert!(matches!(refused, Err(Error::TooManyTags)));
+    store.change_tags(asset, &tags[1..2], &tags[..1]).unwrap();
+    assert_eq!(
+        uses(&store)[..2],
+        [("0".into(), [1, 0, 0]), ("1".into(), [0; 3])]
+    );
+}
+
 #[test]
 fn deleted_records_keep_no_tag_nor_note() {
     let folder = TempDir::new().unwrap();

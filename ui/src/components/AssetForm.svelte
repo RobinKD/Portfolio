@@ -71,6 +71,7 @@
 <FormDialog
   title={asset ? t().assets.edit : t().assets.add}
   changed={tags.isChanged}
+  committed
   {submit}
   {onclose}
 >
@@ -108,6 +109,7 @@
     title={t().assets.currency}
     submitLabel={t().assets.currencyConfirm}
     danger
+    committed
     submit={() => save(true)}
     onclose={() => (confirming = false)}
   >

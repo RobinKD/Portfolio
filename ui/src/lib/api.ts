@@ -1067,9 +1067,9 @@ export const api = {
     invoke<null>("join_tags", { from, into }),
   deleteTag: (id: string) => invoke<null>("delete_tag", { id }),
   recordTags: () => invoke<RecordTags>("record_tags"),
-  /** Exactly these tags. */
-  setTags: (kind: Tagged, id: string, tags: string[]) =>
-    invoke<null>("set_tags", { kind, id, tags }),
+  /** What changed from the `known` tags to these. Those that something else changed meanwhile stay. */
+  setTags: (kind: Tagged, id: string, known: string[], tags: string[]) =>
+    invoke<null>("set_tags", { kind, id, known, tags }),
   notes: () => invoke<Notes>("notes"),
   /** An empty one removes it. */
   setNote: (kind: Noted, id: string, note: string) =>

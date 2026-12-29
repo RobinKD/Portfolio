@@ -1072,7 +1072,6 @@ textarea {
 }
 
 .options:not([hidden]) {
-  display: grid;
   max-height: 14rem;
   overflow: hidden auto;
   border: 1px solid var(--line);
@@ -1080,6 +1079,8 @@ textarea {
 }
 
 .options button {
+  display: block;
+  width: 100%;
   border: 0;
   border-radius: 0;
   text-align: left;

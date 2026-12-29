@@ -1600,6 +1600,8 @@ export const fr: Messages = {
         income: "Le revenu est enregistré",
       },
       parts: { tags: "ses étiquettes", note: "sa note" },
+      tagGone:
+        "Une des étiquettes choisies a été supprimée entre-temps : retirez-la, puis tapez son nom si vous voulez la créer à nouveau.",
       text: (record, missing) =>
         `${record}, mais pas ${missing.join(" ni ")}. Vous pouvez enregistrer à nouveau.`,
     },

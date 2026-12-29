@@ -33,7 +33,10 @@ fn tags_are_created_renamed_joined_and_deleted() {
         ("transaction", &trade, json!([RISK])),
         ("income", &income, json!([RISK])),
     ] {
-        app.ok("set_tags", json!({ "kind": kind, "id": id, "tags": tags }));
+        app.ok(
+            "set_tags",
+            json!({ "kind": kind, "id": id, "known": [], "tags": tags }),
+        );
     }
     let used = |id: &str, name: &str, count: [usize; 3]| {
         json!({
@@ -98,7 +101,7 @@ fn the_allocation_has_the_tags_of_the_assets() {
     app.ok("save_tag", tag(RISK, "Risk", true));
     app.ok(
         "set_tags",
-        json!({ "kind": "asset", "id": first["id"], "tags": [RISK] }),
+        json!({ "kind": "asset", "id": first["id"], "known": [], "tags": [RISK] }),
     );
     let tagged = app.ok("allocation", request)["tag"].clone();
     let risk = tagged

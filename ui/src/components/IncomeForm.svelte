@@ -164,6 +164,7 @@
         : texts.addTitle}
   submitLabel={proposed ? reported.save : t().actions.save}
   changed={tags.isChanged}
+  committed
   {submit}
   onclose={() => {
     // It can be saved even if the refresh failed.

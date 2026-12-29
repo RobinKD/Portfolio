@@ -8,7 +8,14 @@ import App from "../src/App.svelte";
 import type { Notes, RecordTags, Tag } from "../src/lib/api";
 import { settings } from "../src/lib/settings.svelte";
 import { entities, reload } from "../src/lib/state.svelte";
-import { folded, sameNamed, tagNamed } from "../src/lib/tags";
+import {
+  folded,
+  isBlank,
+  keyOf,
+  nameOf,
+  sameNamed,
+  tagNamed,
+} from "../src/lib/tags";
 
 const user = userEvent.setup();
 
@@ -35,6 +42,8 @@ let notes: Notes;
 let trades: (typeof TRADE)[];
 /** What changed it, in order. */
 let sent: [string, Record<string, unknown>][];
+/** What the next save waits for. */
+let waiting: Promise<void> | null;
 /** Commands that are refused, with the error. */
 let refused: Record<string, unknown>;
 
@@ -89,10 +98,11 @@ const CHANGES: Record<string, (args: never) => void> = {
 };
 
 async function open(section: string) {
-  mockIPC((command, args) => {
+  mockIPC(async (command, args) => {
     if (command in READS) return READS[command]?.();
     if (!/^(save|set|join|delete|confirm)_/.test(command)) return [];
     sent.push([command, args as Record<string, unknown>]);
+    await waiting;
     if (command in refused) throw refused[command];
     CHANGES[command]?.(args as never);
     return null;
@@ -141,7 +151,7 @@ beforeEach(() => {
   };
   notes = { accounts: {}, assets: { s1: "Cheap" } };
   trades = [TRADE];
-  [sent, refused] = [[], {}];
+  [sent, refused, waiting] = [[], {}, null];
 });
 
 describe("names", () => {
@@ -159,6 +169,10 @@ describe("names", () => {
     expect(folded("ÉNERGIE")).toBe("energie");
     // As copied from the screen.
     expect(folded("\u2068World\u2069")).toBe("world");
+    // Unicode has this letter in lower case only.
+    expect(keyOf("J\u030c")).toBe(keyOf("\u01f0"));
+    expect(nameOf(" a\t\u200b b\u202e ")).toBe("a b");
+    expect(isBlank("\u200d \u200b")).toBe(true);
   });
 });
 
@@ -220,6 +234,7 @@ describe("a form", () => {
     expect(later).toMatchObject({ tag: { name: "Later" }, isNew: true });
     expect(fun).toMatchObject({ tag: { name: "Fun money" }, isNew: true });
     expect(set).toEqual({
+      known: [],
       kind: "transaction",
       id: (transaction as { transaction: { id: string } }).transaction.id,
       tags: [later, fun].map((args) => (args as { tag: Tag }).tag.id),
@@ -305,6 +320,73 @@ describe("a form", () => {
       ...["save_transaction", "save_with_sales", "set_tags", "set_tags"],
     ]);
     expect(tagged.transactions["t1"]).toEqual(["g1", "g3", "g2"]);
+  });
+
+  it("sends the tags it started from, and those that are gone since", async () => {
+    await open("Transactions");
+    await click(/^Edit: Purchase/);
+    await user.type(box(), "Long term{Enter}");
+    // A synchronisation joins one of its tags into another one, and adds one.
+    rename("g1", "g4");
+    tags.push({ id: "g4", name: "Power" });
+    tagged.transactions["t1"]?.push("g5");
+    await reload();
+    refused = { set_tags: { code: "not_found", entity: "tag" } };
+    await click("Save");
+    expect(await message()).toBe(
+      "The transaction is saved, but not its tags. You can save again. One of the tags you chose was deleted meanwhile: remove it, then type its name if you want to create it again.",
+    );
+    refused = {};
+    await click("Save");
+    await closed();
+    expect(sent.at(-1)).toEqual([
+      "set_tags",
+      {
+        ...{ kind: "transaction", id: "t1" },
+        ...{ known: ["g1", "g3"], tags: ["g1", "g3", "g2"] },
+      },
+    ]);
+  });
+
+  it("cannot be left while it is being saved", async () => {
+    let finish: () => void = () => undefined;
+    const saved = new Promise<void>((resolve) => (finish = resolve));
+    refused = { set_tags: { code: "too_many_tags" } };
+    await open("Transactions");
+    await click(/^Edit: Purchase/);
+    await user.type(box(), "Long term{Enter}");
+    waiting = saved;
+    await click("Save");
+    await click("Cancel");
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    finish();
+    expect(await message()).toMatch(/^The transaction is saved, but not its/);
+  });
+
+  it("closes only the list with Escape, also from its buttons", async () => {
+    await open("Transactions");
+    await click(/^Edit: Purchase/);
+    const opener = screen.getByRole("button", { name: "Choose a tag" });
+    for (const button of [
+      opener,
+      screen.getByRole("button", { name: /^Remove the tag .*Risk/ }),
+    ]) {
+      await user.click(opener);
+      expect(options()).toEqual(["Long term"]);
+      button.focus();
+      const event = new KeyboardEvent("keydown", {
+        ...{ key: "Escape", bubbles: true, cancelable: true },
+      });
+      button.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+      await waitFor(() => {
+        expect(options()).toEqual([]);
+      });
+    }
+    await user.click(opener);
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(chips()).toEqual(["Énergie", "Risk", "Long term"]);
+    expect(document.activeElement).toBe(box());
   });
 
   it("refuses a name or a note that is too long before saving anything", async () => {
