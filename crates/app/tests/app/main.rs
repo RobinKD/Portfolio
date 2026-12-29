@@ -17,6 +17,7 @@ mod fire;
 mod linux;
 mod manual;
 mod merge;
+mod mood;
 mod notice;
 #[cfg(target_os = "linux")]
 mod open;
