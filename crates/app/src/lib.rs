@@ -32,6 +32,7 @@ mod portfolio;
 mod proposal;
 mod ranking;
 mod store_file;
+mod streak;
 mod sync;
 mod sync_commands;
 mod update;
@@ -174,6 +175,7 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::overview,
         allocation::allocation,
         ranking::ranking,
+        streak::streaks,
         alert_commands::alerts,
         alert_commands::read_alert,
         alert_commands::save_alert,
