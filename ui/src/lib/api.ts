@@ -1154,7 +1154,7 @@ export const api = {
     invoke<MoodAnswer<StockMood>>("stock_mood", { ask }),
   coinMood: (ask: MoodRequest) =>
     invoke<MoodAnswer<CoinMood>>("coin_mood", { ask }),
-  /** Opens the page of CNN in the browser of the user. */
+  /** Opens the page of CNN in the browser of the user, except on Android. */
   openFearAndGreed: () => invoke<null>("open_fear_and_greed"),
   /** What the portfolio or an account is made of today. */
   allocation: ({ account }: Scope, base: Base, currency: Currency) =>

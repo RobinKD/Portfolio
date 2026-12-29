@@ -57,6 +57,22 @@ fn only_the_system_starts_the_job_that_checks_the_alerts() {
     assert!(service.contains(permission));
 }
 
+/// The page cannot choose the address, and both systems open the same one.
+#[test]
+fn the_link_of_the_mood_opens_one_page() {
+    const ACTIVITY: &str = include_str!(
+        "../../gen/android/app/src/main/java/io/github/robinkd/portfolio/MainActivity.kt"
+    );
+    const LINKS: &str = include_str!("../../src/links.rs");
+    let page = "FEAR_AND_GREED";
+    let address = r#""https://edition.cnn.com/markets/fear-and-greed""#;
+    assert!(ACTIVITY.contains(&format!("{page} = {address}")));
+    assert!(LINKS.contains(&format!("{page}: &str = {address}")));
+    assert!(ACTIVITY.contains("fun open(): Boolean {"));
+    assert_eq!(ACTIVITY.matches("Uri.parse(").count(), 1);
+    assert!(ACTIVITY.contains(&format!("Uri.parse({page})")));
+}
+
 /// The code Android starts and the one it calls find each other by their names only.
 #[test]
 fn the_job_calls_methods_that_exist() {

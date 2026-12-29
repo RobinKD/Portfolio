@@ -48,8 +48,6 @@ dbus.workspace = true
 [target.'cfg(target_os = "android")'.dependencies]
 # Opens the documents the system's file chooser returns.
 tauri-plugin-fs.workspace = true
-# Opens the browser of the user. Linux needs none of what it brings.
-tauri-plugin-opener.workspace = true
 
 [dev-dependencies]
 tauri = { workspace = true, features = ["test"] }

@@ -34,7 +34,6 @@ tauri = "2.13.1"
 tauri-build = "2.8.1"
 tauri-plugin-dialog = "2.9.0"
 tauri-plugin-fs = "2.8.0"
-tauri-plugin-opener = "2.7.3"
 tempfile = "3.27.0"
 thiserror = "2.0.24"
 ureq = { version = "3.6.1", default-features = false, features = ["gzip", "rustls"] }

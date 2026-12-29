@@ -100,9 +100,7 @@ pub fn run() -> tauri::Result<()> {
     let demo_path = demo_folder.as_ref().map(|folder| folder.path().to_owned());
     let builder = Builder::default().plugin(tauri_plugin_dialog::init());
     #[cfg(target_os = "android")]
-    let builder = builder
-        .plugin(tauri_plugin_fs::init())
-        .plugin(tauri_plugin_opener::init());
+    let builder = builder.plugin(tauri_plugin_fs::init());
     with_commands(builder)
         .setup(move |app| Ok(setup(app, demo_path.as_deref())?))
         .build(context())?
@@ -267,7 +265,7 @@ fn setup(app: &App, demo_folder: Option<&Path>) -> tauri::Result<()> {
     #[cfg(target_os = "linux")]
     linux::open::start(app.handle(), linux::Application::new(app.config()));
     app.manage(Files(Box::new(SystemChooser(app.handle().clone()))));
-    app.manage(links::browser(app.handle()));
+    app.manage(links::browser());
 
     for window in &app.config().app.windows {
         let mut window = WebviewWindowBuilder::from_config(app.handle(), window)?

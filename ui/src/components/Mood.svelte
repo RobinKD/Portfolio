@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { openMoodPage } from "../lib/android";
   import {
     api,
     type CoinMood,
@@ -59,7 +60,7 @@
   async function openPage() {
     linkFailure = null;
     try {
-      await api.openFearAndGreed();
+      await openMoodPage();
     } catch (error) {
       linkFailure = { error };
     }
