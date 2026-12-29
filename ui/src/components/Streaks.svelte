@@ -31,8 +31,8 @@
   const missing = $derived(
     found?.failure?.code === "missing_data" ? found.failure.missing : [],
   );
-  /** Older purchases could be below the goal: without one, they would count. */
-  const isEmpty = $derived(goal.trim() === "" && !found?.longest);
+  /** Purchases can be below the goal of this answer: without one, they would count. */
+  const isEmpty = $derived(!found?.hadGoal && !found?.longest);
   /** The month to read, from the oldest. First the current one. */
   let chosen = $state(11);
 
@@ -41,7 +41,8 @@
     const amount =
       goal.trim() === "" ? null : readDecimal(goal, "monthly_goal");
     const scope = account ? { account } : {};
-    return api.streaks(scope, amount, settings.currency);
+    const streaks = await api.streaks(scope, amount, settings.currency);
+    return { ...streaks, hadGoal: amount !== null };
   }
 
   const monthText = (month: string, style: "month" | "short" = "month") =>

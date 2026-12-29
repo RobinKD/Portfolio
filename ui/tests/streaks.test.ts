@@ -1,7 +1,7 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 import App from "../src/App.svelte";
 import { settings } from "../src/lib/settings.svelte";
@@ -13,13 +13,15 @@ const month = (index: number): InvestedMonth => ({
 });
 let found: Streaks;
 let asked: unknown[];
+/** What the core waits for before it answers. */
+let ready: Promise<unknown>;
 
 async function open() {
   mockIPC((command, args) => {
     if (command === "app_info") return { name: "Test build", demo: false };
     if (command === "streaks") {
       asked.push(args);
-      return found;
+      return ready.then(() => found);
     }
     // Shown elsewhere: they have tests of their own.
     return /^(overview|allocation|ranking|fire_start)$/.test(command)
@@ -39,6 +41,7 @@ beforeEach(() => {
     ...{ index: "", period: "month", goals: { EUR: "", USD: "" } },
   });
   asked = [];
+  ready = Promise.resolve();
   const lastMonths = Array.from({ length: 12 }, (_, index) => month(index));
   const bought = { purchases: 1, amount: "150", counts: true };
   Object.assign(lastMonths[9] ?? {}, { ...bought, purchases: 2 });
@@ -94,6 +97,39 @@ it("remembers a goal for each currency, and names a wrong one", async () => {
   await waitFor(() => {
     expect(asked.at(-1)).toEqual({ goal: null, currency: "USD" });
   });
+});
+
+it("does not say that nothing was bought while a removed goal is asked again", async () => {
+  settings.goals.EUR = "200";
+  Object.assign(found, { current: null, longest: null });
+  await open();
+  await screen.findByRole("radiogroup");
+  ready = new Promise(() => undefined);
+  const goal = screen.getByRole("textbox", { name: /^Goal per month/ });
+  await userEvent.clear(goal);
+  await waitFor(() => {
+    expect(asked.at(-1)).toEqual({ goal: null, currency: "EUR" });
+  });
+  expect(screen.queryByText("No purchase yet.")).toBe(null);
+});
+
+it.each([null, 5, "200", [], { EUR: 200, USD: null }, { EUR: {} }])(
+  "starts without a goal when the stored ones are %j",
+  async (goals) => {
+    localStorage.setItem("settings", JSON.stringify({ language: "fr", goals }));
+    vi.resetModules();
+    const fresh = await import("../src/lib/settings.svelte");
+    expect(fresh.settings.goals).toEqual({ EUR: "", USD: "" });
+    expect(fresh.settings.language).toBe("fr");
+  },
+);
+
+it("keeps the stored goal of one currency when the other is damaged", async () => {
+  const goals = { EUR: 5, USD: "200,50" };
+  localStorage.setItem("settings", JSON.stringify({ goals }));
+  vi.resetModules();
+  const fresh = await import("../src/lib/settings.svelte");
+  expect(fresh.settings.goals).toEqual({ EUR: "", USD: "200,50" });
 });
 
 it("says in French that nothing was bought yet", async () => {
