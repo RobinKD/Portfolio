@@ -42,7 +42,7 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M5.2 | Meilleurs et moins bons actifs (les séries de mois avec achat suivront) | Terminé |
 | M5.3 | Comparaison avec un indice | Terminé |
 | M5.6 | Simulateur d'indépendance financière (FIRE) | Terminé |
-| M5 | Suite : meilleurs et pires actifs, étiquettes et filtres, analyse des risques, humeur du marché | Prévu |
+| M5 | Suite : étiquettes et filtres, analyse des risques, humeur du marché | Prévu |
 
 ## Installation
 
