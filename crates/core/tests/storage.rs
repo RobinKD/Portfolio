@@ -434,6 +434,10 @@ fn released_schemas_never_change() {
             include_str!("../src/schema_6.sql"),
             (1337, 3_337_819_055_482_570_059),
         ),
+        (
+            include_str!("../src/schema_7.sql"),
+            (330, 4_655_495_367_788_735_971),
+        ),
     ] {
         let sum = schema.bytes().fold(0_u64, |sum, byte| {
             sum.wrapping_mul(31).wrapping_add(u64::from(byte))
