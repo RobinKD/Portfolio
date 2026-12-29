@@ -179,8 +179,9 @@ export function isSome(value: string): boolean {
   return /[1-9]/.test(value);
 }
 
-/** A name in a direction of its own, whatever its characters. */
-export const isolated = (name: string) => `\u2068${name}\u2069`;
+/** A name in a direction of its own. Without its direction characters, which could end that early. */
+export const isolated = (name: string) =>
+  `\u2068${name.replace(/[\u202a-\u202e\u2066-\u2069]/g, "")}\u2069`;
 
 /** Unit of the vertical axis of a chart. */
 export type Unit = Currency | "percent";

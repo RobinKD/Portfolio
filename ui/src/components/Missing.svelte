@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, type Asset } from "../lib/api";
   import type { MissingData } from "../lib/errors";
+  import { isolated } from "../lib/format";
   import { assetName, dateText, entities, t } from "../lib/state.svelte";
   import { startUpdate, update } from "../lib/update.svelte";
   import LinkForm from "./LinkForm.svelte";
@@ -23,9 +24,12 @@
       ? entities.assets.find(({ id }) => id === item.asset)
       : undefined;
 
-  const describe = (item: MissingData) =>
+  const describe = (item: MissingData, named = (name: string) => name) =>
     item.kind === "price"
-      ? t().overview.missingPrice(assetName(item.asset), dateText(item.date))
+      ? t().overview.missingPrice(
+          named(assetName(item.asset)),
+          dateText(item.date),
+        )
       : t().overview.missingRate(dateText(item.date));
 
   async function save(item: MissingData, date: string, value: string) {
@@ -45,7 +49,7 @@
     <ul>
       {#each missing as item (JSON.stringify(item))}
         <li>
-          {describe(item)}
+          {describe(item, isolated)}
           {#if update.available}
             {const asset = $derived(unlinked(item))}
             {const label = $derived(asset ? t().link.add : t().update.start)}
