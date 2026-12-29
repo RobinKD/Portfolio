@@ -68,10 +68,14 @@ export const fr: Messages = {
       kind: "Type",
       account: "Compte",
       currency: "Devise",
+      tag: "Étiquette",
     },
     base: "De quoi",
     bases: { holdings: "Positions", net_worth: "Patrimoine net" },
     currencies: { EUR: "Euro", USD: "Dollar américain" },
+    untagged: "Sans étiquette",
+    tagHint:
+      "Un actif avec plusieurs étiquettes compte en entier dans chacune : le total des parts peut dépasser 100 %. La carte n’est donc pas dessinée.",
     currencyHint:
       "La devise est celle du cours, pas de ce qu’un fonds contient : un ETF monde coté en euros compte en euros.",
     accountHint:
@@ -1241,6 +1245,8 @@ export const fr: Messages = {
       id: "Identifiant",
       account_id: "Identifiant du compte",
       asset_id: "Identifiant de l’actif",
+      tags: "Étiquettes de l’opération",
+      asset_tags: "Étiquettes de l’actif",
     },
     choose: "À choisir",
     dates: "Dates comme 03/04/2024",

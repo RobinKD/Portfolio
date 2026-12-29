@@ -1,5 +1,11 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
-import { render, screen, waitFor, within } from "@testing-library/svelte";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -94,7 +100,8 @@ const SALE = {
 };
 
 let results: object | null;
-let found: typeof FOUND;
+let found: typeof FOUND & { tag?: Group[] };
+let tags: object[];
 let calls: [string, unknown][];
 const user = userEvent.setup();
 
@@ -108,6 +115,8 @@ async function open(assets: object[] = ASSETS) {
         return ACCOUNTS;
       case "assets":
         return assets;
+      case "tags":
+        return tags;
       case "allocation":
         return found;
       case "overview":
@@ -160,6 +169,7 @@ beforeEach(() => {
   });
   found = structuredClone(FOUND);
   calls = [];
+  tags = [];
   results = null;
 });
 
@@ -500,4 +510,31 @@ describe("the geometry", () => {
     for (const rect of treemap([1e25, 1, 1e-28], 300, 300))
       expect(Object.values(rect).every(Number.isFinite)).toBe(true);
   });
+});
+
+it("groups by tag without a map, since an asset can count several times", async () => {
+  await open();
+  const by = () => screen.getByRole("combobox", { name: "Group by" });
+  expect(within(by()).queryByRole("option", { name: "Tag" })).toBeNull();
+  cleanup();
+  tags = Array.from({ length: 12 }, (_, index) => ({
+    ...{ id: `g${String(index)}`, name: `Tag ${String(index)}` },
+    ...{ assets: 1, transactions: 0, incomes: 0 },
+  }));
+  found.tag = [
+    ...tags.map((_, index) =>
+      group("tag", `g${String(index)}`, { share: "90", assets: ["s0"] }),
+    ),
+    group("untagged", null, { share: "10", value: "100", assets: ["s1"] }),
+  ];
+  await open();
+  await lines();
+  expect(screen.getByRole("heading", { name: "Map" })).toBeTruthy();
+  await choose("Group by", "Tag");
+  expect(await lines()).toHaveLength(10);
+  expect((await lines())[0]).toMatch(/Tag 0.*90\.00%/);
+  await user.click(screen.getByRole("button", { name: "Show all 13" }));
+  expect((await lines()).at(-1)).toMatch(/^Without a tag.*10\.00%/);
+  expect(screen.queryByRole("heading", { name: "Map" })).toBeNull();
+  expect(screen.getByText(/can add up to more than 100%/)).toBeTruthy();
 });

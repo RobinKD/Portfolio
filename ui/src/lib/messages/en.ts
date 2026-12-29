@@ -68,10 +68,14 @@ export const en = {
       kind: "Type",
       account: "Account",
       currency: "Currency",
+      tag: "Tag",
     },
     base: "Of what",
     bases: { holdings: "Holdings", net_worth: "Net worth" },
     currencies: { EUR: "Euro", USD: "US dollar" },
+    untagged: "Without a tag",
+    tagHint:
+      "An asset with several tags counts whole in each of them, so the shares can add up to more than 100%. No map is drawn for this reason.",
     currencyHint:
       "The currency is that of the price, not of what a fund holds: a world ETF listed in euros counts as euros.",
     accountHint:
@@ -1250,6 +1254,8 @@ export const en = {
       id: "Identifier",
       account_id: "Identifier of the account",
       asset_id: "Identifier of the asset",
+      tags: "Tags of the operation",
+      asset_tags: "Tags of the asset",
     },
     choose: "To choose",
     dates: "Dates such as 03/04/2024",

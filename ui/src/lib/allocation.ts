@@ -2,15 +2,22 @@
 import type { OldRate, Overview } from "./api";
 import type { AppError } from "./errors";
 import { accountName, assetName, entities, t } from "./state.svelte";
+import { tagName } from "./tags";
 
 export const BASES = ["holdings", "net_worth"] as const;
 export type Base = (typeof BASES)[number];
 
-export const GROUPINGS = ["asset", "kind", "account", "currency"] as const;
+export const GROUPINGS = [
+  "asset",
+  "kind",
+  "account",
+  "currency",
+  "tag",
+] as const;
 export type Grouping = (typeof GROUPINGS)[number];
 
 export interface Group {
-  kind: Grouping | "cash" | "item" | "items" | "others";
+  kind: Grouping | "cash" | "item" | "items" | "untagged" | "others";
   id: string | null;
   value: string;
   /** In percent. `null` if nothing is worth anything. */
@@ -29,7 +36,9 @@ export interface Groups {
   others: Group | null;
 }
 
-export interface Allocation extends Record<Grouping, Groups> {
+export interface Allocation extends Record<Exclude<Grouping, "tag">, Groups> {
+  /** An asset counts whole in each of its tags, so nothing adds these up. */
+  tag: Group[];
   day: string;
   /** What the shares are of. */
   total: string;
@@ -63,8 +72,13 @@ export interface Allocation extends Record<Grouping, Groups> {
 /** Groups to show at first. The core puts the others together from there on. */
 export const FIRST_GROUPS = 10;
 
+export const groupsOf = (allocation: Allocation, by: Grouping): Groups =>
+  by === "tag" ? { all: allocation.tag, others: null } : allocation[by];
+
 export function shownGroups({ all, others }: Groups, whole: boolean): Group[] {
-  return whole || !others ? all : [...all.slice(0, FIRST_GROUPS), others];
+  return whole
+    ? all
+    : [...all.slice(0, FIRST_GROUPS), ...(others ? [others] : [])];
 }
 
 const itemName = (id: string) =>
@@ -86,6 +100,10 @@ export function groupName({ kind, id }: Group, others: number): string {
       return accountName(id ?? "");
     case "currency":
       return lookUp(allocation.currencies, id ?? "");
+    case "tag":
+      return tagName(id ?? "");
+    case "untagged":
+      return allocation.untagged;
     case "item":
       return itemName(id ?? "");
     case "cash":

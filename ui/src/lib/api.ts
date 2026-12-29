@@ -860,6 +860,8 @@ export const IMPORT_FIELDS = [
   "id",
   "account_id",
   "asset_id",
+  "tags",
+  "asset_tags",
 ] as const;
 export type ImportField = (typeof IMPORT_FIELDS)[number];
 

@@ -514,6 +514,8 @@ Un actif, une transaction, un dividende ou un intérêt peut porter des étiquet
 
 Tapez le début d'un nom pour choisir une étiquette existante, sans vous soucier des accents ni des majuscules, ou un nom nouveau pour en créer une. Elle n'est créée qu'à l'enregistrement : annuler ne laisse rien. L'élément est enregistré d'abord ; si ses étiquettes ou sa note échouent ensuite, le formulaire reste ouvert et le dit, et réessayer ne crée pas de doublon.
 
+La [répartition](#répartition) peut se faire par étiquette, dès qu'il en existe une. Un actif avec plusieurs étiquettes compte en entier dans chacune : le total des parts peut donc dépasser 100 %, et la carte n'est pas dessinée.
+
 *Réglages*, *Étiquettes* renomme, réunit et supprime : chaque étiquette y dit combien d'actifs, de transactions et de revenus la portent.
 
 | | |

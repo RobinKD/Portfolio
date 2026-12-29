@@ -204,6 +204,17 @@ it("asks what the file does not tell, then adds exactly what it showed", async (
   expect(calls).toEqual([["run_import", { id: plans.length }]]);
 });
 
+it("offers a column for the tags of an operation and of its asset", async () => {
+  await open();
+  await click("Import data");
+  await choose("Tags of the operation", "Total (10)");
+  await choose("Tags of the asset", "Total (10)");
+  await click("Continue");
+  await waitFor(() => {
+    expect(last()?.columns).toMatchObject({ tags: 4, asset_tags: 4 });
+  });
+});
+
 it("shows the rows by page and by status, with the reason of a refusal", async () => {
   await open();
   await click("Import data");

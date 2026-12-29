@@ -6,6 +6,7 @@
     type Grouping,
     GROUPINGS,
     groupName,
+    groupsOf,
     leftOutNames,
     FIRST_GROUPS,
     shownGroups,
@@ -44,7 +45,11 @@
   let base = $state<Base>("holdings");
   let wanted = $state<Grouping>("asset");
   const groupings = $derived(
-    GROUPINGS.filter((by) => by !== "account" || account === ""),
+    GROUPINGS.filter(
+      (by) =>
+        (by !== "account" || account === "") &&
+        (by !== "tag" || entities.tags.length > 0),
+    ),
   );
   const grouping = $derived(groupings.includes(wanted) ? wanted : "asset");
   let isWhole = $state(false);
@@ -57,7 +62,7 @@
   /** Everything known of the groups on screen, in the list and in the map. */
   const rows = $derived.by(() => {
     if (!found) return [];
-    const groups = found[grouping];
+    const groups = groupsOf(found, grouping);
     const rest = groups.all.length - FIRST_GROUPS;
     return shownGroups(groups, isWhole).map((group) => {
       const name = groupName(group, rest);
@@ -111,6 +116,7 @@
             ? [t().worth.withoutItems]
             : []),
           ...(grouping === "currency" ? [texts.currencyHint] : []),
+          ...(grouping === "tag" && rows.length > 0 ? [texts.tagHint] : []),
           ...(grouping === "account" && rows.length > 0
             ? [texts.accountHint]
             : []),
@@ -207,17 +213,18 @@
               </li>
             {/each}
           </ul>
-          {#if found[grouping].others}
+          {#if groupsOf(found, grouping).all.length > FIRST_GROUPS}
             <button onclick={() => (isWhole = !isWhole)}>
               {isWhole
                 ? texts.showLess
-                : texts.showAll(found[grouping].all.length)}
+                : texts.showAll(groupsOf(found, grouping).all.length)}
             </button>
           {/if}
         {/if}
       </div>
       <div>
-        {#if rows.some(({ group }) => isSome(group.value))}
+        <!-- Its areas would count an asset with several tags several times. -->
+        {#if grouping !== "tag" && rows.some( ({ group }) => isSome(group.value) )}
           <h3>{texts.map}</h3>
           <Treemap items={rows} />
         {/if}
