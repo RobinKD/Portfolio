@@ -6,6 +6,8 @@ mod common;
 mod entries;
 #[path = "common/items.rs"]
 mod items;
+#[path = "risk/model.rs"]
+mod model;
 #[path = "common/short.rs"]
 mod short;
 
