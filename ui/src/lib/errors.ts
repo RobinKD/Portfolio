@@ -29,6 +29,7 @@ export type AppError =
         | "cash_entry"
         | "manual_item"
         | "device"
+        | "tag"
         | "other";
     }
   | { code: "date_taken" | "balance_taken" | "two_balances"; date: string }
@@ -142,15 +143,21 @@ export function describeError(
     case "clocks_differ":
       return errors.clocksDiffer(Math.abs(error.minutes), error.minutes > 0);
     case "partly_saved": {
-      const { records, parts, text } = errors.partlySaved;
+      const { records, parts, tagGone, text } = errors.partlySaved;
       const { record, missing, reason } = error;
       const saved = text(
         records[record],
         missing.map((part) => parts[part]),
       );
-      return reason === null
-        ? saved
-        : `${saved} ${describeError(reason, messages, language, names)}`;
+      if (reason === null) return saved;
+      const isTagGone =
+        isAppError(reason) &&
+        reason.code === "not_found" &&
+        reason.entity === "tag";
+      const why = isTagGone
+        ? tagGone
+        : describeError(reason, messages, language, names);
+      return `${saved} ${why}`;
     }
     default:
       return errors.simple[error.code] || errors.unexpected;

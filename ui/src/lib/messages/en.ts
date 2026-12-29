@@ -1600,6 +1600,8 @@ export const en = {
         income: "The income is saved",
       },
       parts: { tags: "its tags", note: "its note" },
+      tagGone:
+        "One of the tags you chose was deleted meanwhile: remove it, then type its name if you want to create it again.",
       text: (record: string, missing: string[]) =>
         `${record}, but not ${missing.join(" or ")}. You can save again.`,
     },

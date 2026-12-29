@@ -151,12 +151,14 @@ pub fn record_tags(portfolio: State<'_, Portfolio>) -> Result<RecordTagsData> {
     portfolio.with(|store| Ok(store.tags_by_record()?.into()))
 }
 
-/// Gives a record exactly these tags.
+/// Changes the tags of a record from the `known` ones to these. What something else changed since
+/// the interface read the known ones stays.
 #[command(async)]
 pub fn set_tags(
     portfolio: State<'_, Portfolio>,
     kind: TaggedKind,
     id: &str,
+    known: Vec<String>,
     tags: Vec<String>,
 ) -> Result<()> {
     let target = match kind {
@@ -164,9 +166,12 @@ pub fn set_tags(
         TaggedKind::Transaction => TagTarget::Transaction(parse(id, "transaction")?),
         TaggedKind::Income => TagTarget::Income(parse(id, "income")?),
     };
-    let tags = tags.iter().map(|tag| parse(tag, "tag"));
-    let tags = tags.collect::<Result<Vec<_>>>()?;
-    portfolio.with(|store| Ok(store.set_tags(target, &tags)?))
+    let ids = |tags: Vec<String>| -> Result<Vec<TagId>> {
+        let ids = tags.iter().map(|tag| parse(tag, "tag"));
+        ids.collect()
+    };
+    let (known, tags) = (ids(known)?, ids(tags)?);
+    portfolio.with(|store| Ok(store.change_tags(target, &known, &tags)?))
 }
 
 #[command(async)]

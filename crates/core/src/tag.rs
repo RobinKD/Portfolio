@@ -268,6 +268,28 @@ impl Store {
         })
     }
 
+    /// Brings what the user changed of the tags of a record, from `known` to `tags`, to those it has
+    /// now: what something else changed since `known` was read stays, and a tag that was joined
+    /// into another one meanwhile stands for that one. Refused with [`Error::NotFound`] if a tag
+    /// that is new for the record is gone, and with [`Error::TooManyTags`] like
+    /// [`set_tags`](Self::set_tags).
+    pub fn change_tags(&mut self, of: TagTarget, known: &[TagId], tags: &[TagId]) -> Result<()> {
+        self.write(|db, now| match of {
+            TagTarget::Asset(id) => {
+                select_id::<Asset>(db, &id.to_string())?;
+                change_links(db, id, known, tags, now)
+            }
+            TagTarget::Transaction(id) => {
+                select_id::<Transaction>(db, &id.to_string())?;
+                change_links(db, id, known, tags, now)
+            }
+            TagTarget::Income(id) => {
+                select_id::<Income>(db, &id.to_string())?;
+                change_links(db, id, known, tags, now)
+            }
+        })
+    }
+
     pub fn notes(&self) -> Result<NotesByRecord> {
         let db = self.connection.unchecked_transaction()?;
         Ok(NotesByRecord {
@@ -353,6 +375,41 @@ fn uses<T>(tags: &BTreeMap<T, Vec<TagId>>) -> BTreeMap<TagId, usize> {
         *uses.entry(*tag).or_default() += 1;
     }
     uses
+}
+
+fn change_links<T: Taggable>(
+    db: &Connection,
+    record: T,
+    known: &[TagId],
+    wanted: &[TagId],
+    now: &str,
+) -> Result<()> {
+    let tags = Tags::read(db)?;
+    let is_gone = |tag: &TagId| !tags.targets.contains_key(tag);
+    if wanted
+        .iter()
+        .any(|tag| !known.contains(tag) && is_gone(tag))
+    {
+        return Err(Error::NotFound(TagRow::TABLE));
+    }
+    let resolve = |ids: &[TagId]| -> BTreeSet<_> {
+        let found = ids.iter().filter_map(|tag| tags.targets.get(tag));
+        found.copied().collect()
+    };
+    let (known, wanted) = (resolve(known), resolve(wanted));
+    let own = format!("{} = ?1", T::COLUMNS[0]);
+    let links = select::<TagLink<T>>(db, &own, &[&record.to_string()])?;
+    let current = resolve(&links.iter().map(|link| link.tag).collect::<Vec<_>>());
+    let result: BTreeSet<_> = current
+        .iter()
+        .filter(|tag| wanted.contains(tag) || !known.contains(tag))
+        .chain(wanted.difference(&known))
+        .copied()
+        .collect();
+    if result.len() > MAX_TAGS_PER_RECORD && !result.is_subset(&current) {
+        return Err(Error::TooManyTags);
+    }
+    set_links(db, record, result, now)
 }
 
 fn set_links<T: Taggable>(

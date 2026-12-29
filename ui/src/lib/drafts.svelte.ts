@@ -2,7 +2,7 @@
 import { api, newId, type Noted, type Tag, type Tagged } from "./api";
 import { FormError, isAppError } from "./errors";
 import { entities } from "./state.svelte";
-import { keyOf, lengthOf, nameOf, tagNamed, tagsOf } from "./tags";
+import { isBlank, keyOf, lengthOf, nameOf, tagNamed, tagsOf } from "./tags";
 
 /** The core refuses more. */
 const MAX_NAME = 60;
@@ -81,6 +81,8 @@ export class NoteDraft {
 /** The tags of a record in its form. A new one is only created with the record. */
 export class TagDraft {
   readonly #kind: Tagged;
+  /** Those the user started from. */
+  #known: string[];
   /** `null` once nobody knows. */
   #saved: string | null = $state(null);
   /** Typed, but not chosen yet. */
@@ -94,6 +96,7 @@ export class TagDraft {
     this.chosen = entities.tags
       .filter((tag) => known.includes(tag.id))
       .map(({ id, name }) => ({ id, name, isNew: false }));
+    this.#known = this.chosen.map(({ id }) => id);
     this.#saved = this.#key();
   }
 
@@ -107,14 +110,15 @@ export class TagDraft {
 
   /** Whether this text would be a new tag. */
   isNew(text: string): boolean {
-    return keyOf(text) !== "" && !this.has(text) && !tagNamed(text);
+    return !isBlank(text) && !this.has(text) && !tagNamed(text);
   }
 
   choose({ id, name }: Tag, isNew = false): void {
-    this.text = "";
-    if (this.chosen.some((tag) => tag.id === id)) return;
-    if (this.chosen.length >= MAX_PER_RECORD)
+    const isChosen = this.chosen.some((tag) => tag.id === id);
+    if (!isChosen && this.chosen.length >= MAX_PER_RECORD)
       throw new FormError("too_many_tags");
+    this.text = "";
+    if (isChosen) return;
     this.chosen = [...this.chosen, { id, name, isNew }];
   }
 
@@ -140,17 +144,14 @@ export class TagDraft {
     this.#saved = null;
     const ids: string[] = [];
     for (const tag of this.chosen) {
-      // It can have been created, or deleted, by another device or by a first try meanwhile.
-      const known = tag.isNew
-        ? tagNamed(tag.name)
-        : entities.tags.find((other) => other.id === tag.id);
-      if (known) ids.push(known.id);
-      else if (tag.isNew) {
+      // Another device or a first try can have created it meanwhile.
+      const known = tag.isNew ? tagNamed(tag.name) : undefined;
+      if (tag.isNew && !known)
         await api.saveTag({ id: tag.id, name: tag.name }, true);
-        ids.push(tag.id);
-      }
+      ids.push(known?.id ?? tag.id);
     }
-    await api.setTags(this.#kind, id, ids);
+    await api.setTags(this.#kind, id, this.#known, ids);
+    this.#known = ids;
     this.#saved = key;
   }
 }
