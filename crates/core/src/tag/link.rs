@@ -71,7 +71,9 @@ pub(crate) fn resolved<'a>(
     let next: BTreeMap<_, _> = rows
         .map(|(row, is_live)| {
             let id = row.tag.id;
-            (id, if is_live { Some(id) } else { row.joined_into })
+            // One that is joined into itself, in a file made to harm, is not live for that.
+            let into = row.joined_into.filter(|into| *into != id);
+            (id, if is_live { Some(id) } else { into })
         })
         .collect();
     let mut found: BTreeMap<TagId, Option<TagId>> = BTreeMap::new();
