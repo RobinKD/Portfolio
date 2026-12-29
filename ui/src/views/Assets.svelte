@@ -5,6 +5,7 @@
   import DeleteDialog from "../components/DeleteDialog.svelte";
   import FormDialog from "../components/FormDialog.svelte";
   import RowActions from "../components/RowActions.svelte";
+  import RowLabels from "../components/RowLabels.svelte";
   import Search from "../components/Search.svelte";
   import WatchButton from "../components/WatchButton.svelte";
   import WatchList from "../components/WatchList.svelte";
@@ -92,7 +93,10 @@
         <tbody>
           {#each entities.assets as asset (asset.id)}
             <tr>
-              <th scope="row">{asset.name}</th>
+              <th scope="row">
+                {asset.name}
+                <RowLabels kind="asset" id={asset.id} />
+              </th>
               <td data-label={t().fields.symbol}>{asset.symbol ?? "–"}</td>
               <td data-label={t().fields.kind} class="kind">
                 {t().assets.kinds[asset.kind]}

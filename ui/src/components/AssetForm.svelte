@@ -9,9 +9,12 @@
   } from "../lib/api";
   import { isAppError } from "../lib/errors";
   import { entities, listingText, reload, t } from "../lib/state.svelte";
+  import { NoteDraft, saveParts, TagDraft } from "../lib/drafts.svelte";
   import { startUpdate } from "../lib/update.svelte";
   import Choice from "./Choice.svelte";
   import FormDialog from "./FormDialog.svelte";
+  import NoteField from "./NoteField.svelte";
+  import TagField from "./TagField.svelte";
 
   interface Props {
     asset: Asset | null;
@@ -31,6 +34,8 @@
     kind: (asset ?? found)?.kind ?? "etf",
     currency: (asset ?? found)?.currency ?? "EUR",
   });
+  const tags = new TagDraft("asset", draft.id);
+  const note = new NoteDraft("asset", draft.id);
   // svelte-ignore state_referenced_locally
   let isNew = asset === null;
   let confirming = $state(false);
@@ -38,14 +43,18 @@
   const listing = $derived(found?.listing ?? entities.links[draft.id]);
 
   async function save(currencyConfirmed: boolean) {
+    tags.add();
+    note.check();
     await api.saveAsset(draft, isNew, currencyConfirmed);
     // If only the refresh fails, saving again must change this entry.
     isNew = false;
+    const failure = await saveParts("asset", draft.id, { tags, note });
     await reload();
     if (found) {
       await api.linkAsset(draft.id, found.listing);
       void startUpdate(draft.id);
     }
+    if (failure) throw failure;
     onclose();
   }
 
@@ -59,7 +68,12 @@
   }
 </script>
 
-<FormDialog title={asset ? t().assets.edit : t().assets.add} {submit} {onclose}>
+<FormDialog
+  title={asset ? t().assets.edit : t().assets.add}
+  changed={tags.isChanged}
+  {submit}
+  {onclose}
+>
   <label>
     {t().fields.name}
     <input bind:value={draft.name} required autocomplete="off" />
@@ -85,6 +99,8 @@
   {#if listing}
     <p class="hint">{t().link.linked(listingText(listing))}</p>
   {/if}
+  <TagField draft={tags} />
+  <NoteField draft={note} />
 </FormDialog>
 
 {#if confirming && asset}

@@ -7,6 +7,7 @@
   import IncomeForm from "../components/IncomeForm.svelte";
   import Pages from "../components/Pages.svelte";
   import RowActions from "../components/RowActions.svelte";
+  import RowLabels from "../components/RowLabels.svelte";
   import TransactionForm from "../components/TransactionForm.svelte";
   import { api, type Income, type Transaction } from "../lib/api";
   import { countByDay, formatDay, openingDay } from "../lib/calendar";
@@ -183,6 +184,7 @@
     {#if transaction.note}
       <small>{transaction.note}</small>
     {/if}
+    <RowLabels kind="transaction" id={transaction.id} />
   </th>
   <td data-label={t().fields.date}>
     {momentText(transaction.date, transaction.time)}
@@ -210,6 +212,7 @@
       ? t().income.kinds.interest
       : assetName(income.asset)}
     {#if income.note}<small>{income.note}</small>{/if}
+    <RowLabels kind="income" id={income.id} />
   </th>
   <td data-label={t().fields.date}>{dateText(income.date)}</td>
   <td data-label={t().fields.kind} class="kind">

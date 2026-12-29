@@ -243,6 +243,8 @@ export interface DividendKey {
 }
 
 export interface ProposedDividend extends DividendKey {
+  /** Id of the income it becomes once confirmed. */
+  incomeId: string;
   /** Units held or owed the day before, counted in the units of today. */
   quantity: string;
   /** The units were sold short: the user owes it to their lender. */
@@ -720,6 +722,27 @@ export type MergeProblem =
       count: number;
     };
 
+/** Everything that can have tags. */
+export type Tagged = "asset" | "transaction" | "income";
+/** Whose note has commands of its own. The others have theirs among their fields. */
+export type Noted = "account" | "asset";
+
+export interface Tag {
+  id: string;
+  name: string;
+}
+
+/** A tag with the number of records that have it. */
+export interface TagUse extends Tag {
+  assets: number;
+  transactions: number;
+  incomes: number;
+}
+
+/** The tags of each record that has some, by name. */
+export type RecordTags = Record<`${Tagged}s`, Record<string, string[]>>;
+export type Notes = Record<`${Noted}s`, Record<string, string>>;
+
 /** What merging a backup would change, or changed. */
 export interface Merge {
   counts: { kind: MergeKind; effect: MergeEffect; count: number }[];
@@ -1033,6 +1056,22 @@ export const api = {
   saveIncome: (income: Income, isNew: boolean) =>
     invoke<null>("save_income", { income, isNew }),
   deleteIncome: (id: string) => invoke<null>("delete_income", { id }),
+  /** By name. */
+  tags: () => invoke<TagUse[]>("tags"),
+  saveTag: (tag: Tag, isNew: boolean) =>
+    invoke<null>("save_tag", { tag, isNew }),
+  /** Gives `into` to what has `from`, which is then deleted. */
+  joinTags: (from: string, into: string) =>
+    invoke<null>("join_tags", { from, into }),
+  deleteTag: (id: string) => invoke<null>("delete_tag", { id }),
+  recordTags: () => invoke<RecordTags>("record_tags"),
+  /** Exactly these tags. */
+  setTags: (kind: Tagged, id: string, tags: string[]) =>
+    invoke<null>("set_tags", { kind, id, tags }),
+  notes: () => invoke<Notes>("notes"),
+  /** An empty one removes it. */
+  setNote: (kind: Noted, id: string, note: string) =>
+    invoke<null>("set_note", { kind, id, note }),
   cashEntries: () => invoke<CashEntry[]>("cash_entries"),
   /** All of them or none. */
   saveCash: (entries: CashEntry[], isNew: boolean) =>

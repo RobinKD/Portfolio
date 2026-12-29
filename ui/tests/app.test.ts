@@ -144,6 +144,7 @@ async function open(handlers: Record<string, Handler> = {}) {
     automatic_backups: () => [],
     links: () => ({}),
     watched: () => [],
+    tags: () => [],
     prices: () => [],
     deleted_prices: () => [],
     splits: () => [],

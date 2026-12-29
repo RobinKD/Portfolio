@@ -159,6 +159,21 @@ export const fr: Messages = {
     stay: "Continuer la saisie",
     leave: "Abandonner",
   },
+  noteLength: (length, most) =>
+    `${length.toLocaleString("fr")} sur ${most.toLocaleString("fr")} caractères`,
+  tags: {
+    title: "Étiquettes",
+    hint: "Saisissez un nom, puis Entrée. Une nouvelle étiquette est créée à l’enregistrement.",
+    choose: "Choisir une étiquette",
+    create: (name) => `Créer « ${name} »`,
+    remove: (name) => `Retirer l’étiquette ${name}`,
+    added: (name) => `${name} ajoutée`,
+    removed: (name) => `${name} retirée`,
+    found: (count) => `${String(count)} choix`,
+    more: (count) =>
+      `Encore ${String(count)} : saisissez une partie du nom pour les trouver.`,
+    nothing: "Pas d’autre étiquette. Saisissez un nom pour en créer une.",
+  },
   pages: {
     previous: "Précédent",
     next: "Suivant",
@@ -1518,6 +1533,17 @@ export const fr: Messages = {
       `Le ${date}, ${asset} est vendu à découvert dans « ${account} ». Pour rendre ces unités, choisissez « Rachat à découvert ». Un achat n’est possible qu’une fois tout racheté.`,
     short_while_held: (asset, account, date) =>
       `Le ${date}, « ${account} » détient déjà ${asset}. Pour vendre ce que vous détenez, choisissez « Vente ». Une vente à découvert n’est possible qu’une fois tout vendu.`,
+    partlySaved: {
+      records: {
+        account: "Le compte est enregistré",
+        asset: "L’actif est enregistré",
+        transaction: "La transaction est enregistrée",
+        income: "Le revenu est enregistré",
+      },
+      parts: { tags: "ses étiquettes", note: "sa note" },
+      text: (record, missing) =>
+        `${record}, mais pas ${missing.join(" ni ")}. Vous pouvez enregistrer à nouveau.`,
+    },
     missingData: "Il manque des cours ou des taux de change.",
     notFound: "Cet élément n’existe plus.",
     accountInUse:

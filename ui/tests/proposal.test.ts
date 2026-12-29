@@ -85,7 +85,12 @@ function open(transaction: Transaction | null = null) {
 const field = (label: string) =>
   screen.getByLabelText<HTMLInputElement>(label, { exact: true });
 const price = () => field("Unit price").value;
-const status = () => screen.getByRole("status").textContent;
+/** That of the tags is apart. */
+const statusLine = () =>
+  screen
+    .queryAllByRole("status")
+    .find((line) => line.classList.contains("hint"));
+const status = () => statusLine()?.textContent;
 const type = (label: string, value: string) =>
   fireEvent.input(field(label), { target: { value } });
 const choose = (label: string, value: string) =>
@@ -248,7 +253,7 @@ describe("a new transaction", () => {
     update.available = false;
     open();
     await wait();
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(statusLine()).toBeUndefined();
     expect(asked).toHaveLength(1);
   });
 });

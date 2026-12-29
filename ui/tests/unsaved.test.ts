@@ -165,6 +165,7 @@ async function show(section: string, answers: Record<string, unknown> = {}) {
     exchange_rates: [{ date: "2024-01-02", usdPerEur: "1.1" }],
     links: { s1: { source: "yahoo", symbol: "WRLD" } },
     watched: [],
+    tags: [],
     propose_price: PROPOSAL,
     read_alert: ALERT.now,
     search_listings: [],

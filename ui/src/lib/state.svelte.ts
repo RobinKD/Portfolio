@@ -10,6 +10,9 @@ import {
   type KnownItem,
   type Links,
   type Listing,
+  type Notes,
+  type RecordTags,
+  type TagUse,
   type Transaction,
   type Watched,
 } from "./api";
@@ -30,6 +33,11 @@ interface Entities {
   /** By asset. */
   links: Links;
   watched: Watched[];
+  /** By name. */
+  tags: TagUse[];
+  tagged: RecordTags;
+  /** Of the accounts and assets. */
+  notes: Notes;
 }
 
 export const entities: Entities = $state({
@@ -41,6 +49,9 @@ export const entities: Entities = $state({
   items: [],
   links: {},
   watched: [],
+  tags: [],
+  tagged: { assets: {}, transactions: {}, incomes: {} },
+  notes: { accounts: {}, assets: {} },
 });
 
 /** Whether anything was sold short: without, nothing about it is shown before it is chosen. */
@@ -53,17 +64,31 @@ export const isCost = (kind: IncomeKind) =>
 
 /** Reads everything again, after a change, and checks the alerts. */
 export async function reload(): Promise<void> {
-  const [accounts, assets, transactions, incomes, cash, items, links, watched] =
-    await Promise.all([
-      api.accounts(),
-      api.assets(),
-      api.transactions(),
-      api.incomes(),
-      api.cashEntries(),
-      api.manualItems(),
-      api.links(),
-      api.watched(),
-    ]);
+  const [
+    accounts,
+    assets,
+    transactions,
+    incomes,
+    cash,
+    items,
+    links,
+    watched,
+    tags,
+    tagged,
+    notes,
+  ] = await Promise.all([
+    api.accounts(),
+    api.assets(),
+    api.transactions(),
+    api.incomes(),
+    api.cashEntries(),
+    api.manualItems(),
+    api.links(),
+    api.watched(),
+    api.tags(),
+    api.recordTags(),
+    api.notes(),
+  ]);
   Object.assign(entities, {
     accounts,
     assets,
@@ -73,7 +98,10 @@ export async function reload(): Promise<void> {
     items,
     links,
     watched,
+    tags,
   });
+  Object.assign(entities.tagged, tagged);
+  Object.assign(entities.notes, notes);
   // An account that is gone would otherwise be shown again by itself if it came back.
   const account = chosenAccount();
   if (settings.account !== account) chooseAccount(account);

@@ -510,7 +510,9 @@ Un mois compte dès son premier achat, ou, avec un objectif, quand ses achats l'
 
 ### Étiquettes et notes
 
-Un actif, une transaction, un dividende ou un intérêt peut porter des étiquettes, et un compte ou un actif une note. **Il n'y a pas encore d'écran pour les saisir** : pour l'instant, seul l'import d'un fichier avec une colonne `tags` crée des étiquettes. Elles ne changent aucun chiffre.
+Un actif, une transaction, un dividende ou un intérêt peut porter des étiquettes, et un compte ou un actif une note. Elles se saisissent dans leur formulaire et ne changent aucun chiffre.
+
+Tapez le début d'un nom pour choisir une étiquette existante, sans vous soucier des accents ni des majuscules, ou un nom nouveau pour en créer une. Elle n'est créée qu'à l'enregistrement : annuler ne laisse rien. L'élément est enregistré d'abord ; si ses étiquettes ou sa note échouent ensuite, le formulaire reste ouvert et le dit, et réessayer ne crée pas de doublon.
 
 | | |
 |---|---|

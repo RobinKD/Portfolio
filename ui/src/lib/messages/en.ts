@@ -161,6 +161,22 @@ export const en = {
     stay: "Keep editing",
     leave: "Discard",
   },
+  noteLength: (length: number, most: number) =>
+    `${length.toLocaleString("en")} of ${most.toLocaleString("en")} characters`,
+  tags: {
+    title: "Tags",
+    hint: "Type a name, then press Enter. A new tag is created when you save.",
+    choose: "Choose a tag",
+    create: (name: string) => `Create “${name}”`,
+    remove: (name: string) => `Remove the tag ${name}`,
+    added: (name: string) => `${name} added`,
+    removed: (name: string) => `${name} removed`,
+    found: (count: number) =>
+      count === 1 ? "1 choice" : `${String(count)} choices`,
+    more: (count: number) =>
+      `${String(count)} more: type a part of the name to find them.`,
+    nothing: "No other tag. Type a name to create one.",
+  },
   pages: {
     previous: "Previous",
     next: "Next",
@@ -1522,6 +1538,17 @@ export const en = {
       `On ${date}, ${asset} is sold short in “${account}”. To give these units back, choose “Buy back”. A purchase is possible only once everything is bought back.`,
     short_while_held: (asset: string, account: string, date: string) =>
       `On ${date}, “${account}” already holds ${asset}. To sell what you hold, choose “Sale”. A short sale is possible only once everything is sold.`,
+    partlySaved: {
+      records: {
+        account: "The account is saved",
+        asset: "The asset is saved",
+        transaction: "The transaction is saved",
+        income: "The income is saved",
+      },
+      parts: { tags: "its tags", note: "its note" },
+      text: (record: string, missing: string[]) =>
+        `${record}, but not ${missing.join(" or ")}. You can save again.`,
+    },
     missingData: "Prices or exchange rates are missing.",
     notFound: "This item no longer exists.",
     accountInUse:
