@@ -24,7 +24,7 @@ use crate::{
         Record, bring_back_with_parent, insert, select, select_id, select_rows, tombstone,
         tombstone_with_parent, update, upsert,
     },
-    stamp::later,
+    stamp::{later, with_parent},
 };
 
 pub use crate::domain::TagId;
@@ -196,7 +196,7 @@ impl Store {
                 |row| row.get(0),
             )?;
             db.execute(
-                "UPDATE tag SET updated_at = ?1 WHERE id = ?2",
+                "UPDATE tag SET updated_at = ?1, joined_into = NULL WHERE id = ?2",
                 [&stamp, &ids[1]],
             )?;
             db.execute(
@@ -207,7 +207,7 @@ impl Store {
         })
     }
 
-    /// Deletes a tag, also from every record that has it.
+    /// Deletes a tag, also from every record that has it, with those joined into it.
     pub fn delete_tag(&mut self, tag: TagId) -> Result<()> {
         self.write(|db, now| {
             select_id::<TagRow>(db, &tag.to_string())?;
@@ -218,8 +218,19 @@ impl Store {
                 tombstone_with_parent::<TagLink<AssetId>>(db, "tag_id = ?1", &joined)?;
                 tombstone_with_parent::<TagLink<TransactionId>>(db, "tag_id = ?1", &joined)?;
                 tombstone_with_parent::<TagLink<IncomeId>>(db, "tag_id = ?1", &joined)?;
+                // Told apart from a tag that whoever deletes this one does not know to be joined
+                // into it: a merge brings that one back.
+                let stamp = with_parent("updated_at");
+                let sql = format!(
+                    "UPDATE tag SET updated_at = {stamp}, deleted_at = {stamp}
+                     WHERE id = ?1 AND deleted_at IS NOT NULL"
+                );
+                db.execute(&sql, [&joined])?;
             }
-            tombstone::<TagRow>(db, "id = ?2", &[now, &tag.to_string()])?;
+            let id = tag.to_string();
+            tombstone::<TagRow>(db, "id = ?2", &[now, &id])?;
+            // It can be one that a merge brought back.
+            db.execute("UPDATE tag SET joined_into = NULL WHERE id = ?1", [&id])?;
             Ok(())
         })
     }

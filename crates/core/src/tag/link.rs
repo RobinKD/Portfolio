@@ -19,7 +19,8 @@ use crate::{
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct TagRow {
     pub(crate) tag: Tag,
-    /// Of a deleted one: the tag that has its records now.
+    /// The tag that has its records now. If it is live all the same, a merge
+    /// [brought it back](crate::Merge).
     pub(crate) joined_into: Option<TagId>,
 }
 
