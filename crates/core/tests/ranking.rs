@@ -234,6 +234,21 @@ fn what_has_no_return_or_no_result_is_told_apart() {
     assert_eq!(found.old_opening[&held.id], date("2024-01-31"));
 }
 
+#[test]
+fn a_result_that_is_too_large_only_hides_its_own_asset() {
+    let (mut store, [first, _], _) = varied();
+    let huge = add_asset(&mut store, "Huge");
+    let bought = buy(&first, &huge, "2024-01-10", "2", &Decimal::MAX.to_string());
+    store.add_transaction(&bought).unwrap();
+    let found = ranking(&store, Scope::Portfolio, "2024-01-01", "2024-01-31");
+    let [left_out] = found.left_out.as_slice() else {
+        panic!("{:?}", found.left_out);
+    };
+    assert_eq!(left_out.asset, Some(huge.id));
+    assert!(matches!(left_out.error, Error::Overflow));
+    assert_eq!((found.assets_gain, found.net_gain), (Some(dec("35")), None));
+}
+
 /// Takes the greatest value left again and again, instead of sorting.
 #[cfg(test)]
 fn take(values: &mut Vec<f64>, sign: f64, is_few: bool) -> Vec<f64> {
