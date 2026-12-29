@@ -42,14 +42,40 @@ export function editDecimal(value: string, language: Language): string {
   return value.replace(".", SEPARATOR[language]);
 }
 
+/**
+ * Making a formatter takes far longer than using it, and a page of a list needs hundreds. There are
+ * only as many as there are ways to format.
+ */
+function reused<Options, Formatter>(
+  create: (language: Language, options: Options) => Formatter,
+): (language: Language, options: Options) => Formatter {
+  const known = new Map<string, Formatter>();
+  return (language, options) => {
+    const key = language + JSON.stringify(options);
+    const formatter = known.get(key) ?? create(language, options);
+    known.set(key, formatter);
+    return formatter;
+  };
+}
+
+const numberFormat = reused(
+  (language, options: Intl.NumberFormatOptions) =>
+    new Intl.NumberFormat(language, options),
+);
+const dateFormat = reused(
+  (language, options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(language, options),
+);
+
 /** Formats decimal text. Given text, `Intl` keeps every digit instead of rounding to a double. */
 function format(
   value: string,
   language: Language,
   options: Intl.NumberFormatOptions,
 ): string {
-  const formatter = new Intl.NumberFormat(language, options);
-  return formatter.format(value as Intl.StringNumericLiteral);
+  return numberFormat(language, options).format(
+    value as Intl.StringNumericLiteral,
+  );
 }
 
 const ALL_DIGITS = 28;
@@ -241,7 +267,7 @@ export function formatDate(date: string, language: Language): string {
   const day = new Date(`${date}T00:00:00Z`);
   if (Number.isNaN(day.getTime())) return date;
   const options = { dateStyle: "medium", timeZone: "UTC" } as const;
-  return new Intl.DateTimeFormat(language, options).format(day);
+  return dateFormat(language, options).format(day);
 }
 
 const AXIS_DATES = {
