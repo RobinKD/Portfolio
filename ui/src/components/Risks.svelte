@@ -33,6 +33,7 @@
   const account = $derived(chosenAccount());
   let isEditing = $state(false);
   let leaveOut = $state<HTMLElement>();
+  let choice = $state("");
   let opener = $state<HTMLElement>();
 
   api.appInfo().then(
@@ -123,8 +124,9 @@
       opener?.focus({ preventScroll: true });
   }
 
-  function exclude(id: string) {
-    if (id) saveRisks({ excluded: [...risks.excluded, id] });
+  function exclude() {
+    if (choice) saveRisks({ excluded: [...risks.excluded, choice] });
+    choice = "";
   }
 
   function include(id: string) {
@@ -210,17 +212,14 @@
       <summary>{texts.excluded(excluded.length)}</summary>
       <label>
         {texts.exclude}
-        <select
-          onchange={({ currentTarget }) => {
-            exclude(currentTarget.value);
-            currentTarget.value = "";
-          }}
-        >
+        <!-- With the arrow keys, each asset on the way counts as a change of the list. -->
+        <select bind:value={choice}>
           {#each choices as { value, label } (value)}
             <option {value}>{label}</option>
           {/each}
         </select>
       </label>
+      <button onclick={exclude}>{texts.leaveOut}</button>
       <p class="hint">{texts.excludeHint}</p>
       {#each excluded as id (id)}
         <button

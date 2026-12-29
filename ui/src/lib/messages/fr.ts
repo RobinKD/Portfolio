@@ -572,6 +572,7 @@ export const fr: Messages = {
     enterExpenses: "Saisir les dépenses mensuelles",
     excluded: (count) => `Actifs écartés (${String(count)})`,
     exclude: "Écarter un actif de cette mesure",
+    leaveOut: "Écarter",
     chooseAsset: "Choisir un actif",
     excludeHint:
       "Il ne peut plus être le plus gros, mais compte toujours dans le total des positions.",

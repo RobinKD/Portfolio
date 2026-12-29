@@ -583,6 +583,7 @@ export const en = {
     enterExpenses: "Enter the monthly expenses",
     excluded: (count: number) => `Assets left out (${String(count)})`,
     exclude: "Leave an asset out of this check",
+    leaveOut: "Leave out",
     chooseAsset: "Choose an asset",
     excludeHint:
       "It can no longer be the largest one, but it still counts in the total of the holdings.",

@@ -271,7 +271,11 @@ it("leaves an asset out and counts it again", async () => {
   const largest = () => card("Largest asset");
   const list = () =>
     largest().getByLabelText<HTMLSelectElement>(/^Leave an asset out/);
+  // Going through the list with the arrow keys changes nothing yet.
+  await userEvent.selectOptions(list(), "s2");
   await userEvent.selectOptions(list(), "s1");
+  expect(risks.excluded).toEqual([]);
+  await userEvent.click(largest().getByRole("button", { name: "Leave out" }));
   await waitFor(() => {
     expect(last()?.excluded).toEqual(["s1"]);
   });
