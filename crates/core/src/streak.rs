@@ -58,7 +58,7 @@ pub struct Streaks {
 #[derive(Default)]
 struct Month {
     purchases: usize,
-    /// Of those whose amount is known.
+    /// Of those whose amount is known, or the largest one if it is too large.
     amount: Decimal,
     is_partial: bool,
     missing: BTreeSet<Missing>,
@@ -79,8 +79,11 @@ impl Month {
                 self.missing.insert(Missing::ExchangeRate { date });
                 self.is_partial = true;
             }
-            // Too large: only this month is concerned.
-            Err(_) | Ok(Some(Err(_))) => self.is_partial = true,
+            // Too large: only this month is concerned, and it reaches any goal.
+            Err(_) | Ok(Some(Err(_))) => {
+                self.amount = Decimal::MAX;
+                self.is_partial = true;
+            }
         }
     }
 

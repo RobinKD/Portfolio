@@ -190,6 +190,9 @@ fn a_missing_rate_concerns_its_month_only() {
     let expected = [None, Some(dec("100")), None];
     assert_eq!(amounts.collect::<Vec<_>>(), expected);
     assert_eq!(found.missing, missing("2025-01-10"));
+    // An amount too large to compute reaches any goal.
+    let found = streaks(&store, Some("101"), "2025-03-31");
+    assert_eq!(summary(&found), (1, "1 2025-03 2025-03".to_owned()));
 
     // What is known can be enough for the goal.
     assert_eq!(summary(&streaks(&store, Some("50"), "2025-02-28")).0, 2);
