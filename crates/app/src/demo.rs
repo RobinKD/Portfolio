@@ -65,6 +65,18 @@ pub fn store(today: Date) -> Result<Store> {
     })?;
     demo.trade(TransactionKind::Buy, broker, fund, 36, (40, 0), 8000)?;
     demo.trade(TransactionKind::Buy, broker, fund, 12, (155, 1), 9620)?;
+    // Bought month after month, with a pause, for the investment streaks.
+    for (months, cents) in [
+        (10, 9550),
+        (9, 9515),
+        (8, 9480),
+        (7, 9445),
+        (3, 9910),
+        (2, 9150),
+        (1, 10240),
+    ] {
+        demo.trade(TransactionKind::Buy, wallet, fund, months, (2, 0), cents)?;
+    }
 
     let share = demo.asset("Imaginary Motors", "IMGM", AssetKind::Stock, Currency::Usd)?;
     // Adjusted for the split, unlike the purchase before it.
