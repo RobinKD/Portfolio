@@ -3,18 +3,19 @@ import type { Income, Transaction } from "./api";
 import { entities } from "./state.svelte";
 import { folded, tagsOf } from "./tags";
 
-/** An operation with what a search looks at, ready once for all searches. */
-export type Searchable<T> = T & { text: string; tags: ReadonlySet<string> };
+/** What a search looks at in an operation, ready once for all searches. */
+export interface Searchable {
+  text: string;
+  tags: ReadonlySet<string>;
+}
 
 /** The tags of an asset count for its operations too. */
-export function searchable<T extends object>(
-  shown: T,
+export function searchable(
   kind: "transaction" | "income",
   { id, asset, note }: Transaction | Income,
   names: ReadonlyMap<string, string>,
-): Searchable<T> {
+): Searchable {
   return {
-    ...shown,
     text: folded(`${names.get(asset ?? "") ?? ""}\n${note ?? ""}`),
     tags: new Set([
       ...tagsOf(kind, id),

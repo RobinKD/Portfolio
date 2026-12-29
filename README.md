@@ -527,7 +527,7 @@ La [répartition](#répartition) peut se faire par étiquette, dès qu'il en exi
 | Export CSV et JSON | Avec les étiquettes qui servent : une étiquette que rien ne porte n'y est pas. **Sans les notes des comptes et des actifs** : seule une sauvegarde les contient. |
 | Import | Seul un point-virgule sépare deux étiquettes : *Risque, long terme* en est une seule. Les colonnes d'étiquettes d'un fichier peuvent être laissées de côté. Un nouvel élément reçoit ses étiquettes ; un élément déjà présent garde les siennes. |
 
-Une version de l'application qui ne connaît pas les étiquettes refuse la base de données, une sauvegarde, une synchronisation et un JSON qui en contient, sans rien changer. Elle lit un CSV en ignorant les étiquettes. Mettez donc à jour les deux appareils, après une sauvegarde.
+Une version de l'application qui ne connaît pas les étiquettes refuse la base de données, une sauvegarde, une synchronisation et un JSON qui en contient, sans rien changer. Elle lit un CSV en ignorant les étiquettes. Mettez donc à jour les deux appareils, après une sauvegarde, puis **ouvrez l'application une fois sur chacun** : d'ici là, les alertes en arrière-plan ne vérifient rien et ne préviennent pas.
 
 ### Choisir le compte affiché
 

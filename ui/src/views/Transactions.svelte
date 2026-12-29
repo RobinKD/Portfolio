@@ -59,18 +59,15 @@
   const ready = $derived(
     entities.accounts.length > 0 && entities.assets.length > 0,
   );
-  const names = $derived(searchedNames());
   const trades = $derived(
-    entities.transactions.filter(isShown).map((transaction) => {
-      const entry: Entry = { date: transaction.date, transaction };
-      return searchable(entry, "transaction", transaction, names);
-    }),
+    entities.transactions
+      .filter(isShown)
+      .map((transaction): Entry => ({ date: transaction.date, transaction })),
   );
   const incomes = $derived(
-    entities.incomes.filter(isShown).map((income) => {
-      const entry: Entry = { date: income.date, income };
-      return searchable(entry, "income", income, names);
-    }),
+    entities.incomes
+      .filter(isShown)
+      .map((income): Entry => ({ date: income.date, income })),
   );
   // Both lists are sorted by date already, and those of one day keep their order.
   const all = $derived(
@@ -78,6 +75,18 @@
       .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
       .reverse(),
   );
+  /** Only prepared once a search or a tag needs it: it takes a while for thousands of operations. */
+  const looks = $derived.by(() => {
+    const names = searchedNames();
+    return new Map(
+      all.map((entry) => [
+        entry,
+        entry.transaction
+          ? searchable("transaction", entry.transaction, names)
+          : searchable("income", entry.income, names),
+      ]),
+    );
+  });
   const kindOf = ({ transaction, income }: Entry) =>
     (transaction ?? income).kind;
   const kinds = $derived.by(() => {
@@ -92,6 +101,15 @@
   const newestFirst = $derived.by(() => {
     const { words, asset, tags } = activeFilters();
     const { kind } = filters;
+    const matches = (entry: Entry) => {
+      const look = looks.get(entry);
+      return (
+        look !== undefined &&
+        tags.every((tag) => look.tags.has(tag)) &&
+        words.every((word) => look.text.includes(word))
+      );
+    };
+    const isSearch = words.length + tags.length > 0;
     return all.filter(
       (entry) =>
         (kind === "all" ||
@@ -99,8 +117,7 @@
           (kind === "incomes" && entry.income) ||
           kindOf(entry) === kind) &&
         (!asset || (entry.transaction ?? entry.income).asset === asset.id) &&
-        tags.every((tag) => entry.tags.has(tag)) &&
-        words.every((word) => entry.text.includes(word)),
+        (!isSearch || matches(entry)),
     );
   });
   const counts = $derived(
