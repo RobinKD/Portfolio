@@ -224,7 +224,7 @@ Les deux tableaux sont en UTF-8. Leurs colonnes ont toujours ces noms, dans les 
 | `split_from`, `split_to` | Unités avant et après un fractionnement |
 | `account_currency`, `asset_kind`, `asset_currency` | Devise du compte ; type (`stock`, `etf`, `crypto`, `other`, ou celui du bien) et devise de l'actif |
 | `id`, `account_id`, `asset_id` | Identifiants dans l'application |
-| `tags`, `asset_tags` | [Étiquettes](#étiquettes-et-notes) de la transaction ou du revenu, et de son actif, séparées par des points-virgules. Seulement si le portefeuille en a |
+| `tags`, `asset_tags` | [Étiquettes](#étiquettes-et-notes) de la transaction ou du revenu, et de son actif, séparées par des points-virgules. Seulement si un élément du fichier en porte |
 
 Une apostrophe précède un texte que le tableur prendrait pour une formule, comme un nom qui commence par `=`, `+`, `-` ou `@`.
 
@@ -516,16 +516,16 @@ Tapez le début d'un nom pour choisir une étiquette existante, sans vous soucie
 
 La [répartition](#répartition) peut se faire par étiquette, dès qu'il en existe une. Un actif avec plusieurs étiquettes compte en entier dans chacune : le total des parts peut donc dépasser 100 %, et la carte n'est pas dessinée.
 
-*Réglages*, *Étiquettes* renomme, réunit et supprime : chaque étiquette y dit combien d'actifs, de transactions et de revenus la portent.
+*Réglages*, *Étiquettes* renomme, réunit et supprime : chaque étiquette y dit combien d'actifs, de transactions et de revenus la portent. Réunir et supprimer demandent une confirmation.
 
 | | |
 |---|---|
 | Nom | 60 caractères au plus, sans point-virgule. *Risque* et *risque* sont le même nom. |
 | Limites | 1 000 étiquettes, 100 par élément ; 2 000 caractères par note. À la lecture d'un fichier, seul ce qui dépasse est laissé de côté. |
 | Fusion et synchronisation | La modification la plus récente gagne. Une étiquette supprimée disparaît partout ; si un autre appareil venait d'y réunir une autre étiquette, celle-ci revient. Une note écrite sur un compte ou un actif supprimé de l'autre côté le fait revenir. |
-| Même nom créé sur deux appareils | Les deux étiquettes restent. L'application le signale, et un bouton de *Réglages* les réunit ; elle ne le fait jamais seule. |
-| Export CSV et JSON | Avec les étiquettes, **sans les notes des comptes et des actifs** : seule une sauvegarde les contient. |
-| Import | Un nouvel élément reçoit ses étiquettes ; un élément déjà présent garde les siennes. |
+| Même nom créé sur deux appareils | Les deux étiquettes restent. L'application le signale, et un bouton de *Réglages* les réunit après confirmation ; elle ne le fait jamais seule. |
+| Export CSV et JSON | Avec les étiquettes qui servent : une étiquette que rien ne porte n'y est pas. **Sans les notes des comptes et des actifs** : seule une sauvegarde les contient. |
+| Import | Seul un point-virgule sépare deux étiquettes : *Risque, long terme* en est une seule. Les colonnes d'étiquettes d'un fichier peuvent être laissées de côté. Un nouvel élément reçoit ses étiquettes ; un élément déjà présent garde les siennes. |
 
 Une version de l'application qui ne connaît pas les étiquettes refuse la base de données, une sauvegarde, une synchronisation et un JSON qui en contient, sans rien changer. Elle lit un CSV en ignorant les étiquettes. Mettez donc à jour les deux appareils, après une sauvegarde.
 
@@ -555,7 +555,7 @@ Avec au moins deux comptes, la vue d'ensemble, les transactions et l'analyse mon
 | *Actif* | Celles de cet actif |
 | *Étiquette* | Celles qui la portent, ou dont l'actif la porte ; avec plusieurs étiquettes, celles qui les ont toutes. Les espèces n'en ont pas et restent dans *Comptes* |
 
-Ils s'ajoutent au compte affiché et ne changent aucun chiffre. Ceux qui sont actifs restent visibles avec le nombre d'opérations montrées, et *Enlever tous les filtres* les retire. Ils sont oubliés à la fermeture de l'application, et retirés quand une nouvelle opération est saisie, pour qu'elle se voie.
+Ils s'ajoutent au compte affiché et ne changent aucun chiffre. Ceux qui sont actifs restent visibles avec le nombre d'opérations montrées, et *Enlever tous les filtres* les retire. Ils sont oubliés à la fermeture de l'application, et retirés quand une nouvelle opération est saisie, pour qu'elle se voie. Si une opération modifiée n'y correspond plus, la page le dit.
 
 | Au clavier, dans le calendrier | Effet |
 |---|---|
