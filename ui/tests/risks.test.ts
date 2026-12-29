@@ -39,6 +39,8 @@ let problems: object[];
 let demo: boolean;
 /** The error for entries that the core refuses. */
 let refusal: object | null;
+/** Whether the core is still computing. */
+let isBusy: boolean;
 
 /** Like the core: a check is off or has the outcome of the test. */
 const answer = ({ entries }: Request) => ({
@@ -63,6 +65,7 @@ beforeEach(() => {
   problems = [];
   demo = false;
   refusal = null;
+  isBusy = false;
   localStorage.clear();
   settings.language = "en";
   settings.currency = "EUR";
@@ -94,6 +97,7 @@ async function open(section = "Analysis") {
     if (command === "app_info") return { name: "Test build", demo };
     if (command === "risks") {
       asked.push(args as Request);
+      if (isBusy) return new Promise(() => undefined);
       return answer(args as Request);
     }
     if (command === "check_risk_entries") {
@@ -243,6 +247,23 @@ it("restores the defaults but keeps the expenses", async () => {
     });
   });
   expect(risks.expenses.USD).toBe("7");
+});
+
+it("opens with what was just saved, before the new measures are there", async () => {
+  await open();
+  isBusy = true;
+  const first = await edit();
+  await type(first.getByLabelText("Limit (%): Largest asset"), "40");
+  await userEvent.click(first.getByLabelText("Show “Cryptocurrencies”"));
+  await userEvent.click(first.getByRole("button", { name: "Save" }));
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  const again = await edit();
+  const limit = again.getByLabelText<HTMLInputElement>(/Largest asset$/);
+  expect(limit.value).toBe("40");
+  const shown = again.getByLabelText<HTMLInputElement>(/Show “Crypto/);
+  expect(shown.checked).toBe(false);
 });
 
 it("leaves an asset out and counts it again", async () => {

@@ -14,7 +14,6 @@
   import FormDialog from "./FormDialog.svelte";
 
   interface Props {
-    /** With the limits in use and the first ones. */
     findings: RiskFinding[];
     onclose: () => void;
   }
@@ -24,13 +23,14 @@
   const texts = $derived(t().risks);
   const edited = (limit: string) => editDecimal(limit, language());
   const { currency } = settings;
-  // The dialog is created anew each time.
+  // What was saved last: the findings can still be those of before. The dialog is created anew
+  // each time.
   // svelte-ignore state_referenced_locally
   const rows = $state(
-    findings.map(({ check, limit, defaultLimit, minimum, outcome }) => ({
+    findings.map(({ check, defaultLimit, minimum }) => ({
       ...{ check, defaultLimit, minimum },
-      limit: edited(limit),
-      isOn: outcome.state !== "off",
+      limit: edited(risks.limits[check] ?? defaultLimit),
+      isOn: !risks.off.includes(check),
     })),
   );
   let expenses = $state(edited(risks.expenses[currency]));
