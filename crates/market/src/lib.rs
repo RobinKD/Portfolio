@@ -12,7 +12,7 @@ mod yahoo;
 
 use std::{collections::BTreeMap, time::Duration};
 
-use jiff::civil::Date;
+use jiff::{Timestamp, civil::Date};
 use portfolio_core::{
     PriceHistory, PriceRequest,
     domain::{Amount, AssetId, AssetKind, Currency, Listing, Rate, Source},
@@ -67,6 +67,16 @@ pub struct Found {
     pub currency: Option<String>,
     /// The source gives its current price and no other: its charts would stay empty.
     pub only_current: bool,
+}
+
+/// How nervous or confident those who trade cryptocurrencies are, according to CoinGecko.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FearAndGreed {
+    /// From 0, fear, to 100, greed.
+    pub value: u8,
+    /// The class the source gives, as its code. `None` for one that is not known here.
+    pub sentiment: Option<&'static str>,
+    pub time: Timestamp,
 }
 
 /// Both sources. Requests block, one answer at a time.
@@ -162,5 +172,19 @@ impl Client {
     /// US dollars for one euro at the close of each day. It can already be tomorrow at the source.
     pub fn rates(&self, from: Date, today: Date) -> Result<BTreeMap<Date, Rate>> {
         yahoo::rates(&self.yahoo, from, today)
+    }
+
+    /// How much the American market is expected to move: closes of the VIX over the past year. The
+    /// request is the same for everyone. It is not an asset, so nothing else ever returns it.
+    pub fn volatility(&self, today: Date) -> Result<BTreeMap<Date, Amount>> {
+        let closes = yahoo::volatility(&self.yahoo, today)?;
+        (!closes.is_empty())
+            .then_some(closes)
+            .ok_or(Error::NoPrices)
+    }
+
+    /// The index of cryptocurrencies now. The request is the same for everyone.
+    pub fn fear_and_greed(&self) -> Result<FearAndGreed> {
+        coingecko::fear_and_greed(&self.coingecko)
     }
 }

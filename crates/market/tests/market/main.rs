@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod fake;
+mod mood;
 mod quote;
 
 use std::time::{Duration, Instant};

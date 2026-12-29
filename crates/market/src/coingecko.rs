@@ -8,9 +8,10 @@ use portfolio_core::{
     domain::{Amount, AssetKind, Currency, Listing, Name, Source},
 };
 use serde::Deserialize;
+use serde_json::Value;
 
 use crate::{
-    Error, Found, Result,
+    Error, FearAndGreed, Found, Result,
     http::{Server, encode},
     number::price,
     quote::{At, Moment, Quote, QuoteTime, Step},
@@ -44,6 +45,43 @@ struct Coin {
 struct ChartAnswer {
     /// Time in milliseconds, and price at that time.
     prices: Vec<(i64, f64)>,
+}
+
+#[derive(Deserialize)]
+struct GlobalAnswer {
+    data: Global,
+}
+
+#[derive(Deserialize)]
+struct Global {
+    updated_at: i64,
+    fear_and_greed_index: Index,
+}
+
+#[derive(Deserialize)]
+struct Index {
+    value: u8,
+    /// Not needed to understand the value, so it is not checked before.
+    #[serde(default)]
+    sentiment: Value,
+}
+
+/// Classes of the index. Only the first one was seen in an answer (on 2026-12-29).
+const SENTIMENTS: [&str; 5] = ["extreme_fear", "fear", "neutral", "greed", "extreme_greed"];
+
+pub(crate) fn fear_and_greed(server: &Server) -> Result<FearAndGreed> {
+    let GlobalAnswer { data } = server.get("/api/v3/global", &[])?;
+    let Index { value, sentiment } = data.fear_and_greed_index;
+    if value > 100 {
+        return Err(Error::Unexpected);
+    }
+    let sentiment = SENTIMENTS.into_iter().find(|&known| sentiment == known);
+    let time = Timestamp::from_second(data.updated_at).map_err(|_| Error::Unexpected)?;
+    Ok(FearAndGreed {
+        value,
+        sentiment,
+        time,
+    })
 }
 
 /// A coin has a price in every currency: it is found once in euros and once in dollars.
