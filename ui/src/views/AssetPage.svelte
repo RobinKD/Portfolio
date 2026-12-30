@@ -40,6 +40,7 @@
   import { language, settings } from "../lib/settings.svelte";
   import {
     accountName,
+    accountOfNew,
     chosenAccount,
     dateText,
     entities,
@@ -106,12 +107,14 @@
   const holdings = $derived(
     overview?.holdings.filter((holding) => holding.asset === asset.id) ?? [],
   );
-  const isTraded = $derived(
-    entities.transactions.some(
+  /** By date. */
+  const trades = $derived(
+    entities.transactions.filter(
       (trade) =>
         trade.asset === asset.id && (!account || trade.account === account),
     ),
   );
+  const isTraded = $derived(trades.length > 0);
   const isShort = $derived(holdings.some(({ short }) => short));
   /** Also if there is nothing to tell what is held, such as before the end of the period. */
   const canSell = $derived(
@@ -253,20 +256,34 @@
     addingIncome = false;
     operation = null;
     if (entities.transactions !== before) refresh();
+    void keepFocus();
+  }
+
+  /** The button that opened a form can be gone, at once or with the new results. */
+  async function keepFocus() {
+    await tick();
+    // The asset was deleted.
+    if (!title) return;
+    await result.catch(() => undefined);
+    await tick();
+    if (document.activeElement === document.body)
+      title?.focus({ preventScroll: true });
+  }
+
+  /** Where a new entry goes: the usual account, unless only others have the asset, or had it. */
+  function accountFor(own: { account: string }[]): string | undefined {
+    const known = own.length > 0 ? own : trades.toReversed();
+    const usual = accountOfNew();
+    return known.some(({ account }) => account === usual)
+      ? usual
+      : known[0]?.account;
   }
 
   function startTrade(kind: TransactionKind) {
     const own = holdings.filter(
       (holding) => isHeld(holding) && holding.short === (kind === "buy_back"),
     );
-    const [first, ...others] = own;
-    open(
-      () =>
-        (trade = {
-          kind,
-          account: others.length > 0 ? undefined : first?.account,
-        }),
-    );
+    open(() => (trade = { kind, account: accountFor(own) }));
   }
 
   function sellAll(holding: Holding) {
@@ -374,52 +391,53 @@
         : ""}
   </p>
 
-  {#await loading then}
-    {#if showsSettings}
-      <section class="settings" aria-label={texts.settings}>
+  {#if showsSettings}
+    <section class="settings" aria-label={texts.settings}>
+      {#if update.available}
+        <p class="hint">
+          {listing ? t().link.linked(listingText(listing)) : t().link.none}
+        </p>
+      {/if}
+      <div class="actions start">
         {#if update.available}
-          <p class="hint">
-            {listing ? t().link.linked(listingText(listing)) : t().link.none}
-          </p>
-        {/if}
-        <div class="actions start">
-          {#if update.available}
-            <button
-              onclick={() => {
-                open(() => (dialog = "link"));
-              }}
-            >
-              {t().link.add}
-            </button>
-            {#if listing}
-              <button
-                onclick={() => {
-                  open(() => (dialog = "unlink"));
-                }}
-              >
-                {t().link.remove}
-              </button>
-            {/if}
-          {/if}
           <button
             onclick={() => {
-              open(() => (dialog = "alert"));
+              open(() => (dialog = "link"));
             }}
           >
-            {t().alerts.create}
+            {t().link.add}
           </button>
-          <WatchButton {asset} />
-          <RowActions
-            name={asset.name}
-            onedit={() => {
-              open(() => (dialog = "edit"));
-            }}
-            ondelete={() => {
-              open(() => (dialog = "delete"));
-            }}
-          />
-        </div>
-        <p class="hint">{texts.watchHint}</p>
+          {#if listing}
+            <button
+              onclick={() => {
+                open(() => (dialog = "unlink"));
+              }}
+            >
+              {t().link.remove}
+            </button>
+          {/if}
+        {/if}
+        <button
+          onclick={() => {
+            open(() => (dialog = "alert"));
+          }}
+        >
+          {t().alerts.create}
+        </button>
+        <WatchButton {asset} />
+        <RowActions
+          name={asset.name}
+          onedit={() => {
+            open(() => (dialog = "edit"));
+          }}
+          ondelete={() => {
+            open(() => (dialog = "delete"));
+          }}
+        />
+      </div>
+      <p class="hint">{texts.watchHint}</p>
+      <!-- A failure is told below. -->
+      {#await loading then}
         <DatedList
           bind:this={list}
           title={t().market.byHand}
@@ -456,8 +474,10 @@
           }}
           onremoved={afterChange}
         />
-      </section>
-    {/if}
+      {:catch}{/await}
+    </section>
+  {/if}
+  {#await loading then}
     <p class="hint outcome" role="status">{outcome}</p>
     {#if prices.length > 0}
       <PriceEvolution
@@ -562,7 +582,7 @@
 {#if addingIncome}
   <IncomeForm
     asset={asset.id}
-    account={holdings.length === 1 ? holdings[0]?.account : undefined}
+    account={accountFor(holdings)}
     onsaved={onadded}
     onclose={closeForm}
   />

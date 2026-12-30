@@ -166,6 +166,65 @@ it("buys and sells the asset, in the account that has it", async () => {
   });
 });
 
+it("proposes an account that has the asset, or had it", async () => {
+  const third = { id: "a0", name: "Empty", currency: "EUR" };
+  answers["accounts"] = [third, ...ACCOUNTS];
+  await open();
+  for (const name of ["Sell", "Buy", "Add a dividend"]) {
+    await click(name);
+    expect(field("Account")).toHaveProperty("value", "a1");
+    await click("Cancel");
+  }
+  // Nothing was held during the period: the account of the last operation.
+  document.body.innerHTML = "";
+  answers["overview"] = overview([]);
+  await open("Assets", /^World/);
+  await click("Sell");
+  expect(field("Account")).toHaveProperty("value", "a2");
+});
+
+it("keeps the settings of an asset whose prices cannot be read", async () => {
+  const failure = Promise.reject(new Error("damaged"));
+  failure.catch(() => undefined);
+  answers["prices"] = failure;
+  await open();
+  await openSettings();
+  screen.getByRole("button", { name: "Create an alert" });
+  await click("Delete: World");
+  await click("Delete");
+  await waitFor(() => {
+    expect(calls).toEqual([["delete_asset", { id: "s1" }]]);
+  });
+});
+
+it("keeps the keyboard on the page when what it was on is gone", async () => {
+  await open();
+  const title = screen.getByRole("heading", { name: "World" });
+  await click(/^Edit Dividend/);
+  await click("Delete");
+  await userEvent.click(
+    within(screen.getAllByRole("dialog").at(-1) as HTMLElement).getByRole(
+      "button",
+      { name: "Delete" },
+    ),
+  );
+  await waitFor(() => {
+    expect(document.activeElement).toBe(title);
+  });
+
+  answers["overview"] = overview([BROKER]);
+  await click("Market value: €1,000.00. Show in dollars");
+  await click("Sell all");
+  await userEvent.type(field("Unit price"), "10");
+  answers["overview"] = overview([]);
+  answers["transactions"] = [];
+  await click("Save");
+  await waitFor(() => {
+    expect(screen.queryByRole("button", { name: "Sell all" })).toBeNull();
+    expect(document.activeElement).toBe(title);
+  });
+});
+
 it("buys back what was sold short", async () => {
   const short = { ...NO_SHORT, sold: "90", averagePrice: "45" };
   const outcome = result("-10", { investedCapital: "0", short });
