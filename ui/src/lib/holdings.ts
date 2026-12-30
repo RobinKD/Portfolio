@@ -22,6 +22,9 @@ export interface AssetRow extends ResultRow {
   holdings: Holding[];
 }
 
+/** More missing data than this is only counted: the page lists all of it above. */
+const MAX_MISSING = 3;
+
 const texts = () => t().overview;
 const units = (quantity: string) => formatHeld(quantity, language());
 
@@ -78,7 +81,10 @@ function whyNot(outcome: Outcome): string {
       ? texts().missingPrice(assetName(item.asset), dateText(item.date))
       : texts().missingRate(dateText(item.date)),
   );
-  return names.join(" ; ");
+  // Without any rate, each day with a purchase misses one.
+  const first = names.slice(0, MAX_MISSING).join(" ; ");
+  const others = names.length - MAX_MISSING;
+  return others > 0 ? texts().andOthers(first, others) : first;
 }
 
 /** The accounts that lack something, with what. */

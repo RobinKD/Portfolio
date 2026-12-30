@@ -213,3 +213,20 @@ it("tells the period without a result", async () => {
   screen.getByText("From Jan 2, 2024 to Jun 30, 2024");
   expect(screen.queryByRole("button", { name: /all the figures/ })).toBeNull();
 });
+
+it("counts the missing data of an account beyond the first ones", async () => {
+  const days = Array.from({ length: 28 }, (_, index) => ({
+    kind: "exchange_rate",
+    date: `2024-02-${String(index + 1).padStart(2, "0")}`,
+  }));
+  const outcome = { error: { code: "missing_data", missing: days } };
+  const [small, first, second] = HOLDINGS;
+  const list = await open({
+    ...OVERVIEW,
+    holdings: [small, { ...first, outcome }, second],
+    assets: [{ ...TOTAL, outcome, held: null, owed: null }],
+  });
+  const note = list.getByText(/^PEA: EUR\/USD exchange rate on Feb 1, 2024/);
+  expect(note.textContent).toMatch(/Feb 3, 2024.* and 25 more$/);
+  expect(note.textContent).not.toContain("Feb 4");
+});
