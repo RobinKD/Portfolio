@@ -82,6 +82,7 @@
       onchange={saveSettings}
     />
   </div>
+  <button id="rates" class="spaced" onclick={onrates}>{t().nav.rates}</button>
   {#each t().update.privacy as text (text)}
     <p>{text}</p>
   {/each}
@@ -89,7 +90,6 @@
     <p>{t().update.hourly}</p>
   {/if}
   <p>{t().mood.privacy}</p>
-  <button id="rates" onclick={onrates}>{t().nav.rates}</button>
 </section>
 {#if hasBackground()}
   <section aria-labelledby="background-title">
