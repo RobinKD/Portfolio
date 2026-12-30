@@ -35,7 +35,7 @@ runCommand "portfolio-starts"
   }
   ''
     export HOME=$PWD
-    xvfb-run -s "-screen 0 1100x760x24" \
+    xvfb-run -s "-screen 0 1280x760x24" \
       dbus-run-session --config-file=${dbus}/share/dbus-1/session.conf -- bash "$scriptPath"
     cp screen.png $out
   ''
