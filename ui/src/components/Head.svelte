@@ -13,9 +13,11 @@
     title: string;
     outcome: Outcome | undefined;
     notes: string[];
+    /** Otherwise the amounts are hidden, and in the currency of before. */
+    isCurrent: boolean;
   }
 
-  let { title, outcome, notes }: Props = $props();
+  let { title, outcome, notes, isCurrent }: Props = $props();
 
   const texts = $derived(t().overview);
   const performance = $derived(
@@ -48,7 +50,9 @@
     type="button"
     class={size}
     aria-label={texts.switches(
-      performance ? t().actions.of(texts.marketValue, value) : value,
+      performance && isCurrent
+        ? t().actions.of(texts.marketValue, value)
+        : settings.currency,
       texts.inCurrency[other],
     )}
     onclick={onswitch}

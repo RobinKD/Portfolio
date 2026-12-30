@@ -53,7 +53,7 @@
   import Market from "./Market.svelte";
 
   /** Where the style sheet makes cards of the rows of a table. */
-  const isNarrow = new MediaQuery("(width < 68rem), (height < 30rem)");
+  const isNarrow = new MediaQuery("(width < 79rem), (height < 30rem)");
   /** Where the navigation is at the bottom, and the first screen is short. */
   const isPhone = new MediaQuery("(width < 48rem), (height < 30rem)");
 
@@ -232,6 +232,7 @@
       <div class={{ waiting: shown && !loaded.isCurrent }}>
         <Head
           title={name}
+          isCurrent={loaded.isCurrent}
           outcome={loaded.failure ? undefined : shown?.portfolio}
           notes={shown && !loaded.failure
             ? [
@@ -257,6 +258,11 @@
             : undefined}
           {instead}
         />
+        {#if shown && "error" in shown.portfolio}
+          <p class="hint">
+            {texts.range(dateText(shown.start), dateText(shown.end))}
+          </p>
+        {/if}
       </section>
     </div>
 

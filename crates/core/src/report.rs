@@ -7,7 +7,7 @@ use rusqlite::Connection;
 use rust_decimal::Decimal;
 
 use crate::{
-    Allocation, Base, Error, GainParts, OldRates, Performance, Result, Scope,
+    Allocation, Base, Error, GainParts, OldRates, Performance, Result, Scope, Units,
     allocation::{Content, Valuation},
     cash::Ledger,
     domain::{
@@ -19,7 +19,7 @@ use crate::{
     position::{Event, Position, timeline},
     rates::Rates,
     record::{select_first_of_each, select_id},
-    store::{read_cash, read_dated, read_incomes, read_transactions},
+    store::{read_cash, read_dated, read_incomes, read_transactions, units_on},
     worth::{NetWorth, NetWorths, net_worths},
 };
 
@@ -28,6 +28,8 @@ use crate::{
 #[derive(Debug)]
 pub struct Report {
     transactions: Vec<Transaction>,
+    /// Places of the transactions of each holding in this list: each scope needs only its own.
+    trades: BTreeMap<(AccountId, AssetId), Vec<usize>>,
     incomes: Vec<Income>,
     cash: Vec<CashEntry>,
     /// Those of the whole portfolio: they belong to no account.
@@ -57,6 +59,11 @@ impl Report {
             _ => Vec::new(),
         };
         let asset_ids: BTreeSet<_> = transactions.iter().map(|t| t.asset).collect();
+        let mut trades = BTreeMap::<_, Vec<_>>::new();
+        for (index, trade) in transactions.iter().enumerate() {
+            let holding = (trade.account, trade.asset);
+            trades.entry(holding).or_default().push(index);
+        }
         let mut assets = BTreeMap::new();
         for asset in asset_ids {
             assets.insert(asset, read_asset_data(db, asset, start, &ends)?);
@@ -74,6 +81,7 @@ impl Report {
         };
         Ok(Self {
             transactions,
+            trades,
             incomes,
             cash,
             items,
@@ -365,22 +373,29 @@ impl Report {
 
     /// The transactions of the scope, by account and asset.
     fn holdings(&self, scope: Scope) -> Vec<Holding<'_>> {
-        let mut holdings = BTreeMap::new();
-        for transaction in &self.transactions {
-            if scope.covers(transaction.account, Some(transaction.asset))
-                && let Some(data) = self.assets.get(&transaction.asset)
-            {
-                holdings
-                    .entry((transaction.account, transaction.asset))
-                    .or_insert_with(|| Holding {
-                        data,
-                        transactions: Vec::new(),
-                    })
-                    .transactions
-                    .push(transaction);
-            }
-        }
-        holdings.into_values().collect()
+        let trades = self.trades.iter();
+        let of_scope = trades.filter(|((account, asset), _)| scope.covers(*account, Some(*asset)));
+        let holding = |((_, asset), places): (&(AccountId, AssetId), &Vec<usize>)| {
+            let transactions = places
+                .iter()
+                .filter_map(|&place| self.transactions.get(place));
+            Some(Holding {
+                data: self.assets.get(asset)?,
+                transactions: transactions.collect(),
+            })
+        };
+        of_scope.filter_map(holding).collect()
+    }
+
+    /// Like [`Store::units`](crate::Store::units) at the last end, without reading anything again.
+    pub fn units(&self, account: AccountId, asset: AssetId) -> Result<Units> {
+        let end = self.ends.last().copied().unwrap_or(self.start);
+        let mut holdings = self.holdings(Scope::Holding(account, asset)).into_iter();
+        // One without transactions, such as a dividend alone, has no units.
+        holdings.next().map_or_else(
+            || units_on([], &[], end),
+            |holding| units_on(holding.transactions, &holding.data.splits, end),
+        )
     }
 
     /// The price that values an asset with transactions at the end of the period.

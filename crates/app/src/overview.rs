@@ -330,7 +330,7 @@ pub fn overview_of(
             if !traded.contains(&holding) && !active.contains(&holding) {
                 continue;
             }
-            let units = known_units(store, holding, period.end())?;
+            let units = possible(report.units(account.id, asset.id))?;
             let is_closed = units.is_some_and(|units| units.quantity.is_zero());
             if is_closed && !active.contains(&holding) {
                 continue;
@@ -405,7 +405,11 @@ pub fn known_units(
     (account, asset): (AccountId, AssetId),
     day: Date,
 ) -> Result<Option<Units>> {
-    match store.units(account, asset, day) {
+    possible(store.units(account, asset, day))
+}
+
+fn possible(units: portfolio_core::Result<Units>) -> Result<Option<Units>> {
+    match units {
         Err(error) if error.is_impossible_holding() => Ok(None),
         units => Ok(Some(units?)),
     }

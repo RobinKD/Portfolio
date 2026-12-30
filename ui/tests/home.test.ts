@@ -53,7 +53,7 @@ const missing = (date: string) => ({
 });
 
 /** Shows the home, on a phone unless told otherwise. */
-async function open(overview: object = OVERVIEW, isPhone = true) {
+async function open(overview: unknown = OVERVIEW, isPhone = true) {
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: isPhone && query.includes("width <"),
     addEventListener: vi.fn(),
@@ -68,7 +68,8 @@ async function open(overview: object = OVERVIEW, isPhone = true) {
       links: {},
       evolution: { step: 1, points: [], old: [], oldRates: [], oldOpening: [] },
     };
-    return answers[command] ?? [];
+    const answer = answers[command] ?? [];
+    return typeof answer === "function" ? (answer as () => unknown)() : answer;
   });
   render(App);
   return within(await screen.findByRole(isPhone ? "list" : "table", HELD));
@@ -210,4 +211,111 @@ it("tells what waits for an answer in one row, and what opens it", async () => {
   await click("Close");
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(document.activeElement?.textContent).toContain("1 dividend");
+});
+
+it("switches with the keyboard, and never names an amount in the wrong currency", async () => {
+  const user = userEvent.setup();
+  let answer: (overview: object) => void = () => undefined;
+  let asked = 0;
+  // The first answer comes at once, the next one when the test wants.
+  const later = () =>
+    asked++ === 0 ? OVERVIEW : new Promise((resolve) => (answer = resolve));
+  const list = await open(later);
+  const amounts = list.getByRole("button", { name: /^Small: €50/ });
+  amounts.focus();
+  await user.keyboard("{Enter}");
+  expect(amounts.ariaLabel).toContain("Show the gains in percent");
+  await user.keyboard(" ");
+  expect(amounts.ariaLabel).toContain("Show the gains in money");
+  expect(document.activeElement).toBe(amounts);
+
+  const value = screen.getByRole("button", { name: /Show in dollars$/ });
+  value.focus();
+  await user.keyboard("{Enter}");
+  expect(value.ariaLabel).toBe("USD. Show in euros");
+  answer({ ...OVERVIEW, portfolio: result("1200", "17", "1.45") });
+  await waitFor(() => {
+    expect(value.ariaLabel).toBe("Market value: $1,200.00. Show in euros");
+  });
+  expect(document.activeElement).toBe(value);
+});
+
+it("tells the period without a result", async () => {
+  await open({ ...OVERVIEW, portfolio: missing("2024-06-30") });
+  screen.getByText("From Jan 2, 2024 to Jun 30, 2024");
+  expect(screen.queryByRole("button", { name: /all the figures/ })).toBeNull();
+});
+
+it("counts the missing data of an account beyond the first ones", async () => {
+  const days = Array.from({ length: 28 }, (_, index) => ({
+    kind: "exchange_rate",
+    date: `2024-02-${String(index + 1).padStart(2, "0")}`,
+  }));
+  const outcome = { error: { code: "missing_data", missing: days } };
+  const [small, first, second] = HOLDINGS;
+  const list = await open({
+    ...OVERVIEW,
+    holdings: [small, { ...first, outcome }, second],
+    assets: [{ ...TOTAL, outcome, held: null, owed: null }],
+  });
+  const note = list.getByText(/^PEA: EUR\/USD exchange rate on Feb 1, 2024/);
+  expect(note.textContent).toMatch(/Feb 3, 2024.* and 25 more$/);
+  expect(note.textContent).not.toContain("Feb 4");
+});
+
+it("keeps the warnings of each account in the row of a shared asset", async () => {
+  const [small, first, second] = HOLDINGS;
+  const price = { date: "2024-05-02", old: true };
+  const rates = [{ on: "2024-06-30", rate: "2024-04-01" }];
+  const outcome = {
+    performance: { ...TOTAL.outcome.performance, oldRates: rates },
+  };
+  const list = await open({
+    ...OVERVIEW,
+    holdings: [
+      small,
+      { ...first, price, oldOpening: "2023-12-01" },
+      { ...second, price },
+    ],
+    assets: [{ ...TOTAL, outcome }],
+    splits: [
+      {
+        ...{ asset: "s2", date: "2024-06-01", numerator: 2, denominator: 1 },
+        ...{ heldBefore: "4", heldAfter: "8" },
+        ...{ owedBefore: "0", owedAfter: "0" },
+      },
+    ],
+  });
+  // Once each, whatever the number of accounts.
+  for (const note of [
+    /^Old price.*May 2, 2024/,
+    /^Old price at the start.*Dec 1, 2023/,
+    /^Old exchange rate used.*Apr 1, 2024/,
+    /^Uncertain result/,
+  ])
+    list.getByText(note);
+});
+
+it("sells from the account that was chosen", async () => {
+  await open();
+  await click("Details: World, 2 accounts, 4");
+  await click("Details: PEA, 2");
+  await screen.findByRole("dialog", { name: "World, PEA" });
+  await click("Sell all");
+  const account = await screen.findByLabelText<HTMLSelectElement>("Account");
+  expect(account.value).toBe("a1");
+  expect(screen.getByLabelText<HTMLInputElement>("Quantity").value).toBe("2");
+});
+
+it("has the choice of the currency in the settings", async () => {
+  await open(OVERVIEW, false);
+  await click("Settings");
+  const choice = await screen.findByLabelText("Displayed currency");
+  await userEvent.selectOptions(choice, "USD");
+  expect(settings.currency).toBe("USD");
+  expect(localStorage.getItem("settings")).toContain('"currency":"USD"');
+  await click("Home");
+  await screen.findByRole("button", {
+    name: "Market value: $1,050.00. Show in euros",
+  });
 });
