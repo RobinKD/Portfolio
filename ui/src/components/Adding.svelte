@@ -50,6 +50,8 @@
   let step = $state<Kind | "choice" | null>("choice");
   // Everything is replaced when it is read again.
   const before = entities.transactions;
+  /** Also when only the refresh failed. */
+  let isSaved = false;
 
   /** Units sold short are bought back, and cost something. */
   const isEarly = (kind: Kind) =>
@@ -86,13 +88,15 @@
     }
     onclose();
     // The sections read again what they show.
-    if (entities.transactions !== before) update.entered += 1;
+    if (isSaved || entities.transactions !== before) update.entered += 1;
   }
 
   const saveOperation = (date: string, account: string) => {
+    isSaved = true;
     onsaved({ date, account, id: null }, true);
   };
   const saveOther = (account: string) => {
+    isSaved = true;
     onsaved({ date: today(), account, id: null }, false);
   };
 </script>

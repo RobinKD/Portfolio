@@ -15,6 +15,8 @@ const WORLD = {
 /** What the application holds. Saving adds to it. */
 let lists: Record<string, unknown[]>;
 let calls: [string, unknown][];
+/** Whether what is held can no longer be read. */
+let isBroken: boolean;
 
 async function open(isPhone = false) {
   vi.stubGlobal("matchMedia", (query: string) => ({
@@ -45,6 +47,8 @@ async function open(isPhone = false) {
     calls.push([command, args]);
     if (["overview", "allocation", "open_import"].includes(command))
       return new Promise(() => undefined);
+    if (isBroken && command === "assets")
+      return Promise.reject(new Error("database"));
     if (command === "notes") return { accounts: {}, assets: {} };
     return lists[command] ?? [];
   });
@@ -75,6 +79,7 @@ beforeEach(() => {
     account: "",
   });
   calls = [];
+  isBroken = false;
   lists = {
     accounts: [account("a1", "Broker"), account("a2", "Bank")],
     assets: [WORLD],
@@ -211,6 +216,31 @@ describe("after adding", () => {
       expect(told("overview")).toHaveLength(2);
     });
     expect(screen.queryByText(/^Saved in/)).toBeNull();
+  });
+
+  it("shows what was saved although the refresh failed, without saving twice", async () => {
+    await open();
+    await add("A purchase");
+    await user.type(field("Quantity"), "2");
+    await user.type(field("Unit price"), "10");
+    isBroken = true;
+    await click("Save");
+    await within(screen.getByRole("dialog")).findByRole("alert");
+    await click("Save");
+    await waitFor(() => {
+      expect(told("save_transaction")).toHaveLength(2);
+    });
+    expect(
+      told("save_transaction").map(
+        ([, args]) => (args as { isNew: boolean }).isNew,
+      ),
+    ).toEqual([true, false]);
+    await click("Cancel");
+    await click("Discard");
+    await closed();
+    await waitFor(() => {
+      expect(told("overview")).toHaveLength(2);
+    });
   });
 
   it("goes to the day of the operation in the calendar", async () => {
