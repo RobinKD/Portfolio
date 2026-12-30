@@ -28,3 +28,4 @@ One-line rules added after a finding this role should have caught.
 - For a calculation or a merge, write an independent model and compare it on hundreds of random cases: reading alone missed what it found.
 - Run a new test on the old code once: it must fail there.
 - A program started from the AppImage inherits its variables (`LD_LIBRARY_PATH`, `PATH`): check what it receives.
+- Screenshots and logs go to the scratchpad, never inside the repository: check `git show --stat` of every commit.

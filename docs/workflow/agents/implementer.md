@@ -51,3 +51,6 @@ One-line rules added after a finding this role should have caught. Keep them sho
 - Test the network between two namespaces with a real link: the loopback hides full buffers, silent addresses and slowness.
 - A form can be open while a synchronisation changes the same record: send what the user changed, not the whole list, and test it.
 - What asks the same server as the prices (quota, pause after an error) must never delay or block them.
+- A dialog that sends something stays open until the answer: closing it early let its end close another form.
+- Logic, keys and comparisons use the exact data, never displayed text, which can be hidden or rounded.
+- What stays loaded behind a page must not ask for data nobody sees; count the requests of one change.

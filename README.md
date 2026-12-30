@@ -45,7 +45,7 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M5.6 | Simulateur d'indépendance financière (FIRE) | Terminé |
 | M5.7 | Humeur du marché, désactivée par défaut | Terminé |
 | M5.4 | Étiquettes, notes et filtres des transactions | Terminé |
-| M6.1 | Accueil : la valeur d'abord, une ligne par actif | En cours |
+| M6.1 | Accueil : la valeur d'abord, une ligne par actif, montants masquables | Terminé |
 | M6.2 | Moins de rubriques, un seul bouton pour ajouter, opérations plus compactes | Terminé |
 | M6.3 | Une page pour chaque actif | Terminé |
 
