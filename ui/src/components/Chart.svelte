@@ -148,14 +148,14 @@
   });
   /** Next to prices that can be read, a mark would tell what the user paid: it stays on the line. */
   const placed = (trade: Trade): Trade =>
-    isPrice && privacy.hidden
+    isPrice && privacy.hidden && trade.unitPrice !== null
       ? {
           ...trade,
           unitPrice:
             lines[0]?.values[nearest(days, dayNumber(trade.date))] ?? null,
         }
       : trade;
-  const shownTrades = $derived((trades ?? []).filter(isShown).map(placed));
+  const shownTrades = $derived((trades ?? []).filter(isShown));
   const shownMarks = $derived(marks.filter(isShown));
   function tradeText(trade: Trade): string {
     const { date, time, unitPrice, entered } = trade;
@@ -300,7 +300,7 @@
         {shown}
         {zoom}
         {lines}
-        trades={shownTrades}
+        trades={shownTrades.map(placed)}
         marks={shownMarks.length > MAX_MARKS ? [] : shownMarks}
         {unit}
         {isPrice}
