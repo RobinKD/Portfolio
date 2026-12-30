@@ -2475,7 +2475,7 @@ dialog .missing:focus-visible {
   margin-top: 0.75rem;
 }
 
-.find ~ .operations {
+.find ~ .listed > .operations {
   margin-top: 0.75rem;
 }
 

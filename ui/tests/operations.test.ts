@@ -25,6 +25,8 @@ let incomes: Income[];
 let deleted: unknown[];
 /** What an answer fails with, once something was deleted. */
 let failure: unknown;
+/** What a deletion waits for. */
+let pending: Promise<void> | undefined;
 
 /** The window is too narrow for a table. */
 beforeEach(() => {
@@ -40,6 +42,7 @@ beforeEach(() => {
   });
   deleted = [];
   failure = null;
+  pending = undefined;
   trades = [
     trade("t1", { date: "2024-01-02" }),
     trade("t2", { kind: "sell", time: "09:30", fee: "1", note: "Half" }),
@@ -48,7 +51,7 @@ beforeEach(() => {
 });
 
 async function open(section = "Operations") {
-  mockIPC((command, args) => {
+  mockIPC(async (command, args) => {
     const { id } = args as { id?: string };
     switch (command) {
       case "app_info":
@@ -74,6 +77,7 @@ async function open(section = "Operations") {
         return new Promise(() => undefined);
       case "delete_transaction":
       case "delete_income":
+        await pending;
         deleted.push([command, id]);
         trades = trades.filter((entry) => entry.id !== id);
         incomes = incomes.filter((entry) => entry.id !== id);
@@ -185,6 +189,42 @@ describe("the rows of a narrow window", () => {
       expect(dialogs()).toHaveLength(0);
     });
     expect(deleted).toEqual([["delete_income", "i1"]]);
+  });
+
+  it("cannot leave a deletion under way, which would then close another form", async () => {
+    await open();
+    await click(SALE);
+    await answer("Delete");
+    let end = () => {};
+    pending = new Promise((resolve) => (end = resolve));
+    await answer("Delete");
+    await answer("Cancel");
+    expect(dialogs()).toHaveLength(2);
+    // Nor a second time.
+    await answer("Delete");
+    end();
+    await waitFor(() => {
+      expect(dialogs()).toHaveLength(0);
+    });
+    expect(deleted).toEqual([["delete_transaction", "t2"]]);
+  });
+
+  it("only read again what is already deleted", async () => {
+    await open();
+    await click(SALE);
+    await answer("Delete");
+    failure = { code: "storage", detail: "busy" };
+    await answer("Delete");
+    await screen.findByRole("alert");
+    failure = null;
+    await answer("Delete");
+    await waitFor(() => {
+      expect(dialogs()).toHaveLength(0);
+    });
+    expect(deleted).toEqual([["delete_transaction", "t2"]]);
+    expect(rows()).toHaveLength(2);
+    // The keyboard goes on from the list.
+    expect(document.activeElement?.ariaLabel).toBe("List");
   });
 
   it("offer no deletion for a new operation", async () => {

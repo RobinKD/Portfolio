@@ -133,6 +133,7 @@
     ofDay.length === 0 && all.some(({ date }) => date === day),
   );
   let dayBox = $state<HTMLElement>();
+  let listBox = $state<HTMLElement>();
   /** Names the filters, to tell others apart. */
   const question = $derived(JSON.stringify(filters));
   /** The last changed operation, with the filters of that moment. */
@@ -175,17 +176,18 @@
     else await keepFocus();
   }
 
-  /** What opened a dialog can be gone: then the keyboard goes on from the day, not from the top. */
+  /** What opened a dialog can be gone: then the keyboard goes on from the operations, not from the top. */
   async function keepFocus() {
     await tick();
     const { activeElement, body } = document;
-    if (settings.transactions === "list" || activeElement !== body) return;
-    if (!dayBox) {
+    if (activeElement !== body) return;
+    const box = settings.transactions === "list" ? listBox : dayBox;
+    if (!box) {
       focusAdd();
       return;
     }
-    dayBox.focus({ preventScroll: true });
-    void revealDay();
+    box.focus({ preventScroll: true });
+    if (box === dayBox) void revealDay();
   }
 
   /** On a phone, the operations of a day can be below the visible part. */
@@ -359,7 +361,14 @@
   </p>
 {:else}
   {#if settings.transactions === "list"}
-    {@render operations(newestFirst)}
+    <section
+      class="listed"
+      aria-label={t().calendar.views.list}
+      tabindex="-1"
+      bind:this={listBox}
+    >
+      {@render operations(newestFirst)}
+    </section>
   {:else}
     <Calendar {counts} {day} onchoose={goTo} onpress={revealDay} />
     <section aria-labelledby="day-title" tabindex="-1" bind:this={dayBox}>
