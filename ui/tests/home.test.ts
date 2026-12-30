@@ -207,3 +207,9 @@ it("switches with the keyboard, and never names an amount in the wrong currency"
   });
   expect(document.activeElement).toBe(value);
 });
+
+it("tells the period without a result", async () => {
+  await open({ ...OVERVIEW, portfolio: missing("2024-06-30") });
+  screen.getByText("From Jan 2, 2024 to Jun 30, 2024");
+  expect(screen.queryByRole("button", { name: /all the figures/ })).toBeNull();
+});

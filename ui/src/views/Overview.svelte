@@ -256,6 +256,10 @@
           {texts.allFigures}
           <Icon name="next" />
         </button>
+      {:else if shown}
+        <p class="hint">
+          {texts.range(dateText(shown.start), dateText(shown.end))}
+        </p>
       {/if}
     </div>
 
