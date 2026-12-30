@@ -890,10 +890,8 @@ export const en = {
       incomes: "Dividends and interest",
     },
     title: "Dividends and interest",
-    add: "Add income",
     addTitle: "New dividend or interest",
     /** Once something was sold short. */
-    addAny: "Add income or a cost",
     addAnyTitle: "New income, or cost of a short sale",
     edit: "Edit the dividend or interest",
     editCost: "Edit the cost of a short sale",
