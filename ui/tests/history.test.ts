@@ -111,7 +111,7 @@ describe("a listing without history", () => {
     links = {};
     await open();
     await click("Assets");
-    await openSettings("Prices and splits: My gold");
+    await openSettings(/^My gold/);
     await click("Link to a source");
     const field = screen.getByLabelText("Name, symbol or ISIN");
     await userEvent.type(field, "gold");
@@ -166,7 +166,7 @@ describe("a listing without history", () => {
     expect(screen.queryByText(note)).toBeNull();
 
     await click("Assets");
-    await click("Prices and splits: My gold");
+    await click(/^My gold/);
     screen.getByText(note);
     screen.getByRole("button", { name: "Choose another listing" });
 
@@ -195,7 +195,7 @@ describe("a listing without history", () => {
     expect(settings.onlyCurrent["gold"]?.symbol).toBe("GOLD.SG");
 
     await click("Assets");
-    await click("Prices and splits: My gold");
+    await click(/^My gold/);
     screen.getByText(note);
     failing = [];
     await click("Choose another listing");

@@ -47,7 +47,7 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M5.4 | Étiquettes, notes et filtres des transactions | Terminé |
 | M6.1 | Accueil : la valeur d'abord, une ligne par actif | En cours |
 | M6.2 | Moins de rubriques, un seul bouton pour ajouter, opérations plus compactes | Terminé |
-| M6.3 | Une page pour chaque actif | En cours |
+| M6.3 | Une page pour chaque actif | Terminé |
 
 ## Installation
 
@@ -333,12 +333,12 @@ Seules les cotations en euros ou en dollars sont utilisables. Les cours sont les
 
 ### Actifs suivis
 
-*Actifs* commence par les **suivis** : des actifs dont vous voulez voir le cours, que vous les déteniez ou non. Chacun montre son dernier cours, dans sa devise et avec sa date, et sa variation du jour, la même que celle des [alertes](#alertes). Si elle ne peut pas être calculée, par exemple parce que le dernier cours a plus d'une semaine, la ligne dit pourquoi.
+L'*Accueil* montre les **suivis** : des actifs dont vous voulez voir le cours, que vous les déteniez ou non. Chacun montre son dernier cours, dans sa devise et avec sa date, et sa variation du jour, la même que celle des [alertes](#alertes). Si elle ne peut pas être calculée, par exemple parce que le dernier cours a plus d'une semaine, la ligne dit pourquoi.
 
 | Pour | Où |
 |---|---|
 | Suivre un nouvel actif | *Actifs > Ajouter*, puis *Suivre* à côté d'un résultat : l'actif est créé et associé à cette cotation, sans transaction. S'il existe déjà avec cette cotation, c'est lui qui est suivi. |
-| Suivre un actif déjà saisi | *Suivre*, dans la liste ou dans les réglages de sa page |
+| Suivre un actif déjà saisi | *Suivre*, dans les réglages de sa page |
 | Voir son graphique, créer une alerte ou ajouter une transaction | *Détails*, ou un appui sur sa ligne si l'écran est étroit |
 | Arrêter | *Ne plus suivre*, dans les réglages de sa page ou, si l'écran est large, dans la liste : l'actif, ses cours, son association et ses alertes restent. Supprimer l'actif retire aussi le suivi. |
 

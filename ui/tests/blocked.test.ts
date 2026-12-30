@@ -442,7 +442,7 @@ describe("a split that sales need", () => {
 
   async function openAsset() {
     await open("Assets");
-    await openSettings("Prices and splits: World");
+    await openSettings(/^World/);
     await screen.findByRole("table", { name: "Splits" });
   }
 

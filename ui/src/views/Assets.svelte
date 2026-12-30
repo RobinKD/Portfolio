@@ -1,20 +1,35 @@
 <script lang="ts">
-  import AssetForm from "../components/AssetForm.svelte";
-  import DeleteDialog from "../components/DeleteDialog.svelte";
+  import Gain from "../components/Gain.svelte";
   import NewAsset from "../components/NewAsset.svelte";
-  import RowActions from "../components/RowActions.svelte";
+  import Pages from "../components/Pages.svelte";
   import RowLabels from "../components/RowLabels.svelte";
-  import WatchButton from "../components/WatchButton.svelte";
-  import WatchList from "../components/WatchList.svelte";
-  import { api, type Asset } from "../lib/api";
+  import type { Asset } from "../lib/api";
+  import { formatPercent, formatPrice } from "../lib/format";
   import { openAsset } from "../lib/navigation.svelte";
-  import { entities, isWatched, t } from "../lib/state.svelte";
+  import { language } from "../lib/settings.svelte";
+  import { dateText, entities, t } from "../lib/state.svelte";
+  import { folded } from "../lib/tags";
+
+  /** From this many on, a list is searched rather than read. */
+  const SEARCHED = 10;
 
   let adding = $state(false);
-  let editing = $state.raw<Asset | null>(null);
-  let deleting = $state.raw<Asset | null>(null);
-  /** The button of each asset that opens it. */
-  const openers = $state<Record<string, HTMLButtonElement | null>>({});
+  let search = $state("");
+  const isLong = $derived(entities.assets.length > SEARCHED);
+  const watched = $derived(
+    new Map(entities.watched.map((row) => [row.asset, row])),
+  );
+  const found = $derived.by(() => {
+    if (!isLong) return entities.assets;
+    const words = folded(search).split(/\s+/);
+    return entities.assets.filter(({ name, symbol }) => {
+      const text = folded(`${name} ${symbol ?? ""}`);
+      return words.every((word) => text.includes(word));
+    });
+  });
+
+  const detail = ({ symbol, kind, currency }: Asset) =>
+    [symbol, t().assets.kinds[kind], currency].filter(Boolean).join(", ");
 </script>
 
 <header>
@@ -24,75 +39,64 @@
   </button>
 </header>
 
-<WatchList onopen={(asset: Asset) => openAsset(asset.id)} />
-
 {#if entities.assets.length === 0}
   <p class="empty">{t().assets.empty}</p>
 {:else}
-  <section>
-    <header><h2>{t().assets.all}</h2></header>
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">{t().fields.name}</th>
-          <th scope="col">{t().fields.symbol}</th>
-          <th scope="col">{t().fields.kind}</th>
-          <th scope="col">{t().fields.currency}</th>
-          <td></td>
-        </tr>
-      </thead>
-      <tbody>
-        {#each entities.assets as asset (asset.id)}
-          <tr>
-            <th scope="row">
-              {asset.name}
-              <RowLabels kind="asset" id={asset.id} />
-            </th>
-            <td data-label={t().fields.symbol}>{asset.symbol ?? "–"}</td>
-            <td data-label={t().fields.kind} class="kind">
-              {t().assets.kinds[asset.kind]}
-            </td>
-            <td data-label={t().fields.currency}>{asset.currency}</td>
-            <td class="row-actions">
-              <button
-                bind:this={openers[asset.id]}
-                aria-label={t().actions.of(t().market.open, asset.name)}
-                onclick={() => openAsset(asset.id)}
-              >
-                {t().market.open}
-              </button>
-              <!-- Those that are followed have theirs above. -->
-              {#if !isWatched(asset.id)}
-                <WatchButton
-                  {asset}
-                  onchanged={() => openers[asset.id]?.focus()}
-                />
+  {#if isLong}
+    <div class="filters">
+      <label>
+        {t().assets.search}
+        <input type="search" bind:value={search} autocomplete="off" />
+      </label>
+    </div>
+  {/if}
+  <p class={found.length === 0 ? "empty" : "unseen"} role="status">
+    {#if found.length === 0}
+      {t().search.nothing}
+    {:else if isLong && search}
+      {t().assets.found(found.length)}
+    {/if}
+  </p>
+  <Pages items={found} question={search}>
+    {#snippet children(shown: Asset[])}
+      <ul class="results watched" aria-label={t().assets.all}>
+        {#each shown as asset (asset.id)}
+          {const row = $derived(watched.get(asset.id))}
+          <li>
+            <button onclick={() => openAsset(asset.id)}>
+              <span>
+                <strong><bdi>{asset.name}</bdi></strong>
+                {#if row}<span class="badge">{t().assets.watched}</span>{/if}
+                <small>{detail(asset)}</small>
+                <RowLabels kind="asset" id={asset.id} />
+              </span>
+              {#if row?.price}
+                {const { date, price } = $derived(row.price)}
+                {const { dayChange } = $derived(row)}
+                <span class="number">
+                  <span>
+                    <span class="unseen">{t().watched.price}</span>
+                    {formatPrice(price, asset.currency, language())}
+                  </span>
+                  {#if "percent" in dayChange}
+                    <span>
+                      <span class="unseen">{t().watched.dayChange}</span>
+                      <Gain
+                        text={formatPercent(dayChange.percent, language())}
+                      />
+                    </span>
+                  {/if}
+                  <small>{dateText(date)}</small>
+                </span>
               {/if}
-              <RowActions
-                name={asset.name}
-                onedit={() => (editing = asset)}
-                ondelete={() => (deleting = asset)}
-              />
-            </td>
-          </tr>
+            </button>
+          </li>
         {/each}
-      </tbody>
-    </table>
-  </section>
+      </ul>
+    {/snippet}
+  </Pages>
 {/if}
 
 {#if adding}
   <NewAsset onclose={() => (adding = false)} />
-{/if}
-{#if editing}
-  <AssetForm asset={editing} onclose={() => (editing = null)} />
-{/if}
-{#if deleting}
-  {const asset = $derived(deleting)}
-  <DeleteDialog
-    title={t().assets.delete}
-    text={t().assets.deleteText(asset.name)}
-    remove={() => api.deleteAsset(asset.id)}
-    onclose={() => (deleting = null)}
-  />
 {/if}

@@ -517,7 +517,6 @@ export const fr: Messages = {
     others: (count) => `, et ${String(count)} de plus`,
   },
   market: {
-    open: "Cours et fractionnements",
     byHand: "Cours saisis à la main",
     noneByHand: "Aucun : tous les cours sont automatiques.",
     noPrice: "Aucun cours pour l’instant.",
@@ -675,6 +674,10 @@ export const fr: Messages = {
     empty:
       "Aucun actif pour l’instant. Ajoutez les actions, fonds ou cryptomonnaies que vous détenez.",
     all: "Tous les actifs",
+    search: "Nom ou symbole",
+    found: (count) =>
+      count === 1 ? "1 actif trouvé" : `${String(count)} actifs trouvés`,
+    watched: "suivi",
     add: "Nouvel actif",
     edit: "Modifier l’actif",
     delete: "Supprimer l’actif ?",
@@ -693,8 +696,6 @@ export const fr: Messages = {
   },
   watched: {
     title: "Suivis",
-    empty:
-      "Aucun pour l’instant : « Suivre » garde ici un actif avec son cours, sans le détenir.",
     allAccounts: "La même liste pour tous les comptes.",
     watch: "Suivre",
     unwatch: "Ne plus suivre",

@@ -318,7 +318,7 @@ it("shows at the top of the overview what fired until it is seen", async () => {
 it("creates an alert from the page of an asset", async () => {
   const other = { ...WORLD, id: "s2", name: "Other", currency: "EUR" as const };
   await open("Assets", [WORLD, other]);
-  await openSettings("Prices and splits: Other");
+  await openSettings(/^Other/);
   await click("Create an alert");
   expect(screen.getByLabelText("Asset")).toHaveProperty("value", "s2");
   await userEvent.type(screen.getByLabelText("Price (EUR)"), "5");

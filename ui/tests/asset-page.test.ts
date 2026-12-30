@@ -232,7 +232,7 @@ it("goes back to where the user was, also with the button of Android", async () 
 });
 
 it("goes back when the asset is deleted", async () => {
-  await open("Assets", "Prices and splits: World");
+  await open("Assets", /^World/);
   await openSettings();
   await click("Delete: World");
   await click("Delete");
@@ -243,16 +243,42 @@ it("goes back when the asset is deleted", async () => {
 
 it("says what is missing, and how to see another period", async () => {
   answers["overview"] = overview([]);
-  await open("Assets", "Prices and splits: World");
+  await open("Assets", /^World/);
   screen.getByText("Nothing was held during this period.");
   await click("One month: What you have");
   expect(settings.period).toBe("month");
   answers["transactions"] = [];
   answers["prices"] = [];
   document.body.innerHTML = "";
-  await open("Assets", "Prices and splits: World");
+  await open("Assets", /^World/);
   const page = within(assetPage());
   await page.findByText("No price yet.");
   expect(page.queryByText(/^Nothing was held/)).toBeNull();
   expect(trading()).toEqual(["Buy"]);
+});
+
+it("searches a long list of assets by name or symbol", async () => {
+  const more = Array.from({ length: 10 }, (_, index) => ({
+    ...{ ...WORLD, id: `m${String(index)}`, name: `Élan ${String(index)}` },
+    symbol: `EL${String(index)}`,
+  }));
+  answers["assets"] = [WORLD, ...more];
+  await open("Assets", "New asset");
+  await click("Cancel");
+  const rows = () =>
+    within(screen.getByRole("list", { name: "All assets" }))
+      .getAllByRole("button")
+      .map(words);
+  expect(rows()).toHaveLength(11);
+  expect(rows()[0]).toMatch(
+    /^World watched WRLD, ETF, EUR For later Tags: .*Fund/,
+  );
+  await userEvent.type(field("Name or symbol"), "elan 3");
+  expect(rows()).toEqual(["Élan 3 EL3, ETF, EUR"]);
+  screen.getByText("1 asset found");
+  await userEvent.clear(field("Name or symbol"));
+  await userEvent.type(field("Name or symbol"), "wrl");
+  expect(rows()).toHaveLength(1);
+  await userEvent.type(field("Name or symbol"), "x");
+  screen.getByText("Nothing found.");
 });

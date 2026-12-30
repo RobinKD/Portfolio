@@ -249,6 +249,7 @@ describe("assets", () => {
         currencyConfirmed ? null : fail({ code: "currency_in_use" })(),
     });
     await click("Assets");
+    await openSettings(/^World/);
     await click("Edit: World");
     await userEvent.selectOptions(screen.getByLabelText("Currency"), "USD");
     await click("Save");
@@ -1414,7 +1415,7 @@ describe("market data", () => {
       prices: () => [{ asset: "s1", date: "2024-03-01", price: "10" }],
     });
     await click("Assets");
-    await openSettings("Prices and splits: World");
+    await openSettings(/^World/);
     await screen.findByText("4 for 1");
     await click("Edit: Feb 1, 2024, 4 for 1");
     await type("Units after", "5 000");

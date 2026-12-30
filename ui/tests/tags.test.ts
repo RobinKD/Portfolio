@@ -16,6 +16,7 @@ import {
   sameNamed,
   tagNamed,
 } from "../src/lib/tags";
+import { openSettings } from "./asset";
 
 const user = userEvent.setup();
 
@@ -184,6 +185,7 @@ describe("a form", () => {
     await click("Save");
     await closed();
     await click("Assets");
+    await openSettings(/^World/);
     await click("Edit: World");
     await click("Save");
     await closed();
@@ -394,6 +396,7 @@ describe("a form", () => {
 
   it("refuses a name or a note that is too long before saving anything", async () => {
     await open("Assets");
+    await openSettings(/^World/);
     await click("Edit: World");
     const note = screen.getByLabelText<HTMLTextAreaElement>("Note (optional)");
     expect(note.value).toBe("Cheap");

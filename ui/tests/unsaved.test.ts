@@ -193,6 +193,7 @@ const openForm = async (path: string) => {
 };
 /** Where the focus goes back to. */
 const firstOf = (path: string) => path.replace(/^(Add) > .*|.* > /, "$1");
+const PAGE = "World WRLD, ETF, EUR > Asset settings";
 /** The dividends wait in a dialog, which stays open below the one of the answer. */
 const WAITING = "2 dividends to confirm";
 const below = (path: string) => (path.startsWith(WAITING) ? 1 : 0);
@@ -247,7 +248,7 @@ describe.each(Object.entries(WAYS))("leaving with %s", (_, leave) => {
     ["Property and debts", "New property or debt"],
     ["Property and debts", "Update: Home"],
     ["Assets", "New asset"],
-    ["Assets", "Edit: World"],
+    ["Assets", `${PAGE} > Edit: World`],
     ["Settings", "Exchange rates > New exchange rate"],
     ["Settings", "Export a backup"],
     ["Accounts", "Delete: Broker"],
@@ -333,7 +334,12 @@ const FORMS: [string, string, string, () => Promise<void>][] = [
     "Value (EUR)",
     () => user.type(field("Value (EUR)"), "6"),
   ],
-  ["Assets", "Edit: World", "Name", () => user.type(field("Name"), "!")],
+  [
+    "Assets",
+    `${PAGE} > Edit: World`,
+    "Name",
+    () => user.type(field("Name"), "!"),
+  ],
   [
     "Settings",
     "Exchange rates > New exchange rate",

@@ -40,20 +40,16 @@
 
 <section>
   <header><h2 tabindex="-1" bind:this={title}>{texts.title}</h2></header>
-  {#if rows.length === 0}
-    <p class="hint">{texts.empty}</p>
-  {:else}
-    {#if chosenAccount()}<p class="hint spaced">{texts.allAccounts}</p>{/if}
-    <Pages items={rows}>
-      {#snippet children(shown: Row[])}
-        {#if isNarrow.current}
-          {@render short(shown)}
-        {:else}
-          {@render table(shown)}
-        {/if}
-      {/snippet}
-    </Pages>
-  {/if}
+  {#if chosenAccount()}<p class="hint spaced">{texts.allAccounts}</p>{/if}
+  <Pages items={rows}>
+    {#snippet children(shown: Row[])}
+      {#if isNarrow.current}
+        {@render short(shown)}
+      {:else}
+        {@render table(shown)}
+      {/if}
+    {/snippet}
+  </Pages>
 </section>
 
 {#snippet table(shown: Row[])}

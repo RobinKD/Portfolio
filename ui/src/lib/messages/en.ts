@@ -533,7 +533,6 @@ export const en = {
     others: (count: number) => `, and ${String(count)} more`,
   },
   market: {
-    open: "Prices and splits",
     byHand: "Prices entered by hand",
     noneByHand: "None: every price is automatic.",
     noPrice: "No price yet.",
@@ -690,6 +689,10 @@ export const en = {
   assets: {
     empty: "No asset yet. Add the shares, funds or coins you hold.",
     all: "All assets",
+    search: "Name or symbol",
+    found: (count: number) =>
+      count === 1 ? "1 asset found" : `${String(count)} assets found`,
+    watched: "watched",
     add: "New asset",
     edit: "Edit asset",
     delete: "Delete asset?",
@@ -708,8 +711,6 @@ export const en = {
   },
   watched: {
     title: "Watched",
-    empty:
-      "None yet: “Watch” keeps an asset here with its price, without holding it.",
     allAccounts: "The same list for all accounts.",
     watch: "Watch",
     unwatch: "Stop watching",
