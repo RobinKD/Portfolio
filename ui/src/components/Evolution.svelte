@@ -10,7 +10,7 @@
     type Visible,
     type Worth,
   } from "../lib/api";
-  import { isBlank, type Line, toDate } from "../lib/chart";
+  import { isBlank, type Line } from "../lib/chart";
   import {
     formatGain,
     formatMoney,
@@ -22,6 +22,7 @@
   import { language, settings } from "../lib/settings.svelte";
   import { dateText, entities, errorText, t } from "../lib/state.svelte";
   import Chart from "./Chart.svelte";
+  import ChartOptions from "./ChartOptions.svelte";
   import Choice from "./Choice.svelte";
   import {
     dayRemarks,
@@ -30,10 +31,8 @@
     returnName,
     seriesNotes,
   } from "../lib/notes";
-  import { inside, type View } from "../lib/zoom";
   import { zoomed } from "../lib/zoom.svelte";
   import Periods from "./Periods.svelte";
-  import ZoomBar from "./ZoomBar.svelte";
 
   interface Props {
     /** The whole portfolio without anything in it, an account, or a holding. */
@@ -189,30 +188,7 @@
     instead === null && !loaded.failure && !!drawn && !isBlank(drawn.lines),
   );
   let asTable = $state(false);
-  let isOpen = $state(false);
   let day = $state<number | null>(null);
-
-  /** The day that is read, unless another period left it out: then the chart shows the last one. */
-  const readDay = $derived(
-    day !== null && day >= zoom.period.first && day <= zoom.period.last
-      ? day
-      : null,
-  );
-
-  const dayName = (day: number) =>
-    dateText(toDate(inside(day, zoom.view)).toISOString().slice(0, 10));
-  /** Told while the zoom bar, which has it, is closed. */
-  const zoomedDays = $derived(
-    hasLines && !zoom.isWhole && !isOpen
-      ? t().overview.range(dayName(zoom.view.first), dayName(zoom.view.last))
-      : "",
-  );
-
-  /** The day that is read moves with the edge of the view rather than out of it. */
-  function look(view: View | null) {
-    zoom.show(view);
-    day = readDay === null ? null : inside(readDay, zoom.view);
-  }
 </script>
 
 <div class={["chart-box", { short: instead !== null }]}>
@@ -265,37 +241,23 @@
   {#if instead !== null}
     {@render beside?.()}
   {:else}
-    <p class="hint" role="status">{zoomedDays}</p>
-    <div class="chart-foot">
-      <details class={["chart-options", { first: asTable }]} bind:open={isOpen}>
-        <summary>{texts.options}</summary>
-        <Choice
-          label={texts.measure}
-          bind:value={
-            () => measure,
-            (value) => {
-              wanted = value;
-              day = null;
-            }
+    <ChartOptions {zoom} {hasLines} bind:day bind:asTable {beside}>
+      <Choice
+        label={texts.measure}
+        bind:value={
+          () => measure,
+          (value) => {
+            wanted = value;
+            day = null;
           }
-          options={[...MEASURES, ...(hasWorth ? ["worth" as const] : [])].map(
-            (value) => ({
-              value,
-              label: names[value],
-            }),
-          )}
-        />
-        {#if hasLines}
-          <button type="button" onclick={() => (asTable = !asTable)}>
-            {asTable ? texts.chart : texts.table}
-          </button>
-          <ZoomBar {zoom} day={readDay ?? zoom.view.last} onview={look} />
-          {#if zoom.visible.step > 1}
-            <p class="hint">{texts.step(zoom.visible.step)}</p>
-          {/if}
-        {/if}
-      </details>
-      {@render beside?.()}
-    </div>
+        }
+        options={[...MEASURES, ...(hasWorth ? ["worth" as const] : [])].map(
+          (value) => ({
+            value,
+            label: names[value],
+          }),
+        )}
+      />
+    </ChartOptions>
   {/if}
 </div>

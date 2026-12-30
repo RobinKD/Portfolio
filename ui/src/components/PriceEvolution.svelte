@@ -1,14 +1,18 @@
 <script lang="ts">
+  import { tick } from "svelte";
+
   import { api, type Asset, type Price } from "../lib/api";
-  import { toDate } from "../lib/chart";
+  import { isBlank, type Line, toDate } from "../lib/chart";
   import { formatPrice } from "../lib/exact";
   import { latest } from "../lib/latest.svelte";
   import { language, settings } from "../lib/settings.svelte";
   import { dateText, errorText, t } from "../lib/state.svelte";
   import Chart from "./Chart.svelte";
+  import ChartOptions from "./ChartOptions.svelte";
   import DayPrice from "./DayPrice.svelte";
   import { dayRemarks, seriesNotes } from "../lib/notes";
   import { zoomed } from "../lib/zoom.svelte";
+  import Icon from "./Icon.svelte";
   import Periods from "./Periods.svelte";
 
   interface Props {
@@ -21,6 +25,8 @@
     isLinked: boolean;
     /** Whether this source is not known to only have the current price, which is said elsewhere. */
     hasHistory: boolean;
+    /** Leaves room on a phone for what follows. */
+    low?: boolean;
     onadd: (date: string) => void;
     onedit: (price: Price) => void;
     ondelete: (price: Price) => void;
@@ -33,6 +39,7 @@
     deleted,
     isLinked,
     hasHistory,
+    low = false,
     onadd,
     onedit,
     ondelete,
@@ -60,6 +67,21 @@
   let day = $state<number | null>(null);
   let actions = $state<{ focus: () => void }>();
 
+  let chart = $state<{
+    select: (day: number) => void;
+    shownDate: () => string;
+  }>();
+  const date = $derived(chart?.shownDate() ?? "");
+  let asTable = $state(false);
+  let isOpen = $state(false);
+
+  /** The tools of the day are folded away: this leads to them. */
+  async function correct() {
+    isOpen = true;
+    await tick();
+    actions?.focus();
+  }
+
   /** For the keyboard, when the button it was on is gone. */
   export function focus() {
     actions?.focus();
@@ -83,6 +105,19 @@
     const old = isOld ? { old: [asset.id] } : {};
     return zoom.points.toSpliced(index, 0, { date, value, ...old });
   });
+  const lines = $derived<Line[]>([
+    {
+      name: texts.price,
+      values: points.map((point) => point.value),
+      stepped: false,
+    },
+  ]);
+  /** Otherwise there is no day to read. */
+  const hasLines = $derived(
+    !loaded.failure &&
+      !!loaded.value &&
+      (loaded.value.trades.length > 0 || !isBlank(lines)),
+  );
   const marks = $derived(
     prices
       .filter(({ fetched }) => !fetched)
@@ -96,6 +131,14 @@
     return used.fetched ? "" : t().market.origins.manual;
   }
 </script>
+
+<!-- What it leads to is in the options once they are open, and in each row of the table. -->
+{#snippet correcting()}
+  <button type="button" class="correct" onclick={correct}>
+    <Icon name="edit" />
+    {t().market.correct}
+  </button>
+{/snippet}
 
 <section>
   <header><h2>{texts.title}</h2></header>
@@ -117,20 +160,19 @@
         format={(value: string) =>
           formatPrice(value, asset.currency, language())}
         empty={points.some(({ old }) => old) ? texts.onlyOld : texts.nothing}
-        lines={[
-          {
-            name: texts.price,
-            values: points.map((point) => point.value),
-            stepped: false,
-          },
-        ]}
+        {lines}
+        {low}
         {trades}
         {marks}
         remarks={dayRemarks(points, false)}
         {about}
+        bare
+        bind:this={chart}
+        bind:asTable
         bind:day
         notes={[
-          ...seriesNotes(zoom.visible, false),
+          // How many days apart the prices are is told beside the zoom, which changes it.
+          ...seriesNotes({ ...zoom.visible, step: 1 }, false),
           ...(zoom.failure ? [errorText(zoom.failure.error)] : []),
           ...(late && hasHistory
             ? [texts.late(dateText(late.first), dateText(late.needed))]
@@ -138,21 +180,6 @@
           ...(adjusted ? [texts.adjusted] : []),
         ]}
       >
-        {#snippet dayActions(date: string, read: (day: number) => void)}
-          <DayPrice
-            bind:this={actions}
-            {date}
-            period={zoom.period}
-            used={usedOn(date)}
-            isDeleted={deleted.includes(date)}
-            {isLinked}
-            onread={read}
-            {onadd}
-            {onedit}
-            {ondelete}
-            {onrestore}
-          />
-        {/snippet}
         {#snippet rowActions(date: string)}
           {const price = $derived(usedOn(date))}
           {const isOwn = $derived(price?.date === date)}
@@ -169,6 +196,34 @@
           </button>
         {/snippet}
       </Chart>
+      {#if hasLines}
+        <ChartOptions
+          {zoom}
+          {hasLines}
+          bind:day
+          bind:asTable
+          bind:isOpen
+          beside={asTable || isOpen ? undefined : correcting}
+        >
+          {#snippet ofDay()}
+            {#if !asTable}
+              <DayPrice
+                bind:this={actions}
+                {date}
+                period={zoom.period}
+                used={usedOn(date)}
+                isDeleted={deleted.includes(date)}
+                {isLinked}
+                onread={(day: number) => chart?.select(day)}
+                {onadd}
+                {onedit}
+                {ondelete}
+                {onrestore}
+              />
+            {/if}
+          {/snippet}
+        </ChartOptions>
+      {/if}
     {/if}
   </div>
 </section>

@@ -121,8 +121,15 @@ const spoken = async () => (await slider()).getAttribute("aria-valuetext");
 const panel = () => screen.getByRole("group", { name: "Day" });
 const click = (name: string, inside: HTMLElement = document.body) =>
   userEvent.click(within(inside).getByRole("button", { name }));
-const read = async (date: string) => {
+const options = () =>
+  screen.getByText("Chart options").closest("details") as HTMLDetailsElement;
+/** The tools of the day are folded under the chart. */
+const correct = async () => {
   await slider();
+  if (!options().open) await click("Correct a price");
+};
+const read = async (date: string) => {
+  await correct();
   await fireEvent.change(within(panel()).getByLabelText("Day"), {
     target: { value: date },
   });
@@ -171,9 +178,41 @@ beforeEach(() => {
 });
 
 describe("prices on the chart", () => {
+  it("folds its tools away, but not what is read nor what became of a price", async () => {
+    prices["2024-02-08"] = { ...automatic("2024-02-08"), fetched: false };
+    await open();
+    const chart = await slider();
+    expect(options().open).toBe(false);
+    for (const tool of ["Zoom in", "Show as table", "Previous day"])
+      expect(
+        options().contains(screen.getByRole("button", { name: tool })),
+      ).toBe(true);
+    const outside = [
+      chart,
+      screen.getByRole("button", { name: "One month" }),
+      document.querySelector(".readout"),
+    ];
+    for (const part of outside) expect(options().contains(part)).toBe(false);
+    // The keyboard still reads and zooms.
+    await fireEvent.keyDown(chart, { key: "Home" });
+    expect(await spoken()).toBe("Jan 1, 2024, Price €100.00");
+    await fireEvent.keyDown(chart, { key: "+" });
+    screen.getByText(/^From Jan 1, 2024/, { selector: ".chart-box > p" });
+
+    await click("Correct a price");
+    expect(options().open).toBe(true);
+    expect(document.activeElement?.textContent.trim()).toBe("Edit this price");
+    await read("2024-02-08");
+    await click("Back to the automatic price", panel());
+    await confirm("Back to the automatic price");
+    options().open = false;
+    const outcome = await screen.findByText(/^The source has no price for/);
+    expect(options().contains(outcome)).toBe(false);
+  });
+
   it("corrects the exact day, even between two points", async () => {
     await open();
-    await slider();
+    await correct();
     screen.getByText("One value every 3 days");
     await userEvent.click(screen.getByRole("button", { name: "Zoom in" }));
     const range = () => screen.getByText(/^From /).textContent;
@@ -374,8 +413,12 @@ describe("prices on the chart", () => {
 
   it("edits a day from the table, which shows the visible part", async () => {
     await open();
-    await slider();
+    await correct();
     await click("Show as table");
+    // Each row has its own button.
+    expect(
+      screen.queryByRole("button", { name: "Correct a price" }),
+    ).toBeNull();
     const table = screen.getByRole("table", { name: "Evolution: Price" });
     expect(within(table).getAllByRole("rowheader")).toHaveLength(31);
     // March 31 is a Sunday.
@@ -402,6 +445,7 @@ describe("prices on the chart", () => {
     // Too many marks would hide the line.
     expect((await slider()).querySelectorAll(".mark")).toHaveLength(0);
     screen.getByText(/^65 prices entered by hand here: zoom in/);
+    await correct();
     for (let press = 0; press < 3; press += 1) await click("Zoom in");
     expect((await slider()).querySelectorAll(".mark").length).toBeGreaterThan(
       5,

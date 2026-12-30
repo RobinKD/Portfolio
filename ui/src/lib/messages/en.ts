@@ -538,6 +538,7 @@ export const en = {
     others: (count: number) => `, and ${String(count)} more`,
   },
   market: {
+    correct: "Correct a price",
     byHand: "Prices entered by hand",
     noneByHand: "None: every price is automatic.",
     noPrice: "No price yet.",

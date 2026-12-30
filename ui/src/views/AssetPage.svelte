@@ -467,6 +467,7 @@
         {deleted}
         isLinked={listing !== undefined}
         hasHistory={name === null}
+        low={isPhone.current}
         onadd={(date: string) => (editingPrice = { date })}
         onedit={(price: Price) => (editingPrice = { price })}
         ondelete={(price: Price) => (deletingPrice = price)}

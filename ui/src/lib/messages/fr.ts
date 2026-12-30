@@ -520,6 +520,7 @@ export const fr: Messages = {
     others: (count) => `, et ${String(count)} de plus`,
   },
   market: {
+    correct: "Corriger un cours",
     byHand: "Cours saisis à la main",
     noneByHand: "Aucun : tous les cours sont automatiques.",
     noPrice: "Aucun cours pour l’instant.",

@@ -128,7 +128,7 @@ Sous Linux, *Fusionner les données de Portfolio* remplace les étapes 1 et 2.
 | Un cours ou un taux a été saisi ou supprimé à la main | Un cours automatique ne le remplace jamais, sauf si vous êtes revenu au cours automatique. |
 | Un fractionnement ou un dividende a reçu une réponse | Elle reste. Un dividende confirmé des deux côtés ne compte qu'une fois. |
 | Les ventes réunies dépassent la quantité détenue, ou un jour a deux soldes d'espèces différents | Rien n'est perdu. Les résultats concernés affichent une erreur qui dit quoi corriger ; les autres restent affichés. Pour des ventes, la page de l'actif, puis *Corriger les ventes* propose des quantités possibles. |
-| Un compte se retrouve avec des unités à la fois détenues et vendues à découvert du même actif | L'erreur donne la date : corrigez ou supprimez une de ces transactions. Pour des rachats en trop, *Détails*, puis *Corriger les rachats*. |
+| Un compte se retrouve avec des unités à la fois détenues et vendues à découvert du même actif | L'erreur donne la date : corrigez ou supprimez une de ces transactions. Pour des rachats en trop, la page de l'actif, puis *Corriger les rachats*. |
 | Une étiquette ou une note a changé | Voir [Étiquettes et notes](#étiquettes-et-notes). |
 | L'horloge de l'autre appareil était en avance | L'application vous prévient. |
 
@@ -310,11 +310,11 @@ Le zoom choisit les jours affichés, jusqu'à une semaine environ. **Il ne chang
 | Zoomer, dézoomer | Écarter ou rapprocher deux doigts | Ctrl + molette | `+` et `-` |
 | Se déplacer | Deux doigts de côté | Maj + molette, ou molette horizontale | Flèches, au bord |
 
-Les boutons *+*, *−* et *Tout voir*, dans *Options du graphique* sur l'*Accueil* et dans tous les chiffres d'un actif, font de même. Le zoom repart de la période entière si vous changez de période, de compte ou d'actif ; il reste après une mise à jour, une correction ou un changement de mesure ou de devise.
+Les boutons *+*, *−* et *Tout voir*, dans *Options du graphique* sur l'*Accueil* et sur la page d'un actif, font de même. Le zoom repart de la période entière si vous changez de période, de compte ou d'actif ; il reste après une mise à jour, une correction ou un changement de mesure ou de devise.
 
 ### Corriger un cours
 
-Ouvrez [la page de l'actif](#page-dun-actif). Touchez un jour du graphique, ou choisissez-le avec la date et les flèches *‹* et *›*, puis :
+Ouvrez [la page de l'actif](#page-dun-actif). Touchez un jour du graphique, puis *Corriger un cours* : les outils du jour s'ouvrent dans *Options du graphique*. La date et les flèches *‹* et *›* y choisissent un autre jour. Ensuite :
 
 - **Modifier ce cours** : le cours saisi remplace celui du jour. Un losange le signale sur le graphique, et aucune mise à jour ne le remplace.
 - **Ajouter un cours ce jour-là** : un week-end par exemple, le jour n'a pas de cours et le dernier connu est utilisé. L'application dit de quel jour il vient et propose aussi de modifier celui-là.

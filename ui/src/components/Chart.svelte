@@ -46,8 +46,7 @@
     about?: (date: string) => string;
     /** How a day is written, if a whole date says too much. */
     dayText?: (date: string) => string;
-    /** What to do with the day being read, and with a row of the table. */
-    dayActions?: Snippet<[string, (day: number) => void]>;
+    /** What to do with a row of the table. */
     rowActions?: Snippet<[string]>;
     /** What to know about the values. */
     notes: string[];
@@ -77,7 +76,6 @@
     remarks = [],
     about,
     dayText = dateText,
-    dayActions,
     rowActions,
     notes,
     bare = false,
@@ -115,6 +113,14 @@
     if (target < view.first || target > view.last)
       zoom.show(reveal(view, period, target));
   }
+
+  /** Reads another day than those that are drawn, from outside. */
+  export function select(day: number) {
+    read(day, true);
+  }
+
+  /** The day whose values are shown. */
+  export const shownDate = () => dates[current] ?? "";
 
   /** The day that is read moves with the edge of the view rather than out of it. */
   function look(view: View | null) {
@@ -347,9 +353,6 @@
           {/if}
         </p>
       {/if}
-      {@render dayActions?.(dates[current] ?? "", (day) => {
-        read(day, true);
-      })}
     {/if}
     {#if !bare}
       <ZoomBar {zoom} day={days[current] ?? 0} onview={look} />
