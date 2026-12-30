@@ -250,6 +250,35 @@ describe("a change that sales block", () => {
     screen.getByText("Aucune transaction pour l’instant.");
   });
 
+  it("deletes from the form too, which stays until something is deleted", async () => {
+    await open();
+    await click(/^Tuesday, January 2, 2024/, screen.getByRole("grid"));
+    await click(/^Edit: Purchase/);
+    await type("Quantity", "20");
+    await click("Delete", front());
+    await click("Delete", front());
+    // Going back twice deletes nothing and keeps what was typed.
+    await click("Back", await proposal());
+    await click("Cancel", front());
+    const field = within(front()).getByLabelText<HTMLInputElement>("Quantity");
+    expect(field.value).toBe("20");
+    expect(saved).toEqual([]);
+    await click("Delete", front());
+    await click("Delete", front());
+    const dialog = await proposal();
+    // Deleted, but the refresh fails: there is nothing left to edit.
+    answers["transactions"] = () => {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error -- like Tauri does
+      throw { code: "storage", detail: "busy" };
+    };
+    await click("Save everything", dialog);
+    await within(dialog).findByRole("alert");
+    expect(trades).toEqual([]);
+    await click("Back", dialog);
+    await closed();
+    expect(saved).toEqual([["save_with_sales", [{ id: "t2", quantity: "0" }]]]);
+  });
+
   it("checks the quantities the user prefers", async () => {
     trades = [
       trade("t1", "buy", "2024-01-02", "10"),
