@@ -13,8 +13,8 @@ use crate::{
     ApiError, Portfolio,
     data::{
         AccountData, AssetData, CashBalanceData, CashEntryData, CashGapData, DividendKeyData,
-        IncomeData, PriceData, RateData, ReceivedDividendData, SplitData, TransactionData,
-        UnitsData, currency as parse_currency, date as parse_date, parse,
+        IncomeData, ListedTransactionData, PriceData, RateData, ReceivedDividendData, SplitData,
+        TransactionData, UnitsData, currency as parse_currency, date as parse_date, parse,
     },
     overview::{Overview, PeriodChoice, overview_of},
 };
@@ -104,7 +104,7 @@ pub fn delete_asset(portfolio: State<'_, Portfolio>, id: &str) -> Result<()> {
 
 /// All transactions, by date.
 #[command(async)]
-pub fn transactions(portfolio: State<'_, Portfolio>) -> Result<Vec<TransactionData>> {
+pub fn transactions(portfolio: State<'_, Portfolio>) -> Result<Vec<ListedTransactionData>> {
     portfolio.with(|store| Ok(convert(store.transactions(Scope::Portfolio)?)))
 }
 

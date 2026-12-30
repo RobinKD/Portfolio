@@ -97,6 +97,24 @@ fn creates_edits_and_deletes_a_transaction() {
     assert_eq!(app.ok("transactions", json!({})), json!([]));
 }
 
+#[test]
+fn lists_each_transaction_with_its_total() {
+    let app = App::with_holding();
+    let cases = [
+        ("3", json!("31.5")),
+        ("0.25", json!("2.625")),
+        // Too large to be written: only this total is missing.
+        ("79228162514264337593543950335", json!(null)),
+    ];
+    for (quantity, total) in cases {
+        let new = transaction(&app, "buy", "2024-01-10", quantity);
+        app.ok("save_transaction", json!({ "transaction": new }));
+        let saved = app.ok("transactions", json!({}))[0].clone();
+        assert_eq!(saved["total"], total, "{quantity}");
+        app.ok("delete_transaction", json!({ "id": id_of(&saved) }));
+    }
+}
+
 fn dividend(app: &App) -> serde_json::Value {
     json!({
         "account": id_of(&app.ok("accounts", json!({}))[0]),
@@ -343,10 +361,13 @@ fn changes_a_purchase_with_the_sale_that_blocks_it() {
         app.ok("blockers", arguments)
     };
     let saved = app.ok("transactions", json!({}));
+    let mut blocking = saved[1].clone();
+    // Only the list tells the total.
+    blocking.as_object_mut().unwrap().remove("total");
     let proposal = ask(json!([]));
     assert_eq!(
         proposal,
-        json!({ "own": null, "sales": [{ "sale": saved[1], "held": "20" }] })
+        json!({ "own": null, "sales": [{ "sale": blocking, "held": "20" }] })
     );
     let quantity = |units: &str| json!([{ "id": saved[1]["id"], "quantity": units }]);
     // Checked again with what the user typed.
@@ -371,6 +392,7 @@ fn changes_a_purchase_with_the_sale_that_blocks_it() {
     let after = app.ok("transactions", json!({}));
     let mut sale = saved[1].clone();
     sale["quantity"] = json!("15");
+    sale["total"] = json!("157.5");
     assert_eq!(after[0]["quantity"], "20");
     assert_eq!(after[1], sale);
 }

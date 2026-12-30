@@ -147,6 +147,24 @@ impl TryFrom<TransactionData> for Transaction {
     }
 }
 
+/// A transaction to show, with what the interface must not calculate.
+#[derive(Debug, Serialize)]
+pub struct ListedTransactionData {
+    #[serde(flatten)]
+    transaction: TransactionData,
+    /// Quantity times price, in the currency of the price. `None` if it is too large.
+    total: Option<String>,
+}
+
+impl From<Transaction> for ListedTransactionData {
+    fn from(transaction: Transaction) -> Self {
+        Self {
+            total: transaction.total().map(decimal_text),
+            transaction: transaction.into(),
+        }
+    }
+}
+
 /// Units of one account at the end of a day.
 #[derive(Debug, Serialize)]
 pub struct UnitsData {

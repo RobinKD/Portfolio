@@ -57,6 +57,8 @@ export interface Transaction {
   fee: string;
   feeCurrency: Currency;
   note: string | null;
+  /** Quantity times price, only told by the list. `null` if it is too large. */
+  total?: string | null;
 }
 
 export const INCOME_KINDS = [
