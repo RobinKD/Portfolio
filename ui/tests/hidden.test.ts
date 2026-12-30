@@ -9,6 +9,7 @@ import App from "../src/App.svelte";
 import * as exact from "../src/lib/exact";
 import { fire } from "../src/lib/fire.svelte";
 import * as format from "../src/lib/format";
+import { holdingRow } from "../src/lib/holdings";
 import { changeFields } from "../src/lib/merge";
 import type { MergeChange } from "../src/lib/api";
 import { hideAmounts, privacy } from "../src/lib/privacy.svelte";
@@ -440,6 +441,14 @@ it("keeps the amounts of what is entered or confirmed", async () => {
   await click("Details: Home");
   await click(/^Delete: Jun/);
   expect(dialog()).toContain("€7,777.77");
+});
+
+it("does not tell that a single unit is held", () => {
+  const holding = { ...held("a1", "s1"), quantity: "1" } as never;
+  const detail = () => holdingRow(holding, OVERVIEW as never, true).detail;
+  expect(detail()).toBe("1 unit");
+  hideAmounts(true);
+  expect(detail()).toBe("•••• units");
 });
 
 it("hides with the eye or the setting, and remembers it from the start", async () => {

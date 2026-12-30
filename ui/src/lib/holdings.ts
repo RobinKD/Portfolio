@@ -2,6 +2,7 @@
 import type { Holding, Outcome, Overview, Performance } from "./api";
 import { formatHeld, formatMoney, isSome } from "./format";
 import { oldRateNotes, sinceNames } from "./notes";
+import { privacy } from "./privacy.svelte";
 import { language, settings } from "./settings.svelte";
 import { accountName, assetName, dateText, errorText, t } from "./state.svelte";
 
@@ -28,7 +29,8 @@ const MAX_MISSING = 3;
 const texts = () => t().overview;
 const units = (quantity: string) => formatHeld(quantity, language());
 const heldUnits = (quantity: string) => {
-  const count = Number(quantity);
+  // Hidden, the singular would tell that there is one.
+  const count = privacy.hidden ? Infinity : Number(quantity);
   // French has no plural below two.
   const isOne = language() === "fr" ? count < 2 : count === 1;
   return texts().units(units(quantity), isOne);
