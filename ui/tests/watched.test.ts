@@ -166,6 +166,10 @@ it("explains what following is, then follows and unfollows an asset", async () =
     expect(screen.queryByRole("table", { name: "Watched" })).toBeNull();
   });
   expect(calls).toEqual([["watch_asset", { asset: "s1", watched: false }]]);
+  // The list left with its last asset: the keyboard goes on from the title.
+  await waitFor(() => {
+    expect(document.activeElement?.textContent).toBe("Home");
+  });
 });
 
 it("asks for nothing when an asset without a source is followed", async () => {
@@ -299,6 +303,8 @@ it("shows a followed asset as one short button where a table does not fit", asyn
   await click("Back");
   await screen.findByRole("button", { name: /^Moon/ });
   expect(screen.queryByRole("button", { name: /^World/ })).toBeNull();
+  // The row it was opened from is gone.
+  expect(document.activeElement?.textContent).toBe("Home");
 });
 
 it("says that the list does not depend on the chosen account", async () => {

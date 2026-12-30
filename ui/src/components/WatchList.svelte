@@ -3,6 +3,7 @@
 
   import type { Asset, Watched } from "../lib/api";
   import { formatPercent, formatPrice } from "../lib/format";
+  import { focusSection } from "../lib/navigation.svelte";
   import { uncheckedText } from "../lib/rules";
   import { language } from "../lib/settings.svelte";
   import { chosenAccount, dateText, entities, t } from "../lib/state.svelte";
@@ -98,7 +99,9 @@
             <WatchButton
               {asset}
               onchanged={() => {
-                title.focus({ preventScroll: true });
+                if (entities.watched.length > 0)
+                  title.focus({ preventScroll: true });
+                else focusSection();
               }}
             />
           </td>

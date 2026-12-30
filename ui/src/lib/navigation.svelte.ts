@@ -37,7 +37,17 @@ export async function closeAsset(): Promise<void> {
   leaveAsset();
   await tick();
   scrollTo(0, position);
-  if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
+  if (opener instanceof HTMLElement && opener.isConnected)
+    opener.focus({ preventScroll: true });
+  else focusSection();
+}
+
+/** Keeps the keyboard in the section when what it was on is gone. */
+export function focusSection(): void {
+  const title = document.querySelector<HTMLElement>("main h1");
+  if (!title) return;
+  title.tabIndex = -1;
+  title.focus({ preventScroll: true });
 }
 
 /** For another section, which starts at its top. */
