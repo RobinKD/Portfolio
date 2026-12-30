@@ -6,7 +6,7 @@
     MEANINGS,
     type RowStatus,
   } from "../lib/api";
-  import { formatPrice, formatQuantity } from "../lib/format";
+  import { formatPrice, formatQuantity } from "../lib/exact";
   import { latest } from "../lib/latest.svelte";
   import { language } from "../lib/settings.svelte";
   import { dateText, t } from "../lib/state.svelte";

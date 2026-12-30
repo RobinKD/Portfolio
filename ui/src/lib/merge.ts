@@ -1,6 +1,13 @@
 /** Texts about what a merge changes. */
 import type { MergeChange } from "./api";
-import { formatMoney, formatPrice, formatQuantity } from "./format";
+import * as exact from "./exact";
+import {
+  formatMoney,
+  formatNumber,
+  formatPrice,
+  formatQuantity,
+  revealed,
+} from "./format";
 import { ruleText } from "./rules";
 import { language } from "./settings.svelte";
 import {
@@ -33,20 +40,35 @@ export function changeTitle(change: MergeChange): string {
   return t().actions.of(t().merge.kinds[change.kind], names.join(", "));
 }
 
-/** The fields that a replacement changes, or all those of an entry that is deleted or comes back. */
-export function changeFields(change: MergeChange): Difference[] {
+/**
+ * The fields that a replacement changes, or all those of an entry that is deleted or comes back. Their
+ * amounts can be hidden unless the user is asked to confirm them.
+ */
+export function changeFields(
+  change: MergeChange,
+  isConfirming = false,
+): Difference[] {
+  const { none } = t().merge;
+  // Two amounts are the same once they are hidden: what changed is found without that.
+  const exactRows = revealed(() => differences(change));
+  const rows = isConfirming ? exactRows : differences(change);
+  const isOld = fields(change, "old").length > 0;
+  return rows.filter((_, index) => {
+    const row = exactRows[index];
+    return change.effect === "replaced"
+      ? row?.old !== row?.new
+      : (isOld ? row?.old : row?.new) !== none;
+  });
+}
+
+function differences(change: MergeChange): Difference[] {
   const [before, after] = [fields(change, "old"), fields(change, "new")];
   const { none } = t().merge;
-  const rows = (after.length > 0 ? after : before).map(([label], index) => ({
+  return (after.length > 0 ? after : before).map(([label], index) => ({
     label,
     old: before[index]?.[1] ?? none,
     new: after[index]?.[1] ?? none,
   }));
-  return rows.filter((row) =>
-    change.effect === "replaced"
-      ? row.old !== row.new
-      : (before.length > 0 ? row.old : row.new) !== none,
-  );
 }
 
 /** The same fields in the same order for each kind. */
@@ -151,13 +173,13 @@ function fields(change: MergeChange, side: "old" | "new"): Field[] {
     case "price": {
       const price = change[side];
       if (!price) return [];
-      const text = formatPrice(price.price, change.currency, language());
+      const text = exact.formatPrice(price.price, change.currency, language());
       return [[labels.price, originText(text, price.fetched)]];
     }
     case "rate": {
       const rate = change[side];
       if (!rate) return [];
-      const text = formatQuantity(rate.usdPerEur, language());
+      const text = formatNumber(rate.usdPerEur, language());
       return [[labels.rate, originText(text, rate.fetched)]];
     }
     case "alert": {

@@ -1255,6 +1255,10 @@ export const en = {
     failed: (reason: string) => `No proposed price. ${reason}`,
     noPrice: "The source has no price for this moment.",
   },
+  privacy: {
+    hide: "Hide the amounts",
+    hint: "On this device, amounts and quantities become dots; percentages and market prices stay. Forms, confirmations, exports and notifications still show your amounts.",
+  },
   settings: {
     language: "Language",
     currency: "Displayed currency",

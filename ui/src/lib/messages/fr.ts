@@ -1240,6 +1240,10 @@ export const fr: Messages = {
     failed: (reason) => `Pas de prix proposé. ${reason}`,
     noPrice: "La source n’a pas de cours pour ce moment.",
   },
+  privacy: {
+    hide: "Masquer les montants",
+    hint: "Sur cet appareil, les montants et les quantités deviennent des points ; les pourcentages et les cours restent. Les formulaires, les confirmations, les exports et les notifications montrent toujours vos montants.",
+  },
   settings: {
     language: "Langue",
     currency: "Devise affichée",

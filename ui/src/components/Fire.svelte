@@ -26,6 +26,7 @@
   import { zoomed } from "../lib/zoom.svelte";
   import Chart from "./Chart.svelte";
   import Missing from "./Missing.svelte";
+  import OwnInput from "./OwnInput.svelte";
 
   const texts = $derived(t().fire);
   const currency = $derived(settings.currency);
@@ -184,11 +185,10 @@
   <div class="filters spaced">
     <label>
       {t().withUnit(t().optional(t().fields.start), currency)}
-      <input
+      <OwnInput
         bind:value={amounts.start}
-        oninput={saveFire}
+        onsave={saveFire}
         inputmode="text"
-        autocomplete="off"
         aria-invalid={wrong === "start"}
         aria-describedby="fire-start"
       />
@@ -197,11 +197,10 @@
       <label>
         {t().withUnit(t().fields[field], currency)}
         <!-- Many number keyboards of phones have no minus. -->
-        <input
+        <OwnInput
           bind:value={amounts[field]}
-          oninput={saveFire}
+          onsave={saveFire}
           inputmode={field === "saving" ? "text" : "decimal"}
-          autocomplete="off"
           aria-invalid={wrong === field}
         />
       </label>

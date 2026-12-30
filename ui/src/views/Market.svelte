@@ -12,7 +12,7 @@
   import WatchButton from "../components/WatchButton.svelte";
   import { checkAlerts } from "../lib/alerts.svelte";
   import { api, type Asset, type Price, type Split } from "../lib/api";
-  import { formatPrice } from "../lib/format";
+  import { formatPrice } from "../lib/exact";
   import { language } from "../lib/settings.svelte";
   import {
     dateText,

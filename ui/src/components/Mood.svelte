@@ -8,7 +8,7 @@
     type MoodRequest,
     type StockMood,
   } from "../lib/api";
-  import { formatQuantity, formatShare } from "../lib/format";
+  import { formatNumber, formatShare } from "../lib/format";
   import { language, settings } from "../lib/settings.svelte";
   import { dateText, errorText, t, timeText } from "../lib/state.svelte";
   import { update } from "../lib/update.svelte";
@@ -90,7 +90,7 @@
       <p class="spaced">
         <strong>
           {texts.close(
-            formatQuantity(stocks.mood.close, language()),
+            formatNumber(stocks.mood.close, language()),
             dateText(stocks.mood.date),
           )}
         </strong>

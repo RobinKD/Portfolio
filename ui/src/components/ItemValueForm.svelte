@@ -1,7 +1,8 @@
 <script lang="ts">
   import { api, type KnownItem, type ManualValue } from "../lib/api";
   import { FormError } from "../lib/errors";
-  import { editDecimal, formatMoney, today } from "../lib/format";
+  import { formatMoney } from "../lib/exact";
+  import { editDecimal, today } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import { dateText, readDecimal, reload, t } from "../lib/state.svelte";
   import FormDialog from "./FormDialog.svelte";

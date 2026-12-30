@@ -2,7 +2,7 @@
   import { tick } from "svelte";
 
   import { api, type ProposedDividend } from "../lib/api";
-  import { formatHeld, formatMoney, formatPrice } from "../lib/format";
+  import { formatHeld, formatMoney, formatPrice } from "../lib/exact";
   import { language } from "../lib/settings.svelte";
   import {
     accountName,

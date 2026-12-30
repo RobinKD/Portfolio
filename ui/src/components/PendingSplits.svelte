@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, type PendingSplit } from "../lib/api";
-  import { formatHeld, isSome } from "../lib/format";
+  import { formatHeld } from "../lib/exact";
+  import { isSome } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import { assetName, dateText, errorText, t } from "../lib/state.svelte";
   import FormDialog from "./FormDialog.svelte";

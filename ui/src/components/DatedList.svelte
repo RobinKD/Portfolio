@@ -2,6 +2,7 @@
   import { tick } from "svelte";
 
   import type { Change } from "../lib/api";
+  import { revealed } from "../lib/format";
   import { dateText, t } from "../lib/state.svelte";
   import DeleteDialog from "./DeleteDialog.svelte";
   import Pages from "./Pages.svelte";
@@ -121,7 +122,7 @@
   {const item = $derived(deleting)}
   <DeleteDialog
     title={t().market.delete}
-    text={warning ? `${describe(item)}. ${warning}` : describe(item)}
+    text={revealed(() => describe(item)) + (warning && `. ${warning}`)}
     remove={() => remove(item)}
     change={change?.(item)}
     {onremoved}

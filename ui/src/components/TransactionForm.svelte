@@ -13,7 +13,8 @@
 
   import { blockedTexts, blockersOf } from "../lib/blocked";
   import { FieldError } from "../lib/errors";
-  import { editDecimal, formatQuantity, isSome, today } from "../lib/format";
+  import { formatQuantity } from "../lib/exact";
+  import { editDecimal, isSome, today } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import {
     assetsToEnter,

@@ -1,5 +1,6 @@
 /** Texts about alerts. */
 import type { AlertRule, AlertStatus, Unchecked } from "./api";
+import * as exact from "./exact";
 import { formatCompared, formatPrice, formatShare } from "./format";
 import { language, settings } from "./settings.svelte";
 import { assetName, dateText, t } from "./state.svelte";
@@ -7,9 +8,11 @@ import { assetName, dateText, t } from "./state.svelte";
 /** What an alert asks for, with a name if this device does not have its asset. */
 export function ruleText(rule: AlertRule, name?: string): string {
   const { kind, side, asset, threshold, currency } = rule;
+  // The price of the market is no amount of the user.
+  const write = kind === "price" ? exact.formatPrice : formatPrice;
   const shown =
     kind === "price" || kind === "value"
-      ? formatPrice(threshold, currency ?? settings.currency, language())
+      ? write(threshold, currency ?? settings.currency, language())
       : formatShare(threshold, language());
   const text = t().alerts.rules[kind][side](shown);
   return asset === null ? text : t().actions.of(name ?? assetName(asset), text);
@@ -28,7 +31,7 @@ export function valueText(rule: AlertRule, value: string): string {
       ? (rule.currency ?? settings.currency)
       : null;
   if (kind === "price" && currency)
-    return formatPrice(value, currency, language());
+    return exact.formatPrice(value, currency, language());
   return formatCompared(value, { side, threshold, currency }, language());
 }
 

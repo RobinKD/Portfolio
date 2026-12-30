@@ -8,9 +8,11 @@
     id: number;
     /** First of the changes to show. */
     start: number;
+    /** Whether the user has to confirm them, with their amounts. */
+    isConfirming: boolean;
   }
 
-  let { id, start }: Props = $props();
+  let { id, start, isConfirming }: Props = $props();
 
   const loading = $derived(api.mergeChanges(id, start));
 </script>
@@ -23,7 +25,7 @@
       <li>
         <strong>{changeTitle(change)}</strong>
         <span class="hint">{t().merge.effects[change.effect]}</span>
-        {#each changeFields(change) as field (field.label)}
+        {#each changeFields(change, isConfirming) as field (field.label)}
           <span>
             {t().actions.of(
               field.label,

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hideAmounts, privacy } from "../lib/privacy.svelte";
   import { t } from "../lib/state.svelte";
   import { startSync, sync } from "../lib/sync.svelte";
   import { startUpdate, update } from "../lib/update.svelte";
@@ -10,6 +11,17 @@
 
 {#if update.available}<UpdateStatus />{/if}
 <div class="tools">
+  <button
+    type="button"
+    aria-label={t().privacy.hide}
+    title={t().privacy.hide}
+    aria-pressed={privacy.hidden}
+    onclick={() => {
+      hideAmounts(!privacy.hidden);
+    }}
+  >
+    <Icon name={privacy.hidden ? "unhide" : "hide"} />
+  </button>
   {#if sync.state}
     {#each sync.state.devices as { id, name } (id)}
       <button

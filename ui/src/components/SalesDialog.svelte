@@ -7,13 +7,8 @@
   } from "../lib/api";
   import { blockedTexts, excessOf } from "../lib/blocked";
   import { FormError, isAppError } from "../lib/errors";
-  import {
-    editDecimal,
-    formatPrice,
-    formatQuantity,
-    isSome,
-    parseDecimal,
-  } from "../lib/format";
+  import { formatPrice, formatQuantity } from "../lib/exact";
+  import { editDecimal, isSome, parseDecimal } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import {
     accountName,

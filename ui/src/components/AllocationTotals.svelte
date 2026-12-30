@@ -1,5 +1,6 @@
 <script lang="ts">
   import { type Allocation, type Base, FIRST_GROUPS } from "../lib/allocation";
+  import * as exact from "../lib/exact";
   import { formatGain, formatMoney, isSome } from "../lib/format";
   import { language, settings } from "../lib/settings.svelte";
   import { accountName, assetName, t } from "../lib/state.svelte";
@@ -25,7 +26,9 @@
       { name: t().worth.debts, value: allocation.debts },
       { name: texts.overdrawn, value: allocation.negativeCash },
       { name: t().worth.shortExchange, value: allocation.shortExchange },
-    ].filter(({ value }) => isSome(money(value))),
+    ].filter(({ value }) =>
+      isSome(exact.formatMoney(value, settings.currency, language())),
+    ),
   );
   const hasApart = $derived(shorts.length > 0 || others.length > 0);
 </script>

@@ -1,5 +1,6 @@
 /** Decimal numbers as text. They are never converted to a JavaScript number, which would round. */
 import type { Currency } from "./api";
+import { privacy } from "./privacy.svelte";
 
 export type Language = "en" | "fr";
 
@@ -78,19 +79,46 @@ function format(
   );
 }
 
+/** Instead of an amount of the user. As many for each, or their number would tell how large it is. */
+export const HIDDEN = "••••";
+let isRevealed = false;
+
+/**
+ * Writes amounts even if they are hidden, for what is being entered or confirmed. Only around texts
+ * written on the spot: a derived one would keep them.
+ */
+export function revealed<T>(write: () => T): T {
+  const before = isRevealed;
+  isRevealed = true;
+  try {
+    return write();
+  } finally {
+    isRevealed = before;
+  }
+}
+
+/** An amount of money or a quantity of the user, which can be hidden: no logic may read the text. */
+const formatOwn: typeof format = (...values) =>
+  privacy.hidden && !isRevealed ? HIDDEN : format(...values);
+
 const ALL_DIGITS = 28;
 /** Enough for any real holding, and short when a split left an endless fraction. */
 const RESULT_DIGITS = 8;
 /** Enough for the cost of a unit, unless it is worth less than 1. */
 const COST_DIGITS = 4;
 
-export function formatQuantity(value: string, language: Language): string {
+/** A number that is neither an amount nor a quantity of the user, such as an exchange rate. */
+export function formatNumber(value: string, language: Language): string {
   return format(value, language, { maximumFractionDigits: ALL_DIGITS });
+}
+
+export function formatQuantity(value: string, language: Language): string {
+  return formatOwn(value, language, { maximumFractionDigits: ALL_DIGITS });
 }
 
 /** Quantity that results from a calculation. */
 export function formatHeld(value: string, language: Language): string {
-  return format(value, language, { maximumFractionDigits: RESULT_DIGITS });
+  return formatOwn(value, language, { maximumFractionDigits: RESULT_DIGITS });
 }
 
 /** Average cost of one unit, which results from a calculation. */
@@ -99,7 +127,7 @@ export function formatUnitCost(
   currency: Currency,
   language: Language,
 ): string {
-  return format(value, language, {
+  return formatOwn(value, language, {
     ...money(currency),
     maximumFractionDigits: /^-?0*(\.|$)/.test(value)
       ? RESULT_DIGITS
@@ -113,7 +141,7 @@ export function formatMoney(
   currency: Currency,
   language: Language,
 ): string {
-  return format(value, language, money(currency));
+  return formatOwn(value, language, money(currency));
 }
 
 /** An estimate, in whole units: cents would promise too much. */
@@ -122,7 +150,7 @@ export function formatWhole(
   currency: Currency,
   language: Language,
 ): string {
-  return format(value, language, {
+  return formatOwn(value, language, {
     ...money(currency),
     maximumFractionDigits: 0,
   });
@@ -134,7 +162,7 @@ export function formatGain(
   currency: Currency,
   language: Language,
 ): string {
-  return format(value, language, {
+  return formatOwn(value, language, {
     ...money(currency),
     signDisplay: "exceptZero",
   });
@@ -173,7 +201,8 @@ export function formatCompared(
   language: Language,
 ): string {
   const digits = Math.max(2, threshold.split(".")[1]?.length ?? 0);
-  return format(value, language, {
+  const write = currency === null ? format : formatOwn;
+  return write(value, language, {
     ...(currency === null
       ? { style: "unit", unit: "percent", signDisplay: "exceptZero" }
       : money(currency)),
@@ -192,13 +221,13 @@ export function formatShare(value: string, language: Language): string {
   });
 }
 
-/** Price of one unit, with every digit entered. */
+/** Amount or price of one unit, with every digit entered. */
 export function formatPrice(
   value: string,
   currency: Currency,
   language: Language,
 ): string {
-  return format(value, language, {
+  return formatOwn(value, language, {
     ...money(currency),
     maximumFractionDigits: ALL_DIGITS,
   });
@@ -230,6 +259,7 @@ export function formatTick(
   { exponent, magnitude }: { exponent: number; magnitude: number },
   language: Language,
 ): string {
+  const write = unit === "percent" ? format : formatOwn;
   const style: Intl.NumberFormatOptions =
     unit === "percent" ? { style: "unit", unit } : money(unit);
   if (magnitude >= SCIENTIFIC_FROM || magnitude <= SCIENTIFIC_BELOW) {
@@ -238,14 +268,14 @@ export function formatTick(
       maximumFractionDigits: Math.max(0, magnitude - exponent),
     };
     if (/^-?0e/.test(value))
-      return format("0", language, { ...style, ...digits });
+      return write("0", language, { ...style, ...digits });
     const notation = "scientific";
-    return format(value, language, { ...style, ...digits, notation });
+    return write(value, language, { ...style, ...digits, notation });
   }
   const thousands = Math.floor(magnitude / 3) * 3;
   const digits = Math.max(0, thousands - exponent);
   if (magnitude >= COMPACT_FROM && digits <= 2) {
-    return format(value, language, {
+    return write(value, language, {
       ...style,
       notation: "compact",
       minimumFractionDigits: 0,
@@ -255,7 +285,7 @@ export function formatTick(
   const decimals = Math.max(0, -exponent);
   // An amount has cents or none: 0.50, not 0.5.
   const shown = decimals === 1 && unit !== "percent" ? 2 : decimals;
-  return format(value, language, {
+  return write(value, language, {
     ...style,
     minimumFractionDigits: shown,
     maximumFractionDigits: shown,

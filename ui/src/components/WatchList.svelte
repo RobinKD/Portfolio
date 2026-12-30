@@ -2,7 +2,8 @@
   import { MediaQuery } from "svelte/reactivity";
 
   import type { Asset, Watched } from "../lib/api";
-  import { formatPercent, formatPrice } from "../lib/format";
+  import { formatPrice } from "../lib/exact";
+  import { formatPercent } from "../lib/format";
   import { uncheckedText } from "../lib/rules";
   import { language } from "../lib/settings.svelte";
   import { chosenAccount, dateText, entities, t } from "../lib/state.svelte";
