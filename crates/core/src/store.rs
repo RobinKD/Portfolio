@@ -451,16 +451,7 @@ impl Store {
         require_scope(&db, holding)?;
         let transactions = read_transactions(&db, holding)?;
         let splits = read_dated(&db, asset)?;
-        let mut position = Position::EMPTY;
-        for event in timeline(&transactions, &splits) {
-            if event.date() <= date {
-                position.apply(event, Decimal::ZERO)?;
-            }
-        }
-        Ok(Units {
-            quantity: position.quantity()?,
-            short: position.is_short(),
-        })
+        units_on(&transactions, &splits, date)
     }
 
     /// Records a split, replacing one of the same asset and date.
@@ -728,6 +719,24 @@ pub(crate) fn holding_errors(
         }
     }
     Ok(errors)
+}
+
+/// Units held or owed at the end of the day, after these transactions of one holding.
+pub(crate) fn units_on<'a>(
+    transactions: impl IntoIterator<Item = &'a Transaction>,
+    splits: &'a [Split],
+    date: Date,
+) -> Result<Units> {
+    let mut position = Position::EMPTY;
+    for event in timeline(transactions, splits) {
+        if event.date() <= date {
+            position.apply(event, Decimal::ZERO)?;
+        }
+    }
+    Ok(Units {
+        quantity: position.quantity()?,
+        short: position.is_short(),
+    })
 }
 
 /// What an asset has on some days, such as splits or prices, by date.

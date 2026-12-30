@@ -7,7 +7,7 @@ use rusqlite::Connection;
 use rust_decimal::Decimal;
 
 use crate::{
-    Allocation, Base, Error, GainParts, OldRates, Performance, Result, Scope,
+    Allocation, Base, Error, GainParts, OldRates, Performance, Result, Scope, Units,
     allocation::{Content, Valuation},
     cash::Ledger,
     domain::{
@@ -19,7 +19,7 @@ use crate::{
     position::{Event, Position, timeline},
     rates::Rates,
     record::{select_first_of_each, select_id},
-    store::{read_cash, read_dated, read_incomes, read_transactions},
+    store::{read_cash, read_dated, read_incomes, read_transactions, units_on},
     worth::{NetWorth, NetWorths, net_worths},
 };
 
@@ -385,6 +385,17 @@ impl Report {
             })
         };
         of_scope.filter_map(holding).collect()
+    }
+
+    /// Like [`Store::units`](crate::Store::units) at the last end, without reading anything again.
+    pub fn units(&self, account: AccountId, asset: AssetId) -> Result<Units> {
+        let end = self.ends.last().copied().unwrap_or(self.start);
+        let mut holdings = self.holdings(Scope::Holding(account, asset)).into_iter();
+        // One without transactions, such as a dividend alone, has no units.
+        holdings.next().map_or_else(
+            || units_on([], &[], end),
+            |holding| units_on(holding.transactions, &holding.data.splits, end),
+        )
     }
 
     /// The price that values an asset with transactions at the end of the period.

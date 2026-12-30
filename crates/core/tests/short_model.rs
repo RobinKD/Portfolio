@@ -971,6 +971,11 @@ fn the_total_of_an_asset_agrees_with_its_holdings() {
             for asset in &world.assets {
                 let what = format!("{seed} {days:?} {currency:?}");
                 let total = report.performance(Scope::Asset(asset.id)).unwrap();
+                for account in &world.accounts {
+                    let units = world.store.units(account.id, asset.id, period.end());
+                    let found = report.units(account.id, asset.id).unwrap();
+                    assert_eq!(found, units.unwrap(), "{what}");
+                }
                 let figures = world.figures(Scope::Asset(asset.id), days, currency);
                 compare(&total, &figures, &what);
                 let holdings = world.accounts.iter().map(|account| {
