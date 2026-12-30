@@ -150,11 +150,20 @@ function sharedRow(holdings: Holding[], overview: Overview): ResultRow | null {
     ...ratesOf(outcome),
     ...totalNotes(overview, holdings),
   ];
+  // One that closed it during the period is only in the details.
+  const open = holdings.filter(
+    ({ quantity }) => quantity === null || isSome(quantity),
+  );
+  const [only] = open;
+  const place =
+    open.length === 1 && only
+      ? accountName(only.account)
+      : open.length > 1 && texts().accounts(open.length);
   return {
     key: asset,
     name: assetName(asset),
     badge: holdings.some(({ short }) => short) ? texts().short : undefined,
-    detail: [texts().accounts(holdings.length), ...parts].join(", "),
+    detail: [place, ...parts].filter(Boolean).join(", "),
     notes: [...new Set(notes)],
     outcome,
   };
