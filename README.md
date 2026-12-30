@@ -45,6 +45,7 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M5.6 | Simulateur d'indépendance financière (FIRE) | Terminé |
 | M5.7 | Humeur du marché, désactivée par défaut | Terminé |
 | M5.4 | Étiquettes, notes et filtres des transactions | Terminé |
+| M6.2 | Moins de rubriques, un seul bouton pour ajouter | En cours : les opérations plus compactes suivent |
 
 ## Installation
 
@@ -253,9 +254,22 @@ Le fichier JSON contient `format` (`portfolio-exchange`), `version` (`1`, `2` s'
 - [Synchronisation chiffrée](#synchroniser-deux-appareils) entre un téléphone et un ordinateur par wifi
 - [Import de fichiers CSV, export en CSV ou en JSON](#échange-avec-dautres-applications)
 - Question avant de quitter un formulaire dont la saisie n'est pas enregistrée, y compris avec le bouton retour d'Android ; fermer la fenêtre sous Linux ne la pose pas encore
-- Sur téléphone, navigation en bas de l'écran ; l'analyse, les alertes, les biens et dettes, les taux de change et les réglages sont dans *Plus*
+- Peu de [rubriques](#rubriques-et-bouton-ajouter), et un seul bouton pour ajouter depuis n'importe où
 - Mode démo sur des données fictives
 - Français et anglais, thème clair ou sombre, au choix ou selon le système
+
+### Rubriques et bouton Ajouter
+
+*Accueil* est la vue d'ensemble du portefeuille, et *Opérations* contient les transactions, les dividendes et les intérêts.
+
+| | Où sont les rubriques |
+|---|---|
+| Téléphone | En bas : *Accueil*, *Opérations*, *Analyse* et *Plus*, qui contient *Actifs*, *Comptes*, *Biens et dettes*, *Alertes* et *Réglages* |
+| Ordinateur | Toutes dans le menu de gauche |
+
+*Taux de change* s'ouvre depuis *Réglages*, partie *Cours et taux de change*.
+
+**Ajouter**, le « + » au milieu de la barre du téléphone ou le bouton en haut à droite sur ordinateur, demande ce que vous ajoutez et ouvre le bon formulaire : achat, vente, dividende ou intérêts, espèces, bien ou dette, et plus bas ce qui est moins courant. S'il manque un compte ou un actif, son formulaire s'ouvre d'abord. Si le compte affiché cache ce que vous venez d'ajouter, l'application le dit.
 
 ### Zoomer sur un graphique
 
@@ -319,7 +333,7 @@ La comparaison ne regarde que le passé et n'est pas un conseil en investissemen
 
 ### Dividendes et intérêts
 
-Ils se saisissent dans *Transactions*, avec *Ajouter un revenu* : le montant brut et l'impôt retenu, en euros ou en dollars. Des intérêts peuvent être ceux d'un compte, sans actif.
+Ils se saisissent avec [*Ajouter*](#rubriques-et-bouton-ajouter), *Un dividende ou des intérêts* : le montant brut et l'impôt retenu, en euros ou en dollars. Des intérêts peuvent être ceux d'un compte, sans actif.
 
 Pour un actif associé à Yahoo Finance, l'application propose dans la vue d'ensemble les dividendes des unités que vous déteniez la veille du détachement, y compris les anciens. **Aucun ne compte avant votre réponse.**
 
@@ -353,7 +367,7 @@ Le **patrimoine net** est la valeur des positions, plus les espèces et les [bie
 
 | Pour | Faire |
 |---|---|
-| Ajouter | *Ajouter*, puis le nom, le type et une première valeur, en euros ou en dollars. Pour une dette, saisissez le reste dû, en positif. |
+| Ajouter | *Nouveau bien ou nouvelle dette*, puis le nom, le type et une première valeur, en euros ou en dollars. Pour une dette, saisissez le reste dû, en positif. |
 | Mettre à jour | *Mettre à jour*, puis la nouvelle valeur. Elle compte à la fin de son jour et jusqu'à la suivante ; rien n'est estimé entre les deux. |
 | Corriger une ancienne valeur | *Détails*, qui montre aussi le graphique de l'élément. |
 | Indiquer une vente ou un remboursement | *Détails*, puis *Vendu ou clos…* ou *Remboursé…* : l'élément vaut zéro à partir de ce jour et reste dans les graphiques passés. |
@@ -363,7 +377,7 @@ Avant sa première valeur, un élément ne compte pas : le graphique du patrimoi
 
 ### Analyse des risques
 
-*Analyse*, dans *Plus* sur téléphone, compare sept mesures simples de votre portefeuille d'aujourd'hui à une limite. **Les limites de départ ont été choisies par un agent IA : ce n'est pas une norme.** *Limites et dépenses* les change, masque une mesure ou rétablit les valeurs de départ.
+*Analyse* compare sept mesures simples de votre portefeuille d'aujourd'hui à une limite. **Les limites de départ ont été choisies par un agent IA : ce n'est pas une norme.** *Limites et dépenses* les change, masque une mesure ou rétablit les valeurs de départ.
 
 | Mesure | Ce qui est comparé | Limite de départ |
 |---|---|---|
@@ -384,7 +398,7 @@ Ces mesures décrivent le portefeuille. Ce n'est **pas un conseil en investissem
 
 ### Indépendance financière (FIRE)
 
-*Analyse*, dans *Plus* sur téléphone, contient un simulateur : quand votre patrimoine pourrait-il payer vos dépenses, et combien pourriez-vous en retirer par mois aujourd'hui ? Le résultat change pendant la saisie.
+*Analyse* contient un simulateur : quand votre patrimoine pourrait-il payer vos dépenses, et combien pourriez-vous en retirer par mois aujourd'hui ? Le résultat change pendant la saisie.
 
 | Entrée | Au départ |
 |---|---|
@@ -540,11 +554,11 @@ Avec au moins deux comptes, la vue d'ensemble, les transactions et l'analyse mon
 | Biens et dettes | Ils n'appartiennent à aucun compte : ils ne comptent qu'avec tous les comptes. |
 | Fractionnements à confirmer | Ceux des actifs du compte. Les unités et la réponse valent pour tous les comptes. |
 | Alertes atteintes | Toujours affichées, quel que soit le compte. |
-| Transactions | Calendrier et liste de ce compte. Une nouvelle opération le propose, sans l'imposer : si elle est enregistrée dans un autre compte, l'application dit lequel et propose de l'afficher. |
+| Opérations | Calendrier et liste de ce compte. Une nouvelle opération le propose, sans l'imposer : si elle est enregistrée dans un autre compte, l'application dit lequel et propose de l'afficher. |
 
 ### Calendrier des transactions
 
-*Transactions* s'ouvre sur un calendrier : le mois en cours, ou le dernier qui a des opérations. Un achat, une vente, un dividende et des intérêts y ont chacun leur marque. Les ventes à découvert, les rachats et leurs coûts ont les mêmes marques, creuses. Les opérations du jour choisi sont dessous, à modifier ou à supprimer, et *Ajouter ce jour-là* en saisit une à cette date ; le bouton *Ajouter* du haut propose toujours aujourd'hui.
+*Opérations* s'ouvre sur un calendrier : le mois en cours, ou le dernier qui a des opérations. Un achat, une vente, un dividende et des intérêts y ont chacun leur marque. Les ventes à découvert, les rachats et leurs coûts ont les mêmes marques, creuses. Les opérations du jour choisi sont dessous, à modifier ou à supprimer, et *Ajouter ce jour-là* en saisit une à cette date ; le bouton [*Ajouter*](#rubriques-et-bouton-ajouter) propose toujours aujourd'hui.
 
 *Précédent avec opérations* et *Suivant avec opérations* sautent les mois vides. *Liste* montre toutes les opérations à la suite ; ce choix est gardé sur l'appareil. Les filtres valent pour les deux.
 
@@ -584,9 +598,9 @@ Vendre à découvert, c'est vendre des unités **empruntées à un courtier**, p
 
 | Pour | Faire |
 |---|---|
-| Vendre des unités empruntées | *Transactions*, *Ajouter*, type *Vente à découvert* : quantité, prix et frais comme pour une vente |
+| Vendre des unités empruntées | *Ajouter*, *Une vente à découvert* : quantité, prix et frais comme pour une vente |
 | Les racheter | Type *Rachat à découvert*, ou *Détails* de la position, puis *Tout racheter* |
-| Saisir ce que le courtier prélève | *Ajouter un revenu ou un coût* : *Frais d'emprunt* ou *Dividende dû au prêteur*. Ces choix apparaissent après une première vente à découvert. |
+| Saisir ce que le courtier prélève | *Ajouter*, *Des frais d'emprunt ou un dividende dû*. Ce choix est possible après une première vente à découvert. |
 
 - **Un compte détient un actif ou l'a vendu à découvert, jamais les deux.** Une vente au-delà de ce qui est détenu reste refusée, comme un rachat au-delà de ce qui est dû. Le message nomme l'opération qui convient. Deux comptes peuvent avoir chacun leur sens.
 - **La position** porte la mention « à découvert » et indique les unités à racheter.

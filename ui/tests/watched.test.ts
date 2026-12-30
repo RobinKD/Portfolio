@@ -177,7 +177,7 @@ it("follows what a search finds, once", async () => {
     listing("PENCE", { currency: "GBp" }),
   ];
   await open();
-  await click("Add");
+  await click("New asset");
   await userEvent.type(screen.getByLabelText("Name, symbol or ISIN"), "fund");
   const known = await screen.findByRole("button", {
     name: /^Already watched: Fund WRLD/,
@@ -245,7 +245,7 @@ it("needs an account for a transaction", async () => {
 
 it("shows a followed asset as one short button where a table does not fit", async () => {
   vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: query.includes("width"),
+    matches: query.includes("79rem"),
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   }));
@@ -308,12 +308,14 @@ it("proposes what is only followed last in the forms of the portfolio", async ()
     [...screen.getByLabelText<HTMLSelectElement>("Asset").options].map(
       ({ label }) => label,
     );
-  await open("Transactions");
+  await open("Operations");
   await click("Add");
+  await click("A purchase");
   expect(labels()).toEqual(["World", "Moon"]);
   expect(screen.getByLabelText("Asset")).toHaveProperty("value", "s1");
   await click("Cancel");
-  await click("Add income");
+  await click("Add");
+  await click("A dividend or interest");
   expect(labels()).toContain("Moon");
   expect(screen.getByLabelText("Asset")).toHaveProperty("value", "s1");
 });

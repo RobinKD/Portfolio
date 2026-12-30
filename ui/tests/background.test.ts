@@ -63,7 +63,7 @@ async function open(section?: string) {
     return /^(set|save|dismiss)_/.test(command) ? null : [];
   });
   render(App);
-  await screen.findByRole("heading", { name: "Overview" });
+  await screen.findByRole("heading", { name: "Home" });
   if (section) await click(section);
 }
 
@@ -80,7 +80,7 @@ const comeBack = async () => {
   await settle();
 };
 const addAlert = async () => {
-  await click("Add");
+  await click("New alert");
   await userEvent.type(screen.getByLabelText("Value"), "5000");
   await click("Save");
   await settle();
@@ -271,9 +271,9 @@ it("records what fires while the page is hidden if no notification can tell it",
 it("shows what fired after a tap on a notification, unless a form is open", async () => {
   await open("Alerts");
   await tell("alertopened");
-  await screen.findByRole("heading", { name: "Overview" });
+  await screen.findByRole("heading", { name: "Home" });
   await click("Alerts");
-  await click("Add");
+  await click("New alert");
   await tell("alertopened");
   expect(screen.getByRole("dialog")).toBeTruthy();
 });

@@ -3,8 +3,8 @@ import type { Messages } from "./en";
 export const fr: Messages = {
   nav: {
     label: "Rubriques",
-    overview: "Vue d’ensemble",
-    transactions: "Transactions",
+    overview: "Accueil",
+    transactions: "Opérations",
     assets: "Actifs",
     accounts: "Comptes",
     analysis: "Analyse",
@@ -26,6 +26,28 @@ export const fr: Messages = {
     details: "Détails",
     close: "Fermer",
     of: (action, name) => `${action} : ${name}`,
+  },
+  adding: {
+    title: "Que voulez-vous ajouter ?",
+    rare: "Moins courant",
+    kinds: {
+      buy: "Un achat",
+      sell: "Une vente",
+      income: "Un dividende ou des intérêts",
+      cash: "Un mouvement d’espèces",
+      item: "Un bien ou une dette",
+      short_sell: "Une vente à découvert",
+      buy_back: "Un rachat à découvert",
+      cost: "Des frais d’emprunt ou un dividende dû",
+      asset: "Un actif",
+      account: "Un compte",
+      import: "Un fichier à importer",
+    },
+    early: "Après une vente à découvert",
+    needsAccount:
+      "Une opération demande d’abord un compte : son formulaire s’ouvre avant celui de votre choix.",
+    needsAsset:
+      "Un achat ou une vente demande d’abord un actif : son formulaire s’ouvre avant.",
   },
   mood: {
     title: "Humeur du marché",
@@ -92,7 +114,7 @@ export const fr: Messages = {
     chooseAccount: (name) => `${name} : quel compte ?`,
     apart: "Total et ce qui n’a pas de part",
     apartHint:
-      "Les parts ne concernent que ce qui est possédé. Ce qui est dû est indiqué ici, pour que la dernière ligne soit le total de la vue d’ensemble.",
+      "Les parts ne concernent que ce qui est possédé. Ce qui est dû est indiqué ici, pour que la dernière ligne soit le total de l’accueil.",
     counted: "Total réparti",
     shortOf: (asset, account) => `${asset}, vendu à découvert (${account})`,
     buyBack: (cost) => `Gain ou perte. Coût du rachat : ${cost}`,
@@ -114,7 +136,7 @@ export const fr: Messages = {
   ranking: {
     title: "Meilleurs et moins bons actifs",
     sharedPeriod:
-      "La période est commune : la changer ici change aussi celle de la vue d’ensemble et de la comparaison avec un indice, et inversement.",
+      "La période est commune : la changer ici change aussi celle de l’accueil et de la comparaison avec un indice, et inversement.",
     order: "Classer par",
     orders: { byGain: "Gain net", byReturn: "Rendement" },
     best: "Meilleurs",
@@ -295,14 +317,17 @@ export const fr: Messages = {
     shown: "Compte affiché",
     shownAs: (name) => `Compte affiché : ${name}`,
     choiceHint:
-      "La vue d’ensemble, les transactions et l’analyse ne montrent que le compte choisi ici.",
+      "L’accueil, les opérations et l’analyse ne montrent que le compte choisi ici.",
     elsewhereHint:
-      "Ce choix s’applique à la vue d’ensemble, aux transactions et à l’analyse. La rubrique où vous êtes n’en dépend pas.",
+      "Ce choix s’applique à l’accueil, aux opérations et à l’analyse. La rubrique où vous êtes n’en dépend pas.",
     titleOf: (title, name) => `${title} : ${name}`,
     only: (name) => `Seul le compte « ${name} » est affiché.`,
     noEntry: (name) => `Aucune transaction dans « ${name} ».`,
     savedElsewhere: (saved, shown) =>
-      `Enregistré dans « ${saved} ». Ce n’est pas dans cette liste, qui ne montre que « ${shown} ».`,
+      `Enregistré dans « ${saved} ». Cette page ne montre que « ${shown} ».`,
+    savedForAll: (shown) =>
+      `Enregistré. Les biens et les dettes ne comptent que pour tous les comptes ensemble. Cette page ne montre que « ${shown} ».`,
+    showAll: "Afficher tous les comptes",
     showSaved: "Afficher ce compte",
   },
   overview: {
@@ -376,7 +401,7 @@ export const fr: Messages = {
       "Ces unités sont empruntées et devront être rachetées : vous gagnez si le cours baisse, vous perdez s’il monte. Un cours peut monter sans limite, donc la perte peut dépasser le montant vendu. Ceci n’est pas un conseil en investissement.",
     buyBackAll: "Tout racheter",
     heldAndShort:
-      "Dans Transactions, corrigez ou supprimez une des transactions de cet actif autour de ce jour : son type, sa date, sa quantité ou son compte, par exemple.",
+      "Dans Opérations, corrigez ou supprimez une des transactions de cet actif autour de ce jour : son type, sa date, sa quantité ou son compte, par exemple.",
     incomplete: "Données manquantes",
     missingFetch:
       "Mettez à jour, ou associez l’actif à une source, pour compléter les résultats. Vous pouvez aussi saisir ces données :",
@@ -490,6 +515,7 @@ export const fr: Messages = {
     ratio: (after, before) => `${after} pour ${before}`,
     noRate:
       "Aucun taux de change pour l’instant. Il en faut un pour additionner euros et dollars.",
+    perDay: "Jour par jour",
     addRate: "Nouveau taux de change",
     editRate: "Modifier le taux de change",
     rateHint: "Un taux du même jour est remplacé.",
@@ -590,13 +616,13 @@ export const fr: Messages = {
     all: (count) => `Tout confirmer (${String(count)})`,
     allTitle: "Confirmer tous ces dividendes ?",
     allText: (count) =>
-      `${count === 1 ? "Un dividende est ajouté" : `${String(count)} dividendes sont ajoutés`} au montant brut, au jour du détachement, sans impôt retenu (0). Vous pourrez corriger chacun ensuite dans Transactions.`,
+      `${count === 1 ? "Un dividende est ajouté" : `${String(count)} dividendes sont ajoutés`} au montant brut, au jour du détachement, sans impôt retenu (0). Vous pourrez corriger chacun ensuite dans Opérations.`,
     left: (count) =>
       `Laissés de côté, car sans doute déjà saisis : ${String(count)}. Confirmez-les ou ignorez-les un par un.`,
     ignoreAll: (count) => `Tout ignorer (${String(count)})`,
     ignoreAllTitle: "Ignorer tous ces dividendes ?",
     ignoreText:
-      "Ils ne seront plus proposés. Vous pourrez toujours saisir un dividende à la main dans Transactions.",
+      "Ils ne seront plus proposés. Vous pourrez toujours saisir un dividende à la main dans Opérations.",
   },
   assets: {
     empty:
@@ -659,7 +685,7 @@ export const fr: Messages = {
     oldTrades: (count, day, price) =>
       `Achats ou ventes avec un cours ancien de l’indice : ${String(count)}. Le premier, du ${day}, utilise le cours du ${price}.`,
     leftOut: (names) =>
-      `Non comparés, d’aucun côté : ${names}. Ces chiffres peuvent donc différer de ceux de la vue d’ensemble.`,
+      `Non comparés, d’aucun côté : ${names}. Ces chiffres peuvent donc différer de ceux de l’accueil.`,
     parts: {
       short: "ventes à découvert",
       cash: "espèces",
@@ -741,12 +767,13 @@ export const fr: Messages = {
       "Les limites de départ sont rétablies, et toutes les mesures et tous les actifs comptent à nouveau. Les dépenses restent. Enregistrez pour appliquer.",
   },
   transactions: {
+    title: "Transactions",
     empty: "Aucune transaction pour l’instant.",
     needs: "Ajoutez d’abord un compte et un actif.",
     needsAccount: "Pour ajouter une transaction, ajoutez d’abord un compte.",
     create: "Ajouter une transaction",
     added:
-      "La transaction est ajoutée. La rubrique Transactions les montre toutes.",
+      "La transaction est ajoutée. La rubrique Opérations les montre toutes.",
     add: "Nouvelle transaction",
     edit: "Modifier la transaction",
     delete: "Supprimer la transaction ?",
@@ -919,7 +946,7 @@ export const fr: Messages = {
       "Espèces estimées : des montants dans l’autre devise sont convertis au taux de leur jour. Un nouveau solde connu les corrige.",
     estimate: (amount) => `${amount} (estimation)`,
     missingRate: (currency) =>
-      `${currency} : un taux de change manque, voir la vue d’ensemble`,
+      `${currency} : un taux de change manque, voir l’accueil`,
     tooLarge: (currency) =>
       `${currency} : un montant est trop grand pour le calcul`,
     disputed: (currency, date) =>
@@ -971,7 +998,7 @@ export const fr: Messages = {
     delays:
       "Android choisit le moment et peut retarder une vérification, surtout avec l’économiseur de batterie, ou les empêcher toutes si l’utilisation de la batterie par l’application est restreinte dans ses réglages.",
     session:
-      "Un minuteur de votre session (systemd) lance chaque vérification, seulement quand votre session est ouverte, que l’ordinateur n’est pas en veille et que la fenêtre est fermée. Tant que la fenêtre est ouverte, même réduite, l’application vérifie elle-même environ toutes les heures, et ne vous notifie que si vous utilisez une autre fenêtre : sinon, la vue d’ensemble vous prévient. La notification vient de votre bureau, qui peut l’afficher sur un écran verrouillé. Désactiver les vérifications supprime ce minuteur.",
+      "Un minuteur de votre session (systemd) lance chaque vérification, seulement quand votre session est ouverte, que l’ordinateur n’est pas en veille et que la fenêtre est fermée. Tant que la fenêtre est ouverte, même réduite, l’application vérifie elle-même environ toutes les heures, et ne vous notifie que si vous utilisez une autre fenêtre : sinon, l’accueil vous prévient. La notification vient de votre bureau, qui peut l’afficher sur un écran verrouillé. Désactiver les vérifications supprime ce minuteur.",
     accept: "Vérifier en arrière-plan",
     decline: "Pas maintenant",
   },
@@ -1048,7 +1075,7 @@ export const fr: Messages = {
         `le dernier cours de ${asset}, du ${date}, a plus d’une semaine`,
       no_rate: () => "un taux de change manque",
       pending_split: (asset) =>
-        `un fractionnement de ${asset} attend votre réponse dans la vue d’ensemble`,
+        `un fractionnement de ${asset} attend votre réponse dans l’accueil`,
       split: (asset, date) =>
         `il faut un cours d’après le fractionnement de ${asset} du ${date}`,
       other_currency: () =>
@@ -1064,7 +1091,7 @@ export const fr: Messages = {
   },
   property: {
     explained:
-      "Facultatif. Ce que vous possédez sans cours de marché et ce que vous devez comptent dans le patrimoine net de la vue d’ensemble, mais ni dans le gain net, ni dans le rendement.",
+      "Facultatif. Ce que vous possédez sans cours de marché et ce que vous devez comptent dans le patrimoine net de l’accueil, mais ni dans le gain net, ni dans le rendement.",
     empty:
       "Rien pour l’instant. Ajoutez par exemple un logement, un livret ou un crédit.",
     add: "Nouveau bien ou nouvelle dette",

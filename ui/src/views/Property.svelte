@@ -63,7 +63,7 @@
   <header>
     <h1>{t().nav.property}</h1>
     <button class="primary" onclick={() => (adding = true)}>
-      {t().actions.add}
+      {t().property.add}
     </button>
   </header>
   <p class="hint">{texts.explained}</p>

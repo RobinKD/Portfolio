@@ -40,7 +40,7 @@
 <header>
   <h1>{t().nav.alerts}</h1>
   <button class="primary" onclick={() => (editing = { status: null })}>
-    {t().actions.add}
+    {t().alerts.add}
   </button>
 </header>
 <p class="hint">{texts.explained}</p>

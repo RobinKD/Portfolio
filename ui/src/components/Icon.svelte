@@ -18,6 +18,18 @@
       "M4 7h7M17 7h3M11 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0M4 17h3M13 17h7M7 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0",
     more: "M5 12h.01M12 12h.01M19 12h.01",
     unfold: "M6 9l6 6 6-6",
+    buy: "M12 4v14M6 12l6 6 6-6",
+    sell: "M12 20V6M6 12l6-6 6 6",
+    income:
+      "M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M15 9.5c-1-1.5-6-1.5-6 .8 0 2.4 6 1 6 3.4 0 2.3-5 2.3-6 .8M12 6v2M12 16v2",
+    cash: "M3 6h18v12H3zM9.5 12a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M6 9v.01M18 15v.01",
+    import: "M12 4v11M7 10l5 5 5-5M4 20h16",
+    add: "M12 5v14M5 12h14",
+    // Those of the calendar. The dot stands for an operation.
+    previous: "M15 5l-7 7 7 7",
+    next: "M9 5l7 7-7 7",
+    previousBusy: "M18 5l-7 7 7 7M5 12h.01",
+    nextBusy: "M6 5l7 7-7 7M19 12h.01",
     edit: "M4 20l1-4L16 5l3 3L8 19zM13.5 7.5l3 3",
     delete: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
   };

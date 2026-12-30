@@ -316,7 +316,7 @@ describe("a position sold short", () => {
       await screen.findByRole("button", { name: /^Details: World/ }),
     );
     within(front()).getByText(
-      /^In Transactions, correct or delete .* its type, date/,
+      /^In Operations, correct or delete .* its type, date/,
     );
   });
 
@@ -347,8 +347,9 @@ describe("a position sold short", () => {
 
 describe("the forms", () => {
   it("explain a short sale and warn about its loss", async () => {
-    await open("Transactions");
+    await open("Operations");
     await click("Add");
+    await click("A purchase");
     expect(optionsOf("Type")).toEqual([
       "Purchase",
       "Sale",
@@ -374,14 +375,16 @@ describe("the forms", () => {
   it("offer the costs only once something was sold short", async () => {
     incomes = [];
     trades = [trade("t1", "buy", "2024-01-15", "10")];
-    await open("Transactions");
-    await click("Add income");
+    await open("Operations");
+    await click("Add");
+    await click("A dividend or interest");
     expect(optionsOf("Type")).toEqual(["Dividend", "Interest"]);
   });
 
   it("take a cost as one amount, without tax", async () => {
-    await open("Transactions");
-    await click("Add income or a cost");
+    await open("Operations");
+    await click("Add");
+    await click("A dividend or interest");
     await choose("Type", "Borrowing fee");
     expect(within(front()).queryByLabelText(/^Tax/)).toBeNull();
     within(front()).getByText(/What your broker asks for lending/);
@@ -401,8 +404,9 @@ describe("the forms", () => {
         symbol: null,
         kind: "etf",
       }));
-    await open("Transactions");
-    await click("Add income or a cost");
+    await open("Operations");
+    await click("Add");
+    await click("A dividend or interest");
     await choose("Type", "Borrowing fee");
     expect(optionsOf("Asset")).toEqual(["World"]);
     await type("Amount", "4.25");
@@ -426,7 +430,7 @@ describe("the forms", () => {
 
 describe("the calendar and the charts", () => {
   it("mark short sales and their costs apart", async () => {
-    await open("Transactions");
+    await open("Operations");
     await click(/^Saturday, January 20, 2024.*1 borrowing fee/);
     screen.getByText("€3.50 paid");
     await click(/^Monday, January 15, 2024.*1 short sale/);

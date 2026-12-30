@@ -8,9 +8,11 @@
   interface Props {
     section: Section;
     onchoose: (section: Section) => void;
+    /** Asks what to add. */
+    onadd: () => void;
   }
 
-  let { section, onchoose }: Props = $props();
+  let { section, onchoose, onadd }: Props = $props();
 
   const isOther = $derived(OTHER_SECTIONS.some((key) => key === section));
   let choosing = $state(false);
@@ -19,6 +21,17 @@
 
 <nav class="tabs" aria-label={t().nav.label}>
   {#each MAIN_SECTIONS as key (key)}
+    {#if key === "analysis"}
+      <!-- In the middle. -->
+      <button
+        class="primary add"
+        aria-haspopup="dialog"
+        aria-label={t().actions.add}
+        onclick={onadd}
+      >
+        <Icon name="add" />
+      </button>
+    {/if}
     <button
       aria-current={current(section === key)}
       onclick={() => {

@@ -138,7 +138,7 @@ it("creates an item with its first value", async () => {
   await open([]);
   await click("Property and debts");
   expect(screen.getByText(/^Nothing yet/)).toBeTruthy();
-  await click("Add");
+  await click("New property or debt");
   await type("Name", "Livret");
   await userEvent.selectOptions(screen.getByLabelText("Type"), "savings");
   expect(screen.getByText(/it would count twice/)).toBeTruthy();
@@ -170,7 +170,7 @@ it("creates an item with its first value", async () => {
 it("saves what was corrected after a failed refresh", async () => {
   await open([]);
   await click("Property and debts");
-  await click("Add");
+  await click("New property or debt");
   await type("Name", "Flat");
   await type("Value", "20000");
   failing = "manual_items";

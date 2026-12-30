@@ -106,7 +106,7 @@ it("creates an alert of each kind and says first that it is already true", async
       : kind === "value"
         ? { unchecked: { reason: "no_price", asset: "s1", date: null } }
         : reading("-2.5", false);
-  await click("Add");
+  await click("New alert");
   await screen.findByText("Now: $110.00");
   await userEvent.type(screen.getByLabelText("Price (USD)"), "100.50");
   await screen.findByText(/^Now: \$110\.00\. The condition is already true/);
@@ -118,7 +118,7 @@ it("creates an alert of each kind and says first that it is already true", async
   await click("Save");
   await create("day_change", "below", "Percentage (%)", "5", "Now: -2.50%");
   await create("gain", "above", "Percentage (%)", "10", "Now: -2.50%");
-  await click("Add");
+  await click("New alert");
   await choose("Type", "value");
   await userEvent.type(screen.getByLabelText("Value"), "5000");
   await choose("Currency: Value", "USD");
@@ -148,7 +148,7 @@ async function create(
   text: string,
   now: string,
 ) {
-  await click("Add");
+  await click("New alert");
   await choose("Type", kind);
   await choose("Condition", side);
   await userEvent.type(screen.getByLabelText(field), text);
@@ -165,7 +165,7 @@ it("asks for the price again once the currency of the asset has changed", async 
 
 it("only offers the portfolio without an asset", async () => {
   await open("Alerts", []);
-  await click("Add");
+  await click("New alert");
   const kinds = within(screen.getByLabelText("Type")).getAllByRole("option");
   expect(kinds.map(({ textContent }) => textContent)).toEqual([
     "Value of the portfolio",
@@ -290,7 +290,7 @@ it("shows at the top of the overview what fired until it is seen", async () => {
       { unseen },
     ),
   );
-  await open("Overview");
+  await open("Home");
   const box = screen.getByRole("region", { name: "Alerts reached" });
   const told = within(box).getAllByRole("alert");
   expect(told).toHaveLength(5);
@@ -354,7 +354,7 @@ it("checks when the application opens and once an update is complete", async () 
   step = new Promise((resolve) => (finish = resolve));
   const updated = startUpdate();
   // Only some of the prices are new: what is saved meanwhile is shown, but nothing fires.
-  await click("Add");
+  await click("New alert");
   await userEvent.type(screen.getByLabelText("Price (USD)"), "5");
   await click("Save");
   expect(checks()).toEqual([{ check: false }]);

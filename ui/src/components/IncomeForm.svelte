@@ -4,6 +4,7 @@
     type Currency,
     type Income,
     INCOME_KINDS,
+    type IncomeKind,
     newId,
     type ProposedDividend,
     type Transaction,
@@ -34,6 +35,8 @@
     income?: Income | null;
     /** Reported dividend to confirm, whose account and asset are known. */
     proposed?: ProposedDividend | null;
+    /** The kind of a new entry, instead of the most likely one. */
+    kind?: IncomeKind;
     /** Day of a new entry, instead of today. */
     date?: string | undefined;
     /** Called as soon as it is saved, even if the refresh then fails. */
@@ -44,6 +47,7 @@
   let {
     income = null,
     proposed = null,
+    kind,
     date,
     onsaved,
     onclose,
@@ -57,6 +61,7 @@
     id: income?.id ?? proposed?.incomeId ?? newId(),
     kind:
       income?.kind ??
+      kind ??
       (proposed?.owed
         ? "owed_dividend"
         : known || entities.assets.length > 0
@@ -119,6 +124,9 @@
     );
     if (last) ({ account: draft.account, asset: draft.asset } = last);
   }
+
+  // svelte-ignore state_referenced_locally
+  if (kind && isCost(kind)) chooseShort();
 
   const named = (items: { id: string; name: string }[]) =>
     items.map(({ id, name }) => ({ value: id, label: name }));

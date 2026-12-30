@@ -193,7 +193,7 @@ describe("accounts", () => {
   it("creates an account", async () => {
     await open({ accounts: () => [] });
     await click("Accounts");
-    await click("Add");
+    await click("New account");
     await type("Name", "Bank");
     await userEvent.selectOptions(screen.getByLabelText("Currency"), "USD");
     await click("Save");
@@ -215,7 +215,7 @@ describe("accounts", () => {
       },
     });
     await click("Accounts");
-    await click("Add");
+    await click("New account");
     await type("Name", "Bank");
     await click("Save");
     expect(screen.getByRole("alert")).toBeTruthy();
@@ -265,8 +265,9 @@ describe("transactions", () => {
   it("sends decimals as text", async () => {
     settings.language = "fr";
     await open();
-    await click("Transactions");
+    await click("Opérations");
     await click("Ajouter");
+    await click("Un achat");
     await type("Date", "2024-03-05");
     await type("Quantité", "0,1000000000000000000001");
     await type("Prix unitaire", "12.5");
@@ -284,7 +285,7 @@ describe("transactions", () => {
 
   it("refuses an ambiguous number and keeps the form", async () => {
     await open();
-    await click("Transactions");
+    await click("Operations");
     await click("Edit: Purchase, 1.5 × World, Jan 2, 2024");
     await type("Unit price", "1,234");
     await click("Save");
@@ -312,7 +313,7 @@ describe("transactions", () => {
         expect(update.running).toBe(false);
       });
       steps.length = 0;
-      await click("Transactions");
+      await click("Operations");
       await click("Edit: Purchase, 1.5 × World, Jan 2, 2024");
       await change();
       await click("Save");
@@ -370,7 +371,7 @@ describe("transactions", () => {
       quantity: String(index + 1),
     }));
     await open({ transactions: () => transactions });
-    await click("Transactions");
+    await click("Operations");
     expect(screen.getAllByRole("rowheader")).toHaveLength(100);
     expect(
       screen.getByRole("button", { name: /^Edit: .* 201 ×/ }),
@@ -387,10 +388,11 @@ describe("transactions", () => {
 
   it("needs an account and an asset", async () => {
     await open({ accounts: () => [], transactions: () => [] });
-    await click("Transactions");
+    await click("Operations");
     expect(screen.getByText(/Add an account and an asset/)).toBeTruthy();
-    const add = screen.getByRole("button", { name: "Add" });
-    expect(add).toHaveProperty("disabled", true);
+    await click("Add");
+    await click("A purchase");
+    expect(screen.getByRole("dialog", { name: "New account" })).toBeTruthy();
   });
 });
 
@@ -761,7 +763,7 @@ describe("dividends and interest", () => {
 
   it("are listed by date with the transactions, or alone", async () => {
     await open({ incomes: () => [INTEREST, INCOME] });
-    await click("Transactions");
+    await click("Operations");
     const dividend = "Edit: Dividend, World, Feb 1, 2024";
     const interest = "Edit: Interest, Broker, Dec 31, 2023";
     const purchase = "Edit: Purchase, 1.5 × World, Jan 2, 2024";
@@ -779,8 +781,9 @@ describe("dividends and interest", () => {
 
   it("are entered, corrected and deleted", async () => {
     await open({ incomes: () => [INCOME] });
-    await click("Transactions");
-    await click("Add income");
+    await click("Operations");
+    await click("Add");
+    await click("A dividend or interest");
     await userEvent.selectOptions(screen.getByLabelText("Type"), "Interest");
     await type("Date", "2024-03-05");
     await type("Gross amount", "4.2");
@@ -807,8 +810,9 @@ describe("dividends and interest", () => {
 
   it("need only an account for interest", async () => {
     await open({ assets: () => [], transactions: () => [] });
-    await click("Transactions");
-    await click("Add income");
+    await click("Operations");
+    await click("Add");
+    await click("A dividend or interest");
     expect(screen.getByLabelText("Type")).toHaveProperty("value", "interest");
     await type("Gross amount", "1");
     await click("Save");
@@ -1176,7 +1180,7 @@ describe("sources", () => {
       run_update_step: ({ step }) => (steps.push(step), []),
     });
     await click("Assets");
-    await click("Add");
+    await click("New asset");
     await type("Name, symbol or ISIN", "world");
     expect(search).not.toHaveBeenCalled();
     const pence = await screen.findByRole("button", { name: /X\.L.*GBp/ });
@@ -1352,6 +1356,7 @@ describe("market data", () => {
       usdPerEur: "1.1",
     }));
     await open({ exchange_rates: () => rates });
+    await click("Settings");
     await click("Exchange rates");
     await screen.findByText("Jan 1, 2049");
     expect(screen.getAllByRole("rowheader")).toHaveLength(100);
@@ -1362,8 +1367,9 @@ describe("market data", () => {
 
   it("fills in the quantity held when selling", async () => {
     await open({ held_units: () => ({ quantity: "2.5", short: false }) });
-    await click("Transactions");
+    await click("Operations");
     await click("Add");
+    await click("A purchase");
     await userEvent.selectOptions(screen.getByLabelText("Type"), "Sale");
     await click("Sell all");
     const quantity = screen.getByLabelText("Quantity");
@@ -1400,9 +1406,10 @@ describe("market data", () => {
 
   it("adds an exchange rate", async () => {
     await open({ exchange_rates: () => [] });
+    await click("Settings");
     await click("Exchange rates");
     await screen.findByText(/No exchange rate yet/);
-    await click("Add");
+    await click("New exchange rate");
     await type("Date", "2024-01-02");
     await type("Dollars for one euro", "1,0956");
     await click("Save");
@@ -1508,7 +1515,7 @@ describe("backups", () => {
     expect(calls.slice(1)).toEqual([["restore_backup", { id: 3 }]]);
     // Those were the prices of the other portfolio.
     expect(update.pricesChecked).toBe("");
-    await screen.findByRole("heading", { name: "Overview" });
+    await screen.findByRole("heading", { name: "Home" });
     await click("Accounts");
     expect(screen.getByRole("rowheader", { name: "Restored" })).toBeTruthy();
   });
@@ -1553,7 +1560,7 @@ describe("backups", () => {
     });
     await click("Settings");
     await click("Import a backup");
-    await click("Overview");
+    await click("Home");
     answer(COMPARISON);
     await waitFor(() => {
       expect(calls).toEqual([["forget_backup", {}]]);
@@ -1666,7 +1673,7 @@ describe("backups", () => {
     await screen.findByText("Note: From 0 instead of nothing");
     expect(calls).toEqual([["merge_backup", { id: 3 }]]);
     await click("Close");
-    await screen.findByRole("heading", { name: "Overview" });
+    await screen.findByRole("heading", { name: "Home" });
     await click("Accounts");
     screen.getByRole("rowheader", { name: "Merged" });
   });

@@ -247,7 +247,7 @@ describe("the list", () => {
     expect(screen.getByText(/the account shown everywhere/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /^Broker 60/ }));
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-      "Transactions",
+      "Operations",
     );
     expect(settings.account).toBe("a2");
   });

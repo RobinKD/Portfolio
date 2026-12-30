@@ -149,14 +149,16 @@ beforeEach(() => {
   };
 });
 
-async function open(section = "Transactions") {
+async function open(section = "Operations") {
   mockIPC((command, args) => {
     const answer = answers[command];
     return answer ? answer(args as never) : [];
   });
   render(App);
   await screen.findByRole("navigation");
-  await click(section);
+  await click(
+    settings.language === "fr" ? section.replace("Oper", "Opér") : section,
+  );
 }
 
 /** The dialog in front. */
@@ -503,7 +505,7 @@ describe("a holding that a merge left with too many sales", () => {
       computed += 1;
       return result(outcome);
     };
-    await open("Overview");
+    await open("Home");
     await click(/^Details: World/);
     const before = computed;
     await click("Correct the sales", front());

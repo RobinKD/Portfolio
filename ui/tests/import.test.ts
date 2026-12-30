@@ -169,7 +169,7 @@ it("asks what the file does not tell, then adds exactly what it showed", async (
   expect(last()?.columns).toEqual({ ...SUGGESTED.columns, price: 4 });
 
   expect(await screen.findByText("There is nothing to add.")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /^Add/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Add \d/ })).toBeNull();
   await choose(/^Dates such as/, "Day first (3 April)");
   await choose("Account of the rows without one", "New account");
   const name = await screen.findByLabelText("Name of the new account");
@@ -356,7 +356,7 @@ it("does not keep a file chosen after the settings were left", async () => {
   answers["open_import"] = () => new Promise((resolve) => (choose = resolve));
   await open();
   await click("Import data");
-  await click("Overview");
+  await click("Home");
   choose({ table: TABLE, choices: SUGGESTED });
   await waitFor(() => {
     expect(calls).toEqual([["forget_import", {}]]);

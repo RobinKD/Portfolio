@@ -2,8 +2,8 @@
 export const en = {
   nav: {
     label: "Sections",
-    overview: "Overview",
-    transactions: "Transactions",
+    overview: "Home",
+    transactions: "Operations",
     assets: "Assets",
     accounts: "Accounts",
     analysis: "Analysis",
@@ -25,6 +25,28 @@ export const en = {
     details: "Details",
     close: "Close",
     of: (action: string, name: string) => `${action}: ${name}`,
+  },
+  adding: {
+    title: "What do you want to add?",
+    rare: "Less common",
+    kinds: {
+      buy: "A purchase",
+      sell: "A sale",
+      income: "A dividend or interest",
+      cash: "A cash movement",
+      item: "A property or a debt",
+      short_sell: "A short sale",
+      buy_back: "A buy back",
+      cost: "A borrowing fee or a dividend owed",
+      asset: "An asset",
+      account: "An account",
+      import: "A file to import",
+    },
+    early: "After a short sale",
+    needsAccount:
+      "An operation needs an account first: its form opens before the one you choose.",
+    needsAsset:
+      "A purchase or a sale needs an asset first: its form opens before.",
   },
   mood: {
     title: "Market mood",
@@ -92,7 +114,7 @@ export const en = {
     chooseAccount: (name: string) => `${name}: which account?`,
     apart: "Total and what has no share",
     apartHint:
-      "Shares are only of what is owned. What is owed is told here, so that the last line is the total of the overview.",
+      "Shares are only of what is owned. What is owed is told here, so that the last line is the total of the home page.",
     counted: "Total shared out",
     shortOf: (asset: string, account: string) =>
       `${asset}, sold short (${account})`,
@@ -115,7 +137,7 @@ export const en = {
   ranking: {
     title: "Best and worst assets",
     sharedPeriod:
-      "The period is shared: changing it here also changes that of the overview and of the comparison with an index, and the other way round.",
+      "The period is shared: changing it here also changes that of the home page and of the comparison with an index, and the other way round.",
     order: "Order by",
     orders: { byGain: "Net gain", byReturn: "Return" },
     best: "Best",
@@ -297,14 +319,17 @@ export const en = {
     shown: "Account shown",
     shownAs: (name: string) => `Account shown: ${name}`,
     choiceHint:
-      "The overview, the transactions and the analysis show only the account chosen here.",
+      "The home page, the operations and the analysis show only the account chosen here.",
     elsewhereHint:
-      "This choice applies to the overview, the transactions and the analysis. The section you are in does not depend on it.",
+      "This choice applies to the home page, the operations and the analysis. The section you are in does not depend on it.",
     titleOf: (title: string, name: string) => `${title}: ${name}`,
     only: (name: string) => `Only the account “${name}” is shown.`,
     noEntry: (name: string) => `No transaction in “${name}”.`,
     savedElsewhere: (saved: string, shown: string) =>
-      `Saved in “${saved}”. It is not in this list, which only shows “${shown}”.`,
+      `Saved in “${saved}”. This page only shows “${shown}”.`,
+    savedForAll: (shown: string) =>
+      `Saved. Property and debts only count for all accounts together. This page only shows “${shown}”.`,
+    showAll: "Show all accounts",
     showSaved: "Show this account",
   },
   overview: {
@@ -382,7 +407,7 @@ export const en = {
       "These units are borrowed and will have to be bought back: you gain if the price falls, you lose if it rises. A price can rise without limit, so the loss can exceed the amount sold. This is not investment advice.",
     buyBackAll: "Buy back all",
     heldAndShort:
-      "In Transactions, correct or delete one of the transactions of this asset around that day: its type, date, quantity or account, for example.",
+      "In Operations, correct or delete one of the transactions of this asset around that day: its type, date, quantity or account, for example.",
     incomplete: "Data missing",
     missing: "Enter this data to complete the results:",
     missingFetch:
@@ -503,6 +528,7 @@ export const en = {
       "First day with the new number of units. For a 4-for-1 split, 1 unit before becomes 4 after. Enter a split only once it has taken effect.",
     ratio: (after: string, before: string) => `${after} for ${before}`,
     noRate: "No exchange rate yet. One is needed to add up euros and dollars.",
+    perDay: "For each day",
     addRate: "New exchange rate",
     editRate: "Edit exchange rate",
     rateHint: "A rate of the same day is replaced.",
@@ -604,13 +630,13 @@ export const en = {
     all: (count: number) => `Confirm all (${String(count)})`,
     allTitle: "Confirm all these dividends?",
     allText: (count: number) =>
-      `${count === 1 ? "One dividend is" : `${String(count)} dividends are`} added at the gross amount, on the ex-dividend date, with no tax withheld (0). You can correct each one later in Transactions.`,
+      `${count === 1 ? "One dividend is" : `${String(count)} dividends are`} added at the gross amount, on the ex-dividend date, with no tax withheld (0). You can correct each one later in Operations.`,
     left: (count: number) =>
       `Left out, because probably already entered: ${String(count)}. Confirm or ignore them one by one.`,
     ignoreAll: (count: number) => `Ignore all (${String(count)})`,
     ignoreAllTitle: "Ignore all these dividends?",
     ignoreText:
-      "They will not be proposed again. You can still enter a dividend by hand in Transactions.",
+      "They will not be proposed again. You can still enter a dividend by hand in Operations.",
   },
   assets: {
     empty: "No asset yet. Add the shares, funds or coins you hold.",
@@ -672,7 +698,7 @@ export const en = {
     oldTrades: (count: number, day: string, price: string) =>
       `Purchases or sales with an old price of the index: ${String(count)}. The first, of ${day}, uses the price of ${price}.`,
     leftOut: (names: string) =>
-      `Not compared, on either side: ${names}. These figures can then differ from those of the overview.`,
+      `Not compared, on either side: ${names}. These figures can then differ from those of the home page.`,
     parts: {
       short: "short sales",
       cash: "cash",
@@ -754,11 +780,12 @@ export const en = {
       "The first limits are back, and every check and asset counts again. The expenses stay. Save to apply.",
   },
   transactions: {
+    title: "Transactions",
     empty: "No transaction yet.",
     needs: "Add an account and an asset first.",
     needsAccount: "To add a transaction, first add an account.",
     create: "Add a transaction",
-    added: "The transaction is added. The Transactions tab shows them all.",
+    added: "The transaction is added. The Operations section shows them all.",
     add: "New transaction",
     edit: "Edit transaction",
     delete: "Delete transaction?",
@@ -933,7 +960,7 @@ export const en = {
       "Cash is an estimate: amounts in the other currency are converted with the rate of their day. A new known balance corrects them.",
     estimate: (amount: string) => `${amount} (estimate)`,
     missingRate: (currency: string) =>
-      `${currency}: an exchange rate is missing, see the overview`,
+      `${currency}: an exchange rate is missing, see the home page`,
     tooLarge: (currency: string) =>
       `${currency}: an amount is too large to calculate with`,
     disputed: (currency: string, date: string) =>
@@ -985,7 +1012,7 @@ export const en = {
     delays:
       "Android chooses the moment and can delay a check, above all with the battery saver, or prevent them all if its settings restrict the battery use of the application.",
     session:
-      "A timer of your session (systemd) starts each check, only while you are logged in, the computer is awake and the window is closed. While the window is open, even minimised, the application checks by itself about every hour, and only notifies you if you are using another window: otherwise, the overview tells you. The notification comes from your desktop, which can show it on a locked screen. Turning the checks off removes this timer.",
+      "A timer of your session (systemd) starts each check, only while you are logged in, the computer is awake and the window is closed. While the window is open, even minimised, the application checks by itself about every hour, and only notifies you if you are using another window: otherwise, the home page tells you. The notification comes from your desktop, which can show it on a locked screen. Turning the checks off removes this timer.",
     accept: "Check in the background",
     decline: "Not now",
   },
@@ -1062,7 +1089,7 @@ export const en = {
         `the latest price of ${asset}, of ${date}, is more than a week old`,
       no_rate: () => "an exchange rate is missing",
       pending_split: (asset: string) =>
-        `a split of ${asset} waits for your answer in the overview`,
+        `a split of ${asset} waits for your answer in the home page`,
       split: (asset: string, date: string) =>
         `a price from after the split of ${asset} on ${date} is needed`,
       other_currency: () =>
@@ -1079,7 +1106,7 @@ export const en = {
   /** Things without a market price, and debts. */
   property: {
     explained:
-      "Optional. What you own without a market price, and what you owe, count in the net worth of the overview, but not in the net gain or the return.",
+      "Optional. What you own without a market price, and what you owe, count in the net worth of the home page, but not in the net gain or the return.",
     empty: "Nothing yet. Add a home, a savings account or a loan, for example.",
     add: "New property or debt",
     edit: "Edit property or debt",

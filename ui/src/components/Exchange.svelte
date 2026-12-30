@@ -2,6 +2,7 @@
   import { onDestroy } from "svelte";
 
   import { api, type ImportFile } from "../lib/api";
+  import { asked } from "../lib/navigation.svelte";
   import { errorText, reload, t } from "../lib/state.svelte";
   import { updateAfterChange } from "../lib/update.svelte";
   import ExportDataDialog from "./ExportDataDialog.svelte";
@@ -16,8 +17,16 @@
   let error = $state.raw<unknown>(null);
   let busy = $state(false);
   let isLeft = false;
+  let section: HTMLElement;
 
   onDestroy(() => (isLeft = true));
+
+  $effect(() => {
+    if (!asked.import) return;
+    asked.import = false;
+    section.scrollIntoView();
+    void open();
+  });
 
   /** One at a time: the dialogs of the system do not block this window. */
   async function open() {
@@ -57,7 +66,7 @@
   }
 </script>
 
-<section aria-labelledby="exchange-title">
+<section aria-labelledby="exchange-title" bind:this={section}>
   <h2 id="exchange-title">{t().exchange.title}</h2>
   <p>{t().exchange.explained}</p>
   <p>{t().exchange.importHint}</p>

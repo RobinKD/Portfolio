@@ -138,7 +138,7 @@ describe("a listing without history", () => {
       expect(screen.getAllByText(note)).toHaveLength(1);
       expect(update.running).toBe(false);
     });
-    await click("Overview");
+    await click("Home");
     await click("Update prices");
     await waitFor(() => {
       expect(update.running).toBe(false);
@@ -171,7 +171,7 @@ describe("a listing without history", () => {
     // Another listing of the same kind is told again.
     links = { gold: { source: "yahoo", symbol: "GOLD.F" } };
     entities.links = links as typeof entities.links;
-    await click("Overview");
+    await click("Home");
     await click("Update prices");
     await screen.findByText(note);
   });

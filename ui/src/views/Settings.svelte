@@ -25,9 +25,11 @@
     demo: boolean;
     /** Called once a backup replaced the portfolio. */
     onrestored: () => void;
+    /** Opens the exchange rates. */
+    onrates: () => void;
   }
 
-  let { demo, onrestored }: Props = $props();
+  let { demo, onrestored, onrates }: Props = $props();
 
   // A language is named in itself, so that its readers find it.
   const languageName = (choice: (typeof LANGUAGE_CHOICES)[number]) =>
@@ -87,6 +89,7 @@
     <p>{t().update.hourly}</p>
   {/if}
   <p>{t().mood.privacy}</p>
+  <button id="rates" onclick={onrates}>{t().nav.rates}</button>
 </section>
 {#if hasBackground()}
   <section aria-labelledby="background-title">

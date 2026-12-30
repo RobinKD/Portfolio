@@ -32,7 +32,7 @@
   });
   let title: HTMLElement;
   /** Where the style sheet makes cards of the rows of a table: they would take half of a phone. */
-  const isNarrow = new MediaQuery("(width < 68rem), (height < 30rem)");
+  const isNarrow = new MediaQuery("(width < 79rem), (height < 30rem)");
 
   const changeText = ({ dayChange }: Row) =>
     "percent" in dayChange ? formatPercent(dayChange.percent, language()) : "–";

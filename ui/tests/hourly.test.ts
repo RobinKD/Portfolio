@@ -60,7 +60,7 @@ async function open() {
     return [];
   });
   render(App);
-  await screen.findByRole("heading", { name: "Overview" });
+  await screen.findByRole("heading", { name: "Home" });
 }
 const click = async (name: string) => {
   await userEvent.click(await screen.findByRole("button", { name }));
@@ -112,7 +112,7 @@ it("leaves a form that is being filled in as it is", async () => {
   list = [FIRED];
   await open();
   await click("Alerts");
-  await click("Add");
+  await click("New alert");
   const field = screen.getByLabelText("Value");
   const before = update.checked;
   await userEvent.type(field, "12");

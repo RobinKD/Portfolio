@@ -16,10 +16,11 @@
   interface Props {
     /** `null` for a new one, which starts with its first value. */
     item: KnownItem | null;
+    onsaved?: () => void;
     onclose: () => void;
   }
 
-  let { item, onclose }: Props = $props();
+  let { item, onsaved, onclose }: Props = $props();
 
   // The dialog is created anew for each item.
   // svelte-ignore state_referenced_locally
@@ -57,6 +58,7 @@
   async function submit() {
     if (item) await api.updateManualItem({ ...draft });
     else await saveNew();
+    onsaved?.();
     await reload();
     onclose();
   }

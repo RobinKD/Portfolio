@@ -7,6 +7,7 @@
     newId,
     type Transaction,
     TRANSACTION_KINDS,
+    type TransactionKind,
   } from "../lib/api";
   import { tick } from "svelte";
 
@@ -42,6 +43,8 @@
       quantity: string;
       short: boolean;
     };
+    /** The kind of a new one. */
+    kind?: TransactionKind;
     /** The asset of a new one. */
     asset?: string;
     /** Day of a new transaction, instead of today. */
@@ -51,7 +54,8 @@
     onclose: () => void;
   }
 
-  let { transaction, sale, asset, date, onsaved, onclose }: Props = $props();
+  let { transaction, sale, kind, asset, date, onsaved, onclose }: Props =
+    $props();
 
   // The dialog is created anew for each transaction.
   // svelte-ignore state_referenced_locally
@@ -65,7 +69,8 @@
       assetsToEnter()[0]?.id ??
       "",
     kind:
-      transaction?.kind ?? (sale ? (sale.short ? "buy_back" : "sell") : "buy"),
+      transaction?.kind ??
+      (sale ? (sale.short ? "buy_back" : "sell") : (kind ?? "buy")),
     date: transaction?.date ?? sale?.date ?? date ?? today(),
     quantity: editDecimal(
       transaction?.quantity ?? sale?.quantity ?? "",

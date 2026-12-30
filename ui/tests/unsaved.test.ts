@@ -182,6 +182,12 @@ async function show(section: string, answers: Record<string, unknown> = {}) {
 const click = async (name: string) => {
   await user.click(await screen.findByRole("button", { name }));
 };
+/** Through several buttons, if one leads to another. */
+const openForm = async (path: string) => {
+  for (const name of path.split(" > ")) await click(name);
+};
+/** Where the focus goes back to. */
+const firstOf = (path: string) => path.replace(/^(Add) > .*|.* > /, "$1");
 const dialogs = () => screen.queryAllByRole("dialog");
 const closed = () =>
   waitFor(() => {
@@ -218,34 +224,34 @@ beforeEach(() => {
 
 describe.each(Object.entries(WAYS))("leaving with %s", (_, leave) => {
   it.each([
-    ["Accounts", "Add"],
+    ["Accounts", "New account"],
     ["Accounts", "Edit: Broker"],
-    ["Transactions", "Add"],
-    ["Transactions", "Edit: Sale, 1.5 × World, Jan 2, 2024"],
-    ["Transactions", "Add income"],
-    ["Transactions", "Edit: Interest, Broker, Jan 5, 2024"],
-    ["Overview", `Confirm…: ${DIVIDENDS[0]}`],
-    ["Overview", "Confirm all (2)"],
+    ["Operations", "Add > A purchase"],
+    ["Operations", "Edit: Sale, 1.5 × World, Jan 2, 2024"],
+    ["Operations", "Add > A dividend or interest"],
+    ["Operations", "Edit: Interest, Broker, Jan 5, 2024"],
+    ["Home", `Confirm…: ${DIVIDENDS[0]}`],
+    ["Home", "Confirm all (2)"],
     ["Accounts", "Add cash"],
     ["Accounts", "Edit: Known balance, €398.00, Broker, Jan 5, 2024"],
-    ["Alerts", "Add"],
+    ["Alerts", "New alert"],
     ["Alerts", "Edit: World: price at or above €120.00"],
-    ["Property and debts", "Add"],
+    ["Property and debts", "New property or debt"],
     ["Property and debts", "Update: Home"],
-    ["Assets", "Add"],
+    ["Assets", "New asset"],
     ["Assets", "Edit: World"],
-    ["Exchange rates", "Add"],
+    ["Settings", "Exchange rates > New exchange rate"],
     ["Settings", "Export a backup"],
     ["Accounts", "Delete: Broker"],
   ])("closes at once without input: %s, %s", async (section, opener) => {
     await show(section);
-    await click(opener);
+    await openForm(opener);
     expect(dialogs()).toHaveLength(1);
     await leave();
     await closed();
     await waitFor(() => {
       expect(document.activeElement).toBe(
-        screen.getByRole("button", { name: opener }),
+        screen.getByRole("button", { name: firstOf(opener) }),
       );
     });
   });
@@ -258,7 +264,7 @@ const field = (label: string) =>
 
 /** Changes a field of each form. */
 const FORMS: [string, string, string, () => Promise<void>][] = [
-  ["Accounts", "Add", "Name", () => user.type(field("Name"), "Bank")],
+  ["Accounts", "New account", "Name", () => user.type(field("Name"), "Bank")],
   [
     "Accounts",
     "Edit: Broker",
@@ -266,25 +272,25 @@ const FORMS: [string, string, string, () => Promise<void>][] = [
     () => user.selectOptions(field("Currency"), "USD"),
   ],
   [
-    "Transactions",
-    "Add",
+    "Operations",
+    "Add > A purchase",
     "Quantity",
     () => user.type(field("Quantity"), "2.5"),
   ],
   [
-    "Transactions",
+    "Operations",
     "Edit: Sale, 1.5 × World, Jan 2, 2024",
     "Type",
     () => user.selectOptions(field("Type"), "Purchase"),
   ],
   [
-    "Transactions",
-    "Add income",
+    "Operations",
+    "Add > A dividend or interest",
     "Gross amount",
     () => user.type(field("Gross amount"), "4"),
   ],
   [
-    "Overview",
+    "Home",
     `Confirm…: ${DIVIDENDS[0]}`,
     "Tax withheld (USD)",
     () => user.type(field("Tax withheld (USD)"), "1"),
@@ -309,7 +315,7 @@ const FORMS: [string, string, string, () => Promise<void>][] = [
   ],
   [
     "Property and debts",
-    "Add",
+    "New property or debt",
     "Type",
     () => user.selectOptions(field("Type"), "loan"),
   ],
@@ -321,8 +327,8 @@ const FORMS: [string, string, string, () => Promise<void>][] = [
   ],
   ["Assets", "Edit: World", "Name", () => user.type(field("Name"), "!")],
   [
-    "Exchange rates",
-    "Add",
+    "Settings",
+    "Exchange rates > New exchange rate",
     "Dollars for one euro",
     () => user.type(field("Dollars for one euro"), "1"),
   ],
@@ -337,7 +343,7 @@ const FORMS: [string, string, string, () => Promise<void>][] = [
 describe.each(Object.entries(WAYS))("leaving input with %s", (_, leave) => {
   it.each(FORMS)("asks first: %s, %s", async (section, opener, label, edit) => {
     await show(section);
-    await click(opener);
+    await openForm(opener);
     await edit();
     const { value } = field(label);
     await leave();
@@ -357,14 +363,14 @@ describe.each(Object.entries(WAYS))("leaving input with %s", (_, leave) => {
     await closed();
     await waitFor(() => {
       expect(document.activeElement).toBe(
-        screen.getByRole("button", { name: opener }),
+        screen.getByRole("button", { name: firstOf(opener) }),
       );
     });
   });
 
   it("asks again, and keeps the input when the question is left", async () => {
     await show("Accounts");
-    await click("Add");
+    await click("New account");
     await user.type(field("Name"), "Bank");
     for (let time = 0; time < 3; time += 1) {
       await WAYS["the back button"]?.();
@@ -387,7 +393,7 @@ describe.each(Object.entries(WAYS))("leaving input with %s", (_, leave) => {
 
 it("answers the back button after it was pressed twice in a row", async () => {
   await show("Accounts");
-  await click("Add");
+  await click("New account");
   await user.type(field("Name"), "Bank");
   await WAYS["the button"]?.();
   await waitFor(() => {
@@ -444,7 +450,7 @@ it("stays open during a restoration, whatever closes it", async () => {
 });
 
 it("asks nothing once a change is undone", async () => {
-  await show("Transactions");
+  await show("Operations");
   await click("Edit: Sale, 1.5 × World, Jan 2, 2024");
   await user.type(field("Quantity"), "0");
   await user.type(field("Quantity"), "{Backspace}");
@@ -455,7 +461,7 @@ it("asks nothing once a change is undone", async () => {
 });
 
 it("does not count a proposed price as input", async () => {
-  await show("Transactions");
+  await show("Operations");
   await click("Edit: Sale, 1.5 × World, Jan 2, 2024");
   await click("Propose a price");
   await waitFor(() => {
@@ -478,7 +484,7 @@ it("does not count a proposed price as input", async () => {
 });
 
 it("counts typed text that a proposal replaced as gone", async () => {
-  await show("Transactions");
+  await show("Operations");
   await click("Edit: Sale, 1.5 × World, Jan 2, 2024");
   await user.type(field("Unit price"), "9");
   await click("Propose a price");
@@ -491,13 +497,13 @@ it("counts typed text that a proposal replaced as gone", async () => {
 
 it("does not ask about a search or after saving", async () => {
   await show("Assets");
-  await click("Add");
+  await click("New asset");
   await user.type(screen.getByRole("searchbox"), "wor");
   await click("Cancel");
   expect(dialogs()).toHaveLength(0);
 
   await click("Accounts");
-  await click("Add");
+  await click("New account");
   await user.type(field("Name"), "Bank");
   await click("Save");
   await closed();
@@ -505,7 +511,7 @@ it("does not ask about a search or after saving", async () => {
 
 it("keeps the input if the browser closes the dialog by itself", async () => {
   await show("Accounts");
-  await click("Add");
+  await click("New account");
   await user.type(field("Name"), "Bank");
   const dialog = dialogs()[0] as HTMLDialogElement;
   // It announces it, without letting anyone prevent it.
@@ -535,7 +541,7 @@ it("keeps a form open when an update brings what it asks for", async () => {
     },
     update_steps: [],
   };
-  await show("Overview", answers);
+  await show("Home", answers);
   await click(
     "Enter: EUR/USD exchange rate on Jan 2, 2024, or the last one before",
   );
@@ -551,7 +557,7 @@ it("keeps a form open when an update brings what it asks for", async () => {
 });
 
 it("never asks about the period chosen in the details of a holding", async () => {
-  await show("Overview");
+  await show("Home");
   await click("Details: World, Broker, 1.5");
   const dialog = dialogs()[0];
   if (!dialog) throw new Error("no dialog");

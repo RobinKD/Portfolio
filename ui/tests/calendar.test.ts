@@ -97,7 +97,7 @@ async function open() {
   });
   render(App);
   await screen.findByRole("navigation");
-  await click("Transactions");
+  await click(settings.language === "fr" ? "Opérations" : "Operations");
 }
 
 async function click(name: string | RegExp, inside = document.body) {
@@ -183,7 +183,8 @@ describe("the list", () => {
 
   it("adds an operation today", async () => {
     await open();
-    for (const name of ["Add", "Add income"]) {
+    for (const name of ["A purchase", "A dividend or interest"]) {
+      await click("Add");
       await click(name);
       expect(screen.getByLabelText("Date")).toHaveProperty("value", today());
       await click("Cancel");

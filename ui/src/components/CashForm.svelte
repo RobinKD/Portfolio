@@ -20,6 +20,7 @@
   import { language } from "../lib/settings.svelte";
   import {
     accountOfNew,
+    chosenAccount,
     entities,
     readDecimal,
     reload,
@@ -31,10 +32,12 @@
 
   interface Props {
     entry: CashEntry | null;
+    /** Called with the account it changes, the one shown if it is one of them. */
+    onsaved?: (account: string) => void;
     onclose: () => void;
   }
 
-  let { entry, onclose }: Props = $props();
+  let { entry, onsaved, onclose }: Props = $props();
 
   const NOTHING = Promise.resolve(null);
 
@@ -162,6 +165,11 @@
     await api.saveCash(entries(), isNew);
     // If only the refresh fails, saving again must change these entries.
     isNew = false;
+    onsaved?.(
+      transfers && received.account === chosenAccount()
+        ? received.account
+        : draft.account,
+    );
     await reload();
     onclose();
   }

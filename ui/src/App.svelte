@@ -1,9 +1,14 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
 
   import AccountBubble from "./components/AccountBubble.svelte";
+  import Adding from "./components/Adding.svelte";
   import BackgroundDialog from "./components/BackgroundDialog.svelte";
   import Backups from "./components/Backups.svelte";
+  import Icon from "./components/Icon.svelte";
+  import Menu from "./components/Menu.svelte";
+  import SavedElsewhere from "./components/SavedElsewhere.svelte";
   import SyncNotice from "./components/SyncNotice.svelte";
   import Tabs from "./components/Tabs.svelte";
   import { checkAlerts } from "./lib/alerts.svelte";
@@ -17,12 +22,20 @@
     readSchedulable,
   } from "./lib/background.svelte";
   import { isUnopened } from "./lib/errors";
-  import { type Section, SECTIONS } from "./lib/sections";
-  import { followSections } from "./lib/navigation";
+  import type { Section } from "./lib/sections";
+  import { followSections } from "./lib/navigation.svelte";
   import { followHourly } from "./lib/hourly";
+  import {
+    focusAdd,
+    forgetSaved,
+    rememberSaved,
+    type Saved,
+    tellOperation,
+  } from "./lib/saved.svelte";
   import { language, settings } from "./lib/settings.svelte";
   import {
     canChooseAccount,
+    chooseAccount,
     errorText,
     readWatched,
     reload,
@@ -48,12 +61,14 @@
     analysis: Analysis,
     alerts: Alerts,
     property: Property,
-    rates: Rates,
   };
 
   let section = $state<Section>("overview");
+  /** The exchange rates, in place of the settings that open them. */
+  let showsRates = $state(false);
   let name = $state("");
   let demo = $state(false);
+  let adding = $state(false);
   let loading = $state(load());
 
   const View = $derived(section === "settings" ? null : VIEWS[section]);
@@ -102,7 +117,14 @@
   /** The navigation of a phone is there wherever the page is scrolled to. */
   function show(chosen: Section) {
     section = chosen;
+    showsRates = false;
     scrollTo(0, 0);
+  }
+
+  async function closeRates() {
+    showsRates = false;
+    await tick();
+    document.getElementById("rates")?.focus();
   }
 
   followSections(show);
@@ -110,6 +132,13 @@
   /** What fired is at the top of the overview. It waits there if the user is typing something. */
   function showAlerts() {
     if (!document.querySelector("dialog[open]")) show("overview");
+  }
+
+  /** Something was added from the button that is everywhere. */
+  function onadded(saved: Saved, isOperation: boolean) {
+    if (section === "transactions") {
+      if (isOperation) tellOperation(saved);
+    } else if (followsAccount) rememberSaved(saved);
   }
 
   async function load() {
@@ -160,24 +189,13 @@
 {#await loading}
   <p class="empty">{t().loading}</p>
 {:then}
+  {#if !phone.current}
+    <Menu {name} {section} onchoose={show} />
+  {/if}
   <div class="bar">
-    <strong>{name}</strong>
+    {#if phone.current}<strong>{name}</strong>{/if}
     {#if demo}
       <span class="badge">{t().demo}</span>
-    {/if}
-    {#if !phone.current}
-      <nav aria-label={t().nav.label}>
-        {#each SECTIONS as key (key)}
-          <button
-            aria-current={section === key ? "page" : undefined}
-            onclick={() => {
-              show(key);
-            }}
-          >
-            {t().nav[key]}
-          </button>
-        {/each}
-      </nav>
     {/if}
     {#if canChooseAccount()}
       <!-- Its place stays in the accounts, which have the choice, so that the bar does not move. -->
@@ -187,17 +205,48 @@
         {/if}
       </div>
     {/if}
+    {#if !phone.current}
+      <button
+        class="primary add"
+        aria-haspopup="dialog"
+        onclick={() => (adding = true)}
+      >
+        <Icon name="add" />
+        {t().actions.add}
+      </button>
+    {/if}
   </div>
   <main>
     <SyncNotice />
+    {#if followsAccount && section !== "transactions"}
+      <SavedElsewhere
+        onshow={({ account }: Saved) => {
+          forgetSaved();
+          chooseAccount(account);
+          focusAdd();
+        }}
+      />
+    {/if}
     {#if View}
       <View />
+    {:else if showsRates}
+      <Rates onback={closeRates} />
     {:else}
-      <Settings {demo} onrestored={restart} />
+      <Settings
+        {demo}
+        onrestored={restart}
+        onrates={() => {
+          show("settings");
+          showsRates = true;
+        }}
+      />
     {/if}
   </main>
   {#if phone.current}
-    <Tabs {section} onchoose={show} />
+    <Tabs {section} onchoose={show} onadd={() => (adding = true)} />
+  {/if}
+  {#if adding}
+    <Adding onsaved={onadded} onclose={() => (adding = false)} />
   {/if}
 {:catch error}
   <main class="failure">

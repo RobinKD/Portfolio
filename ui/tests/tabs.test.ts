@@ -36,37 +36,36 @@ const current = () =>
 
 it("shows every section on a wide screen", async () => {
   expect(names(await open(false))).toEqual([
-    "Overview",
-    "Transactions",
+    "Home",
+    "Operations",
+    "Analysis",
     "Assets",
     "Accounts",
-    "Analysis",
-    "Alerts",
     "Property and debts",
-    "Exchange rates",
+    "Alerts",
     "Settings",
   ]);
+  expect(current()).toEqual(["Home"]);
+  // Beside the menu, not in it.
+  expect(screen.getByRole("button", { name: "Add" })).toBeTruthy();
 });
 
-it("shows at most five entries on a phone, and the others one step further", async () => {
+it("shows four sections on a phone around the button that adds, and the others one step further", async () => {
   const bar = await open(true);
-  expect(names(bar)).toEqual([
-    "Overview",
-    "Transactions",
-    "Assets",
-    "Accounts",
-    "More",
-  ]);
-  expect(current()).toEqual(["Overview"]);
+  expect(names(bar)).toEqual(["Home", "Operations", "", "Analysis", "More"]);
+  const add = within(bar).getByRole("button", { name: "Add" });
+  expect(within(bar).getAllByRole("button").indexOf(add)).toBe(2);
+  expect(screen.getAllByRole("button", { name: "Add" })).toEqual([add]);
+  expect(current()).toEqual(["Home"]);
 
   const more = within(bar).getByRole("button", { name: "More" });
   await userEvent.click(more);
   const dialog = screen.getByRole("dialog");
   expect(names(dialog)).toEqual([
-    "Analysis",
-    "Alerts",
+    "Assets",
+    "Accounts",
     "Property and debts",
-    "Exchange rates",
+    "Alerts",
     "Settings",
     "Close",
   ]);
@@ -91,24 +90,52 @@ it("closes the other sections with the back button, then goes to the overview", 
   const bar = await open(true);
   const title = () => screen.getByRole("heading", { level: 1 }).textContent;
 
-  await userEvent.click(within(bar).getByRole("button", { name: "Accounts" }));
+  await userEvent.click(
+    within(bar).getByRole("button", { name: "Operations" }),
+  );
   await userEvent.click(within(bar).getByRole("button", { name: "More" }));
   await back();
   await waitFor(() => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
-  expect(title()).toBe("Accounts");
+  expect(title()).toBe("Operations");
   await back();
   await waitFor(() => {
-    expect(title()).toBe("Overview");
+    expect(title()).toBe("Home");
   });
   expect(history.state).toBeNull();
+});
+
+it("opens the exchange rates from the settings, and leads back to them", async () => {
+  await open(false);
+  const click = (name: string) =>
+    userEvent.click(screen.getByRole("button", { name }));
+  const titles = () =>
+    screen.getAllByRole("heading").map(({ textContent }) => textContent);
+  await click("Settings");
+  await click("Exchange rates");
+  expect(titles()[0]).toBe("Exchange rates");
+  expect(current()).toEqual(["Settings"]);
+  await click("Back");
+  expect(titles()[0]).toBe("Settings");
+  expect(document.activeElement?.textContent).toBe("Exchange rates");
+
+  await click("Exchange rates");
+  await waitFor(() => {
+    expect(history.state).toBe(2);
+  });
+  history.back();
+  await waitFor(() => {
+    expect(titles()[0]).toBe("Settings");
+  });
 });
 
 it("shows each section from its top", async () => {
   const bar = await open(true);
   vi.mocked(scrollTo).mockClear();
-  await userEvent.click(within(bar).getByRole("button", { name: "Assets" }));
+  await userEvent.click(
+    within(bar).getByRole("button", { name: "Operations" }),
+  );
   expect(scrollTo).toHaveBeenCalledExactlyOnceWith(0, 0);
 });
 

@@ -81,11 +81,11 @@ it("closes a dialog, then returns to the overview", async () => {
     screen.getByRole("heading", { level: 1 }).textContent.trim();
 
   await click("Accounts");
-  await click("Add");
+  await click("New account");
   expect(screen.getByRole("dialog")).toBeTruthy();
   await back();
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(title()).toBe("Accounts");
   await back();
-  expect(title()).toBe("Overview");
+  expect(title()).toBe("Home");
 });

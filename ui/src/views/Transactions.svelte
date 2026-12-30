@@ -8,6 +8,7 @@
   import Pages from "../components/Pages.svelte";
   import RowActions from "../components/RowActions.svelte";
   import RowLabels from "../components/RowLabels.svelte";
+  import SavedElsewhere from "../components/SavedElsewhere.svelte";
   import TransactionForm from "../components/TransactionForm.svelte";
   import { api, type Income, type Transaction } from "../lib/api";
   import {
@@ -17,6 +18,12 @@
     OPERATIONS,
   } from "../lib/calendar";
   import { activeFilters, clearFilters, filters } from "../lib/filters.svelte";
+  import {
+    focusAdd,
+    followOperations,
+    rememberSaved,
+    type Saved,
+  } from "../lib/saved.svelte";
   import { searchable, searchedNames } from "../lib/searchable";
   import { formatPrice, formatQuantity, isSome, today } from "../lib/format";
   import {
@@ -141,20 +148,6 @@
     ofDay.length === 0 && all.some(({ date }) => date === day),
   );
   let dayBox = $state<HTMLElement>();
-  let addButton: HTMLButtonElement;
-
-  interface Saved {
-    date: string;
-    account: string;
-    /** That of a changed operation, `null` for a new one. */
-    id: string | null;
-  }
-  /** What was saved in an account that is not shown, until another one is chosen. */
-  let elsewhere = $state.raw<(Saved & { shown: string }) | null>(null);
-  $effect(() => {
-    if (elsewhere && elsewhere.shown !== account) elsewhere = null;
-  });
-
   /** Names the filters, to tell others apart. */
   const question = $derived(JSON.stringify(filters));
   /** The last changed operation, with the filters of that moment. */
@@ -181,19 +174,19 @@
   /** The calendar goes to what was saved, and the filters do not hide what is new. */
   function onsaved(saved: Saved) {
     const { date, id } = saved;
-    const isElsewhere = account !== "" && saved.account !== account;
-    elsewhere = isElsewhere ? { ...saved, shown: account } : null;
-    if (isElsewhere) return;
+    if (rememberSaved(saved)) return;
     goTo(date);
     if (id === null) clearFilters();
     else changed = { id, question };
   }
 
+  $effect(() => followOperations(onsaved));
+
   async function showSaved(saved: Saved) {
     chooseAccount(saved.account);
     onsaved(saved);
     // The button is gone.
-    if (settings.transactions === "list") addButton.focus();
+    if (settings.transactions === "list") focusAdd();
     else await keepFocus();
   }
 
@@ -202,7 +195,11 @@
     await tick();
     const { activeElement, body } = document;
     if (settings.transactions === "list" || activeElement !== body) return;
-    (dayBox ?? addButton).focus({ preventScroll: true });
+    if (!dayBox) {
+      focusAdd();
+      return;
+    }
+    dayBox.focus({ preventScroll: true });
     void revealDay();
   }
 
@@ -329,52 +326,13 @@
   </Pages>
 {/snippet}
 
-<header class="wrap">
+<header>
   <h1>{t().nav.transactions}</h1>
-  <div class="actions">
-    <button
-      disabled={entities.accounts.length === 0}
-      onclick={() => (editingIncome = { income: null })}
-    >
-      {hasShortSales() ? t().income.addAny : t().income.add}
-    </button>
-    <button
-      class="primary"
-      disabled={!ready}
-      bind:this={addButton}
-      onclick={() => (editing = { transaction: null })}
-    >
-      {t().actions.add}
-    </button>
-  </div>
 </header>
 
 {#if account}
   <p class="hint spaced">{t().accounts.only(accountName(account))}</p>
-  <div role="status" class={{ notice: elsewhere }}>
-    {#if elsewhere}
-      {const saved = $derived(elsewhere)}
-      <p>
-        {t().accounts.savedElsewhere(
-          accountName(saved.account),
-          accountName(account),
-        )}
-      </p>
-      <div class="actions start">
-        <button onclick={() => showSaved(saved)}>
-          {t().accounts.showSaved}
-        </button>
-        <button
-          onclick={() => {
-            elsewhere = null;
-            addButton.focus({ preventScroll: true });
-          }}
-        >
-          {t().actions.close}
-        </button>
-      </div>
-    {/if}
-  </div>
+  <SavedElsewhere onshow={showSaved} />
 {/if}
 {#if all.length > 0}
   <OperationFilters

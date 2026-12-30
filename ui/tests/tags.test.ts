@@ -178,7 +178,7 @@ describe("names", () => {
 
 describe("a form", () => {
   it("sends nothing about tags and notes that were not touched", async () => {
-    await open("Transactions");
+    await open("Operations");
     await click(/^Edit: Purchase/);
     expect(chips()).toEqual(["Énergie", "Risk"]);
     await click("Save");
@@ -191,8 +191,9 @@ describe("a form", () => {
   });
 
   it("chooses among the tags with the keyboard, without accents or case", async () => {
-    await open("Transactions");
+    await open("Operations");
     await click("Add");
+    await click("A purchase");
     await user.type(box(), "ENER");
     expect(options()).toEqual(["Énergie", "Create “ENER”"]);
     await user.keyboard("{ArrowDown}");
@@ -213,8 +214,9 @@ describe("a form", () => {
 
   it("creates a new tag only once the record is saved", async () => {
     refused = { save_transaction: { code: "not_positive", field: "quantity" } };
-    await open("Transactions");
+    await open("Operations");
     await click("Add");
+    await click("A purchase");
     await user.type(screen.getByLabelText("Quantity"), "0");
     await user.type(screen.getByLabelText(/^Unit price/), "5");
     await user.type(box(), "Later{Enter}");
@@ -243,7 +245,7 @@ describe("a form", () => {
   });
 
   it("creates nothing when it is left, after a question", async () => {
-    await open("Transactions");
+    await open("Operations");
     await click(/^Edit: Purchase/);
     await click(/^Remove the tag .*Risk/);
     expect(chips()).toEqual(["Énergie"]);
@@ -262,8 +264,9 @@ describe("a form", () => {
 
   it("tells what was not saved, and never adds the record twice", async () => {
     refused = { set_tags: { code: "too_many_tags" } };
-    await open("Transactions");
+    await open("Operations");
     await click("Add");
+    await click("A purchase");
     await user.type(screen.getByLabelText("Quantity"), "1");
     await user.type(screen.getByLabelText(/^Unit price/), "5");
     await user.type(box(), "Later{Enter}");
@@ -301,7 +304,7 @@ describe("a form", () => {
       save_transaction: { code: "oversell", ...excess },
       set_tags: { code: "too_many_tags" },
     };
-    await open("Transactions");
+    await open("Operations");
     await click(/^Edit: Purchase/);
     await user.type(box(), "Long term{Enter}");
     await click("Save");
@@ -323,7 +326,7 @@ describe("a form", () => {
   });
 
   it("sends the tags it started from, and those that are gone since", async () => {
-    await open("Transactions");
+    await open("Operations");
     await click(/^Edit: Purchase/);
     await user.type(box(), "Long term{Enter}");
     // A synchronisation joins one of its tags into another one, and adds one.
@@ -352,7 +355,7 @@ describe("a form", () => {
     let finish: () => void = () => undefined;
     const saved = new Promise<void>((resolve) => (finish = resolve));
     refused = { set_tags: { code: "too_many_tags" } };
-    await open("Transactions");
+    await open("Operations");
     await click(/^Edit: Purchase/);
     await user.type(box(), "Long term{Enter}");
     waiting = saved;
@@ -364,7 +367,7 @@ describe("a form", () => {
   });
 
   it("closes only the list with Escape, also from its buttons", async () => {
-    await open("Transactions");
+    await open("Operations");
     await click(/^Edit: Purchase/);
     const opener = screen.getByRole("button", { name: "Choose a tag" });
     for (const button of [
@@ -434,7 +437,7 @@ describe("a form", () => {
   it("gives tags to a proposed dividend once it is confirmed", async () => {
     const { default: IncomeForm } =
       await import("../src/components/IncomeForm.svelte");
-    await open("Transactions");
+    await open("Operations");
     const onclose = vi.fn();
     render(IncomeForm, { props: { proposed: DIVIDEND as never, onclose } });
     refused = { set_tags: { code: "too_many_tags" } };

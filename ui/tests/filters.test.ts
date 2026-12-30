@@ -69,7 +69,7 @@ async function open() {
   });
   render(App);
   await screen.findByRole("navigation");
-  await click("Transactions");
+  await click("Operations");
 }
 const click = (name: string | RegExp) =>
   user.click(screen.getByRole("button", { name }));
@@ -164,7 +164,7 @@ it("keeps the filters while the application is open", async () => {
   await user.type(field("Search"), "world");
   await user.selectOptions(field("Tag"), "\u2068Fun\u2069");
   await click("Assets");
-  await click("Transactions");
+  await click("Operations");
   expect(dates()).toEqual([T2]);
   expect(localStorage.getItem("settings") ?? "").not.toContain("world");
   // The tag was deleted meanwhile, on another device.

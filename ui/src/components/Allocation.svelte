@@ -15,7 +15,7 @@
   import type { MissingData } from "../lib/errors";
   import { formatMoney, formatPercent, isSome } from "../lib/format";
   import { latest } from "../lib/latest.svelte";
-  import { showSection } from "../lib/navigation";
+  import { showSection } from "../lib/navigation.svelte";
   import {
     firstOf,
     oldItemNotes,

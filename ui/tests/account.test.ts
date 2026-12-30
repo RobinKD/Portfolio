@@ -299,7 +299,8 @@ describe("the choice", () => {
       expect(bubble().getAttribute("aria-label")).toBe(
         `Account shown: ${LONG}`,
       );
-      await goTo("Assets");
+      if (isPhone) await goTo("More");
+      await click("Assets");
       await user.click(bubble());
       expect(screen.getByText(/does not depend on it/)).toBeTruthy();
       expect(
@@ -524,7 +525,7 @@ describe("the transactions", () => {
 
   it("lists and filters only those of the account", async () => {
     await open();
-    await goTo("Transactions");
+    await goTo("Operations");
     expect(dates()).toHaveLength(4);
     await choose(LONG);
     expect(dates()).toEqual(["Feb 6, 2024", "Feb 5, 2024"]);
@@ -540,7 +541,7 @@ describe("the transactions", () => {
   it("opens the calendar on a day of the account", async () => {
     settings.transactions = "calendar";
     await open();
-    await goTo("Transactions");
+    await goTo("Operations");
     const day = () => text(document.querySelector("#day-title"));
     expect(day()).toContain("February 6, 2024");
     await choose("PEA");
@@ -554,7 +555,7 @@ describe("the transactions", () => {
     trades = trades.filter(({ account }) => account === "a2");
     settings.account = "a1";
     await open();
-    await goTo("Transactions");
+    await goTo("Operations");
     expect(screen.getByText("No transaction in “PEA”.")).toBeTruthy();
     expect(button("Add")).toHaveProperty("disabled", false);
   });
@@ -565,8 +566,9 @@ describe("the transactions", () => {
       settings.transactions = view;
       settings.account = "a2";
       await open();
-      await goTo("Transactions");
+      await goTo("Operations");
       await click("Add");
+      await click("A purchase");
       const field = screen.getByLabelText("Account", { selector: "dialog *" });
       expect(field).toHaveProperty("value", "a2");
       await user.selectOptions(field, "a1");
@@ -592,8 +594,9 @@ describe("the transactions", () => {
   it("starts an income with the account, and says nothing when it stays there", async () => {
     settings.account = "a2";
     await open();
-    await goTo("Transactions");
-    await click("Add income");
+    await goTo("Operations");
+    await click("Add");
+    await click("A dividend or interest");
     const field = screen.getByLabelText("Account", { selector: "dialog *" });
     expect(field).toHaveProperty("value", "a2");
     await user.type(screen.getByLabelText("Gross amount"), "3");
@@ -620,8 +623,9 @@ describe("the transactions", () => {
       ];
       settings.account = "a1";
       await open();
-      await goTo("Transactions");
-      await click("Add income or a cost");
+      await goTo("Operations");
+      await click("Add");
+      await click("A dividend or interest");
       await chooseCost();
       expect(field("Account").value).toBe("a1");
       expect(field("Asset").value).toBe("s2");
@@ -636,7 +640,7 @@ describe("the transactions", () => {
       };
       incomes = [entry];
       await open();
-      await goTo("Transactions");
+      await goTo("Operations");
       await click(/^Edit: .*World/);
       await chooseCost();
       expect(field("Account").value).toBe("a1");

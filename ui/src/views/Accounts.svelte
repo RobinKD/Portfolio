@@ -53,7 +53,7 @@
 <header>
   <h1>{t().nav.accounts}</h1>
   <button class="primary" onclick={() => (editing = { account: null })}>
-    {t().actions.add}
+    {t().accounts.add}
   </button>
 </header>
 

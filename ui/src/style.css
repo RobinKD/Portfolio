@@ -129,22 +129,6 @@ button.danger {
   min-height: 2.75rem;
 }
 
-/* The sections go under it rather than pushing it to a second line. */
-@media (width < 74rem) {
-  .bar:has(> .bubble) > nav {
-    order: 1;
-    width: 100%;
-  }
-}
-
-/* The same with the mark of the demo. */
-@media (width < 103rem) {
-  .bar:has(> .bubble):has(> .badge) > nav {
-    order: 1;
-    width: 100%;
-  }
-}
-
 /* All of its height can be touched, but it looks smaller. */
 .bubble > button {
   display: flex;
@@ -169,7 +153,6 @@ button.danger {
 nav {
   display: flex;
   flex-wrap: wrap;
-  margin-left: -0.75rem;
 }
 
 nav button {
@@ -189,29 +172,6 @@ main > header {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 1rem;
-}
-
-/* Every section fits on one line from the narrowest window with this navigation on, and next to
-   the account shown from 74rem on. */
-@media (width < 93rem) {
-  .bar {
-    column-gap: 0.75rem;
-  }
-
-  nav {
-    margin-left: -0.375rem;
-  }
-
-  nav button {
-    padding-inline: 0.375rem;
-  }
-}
-
-@media (48rem <= width < 58rem) and (height >= 30rem) {
-  nav button {
-    padding-inline: 0.25rem;
-    font-size: 0.8125rem;
-  }
 }
 
 .failure {
@@ -425,7 +385,7 @@ dd {
 @media (width >= 48rem) and (height >= 30rem) {
   dialog:has(.choices) {
     width: 24rem;
-    margin: 3.75rem 1rem auto auto;
+    margin: 3.75rem 8rem auto auto;
   }
 }
 
@@ -914,7 +874,7 @@ header.wrap {
   flex-wrap: wrap;
 }
 
-@media (width >= 68rem) {
+@media (width >= 79rem) {
   /* Results have many columns: the numbers get smaller and closer rather than breaking the names. */
   .wide :is(th, td) {
     padding-inline: 0.5rem;
@@ -1399,7 +1359,7 @@ dialog h3 {
 }
 
 /* Where the widest table does not fit, each row becomes a card with labelled values. */
-@media (width < 68rem), (height < 30rem) {
+@media (width < 79rem), (height < 30rem) {
   table,
   tbody {
     display: block;
@@ -1508,7 +1468,7 @@ dialog h3 {
   }
 }
 
-@media (30rem <= width < 68rem), (height < 30rem) and (width >= 30rem) {
+@media (30rem <= width < 79rem), (height < 30rem) and (width >= 30rem) {
   tbody td[data-label]:not(.row-actions) {
     min-width: calc((100% - 3.75rem) / 6);
   }
@@ -1603,7 +1563,7 @@ dialog h3 {
   font-weight: 600;
 }
 
-@media (width >= 68rem) {
+@media (width >= 79rem) {
   .allocation {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1993,4 +1953,111 @@ dialog h3 {
 .months > label:has(:focus-visible) {
   outline: 3px solid var(--accent);
   outline-offset: 4px;
+}
+
+/* Navigation of a computer: a menu on the left, everything else beside it. */
+.menu {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  padding: 1rem 0.5rem;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.menu > strong {
+  padding-inline: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.menu nav {
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.menu button {
+  display: flex;
+  gap: 0.625rem;
+  align-items: center;
+  padding-inline: 0.5rem;
+  background: none;
+  font-size: 0.9375rem;
+  text-align: left;
+}
+
+.menu button[aria-current] {
+  background: var(--page);
+  text-decoration: none;
+}
+
+@media (width >= 48rem) and (height >= 30rem) {
+  #app:has(> .menu) {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    grid-template-columns: 11rem minmax(0, 1fr);
+    min-height: 100vh;
+  }
+
+  .menu {
+    position: sticky;
+    top: 0;
+    grid-row: 1 / -1;
+    height: 100vh;
+    overflow-y: auto;
+  }
+
+  .menu ~ :is(.bar, main) {
+    width: 100%;
+    max-width: 75rem;
+    margin-inline: auto;
+  }
+
+  .menu ~ .bar {
+    column-gap: 0.75rem;
+    border-bottom: 0;
+    background: none;
+  }
+
+  .menu ~ main {
+    padding-top: 0.5rem;
+  }
+}
+
+/* The button that adds, from any section. */
+.bar > .add {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-left: auto;
+}
+
+.tabs .add {
+  flex: none;
+  align-self: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  margin: 0.25rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* What it offers, one under the other. */
+.sections:not(.choices) button {
+  flex-wrap: wrap;
+}
+
+.sections button > span {
+  flex: 1 1 6rem;
+  min-width: 0;
+}
+
+.sections button:disabled small {
+  color: inherit;
+}
+
+dialog h3:has(+ .sections) {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
 }
