@@ -370,9 +370,12 @@ export const fr: Messages = {
     since: {
       held: "depuis l’achat",
       short: "depuis la vente à découvert",
-      mixed: "depuis l’achat ou la vente à découvert",
+      mixed: "depuis l’achat",
     },
     accounts: (count) => `${String(count)} comptes`,
+    units: (units, isOne) => `${units} ${isOne ? "unité" : "unités"}`,
+    gain: "Gain",
+    gainPercent: "Gain en %",
     dividendsToConfirm: (count) =>
       count === 1
         ? "1 dividende à confirmer"
@@ -1248,6 +1251,10 @@ export const fr: Messages = {
     prefer: "Préférez le prix du relevé de votre courtier.",
     failed: (reason) => `Pas de prix proposé. ${reason}`,
     noPrice: "La source n’a pas de cours pour ce moment.",
+  },
+  privacy: {
+    hide: "Masquer les montants",
+    hint: "Sur cet appareil, les montants et les quantités deviennent des points ; les pourcentages et les cours restent. Les formulaires, les confirmations, les exports et les notifications montrent toujours vos montants.",
   },
   settings: {
     language: "Langue",

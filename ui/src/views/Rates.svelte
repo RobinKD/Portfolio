@@ -4,7 +4,7 @@
   import { checkAlerts } from "../lib/alerts.svelte";
   import { api, type ExchangeRate } from "../lib/api";
   import { onBack } from "../lib/back";
-  import { formatQuantity } from "../lib/format";
+  import { formatNumber } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import { errorText, originText, t } from "../lib/state.svelte";
   import { afterUpdates } from "../lib/update.svelte";
@@ -57,7 +57,7 @@
     items={rates}
     text={(rate: ExchangeRate) =>
       originText(
-        `1 € = ${formatQuantity(rate.usdPerEur, language())} $`,
+        `1 € = ${formatNumber(rate.usdPerEur, language())} $`,
         rate.fetched,
       )}
     onadd={() => (editing = { rate: null })}

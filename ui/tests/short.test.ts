@@ -299,7 +299,11 @@ describe("a position sold short", () => {
       ["Unrealised gain (since purchase)", "Return since purchase"],
     ]);
     const mixed = "Return since purchase or short sale";
-    within(table).getByRole("columnheader", { name: mixed });
+    // Short above its column, in full in its hint and in the figures.
+    const column = within(table).getByRole("columnheader", {
+      name: "Gain in %",
+    });
+    expect(column.title).toBe(mixed);
     await click("See all the figures");
     screen.getByText(mixed, { selector: "dt" });
   });

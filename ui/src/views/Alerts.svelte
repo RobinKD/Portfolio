@@ -6,6 +6,7 @@
   import RowActions from "../components/RowActions.svelte";
   import { alerts, checkAlerts } from "../lib/alerts.svelte";
   import { type AlertStatus, api } from "../lib/api";
+  import { revealed } from "../lib/format";
   import { currentRule, ruleText, stateText, valueText } from "../lib/rules";
   import { language } from "../lib/settings.svelte";
   import { errorText, t } from "../lib/state.svelte";
@@ -115,7 +116,7 @@
   {const status = $derived(deleting)}
   <DeleteDialog
     title={texts.delete}
-    text={ruleText(currentRule(status))}
+    text={revealed(() => ruleText(currentRule(status)))}
     remove={() => api.deleteAlert(status.alert.id)}
     onclose={() => (deleting = null)}
   />

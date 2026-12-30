@@ -282,7 +282,9 @@ Le fichier JSON contient `format` (`portfolio-exchange`), `version` (`1`, `2` s'
 - **Positions** : une ligne par actif, la plus grande valeur d'abord. Un actif détenu dans plusieurs comptes a une seule ligne, avec son total et le nombre des comptes qui le détiennent encore ; l'ouvrir montre chaque compte, à choisir pour ses détails ou pour vendre. S'il manque un cours ou un taux, la ligne nomme le compte concerné.
 - **Gains en % ou en argent** : sur un écran étroit, touchez les montants d'une ligne pour changer toutes les lignes. Le reste de la ligne ouvre les détails. Un écran large montre les deux.
 
-La devise et la forme des gains sont gardées sur cet appareil, sans être sauvegardées ni synchronisées.
+**Masquer les montants** : l'œil en haut de l'accueil, ou la case dans *Réglages*, remplace par des points les montants et les quantités de toute l'application, y compris sur les graphiques et pour un lecteur d'écran. Les pourcentages, les cours du marché, les taux de change et les notes que vous écrivez restent. Les formulaires, les confirmations, les exports et les notifications montrent toujours vos montants.
+
+La devise, la forme des gains et les montants masqués ou non sont des choix gardés sur cet appareil, sans être sauvegardés ni synchronisés.
 
 ### Zoomer sur un graphique
 

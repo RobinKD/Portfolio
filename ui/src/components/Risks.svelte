@@ -3,7 +3,7 @@
 
   import { api } from "../lib/api";
   import type { AppError, MissingData } from "../lib/errors";
-  import { formatQuantity, formatShare, isolated } from "../lib/format";
+  import { formatNumber, formatShare, isolated } from "../lib/format";
   import { latest } from "../lib/latest.svelte";
   import { firstOf, oldPriceNotes, oldRateNotes } from "../lib/notes";
   import {
@@ -125,7 +125,7 @@
 
   const amount = ({ check }: RiskFinding, value: string) =>
     check === "reserve"
-      ? texts.months(formatQuantity(value, language()))
+      ? texts.months(formatNumber(value, language()))
       : formatShare(value, language());
 
   async function closeSettings() {

@@ -28,7 +28,13 @@
     type Saved,
   } from "../lib/saved.svelte";
   import { searchable, searchedNames } from "../lib/searchable";
-  import { formatPrice, formatQuantity, isSome, today } from "../lib/format";
+  import {
+    formatPrice,
+    formatQuantity,
+    isSome,
+    revealed,
+    today,
+  } from "../lib/format";
   import {
     language,
     saveSettings,
@@ -484,7 +490,7 @@
     title={income ? t().income.delete : t().transactions.delete}
     text={income?.kind === "dividend" || income?.kind === "owed_dividend"
       ? `${describe(entry)}. ${t().income.staysDeleted}`
-      : describe(entry)}
+      : revealed(() => describe(entry))}
     remove={() =>
       entry.income
         ? api.deleteIncome(entry.income.id)

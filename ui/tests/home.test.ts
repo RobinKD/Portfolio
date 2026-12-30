@@ -129,20 +129,20 @@ it("switches the gains of all rows and remembers it", async () => {
 
 it("lets the user choose the account of a shared asset", async () => {
   await open();
-  await click("Details: World, 2 accounts, 4");
+  await click("Details: World, 2 accounts, 4 units");
   const list = screen.getByRole("list", { name: "By account" });
   const names = within(list).getAllByRole("button", { name: /^Details/ });
   expect(names.map((name) => name.ariaLabel)).toEqual([
-    "Details: Broker, 2",
-    "Details: PEA, 2",
+    "Details: Broker, 2 units",
+    "Details: PEA, 2 units",
   ]);
-  await click("Details: PEA, 2");
+  await click("Details: PEA, 2 units");
   const dialog = await screen.findByRole("dialog", { name: "World, PEA" });
   within(dialog).getByText("Price of Jun 28, 2024");
   await click("Close");
   await waitFor(() => {
     expect(document.activeElement?.ariaLabel).toBe(
-      "Details: World, 2 accounts, 4",
+      "Details: World, 2 accounts, 4 units",
     );
   });
 });
@@ -163,7 +163,7 @@ it("names the account that misses something, and both sides of an asset", async 
   expect(list.getAllByRole("listitem")[1]?.textContent).toContain("World");
   document.body.innerHTML = "";
   const both = { ...OVERVIEW, assets: [{ ...TOTAL, held: "3", owed: "1" }] };
-  (await open(both)).getByText("2 accounts, 3, 1 to buy back");
+  (await open(both)).getByText("2 accounts, 3 units, 1 to buy back");
 });
 
 it("shows a table of the holdings on a computer", async () => {
@@ -186,10 +186,10 @@ it("counts only the accounts that still hold an asset", async () => {
   const closed = { ...first, quantity: "0" };
   const one = { ...OVERVIEW, holdings: [small, closed, second] };
   await open(one);
-  await click("Details: World, Broker, 4");
+  await click("Details: World, Broker, 4 units");
   // The closed one stays in the dialog.
   const list = screen.getByRole("list", { name: "By account" });
-  within(list).getByRole("button", { name: "Details: PEA, 0" });
+  within(list).getByRole("button", { name: "Details: PEA, 0 units" });
   document.body.innerHTML = "";
   const none = [small, closed, { ...second, quantity: "0" }];
   const total = { ...TOTAL, held: "0" };
@@ -298,8 +298,8 @@ it("keeps the warnings of each account in the row of a shared asset", async () =
 
 it("sells from the account that was chosen", async () => {
   await open();
-  await click("Details: World, 2 accounts, 4");
-  await click("Details: PEA, 2");
+  await click("Details: World, 2 accounts, 4 units");
+  await click("Details: PEA, 2 units");
   await screen.findByRole("dialog", { name: "World, PEA" });
   await click("Sell all");
   const account = await screen.findByLabelText<HTMLSelectElement>("Account");

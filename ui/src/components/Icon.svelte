@@ -28,6 +28,9 @@
     // Those of the calendar. The dot stands for an operation.
     previous: "M15 5l-7 7 7 7",
     next: "M9 5l7 7-7 7",
+    hide: "M2 12c5-8 15-8 20 0-5 8-15 8-20 0M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0",
+    unhide:
+      "M2 12c5-8 15-8 20 0-5 8-15 8-20 0M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0M4 20L20 4",
     refresh: "M20 12a8 8 0 1 1-2.5-5.8L20 8.5M20 3v5.5h-5.5",
     sync: "M7 3h10v18H7zM10 18h4M2 9v6M22 9v6",
     previousBusy: "M19 5l-7 7 7 7M4 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0",

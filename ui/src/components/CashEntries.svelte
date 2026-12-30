@@ -1,6 +1,6 @@
 <script lang="ts">
   import { api, type CashEntry } from "../lib/api";
-  import { formatPrice } from "../lib/format";
+  import { formatPrice, revealed } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import { accountName, dateText, entities, t } from "../lib/state.svelte";
   import CashForm from "./CashForm.svelte";
@@ -114,7 +114,7 @@
   {const entry = $derived(deleting)}
   <DeleteDialog
     title={texts.delete}
-    text={describe(entry)}
+    text={revealed(() => describe(entry))}
     remove={() => api.deleteCash(entry.id)}
     onclose={() => (deleting = null)}
   />

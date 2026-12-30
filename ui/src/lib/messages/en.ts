@@ -375,9 +375,14 @@ export const en = {
     since: {
       held: "since purchase",
       short: "since the short sale",
-      mixed: "since purchase or short sale",
+      mixed: "since purchase",
     },
     accounts: (count: number) => `${String(count)} accounts`,
+    units: (units: string, isOne: boolean) =>
+      `${units} ${isOne ? "unit" : "units"}`,
+    /** Above the columns of the holdings, whose full names are in their hints. */
+    gain: "Gain",
+    gainPercent: "Gain in %",
     dividendsToConfirm: (count: number) =>
       count === 1
         ? "1 dividend to confirm"
@@ -1265,6 +1270,10 @@ export const en = {
     prefer: "Prefer the price on your broker’s statement.",
     failed: (reason: string) => `No proposed price. ${reason}`,
     noPrice: "The source has no price for this moment.",
+  },
+  privacy: {
+    hide: "Hide the amounts",
+    hint: "On this device, amounts and quantities become dots; percentages and market prices stay. Forms, confirmations, exports and notifications still show your amounts.",
   },
   settings: {
     language: "Language",

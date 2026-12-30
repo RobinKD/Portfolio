@@ -13,6 +13,7 @@
     isWanted,
     lacksBackground,
   } from "../lib/background.svelte";
+  import { hideAmounts, privacy } from "../lib/privacy.svelte";
   import {
     AUTOMATIC_CHOICES,
     LANGUAGE_CHOICES,
@@ -69,6 +70,15 @@
     }))}
     onchange={saveSettings}
   />
+  <label class="check">
+    <input
+      type="checkbox"
+      bind:checked={() => privacy.hidden, hideAmounts}
+      aria-describedby="hide-hint"
+    />
+    <span>{t().privacy.hide}</span>
+  </label>
+  <p id="hide-hint" class="hint">{t().privacy.hint}</p>
 </div>
 <section aria-labelledby="prices-title">
   <h2 id="prices-title">{t().update.title}</h2>

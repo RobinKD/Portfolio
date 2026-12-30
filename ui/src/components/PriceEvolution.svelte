@@ -1,7 +1,7 @@
 <script lang="ts">
   import { api, type Asset, type Price } from "../lib/api";
   import { toDate } from "../lib/chart";
-  import { formatPrice } from "../lib/format";
+  import { formatPrice } from "../lib/exact";
   import { latest } from "../lib/latest.svelte";
   import { language, settings } from "../lib/settings.svelte";
   import { dateText, errorText, t } from "../lib/state.svelte";
@@ -113,6 +113,7 @@
         {zoom}
         dates={points.map((point) => point.date)}
         unit={asset.currency}
+        isPrice
         format={(value: string) =>
           formatPrice(value, asset.currency, language())}
         empty={points.some(({ old }) => old) ? texts.onlyOld : texts.nothing}

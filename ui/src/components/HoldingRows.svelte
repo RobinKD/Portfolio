@@ -105,8 +105,10 @@
     <thead>
       <tr>
         <th scope="col">{t().fields.name}</th>
-        {#each columnsOf(performances) as column (column)}
-          <th scope="col" class="number">{column}</th>
+        {#each columnsOf(performances) as column, index (index)}
+          <th scope="col" class="number" title={column}>
+            {[column, column, texts.gain, texts.gainPercent][index]}
+          </th>
         {/each}
       </tr>
     </thead>

@@ -15,6 +15,7 @@
   import type { InvestedMonth, Streak } from "../lib/streaks";
   import { afterUpdates, refreshSections } from "../lib/update.svelte";
   import Missing from "./Missing.svelte";
+  import OwnInput from "./OwnInput.svelte";
 
   /** Months in a row with a purchase, whatever the period of the page. */
 
@@ -90,11 +91,10 @@
   <div class="filters spaced">
     <label>
       {t().withUnit(t().optional(t().fields.monthly_goal), settings.currency)}
-      <input
+      <OwnInput
         bind:value={settings.goals[settings.currency]}
-        oninput={saveSettings}
+        onsave={saveSettings}
         inputmode="decimal"
-        autocomplete="off"
         aria-invalid={wrong}
       />
     </label>

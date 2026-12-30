@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Currency, NetWorth } from "../lib/api";
+  import * as exact from "../lib/exact";
   import { formatMoney, isSome } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import { errorText, t } from "../lib/state.svelte";
@@ -25,7 +26,9 @@
   /** Less than a cent, left by the calculation, is nothing to explain. */
   const hasExchange = $derived(
     "worth" in worth &&
-      isSome(formatMoney(worth.worth.shortExchange, currency, language())),
+      isSome(
+        exact.formatMoney(worth.worth.shortExchange, currency, language()),
+      ),
   );
   const figures = $derived(
     "worth" in worth

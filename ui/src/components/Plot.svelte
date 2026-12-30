@@ -13,6 +13,7 @@
     toDate,
     toNumber,
   } from "../lib/chart";
+  import * as exact from "../lib/exact";
   import { formatAxisDate, formatTick, type Unit } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import { move, span, type View, zoom as zoomTo } from "../lib/zoom";
@@ -30,6 +31,8 @@
     /** Values to point out, all visible. */
     marks: { date: string; value: string }[];
     unit: Unit;
+    /** The values are prices of the market, which are never hidden. */
+    isPrice: boolean;
     /** Leaves room on a phone for what follows. */
     low: boolean;
     fromZero: boolean;
@@ -55,6 +58,7 @@
     lines,
     trades,
     marks,
+    isPrice,
     unit,
     low,
     fromZero,
@@ -121,7 +125,7 @@
   const rows = $derived(
     scale.ticks.map(({ value, text }) => ({
       value,
-      label: formatTick(
+      label: (isPrice ? exact.formatTick : formatTick)(
         text,
         unit,
         { exponent: scale.exponent, magnitude },

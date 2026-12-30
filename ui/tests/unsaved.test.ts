@@ -561,7 +561,7 @@ it("keeps a form open when an update brings what it asks for", async () => {
 
 it("never asks about the period chosen in the details of a holding", async () => {
   await show("Home");
-  await click("Details: World, Broker, 1.5");
+  await click("Details: World, Broker, 1.5 units");
   const dialog = dialogs()[0];
   if (!dialog) throw new Error("no dialog");
   const custom = screen.getAllByRole("button", {

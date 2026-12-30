@@ -8,14 +8,8 @@
     newId,
   } from "../lib/api";
   import { FormError } from "../lib/errors";
-  import {
-    editDecimal,
-    formatGain,
-    formatMoney,
-    isSome,
-    parseDecimal,
-    today,
-  } from "../lib/format";
+  import { formatGain, formatMoney } from "../lib/exact";
+  import { editDecimal, isSome, parseDecimal, today } from "../lib/format";
   import { latest } from "../lib/latest.svelte";
   import { language } from "../lib/settings.svelte";
   import {

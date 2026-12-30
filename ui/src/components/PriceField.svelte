@@ -2,7 +2,8 @@
   import { untrack } from "svelte";
 
   import { api, type Currency, type Proposal } from "../lib/api";
-  import { editDecimal, formatPrice, formatQuantity } from "../lib/format";
+  import { formatPrice, formatQuantity } from "../lib/exact";
+  import { editDecimal } from "../lib/format";
   import { language, settings } from "../lib/settings.svelte";
   import {
     dateText,

@@ -190,7 +190,7 @@
             size={merge.page}
           >
             {#snippet children([start = 0]: number[])}
-              <MergeChanges {id} {start} />
+              <MergeChanges {id} {start} isConfirming={!done} />
             {/snippet}
           </Pages>
         {/key}

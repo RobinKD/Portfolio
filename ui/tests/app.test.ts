@@ -965,7 +965,7 @@ describe("overview", () => {
       "+25.00%",
     ]);
     // The other figures are in the details.
-    await click("Details: World, Broker, 3.33333333");
+    await click("Details: World, Broker, 3.33333333 units");
     for (const amount of ["-€12.50", "+24.26%", "€0.00", "€2.50"])
       within(screen.getByRole("dialog")).getByText(amount);
     await click("Close");
@@ -1069,7 +1069,7 @@ describe("overview", () => {
     await waitFor(() => {
       expect(total().closest(".waiting")).toBeNull();
     });
-    await click("Details: World, Broker, 3.33333333");
+    await click("Details: World, Broker, 3.33333333 units");
     await within(screen.getByRole("dialog")).findByRole("slider");
     const period = { kind: "all", start: settings.start, end: settings.end };
     expect(asked).toEqual([

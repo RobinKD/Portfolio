@@ -11,6 +11,7 @@
   } from "../lib/chart";
   import type { Unit } from "../lib/format";
   import { formatHeld, formatPrice } from "../lib/format";
+  import { privacy } from "../lib/privacy.svelte";
   import { language } from "../lib/settings.svelte";
   import { dateText, momentText, t } from "../lib/state.svelte";
   import { inside, reveal, type View, visible } from "../lib/zoom";
@@ -53,6 +54,8 @@
     /** Whether the page has the zoom bar and the button of the table elsewhere. */
     bare?: boolean;
     asTable?: boolean;
+    /** The values are prices of the market, which are never hidden. */
+    isPrice?: boolean;
     /** Leaves room on a phone for what follows. */
     low?: boolean;
     /** Said instead of the chart if it has no value at all. */
@@ -79,6 +82,7 @@
     notes,
     bare = false,
     asTable = $bindable(false),
+    isPrice = false,
     low = false,
     empty,
   }: Props = $props();
@@ -142,7 +146,16 @@
       ...(all.some(isShort) ? (["short_sell", "buy_back"] as const) : []),
     ];
   });
-  const shownTrades = $derived((trades ?? []).filter(isShown));
+  /** Next to prices that can be read, a mark would tell what the user paid: it stays on the line. */
+  const placed = (trade: Trade): Trade =>
+    isPrice && privacy.hidden
+      ? {
+          ...trade,
+          unitPrice:
+            lines[0]?.values[nearest(days, dayNumber(trade.date))] ?? null,
+        }
+      : trade;
+  const shownTrades = $derived((trades ?? []).filter(isShown).map(placed));
   const shownMarks = $derived(marks.filter(isShown));
   function tradeText(trade: Trade): string {
     const { date, time, unitPrice, entered } = trade;
@@ -153,7 +166,11 @@
       entered && formatPrice(entered.price, entered.currency, language());
     if (unitPrice === null)
       return texts.tradeWithoutRate(kind, day, quantity, original ?? "");
-    const price = format(unitPrice);
+    // The price of the user, even among those of the market.
+    const price =
+      unit === "percent"
+        ? format(unitPrice)
+        : formatPrice(unitPrice, unit, language());
     return texts.trade(
       kind,
       day,
@@ -286,6 +303,7 @@
         trades={shownTrades}
         marks={shownMarks.length > MAX_MARKS ? [] : shownMarks}
         {unit}
+        {isPrice}
         {low}
         {fromZero}
         {current}

@@ -27,6 +27,12 @@ const MAX_MISSING = 3;
 
 const texts = () => t().overview;
 const units = (quantity: string) => formatHeld(quantity, language());
+const heldUnits = (quantity: string) => {
+  const count = Number(quantity);
+  // French has no plural below two.
+  const isOne = language() === "fr" ? count < 2 : count === 1;
+  return texts().units(units(quantity), isOne);
+};
 
 export const ratesOf = (outcome: Outcome) =>
   "error" in outcome ? [] : oldRateNotes(outcome.performance.oldRates);
@@ -112,7 +118,7 @@ export function holdingRow(
       ? ""
       : short
         ? texts().owedUnits(units(quantity))
-        : units(quantity);
+        : heldUnits(quantity);
   const place = byAccount ? "" : accountName(account);
   return {
     key: `${account} ${asset}`,
@@ -146,7 +152,7 @@ function sharedRow(holdings: Holding[], overview: Overview): ResultRow | null {
   if (!total) return null;
   const { asset, outcome, held, owed } = total;
   const parts = [
-    held !== null && isSome(held) && units(held),
+    held !== null && isSome(held) && heldUnits(held),
     owed !== null && isSome(owed) && texts().owedUnits(units(owed)),
   ].filter((part) => typeof part === "string");
   const notes = [
