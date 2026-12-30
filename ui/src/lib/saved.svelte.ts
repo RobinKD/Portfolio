@@ -40,7 +40,11 @@ export function tellOperation(saved: Saved): void {
 
 /** For the keyboard, when the button it was on is gone. */
 export function focusAdd(): void {
+  const add = document.querySelector<HTMLElement>("button.add");
+  add?.focus({ preventScroll: true });
+  if (add && document.activeElement === add) return;
+  // On a phone, the page of an asset hides that button.
   document
-    .querySelector<HTMLElement>("button.add")
+    .querySelector<HTMLElement>(".asset-page h1")
     ?.focus({ preventScroll: true });
 }

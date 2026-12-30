@@ -279,6 +279,21 @@ it("follows the chosen account, and says so", async () => {
   within(page).getByRole("button", { name: "Sell all" });
 });
 
+it("says where a corrected operation went, and keeps the keyboard", async () => {
+  settings.account = "a1";
+  await open();
+  await click(/^Edit Purchase/);
+  await userEvent.selectOptions(field("Account"), "a2");
+  await click("Save");
+  await screen.findByText(/^Saved in “Broker”/);
+  // Hidden by the style sheet on a phone, where it cannot take the focus.
+  for (const add of document.querySelectorAll("button.add"))
+    add.setAttribute("disabled", "");
+  await click("Close");
+  expect(screen.queryByText(/^Saved in/)).toBeNull();
+  expect(document.activeElement?.textContent).toBe("World");
+});
+
 it("goes back to where the user was, also with the button of Android", async () => {
   vi.stubGlobal("scrollY", 420);
   const scroll = vi.fn();

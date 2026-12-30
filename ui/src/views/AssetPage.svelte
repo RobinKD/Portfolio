@@ -582,7 +582,11 @@
   />
 {/if}
 {#if operation}
-  <OperationForm entry={operation} onclose={closeForm} />
+  <OperationForm
+    entry={operation}
+    onsaved={rememberSaved}
+    onclose={closeForm}
+  />
 {/if}
 {#if editingPrice}
   {const { price, date } = $derived(editingPrice)}
