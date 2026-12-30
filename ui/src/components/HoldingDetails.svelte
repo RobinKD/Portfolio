@@ -9,6 +9,7 @@
   } from "../lib/api";
   import { correctionOf, isHeldAndShort } from "../lib/blocked";
   import type { AppError } from "../lib/errors";
+  import { isHeld } from "../lib/holdings";
   import type { Latest } from "../lib/latest.svelte";
   import { formatGain, formatHeld } from "../lib/format";
   import { oldRateNotes } from "../lib/notes";
@@ -24,7 +25,6 @@
   } from "../lib/state.svelte";
   import Evolution from "./Evolution.svelte";
   import Figures from "./Figures.svelte";
-  import FormDialog from "./FormDialog.svelte";
   import Gain from "./Gain.svelte";
   import SalesDialog from "./SalesDialog.svelte";
 
@@ -40,10 +40,12 @@
     currency: Currency;
     /** What to know about its result, such as the day of its price. */
     notes?: string[];
-    onsell: () => void;
+    /** Whether others are on the page, and what this one is called then. */
+    isOneOfSeveral?: boolean;
+    /** Sells or buys back everything. */
+    onsell: (holding: Holding) => void;
     /** Called when the sales of the holding were corrected here. */
     oncorrected: () => void;
-    onclose: () => void;
   }
 
   let {
@@ -53,9 +55,9 @@
     version,
     currency,
     notes = [],
+    isOneOfSeveral = false,
     onsell,
     oncorrected,
-    onclose,
   }: Props = $props();
 
   // An error is about the chosen period: the user can choose another one here.
@@ -66,6 +68,9 @@
   });
 
   const texts = $derived(t().overview);
+  const name = $derived(
+    `${assetName(holding.asset)}, ${accountName(holding.account)}`,
+  );
   const ownCurrency = $derived(
     entities.assets.find(({ id }) => id === holding.asset)?.currency ?? "",
   );
@@ -124,18 +129,22 @@
   }
 </script>
 
-<FormDialog
-  title="{assetName(holding.asset)}, {accountName(holding.account)}"
-  cancelLabel={t().actions.close}
-  submitLabel={!current?.quantity || current.quantity === "0"
-    ? null
-    : current.short
-      ? t().overview.buyBackAll
-      : t().overview.sellAll}
-  submit={onsell}
-  informative
-  {onclose}
->
+<section class="holding" aria-label={name}>
+  {#if isOneOfSeveral}
+    <header>
+      <h3>{accountName(holding.account)}</h3>
+      {#if current && isHeld(current)}
+        <button
+          type="button"
+          onclick={() => {
+            onsell(current);
+          }}
+        >
+          {current.short ? texts.buyBackAll : texts.sellAll}
+        </button>
+      {/if}
+    </header>
+  {/if}
   {#if current}
     <div class={{ waiting: !loaded.isCurrent }}>
       {#if current.short}
@@ -198,9 +207,10 @@
     scope={{ account: holding.account, asset: holding.asset }}
     {currency}
     {version}
+    periodsOf={name}
     {instead}
   />
-</FormDialog>
+</section>
 
 {#if excess}
   <SalesDialog

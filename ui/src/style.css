@@ -166,7 +166,7 @@ main {
   padding: 1.5rem 1rem;
 }
 
-main > header {
+:is(main, .view) > header {
   display: flex;
   gap: 1rem;
   align-items: center;
@@ -1247,12 +1247,12 @@ dialog h3 {
     padding-block: 0.75rem;
   }
 
-  main > section:first-child {
+  :is(main, .view) > section:first-child {
     margin-top: 0;
   }
 
   /* Android can double the size of the texts: then they wrap instead of leaving the screen. */
-  main > header,
+  :is(main, .view) > header,
   section > header,
   .periods,
   .step {
@@ -2431,7 +2431,7 @@ dialog .missing:focus-visible {
 }
 
 /* Operations: the calendar and its day take little room, and share one width. */
-main > header:has(.views) {
+:is(main, .view) > header:has(.views) {
   max-width: 44rem;
 }
 
@@ -2602,5 +2602,161 @@ button.remove {
     font-size: 0.9375rem;
     text-align: center;
     text-align-last: center;
+  }
+}
+
+/* The page of an asset. The section it was opened from waits behind it. */
+.view:not([hidden]) {
+  display: contents;
+}
+
+.asset-page .tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.asset-page .tools button {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  border: 0;
+  background: none;
+  color: var(--accent);
+}
+
+.asset-page .tools button:first-child {
+  padding-left: 0;
+}
+
+.asset-page > header {
+  display: flex;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.asset-page > header :is(h1, p) {
+  margin: 0;
+}
+
+.asset-page > header strong {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.asset-page .trading {
+  margin: 0;
+}
+
+.asset-page .hint > .badge {
+  margin-left: 0.25rem;
+}
+
+.asset-page .held > div > .hint:first-child {
+  margin-bottom: 0.5rem;
+}
+
+/* An amount that switches: as high as a finger, without moving its line. */
+.held .figures button {
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
+  max-width: 100%;
+  margin-block: -0.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.held .figures .icon {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  color: var(--accent);
+}
+
+.unseen + .results {
+  margin-top: 0.75rem;
+}
+
+.watched .badge {
+  justify-self: start;
+}
+
+.held .rest {
+  margin-top: 0.5rem;
+}
+
+.rest summary {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.held :is(.holding, .holding header) {
+  margin-top: 0.75rem;
+}
+
+.holding > .chart-box,
+.asset-page .settings > .actions + .hint {
+  margin-top: 0.75rem;
+}
+
+/* There is room for the texts alone. */
+.asset-page .settings > .actions .icon {
+  display: none;
+}
+
+.whole-note {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@media (width < 48rem), (height < 30rem) {
+  .asset-page {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+
+  main:has(> .asset-page) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .asset-page > section {
+    margin-top: 1.25rem;
+  }
+
+  /* In the place of the navigation, which comes back with the section. */
+  .asset-page > .trading {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    margin: auto -1rem -0.75rem;
+    padding: 0.5rem 1rem;
+    border-top: 1px solid var(--line);
+    background: var(--page);
+  }
+
+  .asset-page > section:last-of-type {
+    margin-bottom: 1rem;
+  }
+
+  .asset-page > .trading > button {
+    flex: 1;
+  }
+}
+
+/* The keyboard is open: only what is typed matters. */
+@media (height < 16rem) {
+  .asset-page > .trading {
+    position: static;
   }
 }

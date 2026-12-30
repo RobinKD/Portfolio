@@ -106,6 +106,16 @@ export function updateRates(): void {
   if (settings.automatic === "on") void ask([]);
 }
 
+/** Shows every amount in the other currency, once an amount is touched. */
+export function switchCurrency(): void {
+  settings.currency = otherCurrency();
+  saveSettings();
+  updateRates();
+}
+
+export const otherCurrency = () =>
+  settings.currency === "EUR" ? "USD" : "EUR";
+
 /** Updates everything, or what this asset needs. A failure is shown, never thrown. */
 export const startUpdate = (asset: string | null = null) =>
   ask(asset === null ? null : [asset]);

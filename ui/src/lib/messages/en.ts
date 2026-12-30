@@ -111,7 +111,6 @@ export const en = {
     leftOut: (names: string) =>
       `Left out, because their value is not known: ${names}. The totals and the shares are incomplete.`,
     openAccount: "See the transactions of this account",
-    chooseAccount: (name: string) => `${name}: which account?`,
     apart: "Total and what has no share",
     apartHint:
       "Shares are only of what is owned. What is owed is told here, so that the last line is the total of the home page.",
@@ -339,6 +338,21 @@ export const en = {
     showAll: "Show all accounts",
     showSaved: "Show this account",
   },
+  assetPage: {
+    settings: "Asset settings",
+    held: "What you have",
+    never: "None yet.",
+    byAccount: "See all the figures, account by account",
+    incomesAndCosts: "Income and costs",
+    addIncome: "Add a dividend",
+    noIncome: "None yet.",
+    notes: "Tags and note",
+    buy: "Buy",
+    sell: "Sell",
+    buyBack: "Buy back",
+    watchHint:
+      "“Watch” keeps the asset on the home page with its price, without holding it.",
+  },
   overview: {
     period: "Period",
     periods: {
@@ -524,7 +538,6 @@ export const en = {
     others: (count: number) => `, and ${String(count)} more`,
   },
   market: {
-    open: "Prices and splits",
     byHand: "Prices entered by hand",
     noneByHand: "None: every price is automatic.",
     noPrice: "No price yet.",
@@ -681,6 +694,10 @@ export const en = {
   assets: {
     empty: "No asset yet. Add the shares, funds or coins you hold.",
     all: "All assets",
+    search: "Name or symbol",
+    found: (count: number) =>
+      count === 1 ? "1 asset found" : `${String(count)} assets found`,
+    watched: "watched",
     add: "New asset",
     edit: "Edit asset",
     delete: "Delete asset?",
@@ -699,8 +716,6 @@ export const en = {
   },
   watched: {
     title: "Watched",
-    empty:
-      "None yet: “Watch” keeps an asset here with its price, without holding it.",
     allAccounts: "The same list for all accounts.",
     watch: "Watch",
     unwatch: "Stop watching",
@@ -825,7 +840,7 @@ export const en = {
     needs: "Add an account and an asset first.",
     needsAccount: "To add a transaction, first add an account.",
     create: "Add a transaction",
-    added: "The transaction is added. The Operations section shows them all.",
+    added: "The transaction is added.",
     add: "New transaction",
     edit: "Edit transaction",
     delete: "Delete transaction?",
@@ -1256,7 +1271,7 @@ export const en = {
     ask: "Propose a price",
     asking: "Looking for the price…",
     unlinked:
-      "To have this price proposed, link the asset to a source: Assets, then Prices and splits.",
+      "To have this price proposed, link the asset to a source: open it in Assets, then Asset settings.",
     proposed: (source: string) => `Proposed price, an estimate: ${source}.`,
     latest: (moment: string) => `latest price, of ${moment}`,
     minute: (moment: string) => `last price at ${moment}, to the minute`,

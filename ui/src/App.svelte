@@ -23,7 +23,12 @@
   } from "./lib/background.svelte";
   import { isUnopened } from "./lib/errors";
   import type { Section } from "./lib/sections";
-  import { followSections } from "./lib/navigation.svelte";
+  import {
+    closeAsset,
+    followSections,
+    leaveAsset,
+    openedAsset,
+  } from "./lib/navigation.svelte";
   import { followHourly } from "./lib/hourly";
   import {
     focusAdd,
@@ -36,6 +41,7 @@
   import {
     canChooseAccount,
     chooseAccount,
+    entities,
     errorText,
     readWatched,
     reload,
@@ -46,6 +52,7 @@
   import Accounts from "./views/Accounts.svelte";
   import Alerts from "./views/Alerts.svelte";
   import Analysis from "./views/Analysis.svelte";
+  import AssetPage from "./views/AssetPage.svelte";
   import Assets from "./views/Assets.svelte";
   import Overview from "./views/Overview.svelte";
   import Property from "./views/Property.svelte";
@@ -73,8 +80,17 @@
 
   const View = $derived(section === "settings" ? null : VIEWS[section]);
   const home = $derived(section === "overview");
+  /** Its page is shown in front of the section. */
+  const asset = $derived(
+    entities.assets.find(({ id }) => id === openedAsset()),
+  );
+  /** The section of the operations tells itself what was saved elsewhere. */
+  const isOperations = $derived(section === "transactions" && !asset);
   const followsAccount = $derived(
-    home || section === "transactions" || section === "analysis",
+    home ||
+      section === "transactions" ||
+      section === "analysis" ||
+      asset !== undefined,
   );
   const systemDark = new MediaQuery("prefers-color-scheme: dark");
   /** A phone, upright or on its side. The style sheet has the same limits. */
@@ -107,6 +123,11 @@
     };
   });
 
+  // Deleted here, or by a merge.
+  $effect(() => {
+    if (openedAsset() !== null && !asset) void closeAsset();
+  });
+
   $effect(() => {
     if (home) return;
     return onBack(() => {
@@ -118,6 +139,7 @@
   function show(chosen: Section) {
     section = chosen;
     showsRates = false;
+    leaveAsset();
     scrollTo(0, 0);
   }
 
@@ -136,12 +158,13 @@
 
   /** Something was added from the button that is everywhere. */
   function onadded(saved: Saved, isOperation: boolean) {
-    if (section === "transactions") {
+    if (isOperations) {
       if (isOperation) tellOperation(saved);
     } else if (followsAccount) rememberSaved(saved);
   }
 
   async function load() {
+    leaveAsset();
     ({ name, demo } = await api.appInfo());
     update.available = !demo;
     readAllowed();
@@ -200,7 +223,7 @@
     {#if canChooseAccount()}
       <!-- Its place stays in the accounts, which have the choice, so that the bar does not move. -->
       <div class="bubble">
-        {#if section !== "accounts"}
+        {#if section !== "accounts" || asset}
           <AccountBubble applies={followsAccount} />
         {/if}
       </div>
@@ -218,7 +241,7 @@
   </div>
   <main>
     <SyncNotice />
-    {#if followsAccount && section !== "transactions"}
+    {#if followsAccount && !isOperations}
       <SavedElsewhere
         onshow={({ account }: Saved) => {
           forgetSaved();
@@ -227,8 +250,12 @@
         }}
       />
     {/if}
+    {#if asset}
+      <AssetPage {asset} />
+    {/if}
     {#if View}
-      <View />
+      <!-- Kept behind the page of an asset, so that the way back leads where the user was. -->
+      <div class="view" hidden={asset !== undefined}><View /></div>
     {:else if showsRates}
       <Rates onback={closeRates} />
     {:else}
@@ -242,7 +269,8 @@
       />
     {/if}
   </main>
-  {#if phone.current}
+  <!-- Its page has the buttons to buy and sell there. -->
+  {#if phone.current && !asset}
     <Tabs {section} onchoose={show} onadd={() => (adding = true)} />
   {/if}
   {#if adding}

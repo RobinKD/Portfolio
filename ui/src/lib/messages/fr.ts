@@ -111,7 +111,6 @@ export const fr: Messages = {
     leftOut: (names) =>
       `Laissés de côté, car leur valeur n’est pas connue : ${names}. Les totaux et les parts sont incomplets.`,
     openAccount: "Voir les transactions de ce compte",
-    chooseAccount: (name) => `${name} : quel compte ?`,
     apart: "Total et ce qui n’a pas de part",
     apartHint:
       "Les parts ne concernent que ce qui est possédé. Ce qui est dû est indiqué ici, pour que la dernière ligne soit le total de l’accueil.",
@@ -336,6 +335,21 @@ export const fr: Messages = {
     showAll: "Afficher tous les comptes",
     showSaved: "Afficher ce compte",
   },
+  assetPage: {
+    settings: "Réglages de l’actif",
+    held: "Ce que vous avez",
+    never: "Rien pour l’instant.",
+    byAccount: "Voir tous les chiffres, compte par compte",
+    incomesAndCosts: "Revenus et coûts",
+    addIncome: "Ajouter un dividende",
+    noIncome: "Rien pour l’instant.",
+    notes: "Étiquettes et note",
+    buy: "Acheter",
+    sell: "Vendre",
+    buyBack: "Racheter",
+    watchHint:
+      "« Suivre » garde l’actif dans l’accueil avec son cours, sans le détenir.",
+  },
   overview: {
     period: "Période",
     periods: {
@@ -506,7 +520,6 @@ export const fr: Messages = {
     others: (count) => `, et ${String(count)} de plus`,
   },
   market: {
-    open: "Cours et fractionnements",
     byHand: "Cours saisis à la main",
     noneByHand: "Aucun : tous les cours sont automatiques.",
     noPrice: "Aucun cours pour l’instant.",
@@ -664,6 +677,10 @@ export const fr: Messages = {
     empty:
       "Aucun actif pour l’instant. Ajoutez les actions, fonds ou cryptomonnaies que vous détenez.",
     all: "Tous les actifs",
+    search: "Nom ou symbole",
+    found: (count) =>
+      count === 1 ? "1 actif trouvé" : `${String(count)} actifs trouvés`,
+    watched: "suivi",
     add: "Nouvel actif",
     edit: "Modifier l’actif",
     delete: "Supprimer l’actif ?",
@@ -682,8 +699,6 @@ export const fr: Messages = {
   },
   watched: {
     title: "Suivis",
-    empty:
-      "Aucun pour l’instant : « Suivre » garde ici un actif avec son cours, sans le détenir.",
     allAccounts: "La même liste pour tous les comptes.",
     watch: "Suivre",
     unwatch: "Ne plus suivre",
@@ -808,8 +823,7 @@ export const fr: Messages = {
     needs: "Ajoutez d’abord un compte et un actif.",
     needsAccount: "Pour ajouter une transaction, ajoutez d’abord un compte.",
     create: "Ajouter une transaction",
-    added:
-      "La transaction est ajoutée. La rubrique Opérations les montre toutes.",
+    added: "La transaction est ajoutée.",
     add: "Nouvelle transaction",
     edit: "Modifier la transaction",
     delete: "Supprimer la transaction ?",
@@ -1237,7 +1251,7 @@ export const fr: Messages = {
     ask: "Proposer un prix",
     asking: "Recherche du prix…",
     unlinked:
-      "Pour que ce prix soit proposé, associez l’actif à une source : Actifs, puis Cours et fractionnements.",
+      "Pour que ce prix soit proposé, associez l’actif à une source : ouvrez-le dans Actifs, puis Réglages de l’actif.",
     proposed: (source) => `Prix proposé, à titre d’estimation : ${source}.`,
     latest: (moment) => `dernier cours, du ${moment}`,
     minute: (moment) => `dernier cours au ${moment}, à la minute près`,

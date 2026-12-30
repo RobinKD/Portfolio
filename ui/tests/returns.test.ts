@@ -9,6 +9,7 @@ import type { OldRate, PeriodKind } from "../src/lib/api";
 import { settings } from "../src/lib/settings.svelte";
 import { update } from "../src/lib/update.svelte";
 import { NO_SHORT } from "./short";
+import { openFigures } from "./asset";
 
 const COIN = {
   id: "s1",
@@ -121,7 +122,7 @@ async function openHolding() {
   await userEvent.click(
     screen.getByRole("button", { name: /^(Details|Détails)/ }),
   );
-  return screen.getByRole("dialog");
+  return openFigures();
 }
 
 beforeEach(() => {

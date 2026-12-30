@@ -1,14 +1,14 @@
 <script lang="ts" generics="Row extends ResultRow">
   import type { Currency, Outcome, Performance } from "../lib/api";
-  import {
-    formatGain,
-    formatMoney,
-    formatPercent,
-    isSome,
-  } from "../lib/format";
-  import { gainName, type ResultRow } from "../lib/holdings";
+  import { formatMoney, isSome } from "../lib/format";
+  import { gainName, gainText, type ResultRow } from "../lib/holdings";
   import { sinceNames } from "../lib/notes";
-  import { language, saveSettings, settings } from "../lib/settings.svelte";
+  import {
+    language,
+    otherGains,
+    settings,
+    switchGains,
+  } from "../lib/settings.svelte";
   import { errorText, t } from "../lib/state.svelte";
   import Gain from "./Gain.svelte";
 
@@ -25,23 +25,17 @@
 
   const texts = $derived(t().overview);
   const shown = $derived(settings.gains || "percent");
-  const other = $derived(shown === "percent" ? "money" : "percent");
   const money = (value: string) => formatMoney(value, currency, language());
-
-  const gainText = (performance: Performance, as: typeof shown) => {
-    const { unrealisedPercent, unrealisedGain } = performance;
-    if (as === "money") return formatGain(unrealisedGain, currency, language());
-    return unrealisedPercent === null
-      ? "–"
-      : formatPercent(unrealisedPercent, language());
-  };
 
   function amountsName({ name, outcome }: Row): string {
     if ("error" in outcome) return "";
     const { performance } = outcome;
-    const gain = `${gainName(performance, shown)} ${gainText(performance, shown)}`;
+    const gain = `${gainName(performance, shown)} ${gainText(performance, shown, currency)}`;
     const amounts = `${money(performance.marketValue)}, ${gain}`;
-    return texts.switches(t().actions.of(name, amounts), texts.gainsAs[other]);
+    return texts.switches(
+      t().actions.of(name, amounts),
+      texts.gainsAs[otherGains()],
+    );
   }
 
   const openName = ({ name, badge, detail }: Row) =>
@@ -74,14 +68,9 @@
     isSome(performance.short.sold) && !isSome(performance.investedCapital)
       ? "–"
       : money(performance.investedCapital),
-    gainText(performance, "money"),
-    gainText(performance, "percent"),
+    gainText(performance, "money", currency),
+    gainText(performance, "percent", currency),
   ];
-
-  function onswitch() {
-    settings.gains = other;
-    saveSettings();
-  }
 </script>
 
 {#snippet opener(row: Row)}
@@ -143,10 +132,10 @@
             type="button"
             class="number"
             aria-label={amountsName(row)}
-            onclick={onswitch}
+            onclick={switchGains}
           >
             <strong>{money(outcome.performance.marketValue)}</strong>
-            <Gain text={gainText(outcome.performance, shown)} />
+            <Gain text={gainText(outcome.performance, shown, currency)} />
           </button>
         {:else}
           <span class="number">{problem(outcome)}</span>

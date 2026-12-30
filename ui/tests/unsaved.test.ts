@@ -7,6 +7,7 @@ import App from "../src/App.svelte";
 import { settings } from "../src/lib/settings.svelte";
 import { startUpdate, update } from "../src/lib/update.svelte";
 import { NO_SHORT } from "./short";
+import { openFigures } from "./asset";
 
 const ACCOUNT = { id: "a1", name: "Broker", currency: "EUR" };
 const ALERT = {
@@ -97,6 +98,7 @@ const OVERVIEW = {
       outcome: { performance: PERFORMANCE },
     },
   ],
+  assets: [],
   oldItems: [],
   splits: [],
   dividends: ["2024-03-05", "2024-06-05"].map((exDate) => ({
@@ -166,6 +168,9 @@ async function show(section: string, answers: Record<string, unknown> = {}) {
     links: { s1: { source: "yahoo", symbol: "WRLD" } },
     watched: [],
     tags: [],
+    prices: [],
+    deleted_prices: [],
+    splits: [],
     propose_price: PROPOSAL,
     read_alert: ALERT.now,
     search_listings: [],
@@ -188,6 +193,7 @@ const openForm = async (path: string) => {
 };
 /** Where the focus goes back to. */
 const firstOf = (path: string) => path.replace(/^(Add) > .*|.* > /, "$1");
+const PAGE = "World WRLD, ETF, EUR > Asset settings";
 /** The dividends wait in a dialog, which stays open below the one of the answer. */
 const WAITING = "2 dividends to confirm";
 const below = (path: string) => (path.startsWith(WAITING) ? 1 : 0);
@@ -242,7 +248,7 @@ describe.each(Object.entries(WAYS))("leaving with %s", (_, leave) => {
     ["Property and debts", "New property or debt"],
     ["Property and debts", "Update: Home"],
     ["Assets", "New asset"],
-    ["Assets", "Edit: World"],
+    ["Assets", `${PAGE} > Edit: World`],
     ["Settings", "Exchange rates > New exchange rate"],
     ["Settings", "Export a backup"],
     ["Accounts", "Delete: Broker"],
@@ -328,7 +334,12 @@ const FORMS: [string, string, string, () => Promise<void>][] = [
     "Value (EUR)",
     () => user.type(field("Value (EUR)"), "6"),
   ],
-  ["Assets", "Edit: World", "Name", () => user.type(field("Name"), "!")],
+  [
+    "Assets",
+    `${PAGE} > Edit: World`,
+    "Name",
+    () => user.type(field("Name"), "!"),
+  ],
   [
     "Settings",
     "Exchange rates > New exchange rate",
@@ -562,16 +573,15 @@ it("keeps a form open when an update brings what it asks for", async () => {
 it("never asks about the period chosen in the details of a holding", async () => {
   await show("Home");
   await click("Details: World, Broker, 1.5 units");
-  const dialog = dialogs()[0];
-  if (!dialog) throw new Error("no dialog");
+  const dialog = await openFigures();
   const custom = screen.getAllByRole("button", {
-    name: "Dates of your choice",
+    name: "Dates of your choice: World, Broker",
   });
   await user.click(custom.at(-1) ?? dialog);
   const start = [...dialog.querySelectorAll("input")][0];
   if (!start) throw new Error("no date");
   await user.clear(start);
   await user.type(start, "2024-02-01");
-  await click("Close");
+  await click("Back");
   await closed();
 });

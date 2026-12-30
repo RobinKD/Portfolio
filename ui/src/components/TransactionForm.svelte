@@ -48,6 +48,8 @@
     kind?: TransactionKind;
     /** The asset of a new one. */
     asset?: string;
+    /** The account of a new one, instead of the one shown. */
+    account?: string | undefined;
     /** Day of a new transaction, instead of today. */
     date?: string | undefined;
     /** Asks to delete what is edited. */
@@ -62,6 +64,7 @@
     sale,
     kind,
     asset,
+    account,
     date,
     ondelete,
     onsaved,
@@ -72,7 +75,7 @@
   // svelte-ignore state_referenced_locally
   const draft = $state({
     id: transaction?.id ?? newId(),
-    account: transaction?.account ?? sale?.account ?? accountOfNew(),
+    account: transaction?.account ?? sale?.account ?? account ?? accountOfNew(),
     asset:
       transaction?.asset ??
       sale?.asset ??

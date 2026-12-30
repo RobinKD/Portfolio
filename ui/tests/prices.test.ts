@@ -14,7 +14,7 @@ import { dayNumber, toDate } from "../src/lib/chart";
 import { settings } from "../src/lib/settings.svelte";
 import { entities } from "../src/lib/state.svelte";
 import { update } from "../src/lib/update.svelte";
-import Market from "../src/views/Market.svelte";
+import AssetPage from "../src/views/AssetPage.svelte";
 
 const ASSET = {
   id: "s1",
@@ -97,6 +97,8 @@ async function open() {
         );
         deleted = deleted.filter((date) => date !== args.date);
         return null;
+      case "overview":
+        return new Promise(() => undefined);
       case "assets":
         return [ASSET];
       case "links":
@@ -109,8 +111,9 @@ async function open() {
         return [];
     }
   });
-  render(Market, { asset: ASSET, onback: () => undefined });
+  render(AssetPage, { asset: ASSET });
   await screen.findByRole("heading", { name: "World" });
+  await click("Asset settings");
 }
 
 const slider = () => screen.findByRole("slider");

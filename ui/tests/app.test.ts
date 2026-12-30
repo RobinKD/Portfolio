@@ -14,6 +14,7 @@ import App from "../src/App.svelte";
 import { settings } from "../src/lib/settings.svelte";
 import { startUpdate, update } from "../src/lib/update.svelte";
 import { NO_SHORT } from "./short";
+import { assetPage, openFigures, openSettings } from "./asset";
 
 const ACCOUNT = { id: "a1", name: "Broker", currency: "EUR" };
 const ASSET = {
@@ -82,6 +83,7 @@ const OVERVIEW = {
     { account: "a1", outcome: HOLDING.outcome, cash: [], netWorth: null },
   ],
   holdings: [HOLDING],
+  assets: [],
   oldItems: [],
   splits: [],
   dividends: [],
@@ -247,6 +249,7 @@ describe("assets", () => {
         currencyConfirmed ? null : fail({ code: "currency_in_use" })(),
     });
     await click("Assets");
+    await openSettings(/^World/);
     await click("Edit: World");
     await userEvent.selectOptions(screen.getByLabelText("Currency"), "USD");
     await click("Save");
@@ -651,9 +654,10 @@ describe("cash", () => {
     screen.getAllByText(/Two different cash balances are known on Jan 5, 2024/);
     screen.getByText(/Add the purchase or split that is missing/);
     await click("Details: World, Broker");
-    const dialog = within(screen.getByRole("dialog"));
-    dialog.getByText(/more World would be sold than “Broker” holds/);
-    expect(dialog.queryByRole("button", { name: "Sell all" })).toBeNull();
+    await within(assetPage()).findByText(
+      /more World would be sold than “Broker” holds/,
+    );
+    expect(screen.queryByRole("button", { name: "Sell all" })).toBeNull();
   });
 
   it("explains a second balance of the same day", async () => {
@@ -842,14 +846,17 @@ describe("dividends and interest", () => {
     await screen.findByRole("row", { name: /World/ });
     // The account, which is alone in its table, has none.
     expect(screen.queryByText(total)).toBeNull();
-    for (const name of ["See all the figures", /^Details: World/]) {
-      await userEvent.click(screen.getByRole("button", { name }));
-      const dialog = within(screen.getByRole("dialog"));
-      expect(dialog.getByText("€10.20")).toBeTruthy();
-      expect(dialog.getByText("€1.80")).toBeTruthy();
-      expect(dialog.getByText(total)).toBeTruthy();
-      await click("Close");
-    }
+    const check = (place: HTMLElement) => {
+      for (const text of ["€10.20", "€1.80", total])
+        within(place).getByText(text);
+    };
+    await click("See all the figures");
+    check(screen.getByRole("dialog"));
+    await click("Close");
+    await userEvent.click(
+      screen.getByRole("button", { name: /^Details: World/ }),
+    );
+    check(await openFigures());
   });
 
   it("have a chart without any holding", async () => {
@@ -966,9 +973,10 @@ describe("overview", () => {
     ]);
     // The other figures are in the details.
     await click("Details: World, Broker, 3.33333333 units");
+    const page = await openFigures();
     for (const amount of ["-€12.50", "+24.26%", "€0.00", "€2.50"])
-      within(screen.getByRole("dialog")).getByText(amount);
-    await click("Close");
+      within(page).getByText(amount);
+    await click("Back");
     const periods = screen.getByRole("group", { name: "Period" });
     const buttons = within(periods).getAllByRole("button");
     expect(buttons.map((button) => button.textContent.trim())).toEqual([
@@ -1036,15 +1044,13 @@ describe("overview", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: /^Details: World/ }),
     );
-    const dialog = screen.getByRole("dialog");
-    await click("One month", dialog);
-    await within(dialog).findByText("Nothing was held during this period.");
-    expect(within(dialog).queryByRole("button", { name: "Sell all" })).toBe(
-      null,
-    );
-    await click("One year", dialog);
-    await within(dialog).findByRole("slider");
-    within(dialog).getByRole("button", { name: "Sell all" });
+    const page = await openFigures();
+    await click("One month: World, Broker", page);
+    await within(page).findByText("Nothing was held during this period.");
+    expect(within(page).queryByRole("button", { name: "Sell all" })).toBe(null);
+    await click("One year: World, Broker", page);
+    await within(page).findByRole("slider");
+    within(page).getByRole("button", { name: "Sell all" });
   });
 
   it("hides the results until those of the new choice arrive", async () => {
@@ -1070,7 +1076,8 @@ describe("overview", () => {
       expect(total().closest(".waiting")).toBeNull();
     });
     await click("Details: World, Broker, 3.33333333 units");
-    await within(screen.getByRole("dialog")).findByRole("slider");
+    finish(OVERVIEW);
+    await within(await openFigures()).findByRole("slider");
     const period = { kind: "all", start: settings.start, end: settings.end };
     expect(asked).toEqual([
       { period, currency: "EUR" },
@@ -1323,7 +1330,7 @@ describe("sources", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: /^Details: World/ }),
     );
-    const content = () => screen.getByRole("dialog").textContent;
+    const content = () => assetPage().textContent;
     expect(content()).not.toContain("77");
     quantity = "77";
     finish([]);
@@ -1413,7 +1420,7 @@ describe("market data", () => {
       prices: () => [{ asset: "s1", date: "2024-03-01", price: "10" }],
     });
     await click("Assets");
-    await click("Prices and splits: World");
+    await openSettings(/^World/);
     await screen.findByText("4 for 1");
     await click("Edit: Feb 1, 2024, 4 for 1");
     await type("Units after", "5 000");

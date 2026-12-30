@@ -51,6 +51,8 @@
     low?: boolean;
     /** What opens more, on the line of the options. */
     beside?: Snippet | undefined;
+    /** What the periods belong to, if others on the page also choose them. */
+    periodsOf?: string | undefined;
     /** Said instead of the chart, which is then not computed. The period can still be chosen. */
     instead?: string | null;
   }
@@ -64,6 +66,7 @@
     version,
     low = false,
     beside,
+    periodsOf,
     instead = null,
   }: Props = $props();
 
@@ -213,7 +216,7 @@
 </script>
 
 <div class={["chart-box", { short: instead !== null }]}>
-  <Periods />
+  <Periods {...periodsOf && { of: periodsOf }} />
   {#if instead !== null}
     <p class="empty">{instead}</p>
   {:else if loaded.failure}

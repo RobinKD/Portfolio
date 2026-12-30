@@ -14,6 +14,7 @@ import type {
 import { changeFields, changeTitle } from "../src/lib/merge";
 import { settings } from "../src/lib/settings.svelte";
 import { startUpdate } from "../src/lib/update.svelte";
+import { openSettings } from "./asset";
 
 const WORLD: Asset = {
   id: "s1",
@@ -317,7 +318,7 @@ it("shows at the top of the overview what fired until it is seen", async () => {
 it("creates an alert from the page of an asset", async () => {
   const other = { ...WORLD, id: "s2", name: "Other", currency: "EUR" as const };
   await open("Assets", [WORLD, other]);
-  await click("Prices and splits: Other");
+  await openSettings(/^Other/);
   await click("Create an alert");
   expect(screen.getByLabelText("Asset")).toHaveProperty("value", "s2");
   await userEvent.type(screen.getByLabelText("Price (EUR)"), "5");

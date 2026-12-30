@@ -22,13 +22,26 @@
     entries: Entry[];
     /** Whether a title already says their day. */
     ofOneDay?: boolean;
+    /** Whether the page already says their asset. */
+    ofOneAsset?: boolean;
     onopen: (entry: Entry) => void;
   }
 
-  let { entries, ofOneDay = false, onopen }: Props = $props();
+  let {
+    entries,
+    ofOneDay = false,
+    ofOneAsset = false,
+    onopen,
+  }: Props = $props();
 
   const moment = (date: string, time: string | null) =>
     ofOneDay ? time : momentText(date, time);
+
+  /** The kind is the name of what has no other one. */
+  const names = (asset: string | null, kind: string) =>
+    asset === null || ofOneAsset
+      ? { name: kind, kindName: null }
+      : { name: assetName(asset), kindName: kind };
 
   function detailsOfTrade(trade: Transaction) {
     const { total, quantity, unitPrice, priceCurrency, fee, feeCurrency } =
@@ -38,8 +51,7 @@
     const paid = formatPrice(fee, feeCurrency, language());
     return {
       ...trade,
-      name: assetName(trade.asset),
-      kindName: t().transactions.kinds[trade.kind],
+      ...names(trade.asset, t().transactions.kinds[trade.kind]),
       moment: moment(trade.date, trade.time),
       amount:
         total == null
@@ -56,9 +68,7 @@
     const isPaid = isCost(kind);
     return {
       ...income,
-      name: asset === null ? t().income.kinds.interest : assetName(asset),
-      // Already its name without an asset.
-      kindName: asset === null ? null : t().income.kinds[kind],
+      ...names(asset, t().income.kinds[kind]),
       moment: moment(income.date, null),
       amount: money(isPaid ? `-${gross}` : gross),
       how: isPaid ? "" : t().income.withheld(isSome(tax) ? money(tax) : null),

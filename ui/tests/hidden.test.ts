@@ -15,6 +15,7 @@ import type { MergeChange } from "../src/lib/api";
 import { hideAmounts, privacy } from "../src/lib/privacy.svelte";
 import { settings } from "../src/lib/settings.svelte";
 import { sync } from "../src/lib/sync.svelte";
+import { openFigures } from "./asset";
 
 /** Every amount and quantity of the user has these digits; prices of the market do not. */
 const OWN = "7777.77";
@@ -281,6 +282,10 @@ const choose = (label: string, value: string) =>
   userEvent.selectOptions(screen.getByLabelText(label), value);
 /** The prices that the home tells: a watched asset and an alert. */
 const HOME = ["€15.25", "€15.50"];
+/** Those of the chart of an asset and of its axis. */
+const PRICES = ["€13.00", "€14.00", "€15.00", "€15.25", "€16.00", "€17.00"];
+/** The home stays behind the page of an asset. */
+const BOTH = [...new Set([...HOME, ...PRICES])].sort();
 
 async function open(isPhone = false) {
   vi.stubGlobal("matchMedia", (query: string) => ({
@@ -323,10 +328,13 @@ it("leaves no amount in what the home opens", async () => {
   await expectHidden("all the figures", ...HOME);
   await close();
   await click(/^Details: World/);
-  await expectHidden("shared asset", ...HOME);
+  await screen.findByRole("slider");
+  await expectHidden("shared asset", ...BOTH);
+  await openFigures();
   await click(/^Details: Broker/);
-  await screen.findByRole("dialog", { name: "World, Broker" });
-  await expectHidden("holding", ...HOME);
+  const details = await screen.findByRole("region", { name: "World, Broker" });
+  await within(details).findByRole("slider");
+  await expectHidden("holding", ...BOTH);
 });
 
 it("leaves no amount in the analysis, but in the field being typed in", async () => {
@@ -369,12 +377,9 @@ it("leaves no amount in the other sections", async () => {
   await click("Show as table");
   await expectHidden("table of its values");
   await click("Assets");
-  await click("Prices and splits: Share");
+  await click(/^Share/);
   await screen.findByRole("slider");
-  await expectHidden(
-    "prices of an asset",
-    ...["€13.00", "€14.00", "€15.00", "€15.25", "€16.00", "€17.00"],
-  );
+  await expectHidden("prices of an asset", ...PRICES);
   await click("Show as table");
   hideAmounts(true);
   await tick();

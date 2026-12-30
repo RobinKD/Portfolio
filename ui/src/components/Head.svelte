@@ -2,9 +2,9 @@
   import { type Outcome } from "../lib/api";
   import { formatGain, formatMoney, formatPercent } from "../lib/format";
   import { netGainName, returnName, sinceText } from "../lib/notes";
-  import { language, saveSettings, settings } from "../lib/settings.svelte";
+  import { language, settings } from "../lib/settings.svelte";
   import { errorText, t } from "../lib/state.svelte";
-  import { updateRates } from "../lib/update.svelte";
+  import { otherCurrency, switchCurrency } from "../lib/update.svelte";
   import Gain from "./Gain.svelte";
   import Icon from "./Icon.svelte";
 
@@ -23,7 +23,6 @@
   const performance = $derived(
     outcome && "performance" in outcome ? outcome.performance : null,
   );
-  const other = $derived(settings.currency === "EUR" ? "USD" : "EUR");
   const value = $derived(
     performance
       ? formatMoney(performance.marketValue, settings.currency, language())
@@ -36,12 +35,6 @@
   const gain = (amount: string) =>
     formatGain(amount, settings.currency, language());
   const percent = (amount: string) => formatPercent(amount, language());
-
-  function onswitch() {
-    settings.currency = other;
-    saveSettings();
-    updateRates();
-  }
 </script>
 
 <section class="head">
@@ -53,9 +46,9 @@
       performance && isCurrent
         ? t().actions.of(texts.marketValue, value)
         : settings.currency,
-      texts.inCurrency[other],
+      texts.inCurrency[otherCurrency()],
     )}
-    onclick={onswitch}
+    onclick={switchCurrency}
   >
     {value}
     <Icon name="transactions" />

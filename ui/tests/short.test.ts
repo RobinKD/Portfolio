@@ -16,6 +16,7 @@ import { en } from "../src/lib/messages/en";
 import { fr } from "../src/lib/messages/fr";
 import { settings } from "../src/lib/settings.svelte";
 import { NO_SHORT } from "./short";
+import { openFigures } from "./asset";
 
 const user = userEvent.setup();
 
@@ -228,8 +229,9 @@ describe("a position sold short", () => {
     screen.getByText(/gained or lost/);
 
     await user.click(details);
-    const dialog = front();
-    within(dialog).getByText("short");
+    const page = within(await openFigures());
+    expect(page.getAllByText("short").length).toBeGreaterThan(0);
+    const dialog = page.getByRole("region", { name: "World, Broker" });
     const figure = (label: string) =>
       within(dialog)
         .getByText(label, { selector: "dt" })
@@ -244,7 +246,7 @@ describe("a position sold short", () => {
     expect(within(dialog).queryByText("Invested capital")).toBeNull();
     within(dialog).getByText(/the loss can exceed the amount sold/);
 
-    await click("Buy back all", dialog);
+    await click("Buy back all");
     expect(within(front()).getByLabelText("Type")).toHaveProperty(
       "value",
       "buy_back",
@@ -321,7 +323,7 @@ describe("a position sold short", () => {
     await user.click(
       await screen.findByRole("button", { name: /^Details: World/ }),
     );
-    within(front()).getByText(
+    await screen.findByText(
       /^In Operations, correct or delete .* its type, date/,
     );
   });
@@ -341,7 +343,7 @@ describe("a position sold short", () => {
     await user.click(
       await screen.findByRole("button", { name: /^Details: World/ }),
     );
-    await click("Correct the buy backs", front());
+    await click("Correct the buy backs");
     const dialog = await screen.findByRole("dialog", {
       name: "Buy backs to change as well",
     });
@@ -525,7 +527,8 @@ it("has the figures of a portfolio without short sales as before", async () => {
   await user.click(
     await screen.findByRole("button", { name: /^Details: World/ }),
   );
+  const page = within(await openFigures());
   expect(screen.queryByText(/short/i)).toBeNull();
-  within(front()).getByText("Invested capital", { selector: "dt" });
-  within(front()).getByRole("button", { name: "Sell all" });
+  page.getByText("Invested capital", { selector: "dt" });
+  page.getByRole("button", { name: "Sell all" });
 });

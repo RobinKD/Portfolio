@@ -7,6 +7,7 @@ import App from "../src/App.svelte";
 import type { Asset, Links, Watched } from "../src/lib/api";
 import { settings } from "../src/lib/settings.svelte";
 import { update } from "../src/lib/update.svelte";
+import { openSettings } from "./asset";
 
 const asset = (id: string, name: string): Asset => ({
   ...{ id, name, symbol: null, kind: "etf", currency: "USD" },
@@ -27,10 +28,21 @@ let calls: [string, unknown][];
 let failing: string;
 let found: unknown[];
 
+const EMPTY = {
+  ...{ start: "2024-01-02", end: "2024-06-30", netWorth: null },
+  portfolio: { error: { code: "missing_data", missing: [] } },
+  ...{ holdings: [], assets: [], oldItems: [], splits: [], dividends: [] },
+  accounts: ["a1", "a2"].map((account) => ({
+    account,
+    outcome: { error: { code: "missing_data", missing: [] } },
+    ...{ cash: [], netWorth: null },
+  })),
+};
+
 /** What changes the portfolio, or asks a source for prices. */
 const NOTED = /^(save|delete|unlink|link|run|watch(?=_asset|_listing))_/;
 
-async function open(section = "Assets") {
+async function open(section = "Home") {
   const answers: Record<string, (args: never) => unknown> = {
     app_info: () => ({ name: "Test build", demo: false }),
     accounts: () => accounts,
@@ -56,7 +68,8 @@ async function open(section = "Assets") {
     search_listings: ({ source }: { source: string }) =>
       source === "yahoo" ? found : [],
     update_steps: () => assets.map(({ id }) => ({ kind: "prices", asset: id })),
-    overview: () => new Promise(() => undefined),
+    overview: () => EMPTY,
+    evolution: () => new Promise(() => undefined),
     price_evolution: () => new Promise(() => undefined),
     read_alert: () => ({ reading: { value: "1", reached: false } }),
   };
@@ -115,27 +128,21 @@ it("shows the price of each followed asset, and says why it has no change", asyn
   expect(rows[2]).toMatch(/^World ?\$104\.80 ?Jun 10, 2024 ?-2\.50%/);
 });
 
-it("explains an empty list, then follows and unfollows an asset", async () => {
+it("explains what following is, then follows and unfollows an asset", async () => {
   links = { s1: LINK };
   settings.automatic = "on";
   settings.updated = new Date().toISOString();
-  await open();
-  screen.getByText(/^None yet: “Watch” keeps an asset here/);
+  await open("Assets");
+  await openSettings(/^World/);
+  screen.getByText(/^“Watch” keeps the asset on the home page/);
   failing = "watch_asset";
   await click("Watch: World");
   await screen.findByRole("alert");
-  expect(screen.queryByRole("table", { name: "Watched" })).toBeNull();
   failing = "";
   calls = [];
   await click("Watch: World");
-  await screen.findByRole("table", { name: "Watched" });
+  await screen.findByRole("button", { name: "Stop watching: World" });
   expect(screen.queryByRole("alert")).toBeNull();
-  // The button is gone, and the keyboard stays with the asset.
-  expect(screen.queryByRole("button", { name: "Watch: World" })).toBeNull();
-  const opener = screen.getByRole("button", { name: /^Prices.*World$/ });
-  await waitFor(() => {
-    expect(document.activeElement).toBe(opener);
-  });
   // Its older prices are asked for at once, and those of no other asset.
   const step = { kind: "prices", asset: "s1" };
   await waitFor(() => {
@@ -145,21 +152,33 @@ it("explains an empty list, then follows and unfollows an asset", async () => {
     ]);
   });
 
+  await click("Back");
+  expect(screen.getByRole("button", { name: /^World/ }).textContent).toContain(
+    "watched",
+  );
+
+  await click("Home");
   calls = [];
   await userEvent.click(
     list().getByRole("button", { name: "Stop watching: World" }),
   );
-  await screen.findByText(/^None yet/);
+  await waitFor(() => {
+    expect(screen.queryByRole("table", { name: "Watched" })).toBeNull();
+  });
   expect(calls).toEqual([["watch_asset", { asset: "s1", watched: false }]]);
-  expect(document.activeElement?.textContent).toBe("Watched");
+  // The list left with its last asset: the keyboard goes on from the title.
+  await waitFor(() => {
+    expect(document.activeElement?.textContent).toBe("Home");
+  });
 });
 
 it("asks for nothing when an asset without a source is followed", async () => {
   settings.automatic = "on";
   settings.updated = new Date().toISOString();
-  await open();
+  await open("Assets");
+  await openSettings(/^World/);
   await click("Watch: World");
-  await screen.findByRole("table", { name: "Watched" });
+  await screen.findByRole("button", { name: "Stop watching: World" });
   expect(calls).toEqual([["watch_asset", { asset: "s1", watched: true }]]);
 });
 
@@ -176,7 +195,7 @@ it("follows what a search finds, once", async () => {
     listing("NOW", { onlyCurrent: true }),
     listing("PENCE", { currency: "GBp" }),
   ];
-  await open();
+  await open("Assets");
   await click("New asset");
   await userEvent.type(screen.getByLabelText("Name, symbol or ISIN"), "fund");
   const known = await screen.findByRole("button", {
@@ -217,11 +236,12 @@ it("adds an alert or a transaction for the followed asset from its details", asy
   await open();
   await click("Details: World");
   screen.getByRole("heading", { level: 1, name: "World" });
+  await openSettings();
   screen.getByRole("button", { name: "Stop watching: World" });
   await click("Create an alert");
   expect(screen.getByLabelText("Asset")).toHaveProperty("value", "s1");
   await click("Cancel");
-  await click("Add a transaction");
+  await click("Buy");
   expect(screen.getByLabelText("Asset")).toHaveProperty("value", "s1");
   await userEvent.type(screen.getByLabelText("Quantity"), "2");
   await userEvent.type(screen.getByLabelText("Unit price"), "10");
@@ -236,9 +256,9 @@ it("adds an alert or a transaction for the followed asset from its details", asy
 
 it("needs an account for a transaction", async () => {
   accounts = [];
-  await open();
-  await click("Prices and splits: World");
-  const add = screen.getByRole("button", { name: "Add a transaction" });
+  await open("Assets");
+  await click(/^World/);
+  const add = screen.getByRole("button", { name: "Buy" });
   expect(add).toHaveProperty("disabled", true);
   screen.getByText("To add a transaction, first add an account.");
 });
@@ -278,13 +298,13 @@ it("shows a followed asset as one short button where a table does not fit", asyn
   ]);
   // Its page has the button to stop.
   expect(screen.queryByRole("button", { name: /^Stop watching/ })).toBeNull();
-  await click(/^World/);
+  await openSettings(/^World/);
   await click("Stop watching: World");
   await click("Back");
-  expect(await screen.findAllByRole("button", { name: /^Moon/ })).toHaveLength(
-    1,
-  );
+  await screen.findByRole("button", { name: /^Moon/ });
   expect(screen.queryByRole("button", { name: /^World/ })).toBeNull();
+  // The row it was opened from is gone.
+  expect(document.activeElement?.textContent).toBe("Home");
 });
 
 it("says that the list does not depend on the chosen account", async () => {
