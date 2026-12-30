@@ -53,7 +53,11 @@ const missing = (date: string) => ({
 });
 
 /** Shows the home, on a phone unless told otherwise. */
-async function open(overview: unknown = OVERVIEW, isPhone = true) {
+async function open(
+  overview: unknown = OVERVIEW,
+  others: Record<string, unknown> = {},
+  isPhone = true,
+) {
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: isPhone && query.includes("width <"),
     addEventListener: vi.fn(),
@@ -67,6 +71,7 @@ async function open(overview: unknown = OVERVIEW, isPhone = true) {
       overview,
       links: {},
       evolution: { step: 1, points: [], old: [], oldRates: [], oldOpening: [] },
+      ...others,
     };
     const answer = answers[command] ?? [];
     return typeof answer === "function" ? (answer as () => unknown)() : answer;
@@ -167,7 +172,7 @@ it("names the account that misses something, and both sides of an asset", async 
 });
 
 it("shows a table of the holdings on a computer", async () => {
-  const table = await open(OVERVIEW, false);
+  const table = await open(OVERVIEW, {}, false);
   const rows = table.getAllByRole("row").slice(1);
   expect(
     rows.map((row) =>
@@ -211,6 +216,27 @@ it("tells what waits for an answer in one row, and what opens it", async () => {
   await click("Close");
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(document.activeElement?.textContent).toContain("1 dividend");
+});
+
+it("counts an answer whose dialog was closed before it was saved", async () => {
+  const dividend = {
+    ...{ account: "a1", asset: "s2", exDate: "2024-05-06", quantity: "2" },
+    ...{ adjusted: false, amount: "2", gross: "4", currency: "EUR" },
+    ...{ usualTax: "0", entered: null, owed: false },
+  };
+  let save: (value: null) => void = () => undefined;
+  let isSaved = false;
+  await open(() => ({ ...OVERVIEW, dividends: isSaved ? [] : [dividend] }), {
+    ignore_dividends: () => new Promise((resolve) => (save = resolve)),
+  });
+  await click("1 dividend to confirm");
+  await click(/^Ignore/);
+  await click("Close");
+  isSaved = true;
+  save(null);
+  await waitFor(() => {
+    expect(screen.queryByText("1 dividend to confirm")).toBeNull();
+  });
 });
 
 it("switches with the keyboard, and never names an amount in the wrong currency", async () => {
@@ -308,7 +334,7 @@ it("sells from the account that was chosen", async () => {
 });
 
 it("has the choice of the currency in the settings", async () => {
-  await open(OVERVIEW, false);
+  await open(OVERVIEW, {}, false);
   await click("Settings");
   const choice = await screen.findByLabelText("Displayed currency");
   await userEvent.selectOptions(choice, "USD");

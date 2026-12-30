@@ -1269,6 +1269,11 @@ describe("sources", () => {
     // A second answer about the same split would be refused.
     expect(button("Apply", 10).disabled).toBe(true);
     expect(button("Ignore", 10).disabled).toBe(true);
+    // Not on the page behind the dialog once that button is gone.
+    await vi.waitFor(() => {
+      expect(document.activeElement?.closest("dialog")).not.toBeNull();
+      expect(document.activeElement).not.toBe(button("Apply", 10));
+    });
     refresh({ ...OVERVIEW, splits: [next] });
     await vi.waitFor(() => {
       expect(screen.queryByText(/on Jun 10/)).toBeNull();

@@ -39,7 +39,8 @@
     chosen: ProposedDividend[];
     left: number;
   } | null>(null);
-  let box: HTMLElement;
+  /** Gone if the dialog was closed before the answer was saved. */
+  let box = $state<HTMLElement | null>(null);
 
   // The last to pay first: it is the one to compare with a recent statement.
   const newestFirst = $derived(dividends.toReversed());
@@ -64,7 +65,7 @@
   async function answered() {
     // After a dialog gave the focus back, and before the old results are hidden.
     await tick();
-    box.focus({ preventScroll: true });
+    box?.focus({ preventScroll: true });
     onsaved();
   }
 

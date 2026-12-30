@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tick } from "svelte";
+
   import { api, type PendingSplit } from "../lib/api";
   import { formatHeld } from "../lib/exact";
   import { isSome } from "../lib/format";
@@ -21,6 +23,9 @@
   /** Answering one of them again would fail, until it leaves the list. The others can be answered. */
   let answered = $state.raw<string[]>([]);
 
+  /** Gone if the dialog was closed before the answer was saved. */
+  let box = $state<HTMLElement | null>(null);
+
   const keyOf = (split: PendingSplit) => `${split.asset} ${split.date}`;
 
   const describe = (split: PendingSplit) =>
@@ -35,6 +40,9 @@
     error = null;
     try {
       await api.answerSplit(split, apply);
+      // The button that was used goes away with its row: the keyboard stays in the list.
+      await tick();
+      box?.focus({ preventScroll: true });
       onsaved();
     } catch (cause) {
       error = cause;
@@ -51,7 +59,7 @@
   submit={() => undefined}
   {onclose}
 >
-  <div class="missing">
+  <div class="missing" tabindex="-1" bind:this={box}>
     {#if error !== null}<p class="error" role="alert">
         {errorText(error)}
       </p>{/if}
