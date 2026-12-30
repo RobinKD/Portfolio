@@ -39,6 +39,8 @@
     kind?: IncomeKind;
     /** Day of a new entry, instead of today. */
     date?: string | undefined;
+    /** Asks to delete what is edited. */
+    ondelete?: (() => void) | undefined;
     /** Called as soon as it is saved, even if the refresh then fails. */
     onsaved?: (date: string, account: string) => void;
     onclose: (saved: boolean) => void;
@@ -49,6 +51,7 @@
     proposed = null,
     kind,
     date,
+    ondelete,
     onsaved,
     onclose,
   }: Props = $props();
@@ -251,4 +254,11 @@
         : texts.hint}
     {#if proposed?.usualTax}{reported.usualTax}{/if}
   </p>
+  {#if ondelete}
+    <div>
+      <button type="button" class="remove" onclick={ondelete}>
+        {t().actions.delete}
+      </button>
+    </div>
+  {/if}
 </FormDialog>

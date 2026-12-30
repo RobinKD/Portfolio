@@ -71,6 +71,8 @@ async function open() {
   await screen.findByRole("navigation");
   await click("Operations");
 }
+/** Shows the filters other than the search. */
+const more = () => click("Filter");
 const click = (name: string | RegExp) =>
   user.click(screen.getByRole("button", { name }));
 const field = (name: string) =>
@@ -135,6 +137,7 @@ it("searches names, symbols and notes, without case or accents", async () => {
 
 it("narrows by tag, asset, kind and account together", async () => {
   await open();
+  await more();
   // Those of the asset count for its operations.
   await user.selectOptions(field("Tag"), "\u2068Climate\u2069");
   expect(dates()).toEqual([I1, T2, T1]);
@@ -161,6 +164,7 @@ it("narrows by tag, asset, kind and account together", async () => {
 
 it("keeps the filters while the application is open", async () => {
   await open();
+  await more();
   await user.type(field("Search"), "world");
   await user.selectOptions(field("Tag"), "\u2068Fun\u2069");
   await click("Assets");
@@ -194,6 +198,7 @@ it("brings the calendar to a match, and shows what was just added", async () => 
 
 it("tells that a change took an operation out of the filters", async () => {
   await open();
+  await more();
   await user.type(field("Search"), "premiere");
   await user.selectOptions(field("Show"), "Purchase");
   await click(/^Edit: /);
@@ -219,6 +224,7 @@ it("tells that a change took an operation out of the filters", async () => {
 
 it("still names a kind that the chosen account does not have", async () => {
   await open();
+  await more();
   await user.selectOptions(field("Show"), "Sale");
   settings.account = "a2";
   expect(await screen.findByText("0 of 1 operations shown")).toBeTruthy();

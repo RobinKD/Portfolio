@@ -1,10 +1,12 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
 
   import Calendar from "../components/Calendar.svelte";
   import DeleteDialog from "../components/DeleteDialog.svelte";
   import IncomeForm from "../components/IncomeForm.svelte";
   import OperationFilters from "../components/OperationFilters.svelte";
+  import OperationRows from "../components/OperationRows.svelte";
   import Pages from "../components/Pages.svelte";
   import RowActions from "../components/RowActions.svelte";
   import RowLabels from "../components/RowLabels.svelte";
@@ -17,6 +19,7 @@
     openingDay,
     OPERATIONS,
   } from "../lib/calendar";
+  import type { Entry } from "../lib/entry";
   import { activeFilters, clearFilters, filters } from "../lib/filters.svelte";
   import {
     focusAdd,
@@ -45,10 +48,6 @@
     t,
   } from "../lib/state.svelte";
 
-  type Entry =
-    | { date: string; transaction: Transaction; income?: never }
-    | { date: string; income: Income; transaction?: never };
-
   /** The date is that of a new entry, today without one. */
   let editing = $state.raw<{
     transaction: Transaction | null;
@@ -59,6 +58,9 @@
     date?: string;
   } | null>(null);
   let deleting = $state.raw<Entry | null>(null);
+  let isDeleted = false;
+  /** Where the table would become cards of labels. The style sheet has the same limits. */
+  const isNarrow = new MediaQuery("(width < 79rem), (height < 30rem)");
 
   const account = $derived(chosenAccount());
   const isShown = (entry: Transaction | Income) =>
@@ -209,6 +211,28 @@
     dayBox?.firstElementChild?.scrollIntoView({ block: "nearest" });
   }
 
+  function edit(entry: Entry) {
+    if (entry.income) editingIncome = entry;
+    else editing = entry;
+  }
+
+  function askDeletion(entry: Entry) {
+    isDeleted = false;
+    deleting = entry;
+  }
+
+  /** The form it was asked from has nothing left to change, even if the refresh then failed. */
+  async function closeDeletion() {
+    deleting = null;
+    if (isDeleted) {
+      // One after the other, so that the focus ends on what opened the form.
+      await tick();
+      editing = null;
+      editingIncome = null;
+    }
+    await keepFocus();
+  }
+
   const describe = (entry: Entry) =>
     entry.income
       ? describeIncome(entry.income)
@@ -284,50 +308,71 @@
   <td colspan="3" class="number">{amounts(income)}</td>
 {/snippet}
 
-{#snippet operations(entries: Entry[])}
+{#snippet operations(entries: Entry[], ofOneDay = false)}
   <Pages items={entries} {question}>
     {#snippet children(page: Entry[])}
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">{t().fields.asset}</th>
-            <th scope="col">{t().fields.date}</th>
-            <th scope="col">{t().fields.kind}</th>
-            <th scope="col">{t().fields.account}</th>
-            <th scope="col" class="number">{t().fields.quantity}</th>
-            <th scope="col" class="number">{t().fields.unit_price}</th>
-            <th scope="col" class="number">{t().fields.fee}</th>
-            <td></td>
-          </tr>
-        </thead>
-        <tbody>
-          {#each page as entry ((entry.income ?? entry.transaction).id)}
+      {#if isNarrow.current}
+        <OperationRows entries={page} {ofOneDay} onopen={edit} />
+      {:else}
+        <table>
+          <thead>
             <tr>
-              {#if entry.income}
-                {@render incomeCells(entry.income)}
-              {:else}
-                {@render transactionCells(entry.transaction)}
-              {/if}
-              <td class="row-actions">
-                <RowActions
-                  name={describe(entry)}
-                  onedit={() => {
-                    if (entry.income) editingIncome = entry;
-                    else editing = entry;
-                  }}
-                  ondelete={() => (deleting = entry)}
-                />
-              </td>
+              <th scope="col">{t().fields.asset}</th>
+              <th scope="col">{t().fields.date}</th>
+              <th scope="col">{t().fields.kind}</th>
+              <th scope="col">{t().fields.account}</th>
+              <th scope="col" class="number">{t().fields.quantity}</th>
+              <th scope="col" class="number">{t().fields.unit_price}</th>
+              <th scope="col" class="number">{t().fields.fee}</th>
+              <td></td>
             </tr>
-          {/each}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {#each page as entry ((entry.income ?? entry.transaction).id)}
+              <tr>
+                {#if entry.income}
+                  {@render incomeCells(entry.income)}
+                {:else}
+                  {@render transactionCells(entry.transaction)}
+                {/if}
+                <td class="row-actions">
+                  <RowActions
+                    name={describe(entry)}
+                    onedit={() => {
+                      edit(entry);
+                    }}
+                    ondelete={() => {
+                      askDeletion(entry);
+                    }}
+                  />
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      {/if}
     {/snippet}
   </Pages>
 {/snippet}
 
-<header>
+<header class="wrap">
   <h1>{t().nav.transactions}</h1>
+  {#if all.length > 0}
+    <div class="periods views" role="group" aria-label={t().calendar.show}>
+      {#each TRANSACTION_VIEWS as view (view)}
+        <button
+          type="button"
+          aria-pressed={settings.transactions === view}
+          onclick={() => {
+            settings.transactions = view;
+            saveSettings();
+          }}
+        >
+          {t().calendar.views[view]}
+        </button>
+      {/each}
+    </div>
+  {/if}
 </header>
 
 {#if account}
@@ -360,44 +405,12 @@
     {/if}
   </p>
 {:else}
-  <div class="periods views" role="group" aria-label={t().calendar.show}>
-    {#each TRANSACTION_VIEWS as view (view)}
-      <button
-        type="button"
-        aria-pressed={settings.transactions === view}
-        onclick={() => {
-          settings.transactions = view;
-          saveSettings();
-        }}
-      >
-        {t().calendar.views[view]}
-      </button>
-    {/each}
-  </div>
   {#if settings.transactions === "list"}
     {@render operations(newestFirst)}
   {:else}
     <Calendar {counts} {day} onchoose={goTo} onpress={revealDay} />
     <section aria-labelledby="day-title" tabindex="-1" bind:this={dayBox}>
-      <header class="wrap">
-        <h2 id="day-title">{formatDay(day, language())}</h2>
-        <div class="actions">
-          <button
-            disabled={entities.accounts.length === 0}
-            onclick={() => (editingIncome = { income: null, date: day })}
-          >
-            {hasShortSales()
-              ? t().calendar.addAnyIncome
-              : t().calendar.addIncome}
-          </button>
-          <button
-            disabled={!ready}
-            onclick={() => (editing = { transaction: null, date: day })}
-          >
-            {t().calendar.add}
-          </button>
-        </div>
-      </header>
+      <h2 id="day-title">{formatDay(day, language())}</h2>
       {#if ofDay.length === 0}
         <p class="hint">
           {hidden ? t().calendar.hidden : t().calendar.none}
@@ -405,17 +418,37 @@
       {:else}
         <!-- Another day starts at its first page. -->
         {#key day}
-          {@render operations(ofDay)}
+          {@render operations(ofDay, true)}
         {/key}
       {/if}
+      <div class="actions start">
+        <button
+          disabled={!ready}
+          onclick={() => (editing = { transaction: null, date: day })}
+        >
+          {t().calendar.add}
+        </button>
+        <button
+          disabled={entities.accounts.length === 0}
+          onclick={() => (editingIncome = { income: null, date: day })}
+        >
+          {hasShortSales() ? t().calendar.addAnyIncome : t().calendar.addIncome}
+        </button>
+      </div>
     </section>
   {/if}
 {/if}
 
 {#if editing}
+  {const { transaction } = $derived(editing)}
   <TransactionForm
-    transaction={editing.transaction}
+    {transaction}
     date={editing.date}
+    ondelete={transaction
+      ? () => {
+          askDeletion({ date: transaction.date, transaction });
+        }
+      : undefined}
     onsaved={(date: string, account: string) => {
       onsaved({ date, account, id: editing?.transaction?.id ?? null });
     }}
@@ -426,9 +459,15 @@
   />
 {/if}
 {#if editingIncome}
+  {const { income } = $derived(editingIncome)}
   <IncomeForm
-    income={editingIncome.income}
+    {income}
     date={editingIncome.date}
+    ondelete={income
+      ? () => {
+          askDeletion({ date: income.date, income });
+        }
+      : undefined}
     onsaved={(date: string, account: string) => {
       onsaved({ date, account, id: editingIncome?.income?.id ?? null });
     }}
@@ -451,9 +490,10 @@
         ? api.deleteIncome(entry.income.id)
         : api.deleteTransaction(entry.transaction.id)}
     change={entry.transaction && { kind: "delete", id: entry.transaction.id }}
-    onclose={() => {
-      deleting = null;
-      void keepFocus();
+    onremoved={() => {
+      isDeleted = true;
+      return Promise.resolve();
     }}
+    onclose={closeDeletion}
   />
 {/if}

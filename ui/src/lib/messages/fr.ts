@@ -189,6 +189,12 @@ export const fr: Messages = {
     `${length.toLocaleString("fr")} sur ${most.toLocaleString("fr")} caractères`,
   filters: {
     search: "Rechercher",
+    searchHint: "Actif ou note",
+    open: "Filtrer",
+    openActive: (count) =>
+      count === 1
+        ? "Filtrer, 1 filtre actif"
+        : `Filtrer, ${String(count)} filtres actifs`,
     searched: (text) => `Texte : ${text}`,
     anyAsset: "Tous les actifs",
     tag: "Étiquette",
@@ -814,6 +820,7 @@ export const fr: Messages = {
     },
     shortHint:
       "Vous vendez des unités empruntées à votre courtier, à racheter plus tard. Vous gagnez si le cours baisse. S’il monte, la perte peut dépasser le montant vendu. Ceci n’est pas un conseil en investissement.",
+    noTotal: "Total trop grand",
     buyBackHint:
       "Vous rachetez des unités vendues à découvert pour les rendre au prêteur.",
     hint: "Saisissez le prix et la quantité tels qu’ils étaient ce jour-là, même si un fractionnement a suivi.",
@@ -853,8 +860,8 @@ export const fr: Messages = {
     views: { calendar: "Calendrier", list: "Liste" },
     previous: "Mois précédent",
     next: "Mois suivant",
-    previousBusy: "Précédent avec opérations",
-    nextBusy: "Suivant avec opérations",
+    previousBusy: "Mois précédent avec opérations",
+    nextBusy: "Mois suivant avec opérations",
     month: "Mois",
     year: "Année",
     operations: {
@@ -921,6 +928,8 @@ export const fr: Messages = {
       owed_dividend: "Dividende dû au prêteur",
     },
     paid: (amount) => `${amount} payés`,
+    withheld: (tax) =>
+      tax === null ? "brut, sans impôt" : `brut, dont ${tax} d’impôt`,
     costHints: {
       borrow_fee:
         "Ce que votre courtier demande pour vous prêter des unités vendues à découvert, au jour où il le prélève.",

@@ -21,6 +21,7 @@
   import { today } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import { t } from "../lib/state.svelte";
+  import Icon, { type IconName } from "./Icon.svelte";
 
   /** A month with a mark for each kind of operation of a day. One day is always chosen. */
   interface Props {
@@ -52,11 +53,13 @@
   const month = $derived(monthOf(day));
   const weeks = $derived(weeksOf(month, language()));
   const busy = $derived([...counts.keys()].sort());
-  const used = $derived(
-    OPERATIONS.filter((operation) =>
-      [...counts.values()].some((day) => day[operation]),
-    ),
-  );
+  /** Those of the month shown. */
+  const used = $derived.by(() => {
+    const days = weeks.flat().map((date) => counts.get(date ?? ""));
+    return OPERATIONS.filter((operation) =>
+      days.some((day) => day?.[operation]),
+    );
+  });
   let current = $state(today());
   let grid: HTMLElement;
 
@@ -70,11 +73,9 @@
       ),
     ].join(", ");
 
-  // A disabled button would lose the focus, so these stay enabled and say they do nothing.
-  const jumps = $derived([
-    { label: texts.previousBusy, to: busyBefore(busy, month) },
-    { label: texts.nextBusy, to: busyAfter(busy, month) },
-  ]);
+  /** The day to show when going this many months further. */
+  const shownDay = (months: number) =>
+    dayIn(busy, monthOf(addMonths(day, months)), day);
 
   function showMonth(month: string) {
     onchoose(dayIn(busy, month, day));
@@ -100,18 +101,25 @@
   </svg>
 {/snippet}
 
+{#snippet step(label: string, icon: IconName, to: string | undefined)}
+  <button
+    type="button"
+    aria-label={label}
+    title={label}
+    aria-disabled={to === undefined}
+    onclick={() => {
+      if (to !== undefined) onchoose(to);
+    }}
+  >
+    <Icon name={icon} />
+  </button>
+{/snippet}
+
 <div class="calendar">
+  <!-- A disabled button would lose the focus, so these stay enabled and say they do nothing. -->
   <div class="month">
-    <button
-      type="button"
-      aria-label={texts.previous}
-      title={texts.previous}
-      onclick={() => {
-        showMonth(monthOf(addMonths(day, -1)));
-      }}
-    >
-      ‹
-    </button>
+    {@render step(texts.previousBusy, "previousBusy", busyBefore(busy, month))}
+    {@render step(texts.previous, "previous", shownDay(-1))}
     <select
       aria-label={texts.month}
       bind:value={
@@ -138,29 +146,8 @@
         <option value={year}>{year}</option>
       {/each}
     </select>
-    <button
-      type="button"
-      aria-label={texts.next}
-      title={texts.next}
-      onclick={() => {
-        showMonth(monthOf(addMonths(day, 1)));
-      }}
-    >
-      ›
-    </button>
-  </div>
-  <div class="jumps">
-    {#each jumps as { label, to }, index (index)}
-      <button
-        type="button"
-        aria-disabled={to === undefined}
-        onclick={() => {
-          if (to !== undefined) onchoose(to);
-        }}
-      >
-        {label}
-      </button>
-    {/each}
+    {@render step(texts.next, "next", shownDay(1))}
+    {@render step(texts.nextBusy, "nextBusy", busyAfter(busy, month))}
   </div>
   <p class="spoken" role="status">{formatMonth(month, language())}</p>
   <div role="grid" aria-label={formatMonth(month, language())} bind:this={grid}>

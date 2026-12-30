@@ -390,6 +390,13 @@ pub struct Transaction {
 }
 
 impl Transaction {
+    /// Quantity times price, without the fee, in the currency of the price. `None` if it is too
+    /// large to be written.
+    #[must_use]
+    pub fn total(&self) -> Option<Decimal> {
+        mul(self.quantity.get(), self.unit_price.get()).ok()
+    }
+
     /// Whether one of its amounts must be converted to get results in this currency.
     pub(crate) fn needs_rate(&self, results: Currency) -> bool {
         let amounts = [

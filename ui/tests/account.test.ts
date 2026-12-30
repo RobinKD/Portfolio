@@ -551,12 +551,13 @@ describe("the transactions", () => {
     expect(dates()).toHaveLength(4);
     await choose(LONG);
     expect(dates()).toEqual(["Feb 6, 2024", "Feb 5, 2024"]);
-    expect(screen.queryByLabelText("Show")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Filter" })).toBeNull();
     expect(
       screen.getByText(`Only the account “${LONG}” is shown.`),
     ).toBeTruthy();
     await choose("PEA");
     expect(dates()).toEqual(["Jan 9, 2024", "Jan 2, 2024"]);
+    await user.click(screen.getByRole("button", { name: "Filter" }));
     expect(screen.getByLabelText("Show")).toBeTruthy();
   });
 

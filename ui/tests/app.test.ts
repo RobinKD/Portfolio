@@ -772,6 +772,7 @@ describe("dividends and interest", () => {
       screen.getByText("$12.00 gross, $1.80 of tax withheld"),
     ).toBeTruthy();
     expect(screen.getByText("€4.20 gross, no tax withheld")).toBeTruthy();
+    await click("Filter");
     const show = screen.getByLabelText("Show");
     await userEvent.selectOptions(show, "Dividends and interest");
     expect(names()).toEqual([dividend, interest]);

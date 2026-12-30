@@ -49,13 +49,23 @@
     asset?: string;
     /** Day of a new transaction, instead of today. */
     date?: string | undefined;
+    /** Asks to delete what is edited. */
+    ondelete?: (() => void) | undefined;
     /** Called as soon as it is saved, even if the refresh then fails. */
     onsaved?: (date: string, account: string) => void;
     onclose: () => void;
   }
 
-  let { transaction, sale, kind, asset, date, onsaved, onclose }: Props =
-    $props();
+  let {
+    transaction,
+    sale,
+    kind,
+    asset,
+    date,
+    ondelete,
+    onsaved,
+    onclose,
+  }: Props = $props();
 
   // The dialog is created anew for each transaction.
   // svelte-ignore state_referenced_locally
@@ -269,6 +279,13 @@
     </div>
   {/if}
   <p class="hint">{t().transactions.hint}</p>
+  {#if ondelete}
+    <div>
+      <button type="button" class="remove" onclick={ondelete}>
+        {t().actions.delete}
+      </button>
+    </div>
+  {/if}
   <!-- Next to the error, which can be far below the quantity. -->
   {#if most?.sale === sold}
     {const { quantity } = $derived(most)}

@@ -1695,46 +1695,11 @@ dialog h3 {
   --mark-interest: #c3a0ee;
 }
 
-.views {
-  max-width: 20rem;
-  margin-bottom: 0.75rem;
-}
-
-.filters + .views {
-  margin-top: 0.75rem;
-}
-
 .calendar {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   max-width: 44rem;
-}
-
-.calendar .month,
-.calendar .jumps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.calendar .month button {
-  min-width: 2.75rem;
-}
-
-.calendar .month select {
-  flex: 1 1 5rem;
-  min-width: 0;
-  padding-inline: 0.5rem;
-}
-
-/* The longest name of a month is wider than a year. */
-.calendar .month select:first-of-type {
-  flex: 2 1 8rem;
-}
-
-.calendar .jumps button {
-  flex: 1 1 8rem;
 }
 
 .calendar [role="row"] {
@@ -1756,7 +1721,6 @@ dialog h3 {
   align-content: start;
   justify-items: center;
   width: 100%;
-  min-height: 3.25rem;
   padding: 0.125rem 0;
   /* Always as wide, so that choosing a day moves nothing. */
   border: 2px solid transparent;
@@ -1821,11 +1785,11 @@ dialog h3 {
 }
 
 /* Pressing a day also shows the start of its operations. */
-.calendar + section > header {
+.calendar + section > h2 {
   scroll-margin-bottom: 6rem;
 }
 
-.calendar + section > header h2::first-letter {
+.calendar + section > h2::first-letter {
   text-transform: uppercase;
 }
 
@@ -2462,5 +2426,180 @@ dialog .missing:focus-visible {
 
   .worth-box .figures > div:first-child dd {
     font-size: 1.5rem;
+  }
+}
+
+/* Operations: the calendar and its day take little room, and share one width. */
+main > header:has(.views) {
+  max-width: 44rem;
+}
+
+.views button {
+  padding-inline: 0.75rem;
+}
+
+.find {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  max-width: 44rem;
+}
+
+.find > label {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.find input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.find > button {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.find strong {
+  color: var(--accent);
+}
+
+.find + .filters {
+  max-width: 44rem;
+  margin-top: 0.75rem;
+}
+
+.find ~ .calendar {
+  margin-top: 0.75rem;
+}
+
+.find ~ .operations {
+  margin-top: 0.75rem;
+}
+
+.calendar .month {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* The arrow of these has a dot when it goes to operations. */
+.calendar .month button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  /* All on one line; the largest texts take two. */
+  width: min(2.75rem, max(44px, 12.5vw));
+  min-width: 0;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+  color: var(--accent);
+}
+
+.calendar .month select {
+  flex: 1 1 3.25rem;
+  min-width: 0;
+  margin-inline: 0.125rem;
+  padding-inline: 0.25rem;
+  font-weight: 600;
+}
+
+/* The longest name of a month is wider than a year. */
+.calendar .month select:first-of-type {
+  flex: 2 1 5.25rem;
+}
+
+.calendar + section {
+  margin-top: 1rem;
+}
+
+.calendar + section > h2 {
+  margin-bottom: 0.5rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.calendar + section > .actions {
+  margin-top: 0.75rem;
+}
+
+.operations {
+  max-width: 44rem;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  list-style: none;
+}
+
+.operations > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.operations button {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  width: 100%;
+  padding: 0.625rem 0.875rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+
+/* The outline stays inside the corners that hide what leaves the list. */
+.operations button:focus-visible {
+  outline-offset: -3px;
+}
+
+.operations button > :not(.spoken) {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.operations strong {
+  font-weight: 600;
+}
+
+.operations .what {
+  flex: 1 1 7rem;
+}
+
+/* With large texts or a long amount, it goes under the name. */
+.operations .worth {
+  flex: 0 1 auto;
+  max-width: 100%;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.operations .more {
+  flex: 1 1 100%;
+}
+
+/* The way to delete, next to a button that saves. */
+button.remove {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* A phone: the arrows of the lists give their place to the names. */
+@media (width < 48rem) {
+  .calendar .month select {
+    appearance: none;
+    padding-inline: 0.125rem;
+    /* The longest month is whole at 360 px. */
+    font-size: 0.9375rem;
+    text-align: center;
+    text-align-last: center;
   }
 }
