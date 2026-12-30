@@ -115,6 +115,42 @@ fn lists_each_transaction_with_its_total() {
     }
 }
 
+/// Of whole numbers with this many decimals in all, written like the application does.
+fn written(product: u128, decimals: usize) -> String {
+    let digits = format!("{product:0>width$}", width = decimals + 1);
+    let (whole, rest) = digits.split_at(digits.len() - decimals);
+    let text = format!("{whole}.{rest}");
+    text.trim_end_matches('0').trim_end_matches('.').to_owned()
+}
+
+#[test]
+fn totals_agree_with_whole_numbers() {
+    let app = App::with_holding();
+    let mut state: u128 = 7;
+    for round in 0..200 {
+        state = state * 6_364_136_223_846_793_005 % 1_000_000_000_000_000_003;
+        let (units, unit_decimals) = (state % 9_999_999 + 1, round % 9);
+        let (cents, price_decimals) = (state / 7 % 99_999_999 + 1, round % 7);
+        // Alternately held and sold short, in both currencies, never with the fee.
+        let kind = ["buy", "short_sell"][round % 2];
+        let mut new = transaction(&app, kind, "2024-01-10", &written(units, unit_decimals));
+        new["unitPrice"] = json!(written(cents, price_decimals));
+        new["priceCurrency"] = json!(["EUR", "USD"][round / 2 % 2]);
+        new["fee"] = json!("3");
+        app.ok("save_transaction", json!({ "transaction": new }));
+        let mut closing = new.clone();
+        closing["kind"] = json!(["sell", "buy_back"][round % 2]);
+        closing["date"] = json!("2024-01-11");
+        app.ok("save_transaction", json!({ "transaction": closing }));
+        let saved = app.ok("transactions", json!({}));
+        let total = written(units * cents, unit_decimals + price_decimals);
+        for listed in saved.as_array().unwrap().iter().rev() {
+            assert_eq!(listed["total"], json!(total), "{listed}");
+            app.ok("delete_transaction", json!({ "id": id_of(listed) }));
+        }
+    }
+}
+
 fn dividend(app: &App) -> serde_json::Value {
     json!({
         "account": id_of(&app.ok("accounts", json!({}))[0]),
