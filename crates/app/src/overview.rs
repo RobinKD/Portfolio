@@ -46,6 +46,8 @@ pub struct Overview {
     net_worth: Option<Worth>,
     accounts: Vec<AccountResult>,
     holdings: Vec<HoldingResult>,
+    /// Totals of the assets with holdings in several accounts.
+    assets: Vec<AssetResult>,
     /// Manual items that count with an old value in the net worth.
     old_items: Vec<OldItem>,
     /// Splits to apply or ignore. The results of their assets are uncertain until then.
@@ -117,6 +119,17 @@ struct HoldingResult {
     outcome: Outcome,
     /// `None` without a result, once everything is sold, or if the asset is in the displayed currency.
     parts: Option<Parts>,
+}
+
+/// One asset over all the accounts that hold it.
+#[derive(Debug, Serialize)]
+struct AssetResult {
+    asset: String,
+    outcome: Outcome,
+    /// Units held, and units owed in other accounts, at the end of the period. `None` without a
+    /// result.
+    held: Option<String>,
+    owed: Option<String>,
 }
 
 /// The two parts of an unrealised gain, or why they cannot be told apart.
@@ -340,6 +353,13 @@ pub fn overview_of(
             });
         }
     }
+    let mut shared = Vec::new();
+    for asset in assets.iter().map(|asset| asset.id) {
+        let id = asset.to_string();
+        if holdings.iter().filter(|held| held.asset == id).count() > 1 {
+            shared.push(asset_result(&report, asset)?);
+        }
+    }
     let splits = store.pending_splits()?.into_iter();
     let splits = splits.map(|pending| PendingSplitData {
         split: pending.split.into(),
@@ -356,9 +376,26 @@ pub fn overview_of(
         net_worth: worth(Scope::Portfolio)?,
         accounts,
         holdings,
+        assets: shared,
         old_items: old_items(store, period.end())?,
         splits: splits.collect(),
         dividends: dividends.map(Into::into).collect(),
+    })
+}
+
+fn asset_result(report: &Report, asset: AssetId) -> Result<AssetResult> {
+    let found = of_scope(report.performance_with_old(Scope::Asset(asset)))?;
+    let units = found.as_ref().ok().map(|(performance, _)| performance);
+    Ok(AssetResult {
+        asset: asset.to_string(),
+        held: units.and_then(|all| all.quantity).map(decimal_text),
+        owed: units.and_then(|all| all.short.quantity).map(decimal_text),
+        outcome: match &found {
+            Ok((performance, old)) => {
+                Outcome::Performance(Box::new(PerformanceData::new(performance, old)))
+            }
+            Err(error) => Outcome::Error(error.clone()),
+        },
     })
 }
 

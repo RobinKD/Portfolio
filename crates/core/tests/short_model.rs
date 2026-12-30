@@ -955,3 +955,64 @@ fn a_ranking_has_the_figures_of_the_model_and_adds_up() {
     }
     assert!(short > 100, "{short}");
 }
+
+/// The row of an asset held in several accounts.
+#[test]
+fn the_total_of_an_asset_agrees_with_its_holdings() {
+    let (mut single, mut both_ways) = (0, 0);
+    for seed in 0..80 {
+        let world = World::new(9_000 + seed);
+        let mut numbers = Numbers(seed + 77);
+        let (a, b) = (numbers.below(DAYS), numbers.below(DAYS));
+        let days = (a.min(b), a.max(b));
+        let period = Period::new(day(days.0), day(days.1)).unwrap();
+        for currency in CURRENCIES {
+            let report = world.store.report(period, currency).unwrap();
+            for asset in &world.assets {
+                let what = format!("{seed} {days:?} {currency:?}");
+                let total = report.performance(Scope::Asset(asset.id)).unwrap();
+                let figures = world.figures(Scope::Asset(asset.id), days, currency);
+                compare(&total, &figures, &what);
+                let holdings = world.accounts.iter().map(|account| {
+                    let scope = Scope::Holding(account.id, asset.id);
+                    report.performance(scope).unwrap()
+                });
+                let holdings: Vec<_> = holdings.collect();
+                let amounts: [fn(&Performance) -> Decimal; 9] = [
+                    |own| own.market_value,
+                    |own| own.invested_capital,
+                    |own| own.unrealised_gain,
+                    |own| own.net_gain,
+                    |own| own.income,
+                    |own| own.fees,
+                    |own| own.short.sold,
+                    |own| own.quantity.unwrap(),
+                    |own| own.short.quantity.unwrap(),
+                ];
+                for amount in amounts {
+                    let sum = holdings.iter().map(amount).sum();
+                    is_close(amount(&total), sum, &what);
+                }
+                both_ways += usize::from(
+                    total.quantity > Some(Decimal::ZERO)
+                        && total.short.quantity > Some(Decimal::ZERO),
+                );
+                // Nothing in the other account by then: this one has it all.
+                let traded = |account: &Account| {
+                    let is_own = |of: AccountId, on: Date| of == account.id && index(on) <= days.1;
+                    let mut trades = world.trades.iter().filter(|t| t.asset == asset.id);
+                    let costs = world.costs.iter();
+                    let mut costs = costs.filter(|cost| cost.kind.asset() == Some(asset.id));
+                    trades.any(|t| is_own(t.account, t.date))
+                        || costs.any(|cost| is_own(cost.account, cost.date))
+                };
+                let there: Vec<_> = world.accounts.iter().map(traded).collect();
+                if let [true, false] | [false, true] = there[..] {
+                    assert_eq!(total, holdings[usize::from(there[1])], "{what}");
+                    single += 1;
+                }
+            }
+        }
+    }
+    assert!(single > 0 && both_ways > 20, "{single} {both_ways}");
+}

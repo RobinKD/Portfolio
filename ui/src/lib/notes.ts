@@ -37,6 +37,13 @@ export function sinceNames(results: Performance[]): {
     : { gain: texts.mixedGain, percent: texts.mixedPercent };
 }
 
+/** Since what the unrealised gain of a result counts, in short. */
+export function sinceText({ investedCapital, short }: Performance): string {
+  const { held, short: sold, mixed } = t().overview.since;
+  if (!isSome(short.sold)) return held;
+  return isSome(investedCapital) ? mixed : sold;
+}
+
 /** What to know about the values of a chart. With several assets, those with an old price are named. */
 export function seriesNotes(
   { step, points, uncertain, old, oldRates }: Series<unknown>,

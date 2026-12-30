@@ -352,6 +352,23 @@ export const fr: Messages = {
     end: "Dernier jour",
     range: (start, end) => `Du ${start} au ${end}`,
     total: "Portefeuille",
+    allFigures: "Voir tous les chiffres",
+    figuresOf: (title) => `Tous les chiffres : ${title}`,
+    switches: (what, to) => `${what}. Afficher ${to}`,
+    inCurrency: { EUR: "en euros", USD: "en dollars" },
+    gainsAs: {
+      percent: "les gains en pourcentage",
+      money: "les gains en argent",
+    },
+    gainsHint: "Touchez un montant pour voir les gains en argent ou en %.",
+    since: {
+      held: "depuis l’achat",
+      short: "depuis la vente à découvert",
+      mixed: "depuis l’achat ou la vente à découvert",
+    },
+    accounts: (count) => `${String(count)} comptes`,
+    inAccounts:
+      "Cet actif est dans plusieurs comptes. Choisissez-en un pour ses chiffres, son évolution et sa vente.",
     byAccount: "Par compte",
     holdings: "Positions",
     empty: "Rien n’était détenu pendant cette période.",
@@ -1215,6 +1232,7 @@ export const fr: Messages = {
   },
   settings: {
     language: "Langue",
+    currency: "Devise affichée",
     theme: "Thème",
     system: "Système",
     light: "Clair",

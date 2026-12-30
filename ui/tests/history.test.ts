@@ -92,7 +92,7 @@ describe("a listing without history", () => {
       }
     });
     render(App);
-    await screen.findByText(/^From Jan 1/);
+    await screen.findByText(/^Nothing was held/);
   }
 
   const only = [

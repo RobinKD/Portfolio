@@ -2061,3 +2061,132 @@ dialog h3:has(+ .sections) {
   color: var(--muted);
   font-size: 0.875rem;
 }
+
+/* Home: one large figure, then what explains it. */
+.home {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.home > header,
+.home section {
+  margin: 0;
+}
+
+.home .attention:not(:has(> *)) {
+  display: none;
+}
+
+.head :is(h2, p) {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.head strong {
+  font-size: 1rem;
+}
+
+.home .main {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.hint + .holdings {
+  margin-top: 0.5rem;
+}
+
+.holdings strong {
+  font-weight: 600;
+}
+
+.holdings .badge {
+  display: inline-block;
+}
+
+.head > button {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 2.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.head .icon {
+  color: var(--accent);
+}
+
+/* A row that opens the rest. */
+.todo {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+  text-align: left;
+}
+
+ul.holdings {
+  margin: 0;
+  padding: 0;
+  border-radius: 0.75rem;
+  background: var(--surface);
+  list-style: none;
+}
+
+/* The name and the amounts are two buttons: one opens, the other switches the gain. */
+ul.holdings > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+ul.holdings > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.holdings button {
+  display: grid;
+  flex: 1 1 9rem;
+  min-width: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.holdings :is(button, span).number {
+  flex: 0 1 auto;
+  max-width: 100%;
+  margin-left: auto;
+  padding: 0.5rem 0.875rem;
+  text-align: right;
+}
+
+ul.holdings > li > small {
+  flex: 1 1 100%;
+  padding: 0 0.875rem 0.5rem;
+}
+
+.holdings small {
+  color: var(--muted);
+}
+
+.holdings th > button {
+  width: 100%;
+  padding: 0.25rem 0;
+}

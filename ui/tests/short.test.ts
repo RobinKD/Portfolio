@@ -280,6 +280,7 @@ describe("a position sold short", () => {
       ...overview(),
       portfolio: both,
       holdings: [HOLDING, held],
+      assets: [],
     });
     await open();
     const table = await screen.findByRole("table", { name: "Holdings" });
@@ -299,6 +300,7 @@ describe("a position sold short", () => {
     ]);
     const mixed = "Return since purchase or short sale";
     within(table).getByRole("columnheader", { name: mixed });
+    await click("See all the figures");
     screen.getByText(mixed, { selector: "dt" });
   });
 

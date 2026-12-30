@@ -5,6 +5,7 @@
   import Devices from "../components/Devices.svelte";
   import Exchange from "../components/Exchange.svelte";
   import Tags from "../components/Tags.svelte";
+  import { CURRENCIES } from "../lib/api";
   import {
     background,
     chooseBackground,
@@ -20,6 +21,7 @@
     THEME_CHOICES,
   } from "../lib/settings.svelte";
   import { t } from "../lib/state.svelte";
+  import { updateRates } from "../lib/update.svelte";
 
   interface Props {
     demo: boolean;
@@ -48,6 +50,15 @@
       label: languageName(choice),
     }))}
     onchange={saveSettings}
+  />
+  <Choice
+    label={t().settings.currency}
+    bind:value={settings.currency}
+    options={CURRENCIES.map((code) => ({ value: code, label: code }))}
+    onchange={() => {
+      saveSettings();
+      updateRates();
+    }}
   />
   <Choice
     label={t().settings.theme}

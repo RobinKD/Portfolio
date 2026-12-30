@@ -355,6 +355,24 @@ export const en = {
     end: "Last day",
     range: (start: string, end: string) => `From ${start} to ${end}`,
     total: "Portfolio",
+    allFigures: "See all the figures",
+    figuresOf: (title: string) => `All the figures: ${title}`,
+    /** The name of an amount that switches when it is touched. */
+    switches: (what: string, to: string) => `${what}. Show ${to}`,
+    inCurrency: { EUR: "in euros", USD: "in dollars" },
+    gainsAs: {
+      percent: "the gains in percent",
+      money: "the gains in money",
+    },
+    gainsHint: "Touch an amount to see the gains in money or in percent.",
+    since: {
+      held: "since purchase",
+      short: "since the short sale",
+      mixed: "since purchase or short sale",
+    },
+    accounts: (count: number) => `${String(count)} accounts`,
+    inAccounts:
+      "This asset is in several accounts. Choose one for its figures, its evolution and its sale.",
     byAccount: "By account",
     holdings: "Holdings",
     empty: "Nothing was held during this period.",
@@ -1087,7 +1105,7 @@ export const en = {
         `the latest price of ${asset}, of ${date}, is more than a week old`,
       no_rate: () => "an exchange rate is missing",
       pending_split: (asset: string) =>
-        `a split of ${asset} waits for your answer in the home page`,
+        `a split of ${asset} waits for your answer on the home page`,
       split: (asset: string, date: string) =>
         `a price from after the split of ${asset} on ${date} is needed`,
       other_currency: () =>
@@ -1229,6 +1247,7 @@ export const en = {
   },
   settings: {
     language: "Language",
+    currency: "Displayed currency",
     theme: "Theme",
     system: "System",
     light: "Light",

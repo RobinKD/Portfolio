@@ -220,7 +220,7 @@ const text = (element: Element | null | undefined) =>
   element?.textContent.replace(/\s+/g, " ").trim() ?? "";
 const section = async (title: string) => {
   const heading = await screen.findByRole("heading", { level: 2, name: title });
-  const found = heading.closest("section");
+  const found = heading.closest<HTMLElement>("section, dialog");
   if (!found) throw new Error("no section");
   return found;
 };
@@ -232,6 +232,14 @@ const figures = async (title: string) =>
       text(name.nextElementSibling),
     ]),
   );
+/** All those of the portfolio or of the account, which the row under the chart opens. */
+const allFigures = async (title: string) => {
+  await section(title);
+  await click("See all the figures");
+  const found = await figures(`All the figures: ${title}`);
+  await click("Close");
+  return found;
+};
 const goTo = (name: string) => click(name, screen.getByRole("navigation"));
 const asked = (command: string) => calls.filter(([name]) => name === command);
 
@@ -354,7 +362,7 @@ describe("the choice", () => {
     await waitFor(() => {
       expect(text(bubble())).toBe("All accounts");
     });
-    expect((await figures("Portfolio"))["Market value"]).toBe("€333.00");
+    expect((await allFigures("Portfolio"))["Market value"]).toBe("€333.00");
   });
 
   it("does not come back by itself once it was gone", async () => {
@@ -402,7 +410,7 @@ describe("the choice", () => {
 describe("the overview", () => {
   it("shows everything with all accounts", async () => {
     await open();
-    expect((await figures("Portfolio"))["Market value"]).toBe("€333.00");
+    expect((await allFigures("Portfolio"))["Market value"]).toBe("€333.00");
     expect(await figures("Net worth")).toMatchObject({
       Total: "€9,000.00",
       Property: "€8,000.00",
@@ -423,7 +431,7 @@ describe("the overview", () => {
       .map((row) => within(row).getAllByRole("cell").map(text));
     for (const [index, { name }] of accounts.entries()) {
       await choose(name);
-      const own = await figures(`Account: ${name}`);
+      const own = await allFigures(`Account: ${name}`);
       expect(names.map((column) => own[column])).toEqual(rows[index]);
       expect(screen.queryByRole("table", { name: "By account" })).toBeNull();
     }
@@ -433,7 +441,9 @@ describe("the overview", () => {
   it("shows only what concerns the account", async () => {
     settings.account = "a1";
     await open();
-    const total = await section("Account: PEA");
+    await section("Account: PEA");
+    const total = document.querySelector<HTMLElement>(".attention");
+    if (!total) throw new Error("nothing to answer");
     const holdings = screen.getByRole("table", { name: "Holdings" });
     expect(within(holdings).getAllByRole("rowheader").map(text)).toEqual([
       expect.stringMatching(/^World PEA, 2/),
@@ -503,7 +513,7 @@ describe("the overview", () => {
     };
     settings.account = "a1";
     await open();
-    expect((await figures("Account: PEA"))["Market value"]).toBe("€111.00");
+    expect((await allFigures("Account: PEA"))["Market value"]).toBe("€111.00");
     expect(screen.queryByText(/Motors/)).toBeNull();
 
     await choose(LONG);

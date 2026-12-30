@@ -124,6 +124,59 @@ fn lists_the_holdings_by_account_then_by_name() {
         "Broker Zinc 69",
     ];
     assert_eq!(rows.collect::<Vec<_>>(), expected);
+
+    // Each asset is in both accounts: 2 bought at 20, sold at 10, 30 and 90, with 2 of fees.
+    let totals = result["assets"].as_array().unwrap().iter().map(|total| {
+        let figures = &total["outcome"]["performance"];
+        let gain = figures["netGain"].as_str().unwrap();
+        let percent = figures["unrealisedPercent"].as_str().unwrap();
+        let units = [&total["held"], &total["owed"]].map(|units| units.as_str().unwrap());
+        format!(
+            "{} {units:?} {gain} {percent}",
+            name(&assets, &total["asset"])
+        )
+    });
+    let expected = [
+        r#"Copper ["2", "0"] 18 50"#,
+        r#"World ["2", "0"] -22 -50"#,
+        r#"Zinc ["2", "0"] 138 350"#,
+    ];
+    assert_eq!(totals.collect::<Vec<_>>(), expected);
+}
+
+#[test]
+fn the_total_of_an_asset_counts_both_sides_and_names_what_is_missing() {
+    let app = App::with_holding();
+    let account = json!({ "name": "Short", "currency": "EUR" });
+    app.ok("save_account", json!({ "account": account }));
+    let asset = app.ok("assets", json!({}))[0].clone();
+    trade(&app, "buy", &asset, "2025-03-01", "10", "20");
+    // One account has it all: its row is the holding.
+    assert_eq!(overview(&app, "all")["assets"], json!([]));
+    let mut request = trade_of(&app, "short_sell", &asset, "2025-03-01", "4", "30");
+    request["transaction"]["account"] = app.ok("accounts", json!({}))[1]["id"].clone();
+    app.ok("save_transaction", request);
+
+    let total = overview(&app, "all")["assets"][0].clone();
+    assert_eq!(total["outcome"]["error"]["code"], "missing_data");
+    assert_eq!([&total["held"], &total["owed"]], [&json!(null); 2]);
+
+    set_price(&app, &asset, "2025-03-31", "25");
+    let total = overview(&app, "all")["assets"][0].clone();
+    assert_eq!([&total["held"], &total["owed"]], ["10", "4"]);
+    let figures = &total["outcome"]["performance"];
+    // Held: 250, bought for 200. Owed: sold for 120, 100 to buy back.
+    let expected = [
+        ("marketValue", "270"),
+        ("investedCapital", "200"),
+        ("unrealisedGain", "70"),
+        ("unrealisedPercent", "21.875"),
+        ("netGain", "68"),
+    ];
+    for (figure, value) in expected {
+        assert_eq!(figures[figure], value, "{figure}");
+    }
+    assert_eq!(figures["short"]["sold"], "120");
 }
 
 #[test]
