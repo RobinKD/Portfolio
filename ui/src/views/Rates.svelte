@@ -39,7 +39,15 @@
 
 <header>
   <h1>{t().nav.rates}</h1>
-  <button onclick={onback}>{t().actions.back}</button>
+  <!-- The button that led here is gone: the keyboard goes on from the way back. -->
+  <button
+    onclick={onback}
+    {@attach (button: HTMLElement) => {
+      button.focus({ preventScroll: true });
+    }}
+  >
+    {t().actions.back}
+  </button>
 </header>
 {#await loading then}
   <DatedList

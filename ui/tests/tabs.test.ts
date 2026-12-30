@@ -115,6 +115,7 @@ it("opens the exchange rates from the settings, and leads back to them", async (
   await click("Settings");
   await click("Exchange rates");
   expect(titles()[0]).toBe("Exchange rates");
+  expect(document.activeElement?.textContent.trim()).toBe("Back");
   expect(current()).toEqual(["Settings"]);
   await click("Back");
   expect(titles()[0]).toBe("Settings");
