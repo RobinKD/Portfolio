@@ -12,6 +12,7 @@ import { strokes } from "../src/lib/chart";
 import { settings } from "../src/lib/settings.svelte";
 import { entities } from "../src/lib/state.svelte";
 import { update } from "../src/lib/update.svelte";
+import { openSettings } from "./asset";
 
 const GOLD = {
   id: "gold",
@@ -83,6 +84,7 @@ describe("a listing without history", () => {
             netWorth: null,
             accounts: [],
             holdings: [],
+            assets: [],
             oldItems: [],
             splits: [],
             dividends: [],
@@ -109,7 +111,7 @@ describe("a listing without history", () => {
     links = {};
     await open();
     await click("Assets");
-    await click(/^Prices and splits.*My gold$/);
+    await openSettings("Prices and splits: My gold");
     await click("Link to a source");
     const field = screen.getByLabelText("Name, symbol or ISIN");
     await userEvent.type(field, "gold");
@@ -164,7 +166,7 @@ describe("a listing without history", () => {
     expect(screen.queryByText(note)).toBeNull();
 
     await click("Assets");
-    await click(/^Prices and splits.*My gold$/);
+    await click("Prices and splits: My gold");
     screen.getByText(note);
     screen.getByRole("button", { name: "Choose another listing" });
 
@@ -193,7 +195,7 @@ describe("a listing without history", () => {
     expect(settings.onlyCurrent["gold"]?.symbol).toBe("GOLD.SG");
 
     await click("Assets");
-    await click(/^Prices and splits.*My gold$/);
+    await click("Prices and splits: My gold");
     screen.getByText(note);
     failing = [];
     await click("Choose another listing");

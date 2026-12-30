@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../src/App.svelte";
 import type { Change, NewQuantity, Transaction } from "../src/lib/api";
 import { settings } from "../src/lib/settings.svelte";
+import { openSettings } from "./asset";
 
 const user = userEvent.setup();
 
@@ -441,7 +442,7 @@ describe("a split that sales need", () => {
 
   async function openAsset() {
     await open("Assets");
-    await click("Prices and splits: World");
+    await openSettings("Prices and splits: World");
     await screen.findByRole("table", { name: "Splits" });
   }
 
@@ -508,13 +509,13 @@ describe("a holding that a merge left with too many sales", () => {
     await open("Home");
     await click(/^Details: World/);
     const before = computed;
-    await click("Correct the sales", front());
+    await click("Correct the sales");
     const dialog = await proposal();
     within(dialog).getByText(/These sales sell more than the account holds/);
     expect(quantities(dialog)).toEqual(["2"]);
     await click("Save everything", dialog);
     await waitFor(() => {
-      expect(screen.getAllByRole("dialog")).toHaveLength(1);
+      expect(screen.queryByRole("dialog")).toBeNull();
     });
     expect(saved).toEqual([["save_with_sales", [{ id: "t3", quantity: "2" }]]]);
     expect(computed).toBeGreaterThan(before);

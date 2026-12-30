@@ -6,6 +6,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import App from "../src/App.svelte";
 import { settings } from "../src/lib/settings.svelte";
 import { NO_SHORT } from "./short";
+import { openFigures } from "./asset";
 
 const ACCOUNTS = ["PEA", "Broker"].map((name, index) => ({
   id: `a${String(index + 1)}`,
@@ -129,6 +130,9 @@ it("switches the gains of all rows and remembers it", async () => {
 it("lets the user choose the account of a shared asset", async () => {
   await open();
   await click("Details: World, 2 accounts, 4");
+  const page = within(await openFigures());
+  // Its total, whose average is of both accounts.
+  expect(page.getAllByText("€1,000.00").length).toBeGreaterThan(1);
   const list = screen.getByRole("list", { name: "By account" });
   const names = within(list).getAllByRole("button", { name: /^Details/ });
   expect(names.map((name) => name.ariaLabel)).toEqual([
@@ -136,9 +140,10 @@ it("lets the user choose the account of a shared asset", async () => {
     "Details: PEA, 2",
   ]);
   await click("Details: PEA, 2");
-  const dialog = await screen.findByRole("dialog", { name: "World, PEA" });
-  within(dialog).getByText("Price of Jun 28, 2024");
-  await click("Close");
+  const details = page.getByRole("region", { name: "World, PEA" });
+  within(details).getByText("Price of Jun 28, 2024");
+  within(details).getByRole("button", { name: "Sell all" });
+  await click("Back");
   await waitFor(() => {
     expect(document.activeElement?.ariaLabel).toBe(
       "Details: World, 2 accounts, 4",
@@ -186,7 +191,8 @@ it("counts only the accounts that still hold an asset", async () => {
   const one = { ...OVERVIEW, holdings: [small, closed, second] };
   await open(one);
   await click("Details: World, Broker, 4");
-  // The closed one stays in the dialog.
+  await openFigures();
+  // The closed one stays there.
   const list = screen.getByRole("list", { name: "By account" });
   within(list).getByRole("button", { name: "Details: PEA, 0" });
   document.body.innerHTML = "";

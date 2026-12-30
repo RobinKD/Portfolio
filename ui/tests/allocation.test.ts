@@ -70,6 +70,8 @@ const FOUND = {
 /** A holding of the overview, as far as its details need it. */
 const heldUnits = (quantity: string | null, outcome: object) => ({
   end: "2025-03-31",
+  assets: [],
+  splits: [],
   holdings: [
     {
       account: "a1",
@@ -77,6 +79,7 @@ const heldUnits = (quantity: string | null, outcome: object) => ({
       quantity,
       short: false,
       parts: null,
+      price: null,
       outcome,
     },
   ],
@@ -220,24 +223,18 @@ describe("the list", () => {
     expect(await lines()).toHaveLength(11);
   });
 
-  it("opens a holding, after a choice between its accounts", async () => {
+  it("opens the page of an asset, and comes back to its line", async () => {
     await open();
     await lines();
     await user.click(screen.getByRole("button", { name: /^Asset 0/ }));
-    expect(screen.getByRole("dialog", { name: "Asset 0, PEA" })).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Close" }));
+    screen.getByRole("heading", { level: 1, name: "Asset 0" });
+    // The section waits behind, as it was.
+    expect(screen.queryByRole("button", { name: /^Asset 1/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    const opener = screen.getByRole("button", { name: /^Asset 0/ });
     await waitFor(() => {
-      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(document.activeElement).toBe(opener);
     });
-    await user.click(screen.getByRole("button", { name: /^Asset 1/ }));
-    await user.click(
-      within(screen.getByRole("dialog")).getByRole("button", {
-        name: "Broker",
-      }),
-    );
-    expect(
-      screen.getByRole("dialog", { name: "Asset 1, Broker" }),
-    ).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Cash/ })).toBeNull();
   });
 
@@ -270,7 +267,7 @@ describe("a holding opened from here", () => {
     // Only the quantity is needed here: the figures have their own tests.
     results = heldUnits("12.5", { error: { code: "overflow" } });
     await user.click(screen.getByRole("button", { name: /^Asset 0/ }));
-    await press("Sell all");
+    await user.click(await screen.findByRole("button", { name: "Sell all" }));
     const form = screen.getByRole("dialog", { name: /transaction/i });
     await user.type(within(form).getByLabelText(/^Unit price/), "10");
     await press("Save");
@@ -302,15 +299,15 @@ describe("a holding opened from here", () => {
       },
     });
     await user.click(screen.getByRole("button", { name: /^Asset 0/ }));
-    await press("Correct the sales");
-    await waitFor(() => {
-      expect(screen.getAllByRole("dialog")).toHaveLength(2);
-    });
+    await user.click(
+      await screen.findByRole("button", { name: "Correct the sales" }),
+    );
+    await screen.findByRole("dialog");
     // A press just after the proposal would be a double click.
     await new Promise((resolve) => setTimeout(resolve, 750));
     await press("Save everything");
     await waitFor(() => {
-      expect(screen.getAllByRole("dialog")).toHaveLength(1);
+      expect(screen.queryByRole("dialog")).toBeNull();
     });
     expect(sent("save_with_sales")).toMatchObject({
       change: { kind: "correct", account: "a1", asset: "s0" },

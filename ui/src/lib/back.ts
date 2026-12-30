@@ -5,6 +5,9 @@
 /** What closes a layer returns `false` if the layer stays open for now. */
 type Close = () => unknown;
 
+// The way back closes what is open: the page itself must not move.
+history.scrollRestoration = "manual";
+
 const layers: Close[] = [];
 let scheduled = false;
 /** Whether the history is on its way to the entry `match` asked for. */

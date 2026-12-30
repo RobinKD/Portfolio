@@ -53,6 +53,15 @@ export function saveSettings(): void {
   localStorage.setItem(KEY, JSON.stringify(settings));
 }
 
+/** How the gains are shown once one of them is touched. */
+export const otherGains = () =>
+  (settings.gains || "percent") === "percent" ? "money" : "percent";
+
+export function switchGains(): void {
+  settings.gains = otherGains();
+  saveSettings();
+}
+
 export function language(): Language {
   if (settings.language !== "system") return settings.language;
   return navigator.language.toLowerCase().startsWith("fr") ? "fr" : "en";

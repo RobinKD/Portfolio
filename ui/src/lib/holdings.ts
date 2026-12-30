@@ -1,6 +1,19 @@
 /** The rows of the holdings: one for each asset, whatever the number of its accounts. */
-import type { Holding, Outcome, Overview, Performance } from "./api";
-import { formatHeld, formatMoney, isSome } from "./format";
+import type {
+  AssetTotal,
+  Currency,
+  Holding,
+  Outcome,
+  Overview,
+  Performance,
+} from "./api";
+import {
+  formatGain,
+  formatHeld,
+  formatMoney,
+  formatPercent,
+  isSome,
+} from "./format";
 import { oldRateNotes, sinceNames } from "./notes";
 import { language, settings } from "./settings.svelte";
 import { accountName, assetName, dateText, errorText, t } from "./state.svelte";
@@ -24,6 +37,12 @@ export interface AssetRow extends ResultRow {
 
 const texts = () => t().overview;
 const units = (quantity: string) => formatHeld(quantity, language());
+
+/** Whether there is something to sell or to buy back. */
+export const isHeld = (
+  holding: Holding,
+): holding is Holding & { quantity: string } =>
+  holding.quantity !== null && isSome(holding.quantity);
 
 export const ratesOf = (outcome: Outcome) =>
   "error" in outcome ? [] : oldRateNotes(outcome.performance.oldRates);
@@ -134,6 +153,13 @@ export function sorted<Row extends ResultRow>(rows: Row[]): Row[] {
   });
 }
 
+/** Units held and units owed do not add up: both are then only under the name. */
+export function unitsOf({ held, owed }: AssetTotal) {
+  if (held === null || owed === null) return {};
+  if (!isSome(owed)) return { quantity: held };
+  return isSome(held) ? {} : { quantity: owed, short: true };
+}
+
 function sharedRow(holdings: Holding[], overview: Overview): ResultRow | null {
   const [first] = holdings;
   const total = overview.assets.find(({ asset }) => asset === first?.asset);
@@ -191,3 +217,14 @@ export function assetRows(overview: Overview): AssetRow[] {
 /** The name of the gain of a row, whose amounts are touched to switch it. */
 export const gainName = (performance: Performance, as: "percent" | "money") =>
   sinceNames([performance])[as === "percent" ? "percent" : "gain"];
+
+export function gainText(
+  { unrealisedPercent, unrealisedGain }: Performance,
+  as: "percent" | "money",
+  currency: Currency,
+): string {
+  if (as === "money") return formatGain(unrealisedGain, currency, language());
+  return unrealisedPercent === null
+    ? "–"
+    : formatPercent(unrealisedPercent, language());
+}

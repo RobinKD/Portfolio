@@ -1,0 +1,218 @@
+import { mockIPC } from "@tauri-apps/api/mocks";
+import { render, screen, waitFor, within } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, it, vi } from "vitest";
+
+import App from "../src/App.svelte";
+import { settings } from "../src/lib/settings.svelte";
+import { assetPage, openFigures, openSettings } from "./asset";
+import { NO_SHORT } from "./short";
+
+const ACCOUNTS = ["PEA", "Broker"].map((name, index) => {
+  return { id: `a${String(index + 1)}`, name, currency: "EUR" };
+});
+const WORLD = {
+  ...{ id: "s1", name: "World", symbol: "WRLD" },
+  ...{ kind: "etf", currency: "EUR" },
+};
+const trade = (id: string, account: string, date: string, more = {}) => ({
+  ...{ id, account, date, asset: "s1", kind: "buy", time: null, note: null },
+  ...{ quantity: "2", unitPrice: "50", priceCurrency: "EUR", total: "100" },
+  ...{ fee: "0", feeCurrency: "EUR", ...more },
+});
+const result = (marketValue: string, more = {}) => ({
+  performance: {
+    ...{ marketValue, unrealisedGain: "30", unrealisedPercent: "11" },
+    ...{ investedCapital: "100", netGain: "12", returnPercent: "3" },
+    ...{ realisedGain: "0", fees: "0", income: "0", incomeTax: "0" },
+    ...{ averageUnitCost: "7.25", short: NO_SHORT, oldRates: [], ...more },
+  },
+});
+const held = (account: string, outcome: object, more = {}) => ({
+  ...{ account, asset: "s1", outcome, quantity: "2", short: false },
+  ...{ price: { date: "2024-06-28", old: false }, oldOpening: null },
+  ...{ parts: null, ...more },
+});
+const PEA = held("a1", result("300"));
+const BROKER = held("a2", result("700"));
+const overview = (holdings: object[]) => ({
+  ...{ start: "2024-01-02", end: "2024-06-30", netWorth: null },
+  ...{ portfolio: result("1000"), holdings },
+  accounts: ACCOUNTS.map(({ id }) => {
+    return { account: id, outcome: result("1"), cash: [], netWorth: null };
+  }),
+  assets: [{ asset: "s1", held: "4", owed: "0", outcome: result("1000") }],
+  ...{ oldItems: [], splits: [], dividends: [] },
+});
+
+let answers: Record<string, unknown>;
+let calls: [string, unknown][];
+
+async function open(
+  section = "Home",
+  name: string | RegExp = /^Details: World,/,
+) {
+  mockIPC((command, args) => {
+    if (/^(save|delete|set)_/.test(command)) calls.push([command, args]);
+    if (command === "delete_asset") answers["assets"] = [];
+    return answers[command] ?? [];
+  });
+  render(App);
+  await click(section);
+  await click(name);
+}
+const click = async (name: string | RegExp) => {
+  await userEvent.click(await screen.findByRole("button", { name }));
+};
+const words = (element: Element | null | undefined) =>
+  element?.textContent.replaceAll(/\s+/g, " ").trim();
+const field = (label: string) => screen.getByLabelText(label);
+const trading = () =>
+  [...assetPage().querySelectorAll(".trading button")].map(words);
+
+beforeEach(() => {
+  Object.assign(settings, { language: "en", currency: "EUR", gains: "" });
+  Object.assign(settings, { account: "", period: "all", automatic: "off" });
+  calls = [];
+  answers = {
+    app_info: { name: "Test", demo: true },
+    accounts: ACCOUNTS,
+    assets: [WORLD],
+    transactions: [
+      trade("t1", "a1", "2024-01-02"),
+      trade("t2", "a2", "2024-02-02", { kind: "sell" }),
+    ],
+    overview: overview([PEA, BROKER]),
+    prices: [
+      { date: "2024-06-27", price: "99", fetched: true },
+      { date: "2024-06-28", price: "100", fetched: true },
+    ],
+    watched: [{ asset: "s1", price: null, dayChange: { percent: "1.01" } }],
+    tags: [{ id: "g1", name: "Fund" }],
+    record_tags: { assets: { s1: ["g1"] }, transactions: {}, incomes: {} },
+    notes: { accounts: {}, assets: { s1: "For later" } },
+    price_evolution: new Promise(() => undefined),
+    evolution: { step: 1, points: [], old: [], oldRates: [], oldOpening: [] },
+  };
+});
+
+it("tells everything about an asset, in order", async () => {
+  await open();
+  await waitFor(() => {
+    expect(words(assetPage().querySelector("header p"))).toBe(
+      "€100.00 Day’s change +1.01% Price of Jun 28, 2024",
+    );
+  });
+  const titles = within(assetPage()).getAllByRole("heading");
+  expect(titles.map(words)).toEqual([
+    "World",
+    "Evolution",
+    "What you have",
+    "Tags and note",
+  ]);
+  const terms = [...assetPage().querySelectorAll(".held dl > div")];
+  expect(terms.map(words)).toEqual([
+    "Market value €1,000.00",
+    "Return since purchase +11.00%",
+    "Quantity 4",
+    "Average unit cost €7.25",
+  ]);
+  screen.getByText(/^Tags: .*Fund/);
+  screen.getByText("For later", { selector: ".asset-page bdi" });
+});
+
+it("switches its amounts when they are touched", async () => {
+  await open();
+  await click("Return since purchase: +11.00%. Show the gains in money");
+  await click(
+    "Unrealised gain (since purchase): +€30.00. Show the gains in percent",
+  );
+  expect(settings.gains).toBe("percent");
+  await click("Market value: €1,000.00. Show in dollars");
+  expect(settings.currency).toBe("USD");
+});
+
+it("buys and sells the asset, in the account that has it", async () => {
+  answers["overview"] = overview([BROKER]);
+  await open();
+  expect(trading()).toEqual(["Sell", "Buy"]);
+  await click("Sell");
+  expect(field("Type")).toHaveProperty("value", "sell");
+  expect(field("Asset")).toHaveProperty("value", "s1");
+  expect(field("Account")).toHaveProperty("value", "a2");
+  await click("Cancel");
+  await click("Buy");
+  await userEvent.type(field("Quantity"), "2");
+  await userEvent.type(field("Unit price"), "10");
+  await click("Save");
+  await screen.findByText("The transaction is added.");
+  expect(calls[0]?.[1]).toMatchObject({
+    transaction: { kind: "buy", asset: "s1" },
+  });
+});
+
+it("buys back what was sold short", async () => {
+  const short = { ...NO_SHORT, sold: "90", averagePrice: "45" };
+  const outcome = result("-10", { investedCapital: "0", short });
+  answers["overview"] = overview([held("a2", outcome, { short: true })]);
+  await open();
+  expect(trading()).toEqual(["Buy back"]);
+  screen.getByText("€45.00", { selector: "dd" });
+  await click("Buy back");
+  expect(field("Type")).toHaveProperty("value", "buy_back");
+});
+
+it("follows the chosen account, and says so", async () => {
+  settings.account = "a1";
+  await open();
+  screen.getByText("Only the account “PEA” is shown.", {
+    selector: ".asset-page *",
+  });
+  await click("Market value: €300.00. Show in dollars");
+  const page = await openFigures();
+  within(page).getByRole("region", { name: "World, PEA" });
+  within(page).getByRole("button", { name: "Sell all" });
+});
+
+it("goes back to where the user was, also with the button of Android", async () => {
+  vi.stubGlobal("scrollY", 420);
+  const scroll = vi.fn();
+  vi.stubGlobal("scrollTo", scroll);
+  await open();
+
+  expect(scroll).toHaveBeenLastCalledWith(0, 0);
+  // The home waits behind, as it was.
+  expect(screen.queryByRole("heading", { name: "Home" })).toBeNull();
+  history.back();
+  await screen.findByRole("heading", { name: "Home" });
+  await waitFor(() => {
+    expect(scroll).toHaveBeenLastCalledWith(0, 420);
+  });
+  expect(document.activeElement?.ariaLabel).toMatch(/^Details: World/);
+});
+
+it("goes back when the asset is deleted", async () => {
+  await open("Assets", "Prices and splits: World");
+  await openSettings();
+  await click("Delete: World");
+  await click("Delete");
+  await screen.findByText(/^No asset yet/);
+  expect(calls).toEqual([["delete_asset", { id: "s1" }]]);
+  expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+});
+
+it("says what is missing, and how to see another period", async () => {
+  answers["overview"] = overview([]);
+  await open("Assets", "Prices and splits: World");
+  screen.getByText("Nothing was held during this period.");
+  await click("One month: What you have");
+  expect(settings.period).toBe("month");
+  answers["transactions"] = [];
+  answers["prices"] = [];
+  document.body.innerHTML = "";
+  await open("Assets", "Prices and splits: World");
+  const page = within(assetPage());
+  await page.findByText("No price yet.");
+  expect(page.queryByText(/^Nothing was held/)).toBeNull();
+  expect(trading()).toEqual(["Buy"]);
+});

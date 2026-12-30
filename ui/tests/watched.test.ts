@@ -7,6 +7,7 @@ import App from "../src/App.svelte";
 import type { Asset, Links, Watched } from "../src/lib/api";
 import { settings } from "../src/lib/settings.svelte";
 import { update } from "../src/lib/update.svelte";
+import { openSettings } from "./asset";
 
 const asset = (id: string, name: string): Asset => ({
   ...{ id, name, symbol: null, kind: "etf", currency: "USD" },
@@ -217,11 +218,12 @@ it("adds an alert or a transaction for the followed asset from its details", asy
   await open();
   await click("Details: World");
   screen.getByRole("heading", { level: 1, name: "World" });
+  await openSettings();
   screen.getByRole("button", { name: "Stop watching: World" });
   await click("Create an alert");
   expect(screen.getByLabelText("Asset")).toHaveProperty("value", "s1");
   await click("Cancel");
-  await click("Add a transaction");
+  await click("Buy");
   expect(screen.getByLabelText("Asset")).toHaveProperty("value", "s1");
   await userEvent.type(screen.getByLabelText("Quantity"), "2");
   await userEvent.type(screen.getByLabelText("Unit price"), "10");
@@ -238,7 +240,7 @@ it("needs an account for a transaction", async () => {
   accounts = [];
   await open();
   await click("Prices and splits: World");
-  const add = screen.getByRole("button", { name: "Add a transaction" });
+  const add = screen.getByRole("button", { name: "Buy" });
   expect(add).toHaveProperty("disabled", true);
   screen.getByText("To add a transaction, first add an account.");
 });
@@ -278,7 +280,7 @@ it("shows a followed asset as one short button where a table does not fit", asyn
   ]);
   // Its page has the button to stop.
   expect(screen.queryByRole("button", { name: /^Stop watching/ })).toBeNull();
-  await click(/^World/);
+  await openSettings(/^World/);
   await click("Stop watching: World");
   await click("Back");
   expect(await screen.findAllByRole("button", { name: /^Moon/ })).toHaveLength(

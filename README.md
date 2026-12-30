@@ -47,6 +47,7 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M5.4 | Étiquettes, notes et filtres des transactions | Terminé |
 | M6.1 | Accueil : la valeur d'abord, une ligne par actif | En cours |
 | M6.2 | Moins de rubriques, un seul bouton pour ajouter, opérations plus compactes | Terminé |
+| M6.3 | Une page pour chaque actif | En cours |
 
 ## Installation
 
@@ -126,7 +127,7 @@ Sous Linux, *Fusionner les données de Portfolio* remplace les étapes 1 et 2.
 | Un compte, un actif ou un bien supprimé d'un côté est encore utilisé de l'autre | Il revient, avec ses fractionnements, ses cours, ses valeurs, ses alertes et son suivi. Une alerte ou le suivi suffit pour cela. L'application le signale. |
 | Un cours ou un taux a été saisi ou supprimé à la main | Un cours automatique ne le remplace jamais, sauf si vous êtes revenu au cours automatique. |
 | Un fractionnement ou un dividende a reçu une réponse | Elle reste. Un dividende confirmé des deux côtés ne compte qu'une fois. |
-| Les ventes réunies dépassent la quantité détenue, ou un jour a deux soldes d'espèces différents | Rien n'est perdu. Les résultats concernés affichent une erreur qui dit quoi corriger ; les autres restent affichés. Pour des ventes, *Détails* de la position, puis *Corriger les ventes* propose des quantités possibles. |
+| Les ventes réunies dépassent la quantité détenue, ou un jour a deux soldes d'espèces différents | Rien n'est perdu. Les résultats concernés affichent une erreur qui dit quoi corriger ; les autres restent affichés. Pour des ventes, la page de l'actif, puis *Corriger les ventes* propose des quantités possibles. |
 | Un compte se retrouve avec des unités à la fois détenues et vendues à découvert du même actif | L'erreur donne la date : corrigez ou supprimez une de ces transactions. Pour des rachats en trop, *Détails*, puis *Corriger les rachats*. |
 | Une étiquette ou une note a changé | Voir [Étiquettes et notes](#étiquettes-et-notes). |
 | L'horloge de l'autre appareil était en avance | L'application vous prévient. |
@@ -279,10 +280,22 @@ Le fichier JSON contient `format` (`portfolio-exchange`), `version` (`1`, `2` s'
 - **Options du graphique** : la mesure affichée (valeur, gain, rendement, patrimoine net), le tableau et les boutons de zoom.
 - **En haut** : les petits boutons mettent à jour les cours et synchronisent avec un appareil associé, qui est nommé.
 - **Voir tous les chiffres** : capital investi, gain réalisé, frais, dividendes et le reste, avec les dates de la période. Le coût d'une unité a au plus quatre décimales à partir de 1.
-- **Positions** : une ligne par actif, la plus grande valeur d'abord. Un actif détenu dans plusieurs comptes a une seule ligne, avec son total et le nombre des comptes qui le détiennent encore ; l'ouvrir montre chaque compte, à choisir pour ses détails ou pour vendre. S'il manque un cours ou un taux, la ligne nomme le compte concerné.
-- **Gains en % ou en argent** : sur un écran étroit, touchez les montants d'une ligne pour changer toutes les lignes. Le reste de la ligne ouvre les détails. Un écran large montre les deux.
+- **Positions** : une ligne par actif, la plus grande valeur d'abord. Un actif détenu dans plusieurs comptes a une seule ligne, avec son total et le nombre des comptes qui le détiennent encore ; sa page montre chaque compte. S'il manque un cours ou un taux, la ligne nomme le compte concerné.
+- **Gains en % ou en argent** : sur un écran étroit, touchez les montants d'une ligne pour changer toutes les lignes. Le reste de la ligne ouvre [la page de l'actif](#page-dun-actif). Un écran large montre les deux.
 
 La devise et la forme des gains sont gardées sur cet appareil, sans être sauvegardées ni synchronisées.
+
+### Page d'un actif
+
+Elle s'ouvre depuis les positions et les actifs suivis de l'*Accueil*, depuis *Actifs* et depuis la répartition de l'*Analyse*. *Retour*, ou le bouton retour d'Android, ramène là où vous étiez. Elle suit le [compte affiché](#choisir-le-compte-affiché) et le dit.
+
+| Partie | Contenu |
+|---|---|
+| En haut | Dernier cours avec son jour, et variation du jour si l'actif est suivi |
+| Évolution | Cours, avec vos achats et vos ventes |
+| Ce que vous avez | Valeur, gain, quantité et prix de revient. Touchez la valeur pour changer de devise, le gain pour le voir en % ou en argent. *Voir tous les chiffres* ajoute le reste, l'effet du taux de change et les graphiques, compte par compte |
+| *Vendre*, *Acheter* | En bas sur un téléphone, à la place des rubriques, sinon en haut. *Racheter* pour une vente à découvert ; *Tout vendre* est à côté de ce que vous avez |
+| *Réglages de l'actif* | Modifier, supprimer, suivre, associer à une source, créer une alerte, cours saisis à la main, fractionnements |
 
 ### Zoomer sur un graphique
 
@@ -294,17 +307,17 @@ Le zoom choisit les jours affichés, jusqu'à une semaine environ. **Il ne chang
 | Zoomer, dézoomer | Écarter ou rapprocher deux doigts | Ctrl + molette | `+` et `-` |
 | Se déplacer | Deux doigts de côté | Maj + molette, ou molette horizontale | Flèches, au bord |
 
-Les boutons *+*, *−* et *Tout voir*, dans *Options du graphique* sur l'*Accueil* et dans les détails d'une position, font de même. Le zoom repart de la période entière si vous changez de période, de compte ou d'actif ; il reste après une mise à jour, une correction ou un changement de mesure ou de devise.
+Les boutons *+*, *−* et *Tout voir*, dans *Options du graphique* sur l'*Accueil* et dans tous les chiffres d'un actif, font de même. Le zoom repart de la période entière si vous changez de période, de compte ou d'actif ; il reste après une mise à jour, une correction ou un changement de mesure ou de devise.
 
 ### Corriger un cours
 
-Dans *Actifs*, ouvrez *Cours et fractionnements* de l'actif. Touchez un jour du graphique, ou choisissez-le avec la date et les flèches *‹* et *›*, puis :
+Ouvrez [la page de l'actif](#page-dun-actif). Touchez un jour du graphique, ou choisissez-le avec la date et les flèches *‹* et *›*, puis :
 
 - **Modifier ce cours** : le cours saisi remplace celui du jour. Un losange le signale sur le graphique, et aucune mise à jour ne le remplace.
 - **Ajouter un cours ce jour-là** : un week-end par exemple, le jour n'a pas de cours et le dernier connu est utilisé. L'application dit de quel jour il vient et propose aussi de modifier celui-là.
 - **Revenir au cours automatique** : pour un actif associé à une source. Le cours saisi est supprimé et celui de la source est demandé aussitôt, comme après une suppression à la main. Sans réseau, la mise à jour suivante le redemande. En attendant, ou si la source n'a pas de cours pour ce jour, le dernier cours précédent est utilisé.
 
-Seuls les cours saisis ou supprimés à la main sont en liste ; tous les autres sont dans le tableau du graphique, où ils se modifient aussi.
+Seuls les cours saisis ou supprimés à la main sont en liste, dans *Réglages de l'actif* ; tous les autres sont dans le tableau du graphique, où ils se modifient aussi.
 
 ### Cours automatiques
 
@@ -324,9 +337,9 @@ Seules les cotations en euros ou en dollars sont utilisables. Les cours sont les
 | Pour | Où |
 |---|---|
 | Suivre un nouvel actif | *Actifs > Ajouter*, puis *Suivre* à côté d'un résultat : l'actif est créé et associé à cette cotation, sans transaction. S'il existe déjà avec cette cotation, c'est lui qui est suivi. |
-| Suivre un actif déjà saisi | *Suivre*, dans la liste ou sur sa page |
+| Suivre un actif déjà saisi | *Suivre*, dans la liste ou dans les réglages de sa page |
 | Voir son graphique, créer une alerte ou ajouter une transaction | *Détails*, ou un appui sur sa ligne si l'écran est étroit |
-| Arrêter | *Ne plus suivre*, sur sa page ou, si l'écran est large, dans la liste : l'actif, ses cours, son association et ses alertes restent. Supprimer l'actif retire aussi le suivi. |
+| Arrêter | *Ne plus suivre*, dans les réglages de sa page ou, si l'écran est large, dans la liste : l'actif, ses cours, son association et ses alertes restent. Supprimer l'actif retire aussi le suivi. |
 
 - **Aucun chiffre du portefeuille n'en tient compte**, et le choix du compte ne s'y applique pas. Pour saisir une transaction ou un revenu, les actifs seulement suivis sont proposés en dernier.
 - **Ce qui est demandé** : les cours sont mis à jour avec les autres, aux mêmes sources. La première fois, un an d'historique est demandé, puis seulement les derniers jours. Les vérifications en arrière-plan ne demandent rien pour un actif suivi sans alerte active.
@@ -500,7 +513,7 @@ Elle n'est ni enregistrée, ni sauvegardée, ni synchronisée, et ne change aucu
 
 ### Répartition
 
-*Analyse* montre de quoi le portefeuille est fait aujourd'hui, regroupé par actif, type, compte ou devise. Une liste donne la part et le montant de chaque groupe, du plus grand au plus petit ; au-delà de dix, les plus petits sont réunis dans *Autres*, et un bouton les affiche tous. Une ligne ouvre la position, ou les transactions du compte, qui devient alors le [compte affiché](#choisir-le-compte-affiché) partout.
+*Analyse* montre de quoi le portefeuille est fait aujourd'hui, regroupé par actif, type, compte ou devise. Une liste donne la part et le montant de chaque groupe, du plus grand au plus petit ; au-delà de dix, les plus petits sont réunis dans *Autres*, et un bouton les affiche tous. Une ligne ouvre la page de l'actif, ou les transactions du compte, qui devient alors le [compte affiché](#choisir-le-compte-affiché) partout.
 
 | | |
 |---|---|
@@ -678,7 +691,7 @@ Sans heure, c'est la clôture du jour, ou le dernier cours si c'est aujourd'hui.
 - **Gain réalisé** : ventes de la période moins le coût d'achat des unités vendues.
 - **Gain net** : gain de la période seulement, frais déduits, avec les dividendes et intérêts nets d'impôt reçus pendant la période. Les unités déjà détenues comptent à partir de leur valeur au début de la période.
 - **Rendement sur 1 an, depuis le 1er janvier…** : gain net divisé par le capital moyen des jours où une position était ouverte. Ce capital part lui aussi de la valeur au début de la période. **Il porte le nom de la période et n'est pas le rendement depuis l'achat**, même sur tout l'historique : il compte aussi les frais, les ventes et les revenus, et le capital y est une moyenne.
-- **En euros ou en dollars** : tout est converti dans la devise affichée, chaque achat au taux de son jour et la valeur au taux du dernier jour. Un même placement a donc deux rendements différents en euros et en dollars. Dans les détails d'une position dont l'actif est dans l'autre devise, le gain latent est séparé en deux montants : la variation de l'actif dans sa devise, convertie au taux du dernier jour, et l'effet du taux de change, qui est le reste.
+- **En euros ou en dollars** : tout est converti dans la devise affichée, chaque achat au taux de son jour et la valeur au taux du dernier jour. Un même placement a donc deux rendements différents en euros et en dollars. Dans tous les chiffres d'un actif de l'autre devise, le gain latent est séparé en deux montants : la variation de l'actif dans sa devise, convertie au taux du dernier jour, et l'effet du taux de change, qui est le reste.
 - **Taux de change ancien** : si le taux utilisé pour un achat, un revenu ou la fin de la période date de plus d'une semaine avant ce jour, comme pour un cours, le résultat le signale.
 - **Graphiques** : chaque point donne les chiffres de la période allant de son premier jour à ce jour-là, donc le dernier point est égal à l'*Accueil*. Une longue période montre au plus 400 jours, à intervalles réguliers ; le zoom en montre davantage. Un jour sans cours ou sans taux de change reprend le dernier connu, comme l'*Accueil* ; s'il n'en existe aucun avant, le graphique laisse un trou, jamais une estimation.
 - **Jours sans cours récent** : quand le dernier cours connu date de plus d'une semaine, le graphique d'un seul actif laisse un trou, et seul le capital investi reste tracé. Celui du portefeuille, d'un compte ou du patrimoine continue en pointillés et nomme les actifs concernés. Les week-ends et les jours fériés ne sont pas concernés. Les chiffres de l'*Accueil* utilisent toujours le dernier cours connu, et le signalent s'il est ancien à la fin ou au début de la période.

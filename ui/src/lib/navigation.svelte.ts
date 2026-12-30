@@ -1,3 +1,5 @@
+import { tick } from "svelte";
+
 import type { Section } from "./sections";
 
 let show: (section: Section) => void = () => undefined;
@@ -13,4 +15,33 @@ export const asked = $state({ import: false });
 /** Leaves the current section for another one, from anywhere in it. */
 export function showSection(section: Section): void {
   show(section);
+}
+
+/** The asset whose page is shown. The section waits behind it, as it was. */
+let opened = $state<string | null>(null);
+/** Where the user was in that section. */
+let origin: { position: number; opener: Element | null } | null = null;
+
+export const openedAsset = () => opened;
+
+export async function openAsset(id: string): Promise<void> {
+  origin = { position: scrollY, opener: document.activeElement };
+  opened = id;
+  await tick();
+  scrollTo(0, 0);
+}
+
+/** Goes back to where the user was. */
+export async function closeAsset(): Promise<void> {
+  const { position = 0, opener = null } = origin ?? {};
+  leaveAsset();
+  await tick();
+  scrollTo(0, position);
+  if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
+}
+
+/** For another section, which starts at its top. */
+export function leaveAsset(): void {
+  opened = null;
+  origin = null;
 }

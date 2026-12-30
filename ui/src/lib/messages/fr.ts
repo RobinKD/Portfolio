@@ -111,7 +111,6 @@ export const fr: Messages = {
     leftOut: (names) =>
       `Laissés de côté, car leur valeur n’est pas connue : ${names}. Les totaux et les parts sont incomplets.`,
     openAccount: "Voir les transactions de ce compte",
-    chooseAccount: (name) => `${name} : quel compte ?`,
     apart: "Total et ce qui n’a pas de part",
     apartHint:
       "Les parts ne concernent que ce qui est possédé. Ce qui est dû est indiqué ici, pour que la dernière ligne soit le total de l’accueil.",
@@ -335,6 +334,18 @@ export const fr: Messages = {
       `Enregistré. Les biens et les dettes ne comptent que pour tous les comptes ensemble. Cette page ne montre que « ${shown} ».`,
     showAll: "Afficher tous les comptes",
     showSaved: "Afficher ce compte",
+  },
+  assetPage: {
+    settings: "Réglages de l’actif",
+    held: "Ce que vous avez",
+    never: "Rien pour l’instant.",
+    byAccount: "Voir tous les chiffres, compte par compte",
+    notes: "Étiquettes et note",
+    buy: "Acheter",
+    sell: "Vendre",
+    buyBack: "Racheter",
+    watchHint:
+      "« Suivre » garde l’actif dans l’accueil avec son cours, sans le détenir.",
   },
   overview: {
     period: "Période",
@@ -805,8 +816,7 @@ export const fr: Messages = {
     needs: "Ajoutez d’abord un compte et un actif.",
     needsAccount: "Pour ajouter une transaction, ajoutez d’abord un compte.",
     create: "Ajouter une transaction",
-    added:
-      "La transaction est ajoutée. La rubrique Opérations les montre toutes.",
+    added: "La transaction est ajoutée.",
     add: "Nouvelle transaction",
     edit: "Modifier la transaction",
     delete: "Supprimer la transaction ?",
@@ -1234,7 +1244,7 @@ export const fr: Messages = {
     ask: "Proposer un prix",
     asking: "Recherche du prix…",
     unlinked:
-      "Pour que ce prix soit proposé, associez l’actif à une source : Actifs, puis Cours et fractionnements.",
+      "Pour que ce prix soit proposé, associez l’actif à une source : ouvrez-le dans Actifs, puis Réglages de l’actif.",
     proposed: (source) => `Prix proposé, à titre d’estimation : ${source}.`,
     latest: (moment) => `dernier cours, du ${moment}`,
     minute: (moment) => `dernier cours au ${moment}, à la minute près`,

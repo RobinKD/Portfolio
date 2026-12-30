@@ -111,7 +111,6 @@ export const en = {
     leftOut: (names: string) =>
       `Left out, because their value is not known: ${names}. The totals and the shares are incomplete.`,
     openAccount: "See the transactions of this account",
-    chooseAccount: (name: string) => `${name}: which account?`,
     apart: "Total and what has no share",
     apartHint:
       "Shares are only of what is owned. What is owed is told here, so that the last line is the total of the home page.",
@@ -338,6 +337,18 @@ export const en = {
       `Saved. Property and debts only count for all accounts together. This page only shows “${shown}”.`,
     showAll: "Show all accounts",
     showSaved: "Show this account",
+  },
+  assetPage: {
+    settings: "Asset settings",
+    held: "What you have",
+    never: "None yet.",
+    byAccount: "See all the figures, account by account",
+    notes: "Tags and note",
+    buy: "Buy",
+    sell: "Sell",
+    buyBack: "Buy back",
+    watchHint:
+      "“Watch” keeps the asset on the home page with its price, without holding it.",
   },
   overview: {
     period: "Period",
@@ -820,7 +831,7 @@ export const en = {
     needs: "Add an account and an asset first.",
     needsAccount: "To add a transaction, first add an account.",
     create: "Add a transaction",
-    added: "The transaction is added. The Operations section shows them all.",
+    added: "The transaction is added.",
     add: "New transaction",
     edit: "Edit transaction",
     delete: "Delete transaction?",
@@ -1251,7 +1262,7 @@ export const en = {
     ask: "Propose a price",
     asking: "Looking for the price…",
     unlinked:
-      "To have this price proposed, link the asset to a source: Assets, then Prices and splits.",
+      "To have this price proposed, link the asset to a source: open it in Assets, then Asset settings.",
     proposed: (source: string) => `Proposed price, an estimate: ${source}.`,
     latest: (moment: string) => `latest price, of ${moment}`,
     minute: (moment: string) => `last price at ${moment}, to the minute`,

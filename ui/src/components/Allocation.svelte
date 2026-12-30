@@ -15,7 +15,7 @@
   import type { MissingData } from "../lib/errors";
   import { formatMoney, formatPercent, isSome } from "../lib/format";
   import { latest } from "../lib/latest.svelte";
-  import { showSection } from "../lib/navigation.svelte";
+  import { openAsset, showSection } from "../lib/navigation.svelte";
   import {
     firstOf,
     oldItemNotes,
@@ -34,7 +34,6 @@
     titleOf,
   } from "../lib/state.svelte";
   import { afterUpdates, refreshSections } from "../lib/update.svelte";
-  import AllocationHolding from "./AllocationHolding.svelte";
   import AllocationTotals from "./AllocationTotals.svelte";
   import Choice from "./Choice.svelte";
   import Missing from "./Missing.svelte";
@@ -53,7 +52,6 @@
   );
   const grouping = $derived(groupings.includes(wanted) ? wanted : "asset");
   let isWhole = $state(false);
-  let opened = $state.raw<Group | null>(null);
 
   const result = $derived(load());
   const loaded = latest(() => result);
@@ -132,8 +130,9 @@
   /** What a line leads to, if anything. */
   function openerOf(group: Group): (() => void) | null {
     const { kind, id } = group;
-    if (kind === "asset") return () => (opened = group);
-    if (kind !== "account" || id === null) return null;
+    if (id === null) return null;
+    if (kind === "asset") return () => void openAsset(id);
+    if (kind !== "account") return null;
     return () => {
       chooseAccount(id);
       showSection("transactions");
@@ -233,12 +232,3 @@
     </div>
   {/if}
 </section>
-
-{#if opened?.id}
-  <AllocationHolding
-    asset={opened.id}
-    accounts={opened.accounts}
-    onchanged={refreshSections}
-    onclose={() => (opened = null)}
-  />
-{/if}
