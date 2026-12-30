@@ -2114,7 +2114,8 @@ dialog h3:has(+ .sections) {
   padding: 0;
   border: 0;
   background: none;
-  font-size: 2.25rem;
+  /* With a large text, the amount stays on one line rather than being cut after its comma. */
+  font-size: min(2.25rem, 11vw);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
