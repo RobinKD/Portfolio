@@ -54,7 +54,7 @@
   import Market from "./Market.svelte";
 
   /** Where the style sheet makes cards of the rows of a table. */
-  const isNarrow = new MediaQuery("(width < 68rem), (height < 30rem)");
+  const isNarrow = new MediaQuery("(width < 79rem), (height < 30rem)");
 
   let opened = $state.raw<Holding | null>(null);
   /** An asset held in several accounts, to choose one. */

@@ -6,6 +6,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import configuration from "../../crates/app/tauri.conf.json?raw";
 import watchList from "../src/components/WatchList.svelte?raw";
 import App from "../src/App.svelte";
+import home from "../src/views/Overview.svelte?raw";
 import { settings } from "../src/lib/settings.svelte";
 
 beforeEach(() => {
@@ -157,6 +158,10 @@ it("gives its theme to the bars of Android", async () => {
 it("opens a window that is wide enough for the tables next to the menu", () => {
   const width = Number(/"width": (\d+)/.exec(configuration)?.[1]);
   // The same limit as in the style sheet.
-  const cards = Number(/"\(width < (\d+)rem\)/.exec(watchList)?.[1]);
+  const limits = [watchList, home].map((source) =>
+    Number(/"\(width < (\d+)rem\)/.exec(source)?.[1]),
+  );
+  const [cards = NaN] = limits;
+  expect(limits).toEqual([cards, cards]);
   expect(width).toBeGreaterThanOrEqual(cards * 16);
 });
