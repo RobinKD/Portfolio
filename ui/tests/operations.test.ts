@@ -223,6 +223,8 @@ describe("the rows of a narrow window", () => {
     });
     expect(deleted).toEqual([["delete_transaction", "t2"]]);
     expect(rows()).toHaveLength(2);
+    // The keyboard goes on from the list.
+    expect(document.activeElement?.ariaLabel).toBe("List");
   });
 
   it("offer no deletion for a new operation", async () => {
