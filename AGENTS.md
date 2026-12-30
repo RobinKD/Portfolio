@@ -81,11 +81,14 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 | Starting wealth of the FIRE simulator | The whole net worth by default: the home, its mortgage and the savings entered as goods all count; the switch that leaves the goods out stays; in M5.6 |
 | Rest of M5 | Started on 2026-12-29 at the owner's request, with the recommendations of the briefs announced to the owner: streaks count any purchase, with an optional goal (M5.2); tags on assets, transactions and income (M5.4); limits of the brief, all editable (M5.5) |
 | Market mood | The owner asked for the Fear & Greed index of CNN. It has no official access, so the application shows the Fear & Greed of CoinGecko for cryptocurrencies and the VIX of Yahoo for shares, with a link that opens CNN's page in the browser; it never contacts CNN itself. Off by default; in M5.7 |
+| Simpler interface | The owner saw mock-ups on 2026-12-30 and asked for all the steps (M6.1 to M6.3). No figure is removed: the most useful ones stay in view, the others are one tap away |
+| Switching a figure | By touching the amount itself (percent to money, euro to dollar), never with a separate button; in M6.1 |
+| Operations | Still open on the calendar (confirmed on 2026-12-30); the list stays one tap away; in M6.2 |
 | Linux installation | A `flake.nix` is one of the supported ways to install |
 
 ## Status and next steps
 
-- **Current milestone / increment:** M5 is complete: M5.4, the last increment, was approved and pushed on 2026-12-30 (schema 8, frozen)
+- **Current milestone / increment:** M6, simpler interface: M6.1 and M6.2 first, side by side, then M6.3; the briefs are in `docs/plans/m6/`. M5 is complete (0.1.0-dev.16, schema 8, frozen)
 - **Done:** project setup; M1.1, calculation engine and storage; M1.2, Tauri application on Linux; M1.3, `flake.nix`, AppImage, APK and pre-releases; M1.4, backup, restore and exchange between release and pre-release; M2.1, automatic prices and asset search; M2.2, evolution charts; M2.3, entering purchases; M2.4, handier charts; M3.1, Android polish and unsaved input (ahead of the rest of M2); M2.5, dividends, interest, cash and net worth; M2.6, manual assets and debts; M2.7, import and export of data; M3.2, merging two portfolios; M3.3, pairing with a QR code or a written code and synchronising over the wifi; M3.4, covered by merging a backup, and by the direct merge on Linux; M4.1, alerts; M2.8, clearer returns; M2.9, calendar of the transactions and grouped changes; M4.3, alerts in the background on Android (to try on a phone); M4.4, alerts without a window on Linux; M2.10, short selling; M2.11, choice of the account; M4.2, watchlist; M4.5, hourly check while the window stays open; M5.1, allocation and treemap; M5.3, comparison with an index; M5.6, FIRE simulator; M5.2, best and worst assets and streaks; M5.5, risk analysis; M5.7, market mood; M5.4, tags, notes and filters
 - **Next:** what the owner reports from their devices; then the upgrade task of the milestone (dependencies and toolchain), to be agreed with them
 - **To verify on the owner's machine:** date picker, look on a real desktop, following the system theme, keyboard use; AppImage on an older distribution; on a phone: time taken by the password check, migration to schemas 3 to 5 and to schema 8, entering tags with the touch keyboard, proposed dividends, minus sign in a cash balance, importing a file, merging a backup, pairing (QR code, camera permission, written code), synchronising over a real wifi and through the firewall, proposed price and time field, zoom with two fingers, correcting a price from the chart, bottom bar, colours of the system bars, forms with the keyboard open, back with unsaved input, large system text, TalkBack (the owner confirmed on a phone: start, display, keyboard, back button and dates with 0.1.0-dev.1; data kept after an update and backups with 0.1.0-dev.2; charts, search and automatic prices with 0.1.0-dev.4)
@@ -165,6 +168,11 @@ Read the file for a topic when the task touches it. Rules in this file always ap
 - M5.5: risk analysis (X-ray)
 - M5.6: FIRE simulator
 - M5.7: market mood
+
+### M6: Simpler interface
+- M6.1: home: value, gain, chart, then the holdings in short rows; amounts that switch when touched; hidden amounts
+- M6.2: four sections and one button to add anything; menu on the left on a computer; compact operations
+- M6.3: one page for each asset
 
 ## Layout
 

@@ -1,6 +1,6 @@
 # Plans: taking over the project
 
-For the next session, on any account or tool. `AGENTS.md` stays the source of truth; this file adds what a session cannot see in the code. Update or delete it once M5 is done.
+For the next session, on any account or tool. `AGENTS.md` stays the source of truth; this file adds what a session cannot see in the code. The briefs of M6 are in [`m6/`](m6/README.md).
 
 ## Start here
 
