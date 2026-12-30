@@ -25,10 +25,14 @@
   let blocked = $state.raw<{ change: Change; sales: BlockedSale[] } | null>(
     null,
   );
+  /** If only the refresh fails, trying again must not delete again. */
+  let isRemoved = false;
 
   async function submit() {
+    if (isRemoved) return finish();
     try {
       await remove();
+      isRemoved = true;
     } catch (error) {
       const blockers = change && (await blockersOf(change, error));
       if (!blockers) throw error;
@@ -52,6 +56,7 @@
   {title}
   submitLabel={label ?? t().actions.delete}
   danger
+  committed
   {submit}
   {onclose}
 >
