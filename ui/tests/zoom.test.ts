@@ -366,6 +366,24 @@ describe("the zoom of a chart", () => {
     });
   });
 
+  it("zooms around the day it shows once another period left out the one read", async () => {
+    const YEAR = { start: "2027-03-20", end: "2028-03-19" };
+    answer(({ period, visible }) =>
+      series(visible ?? (period.kind === "all" ? undefined : YEAR)),
+    );
+    await show();
+    (await slider()).focus();
+    await userEvent.keyboard("{Home}");
+    await click("One year");
+    await waitFor(() => {
+      expect(range()).toBe("From Mar 20, 2027 to Mar 19, 2028");
+    });
+    expect(await spoken()).toContain("Mar 19, 2028");
+    await click("Zoom in");
+    expect(range()).toMatch(/ to Mar 19, 2028$/);
+    expect(await spoken()).toContain("Mar 19, 2028");
+  });
+
   it("says when the finer points can't be read, and does not insist", async () => {
     answer(({ visible }) => {
       if (visible) throw { code: "overflow" } as unknown as Error;
