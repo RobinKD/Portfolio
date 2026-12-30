@@ -296,6 +296,15 @@ it("goes back to where the user was, also with the button of Android", async () 
   expect(document.activeElement?.ariaLabel).toMatch(/^Details: World/);
 });
 
+it("names the price that is missing", async () => {
+  const missing = [{ kind: "price", asset: "s1", date: "2024-06-30" }];
+  const outcome = { error: { code: "missing_data", missing } };
+  answers["overview"] = overview([held("a1", outcome)]);
+  await open("Assets", /^World/);
+  const region = screen.getByRole("region", { name: "World, PEA" });
+  within(region).getByText(/World.*Jun 30, 2024/);
+});
+
 it("asks once for the results, and for the chart behind only on the way back", async () => {
   const count = (command: string) =>
     asked.filter((one) => one === command).length;

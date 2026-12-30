@@ -99,7 +99,7 @@ export function detailNotes(holding: Holding, overview: Overview): string[] {
 }
 
 /** Why there is no result: the data that is missing, by name. */
-function whyNot(outcome: Outcome): string {
+export function whyNot(outcome: Outcome): string {
   if (!("error" in outcome)) return "";
   const { error } = outcome;
   if (error.code !== "missing_data") return errorText(error);

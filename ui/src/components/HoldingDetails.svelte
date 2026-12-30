@@ -9,7 +9,7 @@
   } from "../lib/api";
   import { correctionOf, isHeldAndShort } from "../lib/blocked";
   import type { AppError } from "../lib/errors";
-  import { isHeld } from "../lib/holdings";
+  import { isHeld, whyNot } from "../lib/holdings";
   import type { Latest } from "../lib/latest.svelte";
   import { formatGain, formatHeld } from "../lib/format";
   import { oldRateNotes } from "../lib/notes";
@@ -190,6 +190,9 @@
           </p>
         {/if}
         <p>{errorText(current.outcome.error)}</p>
+        {#if current.outcome.error.code === "missing_data"}
+          <p class="hint">{whyNot(current.outcome)}</p>
+        {/if}
         {#if correctable}
           <button type="button" onclick={correct}>
             {correctable.correct}
