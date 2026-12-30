@@ -188,10 +188,13 @@ const openForm = async (path: string) => {
 };
 /** Where the focus goes back to. */
 const firstOf = (path: string) => path.replace(/^(Add) > .*|.* > /, "$1");
+/** The dividends wait in a dialog, which stays open below the one of the answer. */
+const WAITING = "2 dividends to confirm";
+const below = (path: string) => (path.startsWith(WAITING) ? 1 : 0);
 const dialogs = () => screen.queryAllByRole("dialog");
-const closed = () =>
+const closed = (path = "") =>
   waitFor(() => {
-    expect(dialogs()).toHaveLength(0);
+    expect(dialogs()).toHaveLength(below(path));
   });
 
 /** Every way to leave a dialog. jsdom has no Escape for one: the browser sends this event. */
@@ -230,8 +233,8 @@ describe.each(Object.entries(WAYS))("leaving with %s", (_, leave) => {
     ["Operations", "Edit: Sale, 1.5 × World, Jan 2, 2024"],
     ["Operations", "Add > A dividend or interest"],
     ["Operations", "Edit: Interest, Broker, Jan 5, 2024"],
-    ["Home", `Confirm…: ${DIVIDENDS[0]}`],
-    ["Home", "Confirm all (2)"],
+    ["Home", `${WAITING} > Confirm…: ${DIVIDENDS[0]}`],
+    ["Home", `${WAITING} > Confirm all (2)`],
     ["Accounts", "Add cash"],
     ["Accounts", "Edit: Known balance, €398.00, Broker, Jan 5, 2024"],
     ["Alerts", "New alert"],
@@ -246,9 +249,9 @@ describe.each(Object.entries(WAYS))("leaving with %s", (_, leave) => {
   ])("closes at once without input: %s, %s", async (section, opener) => {
     await show(section);
     await openForm(opener);
-    expect(dialogs()).toHaveLength(1);
+    expect(dialogs()).toHaveLength(1 + below(opener));
     await leave();
-    await closed();
+    await closed(opener);
     await waitFor(() => {
       expect(document.activeElement).toBe(
         screen.getByRole("button", { name: firstOf(opener) }),
@@ -291,7 +294,7 @@ const FORMS: [string, string, string, () => Promise<void>][] = [
   ],
   [
     "Home",
-    `Confirm…: ${DIVIDENDS[0]}`,
+    `${WAITING} > Confirm…: ${DIVIDENDS[0]}`,
     "Tax withheld (USD)",
     () => user.type(field("Tax withheld (USD)"), "1"),
   ],
@@ -356,11 +359,11 @@ describe.each(Object.entries(WAYS))("leaving input with %s", (_, leave) => {
       expect(question()).toBeNull();
     });
     expect(field(label).value).toBe(value);
-    expect(dialogs()).toHaveLength(1);
+    expect(dialogs()).toHaveLength(1 + below(opener));
 
     await leave();
     await click("Discard");
-    await closed();
+    await closed(opener);
     await waitFor(() => {
       expect(document.activeElement).toBe(
         screen.getByRole("button", { name: firstOf(opener) }),

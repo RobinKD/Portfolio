@@ -68,6 +68,10 @@ export interface Line {
   isDashed?: boolean;
 }
 
+/** Whether these lines have nothing to draw. */
+export const isBlank = (lines: Line[]) =>
+  lines.every(({ values }) => values.every((value) => value === null));
+
 export type DateStyle = "day" | "month" | "year";
 
 export interface DateTicks {

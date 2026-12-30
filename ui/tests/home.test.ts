@@ -179,3 +179,35 @@ it("shows a table of the holdings on a computer", async () => {
     ["€50.00", "€100.00", "+€5.00", "+10.00%"],
   ]);
 });
+
+it("counts only the accounts that still hold an asset", async () => {
+  const [small, first, second] = HOLDINGS;
+  const closed = { ...first, quantity: "0" };
+  const one = { ...OVERVIEW, holdings: [small, closed, second] };
+  await open(one);
+  await click("Details: World, Broker, 4");
+  // The closed one stays in the dialog.
+  const list = screen.getByRole("list", { name: "By account" });
+  within(list).getByRole("button", { name: "Details: PEA, 0" });
+  document.body.innerHTML = "";
+  const none = [small, closed, { ...second, quantity: "0" }];
+  const total = { ...TOTAL, held: "0" };
+  await open({ ...OVERVIEW, holdings: none, assets: [total] });
+  screen.getByRole("button", { name: "Details: World" });
+});
+
+it("tells what waits for an answer in one row, and what opens it", async () => {
+  const dividend = {
+    ...{ account: "a1", asset: "s2", exDate: "2024-05-06", quantity: "2" },
+    ...{ adjusted: false, amount: "2", gross: "4", currency: "EUR" },
+    ...{ usualTax: "0", entered: null, owed: false },
+  };
+  await open({ ...OVERVIEW, dividends: [dividend] });
+  expect(screen.queryByText(/ex-dividend/)).toBeNull();
+  await click("1 dividend to confirm");
+  const dialog = within(screen.getByRole("dialog"));
+  dialog.getByText(/ex-dividend date May 6, 2024/);
+  await click("Close");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement?.textContent).toContain("1 dividend");
+});

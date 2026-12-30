@@ -1,4 +1,6 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
+
   import {
     api,
     type Currency,
@@ -8,11 +10,13 @@
     type Visible,
     type Worth,
   } from "../lib/api";
+  import { isBlank, type Line, toDate } from "../lib/chart";
   import {
     formatGain,
     formatMoney,
     formatPercent,
     isSome,
+    type Unit,
   } from "../lib/format";
   import { latest } from "../lib/latest.svelte";
   import { language, settings } from "../lib/settings.svelte";
@@ -26,8 +30,10 @@
     returnName,
     seriesNotes,
   } from "../lib/notes";
+  import { inside, type View } from "../lib/zoom";
   import { zoomed } from "../lib/zoom.svelte";
   import Periods from "./Periods.svelte";
+  import ZoomBar from "./ZoomBar.svelte";
 
   interface Props {
     /** The whole portfolio without anything in it, an account, or a holding. */
@@ -41,6 +47,10 @@
     currency: Currency;
     /** The evolution is computed again when this is another object. */
     version: unknown;
+    /** Leaves room on a phone for what follows. */
+    low?: boolean;
+    /** What opens more, on the line of the options. */
+    beside?: Snippet | undefined;
     /** Said instead of the chart, which is then not computed. The period can still be chosen. */
     instead?: string | null;
   }
@@ -52,6 +62,8 @@
     worthFirst = false,
     currency,
     version,
+    low = false,
+    beside,
     instead = null,
   }: Props = $props();
 
@@ -95,37 +107,115 @@
       ? api.netWorthEvolution(scope, period, currency, visible)
       : api.evolution(scope, period, currency, visible);
   }
+
+  interface Drawing {
+    unit: Unit;
+    format: (value: string) => string;
+    fromZero?: boolean;
+    empty: string;
+    lines: Line[];
+  }
+
+  /** What the chart shows of these days. */
+  function drawing(points: Series<Point>["points"]): Drawing {
+    const values = points.map((point) => point.value);
+    // An old price makes a total uncertain, while a holding has no value then.
+    const dashed = points.map(({ old }) => !scope.asset && !!old);
+    const has = (amount: "soldShort" | "investedCapital") =>
+      values.some((value) => isSome(value?.[amount] ?? "0"));
+    const line = (
+      name: string,
+      amount: Exclude<keyof Point, "estimated">,
+      stepped = false,
+    ): Line => ({
+      name,
+      values: values.map((value) => value?.[amount] ?? null),
+      stepped,
+      ...(stepped ? {} : { dashed }),
+    });
+    const nothing = points.some(({ old }) => old)
+      ? texts.onlyOld
+      : texts.nothing;
+    const money = {
+      unit: currency,
+      format: (value: string) => formatMoney(value, currency, language()),
+      empty: texts.nothing,
+    };
+    switch (measure) {
+      case "value": {
+        const hasShort = has("soldShort");
+        return {
+          ...money,
+          lines: [
+            line(texts.marketValue, "marketValue"),
+            ...(hasShort && !has("investedCapital")
+              ? []
+              : [line(texts.investedCapital, "investedCapital", true)]),
+            ...(hasShort ? [line(texts.soldShort, "soldShort", true)] : []),
+          ],
+        };
+      }
+      case "worth":
+        return { ...money, lines: [line(texts.netWorth, "netWorth")] };
+      case "gain":
+        return {
+          unit: currency,
+          format: (value: string) => formatGain(value, currency, language()),
+          fromZero: true,
+          empty: nothing,
+          lines: [line(names.gain, "netGain")],
+        };
+      case "return":
+        return {
+          unit: "percent",
+          format: (value: string) => formatPercent(value, language()),
+          fromZero: true,
+          empty: values.some((value) => value?.netGain)
+            ? texts.noReturn
+            : nothing,
+          lines: [line(names.return, "returnPercent")],
+        };
+    }
+  }
+
+  const drawn: Drawing | null = $derived(
+    loaded.value ? drawing(zoom.points) : null,
+  );
+  /** What the options act on: there is nothing to zoom in otherwise. */
+  const hasLines = $derived(
+    instead === null && !loaded.failure && !!drawn && !isBlank(drawn.lines),
+  );
+  let asTable = $state(false);
+  let isOpen = $state(false);
+  let day = $state<number | null>(null);
+
+  const dayName = (day: number) =>
+    dateText(toDate(inside(day, zoom.view)).toISOString().slice(0, 10));
+  /** Told while the zoom bar, which has it, is closed. */
+  const zoomedDays = $derived(
+    hasLines && !zoom.isWhole && !isOpen
+      ? t().overview.range(dayName(zoom.view.first), dayName(zoom.view.last))
+      : "",
+  );
+
+  /** The day that is read moves with the edge of the view rather than out of it. */
+  function look(view: View | null) {
+    zoom.show(view);
+    if (day !== null) day = inside(day, zoom.view);
+  }
 </script>
 
-{#if instead === null}
-  <div class="filters">
-    <Choice
-      label={texts.measure}
-      bind:value={() => measure, (value) => (wanted = value)}
-      options={[...MEASURES, ...(hasWorth ? ["worth" as const] : [])].map(
-        (value) => ({
-          value,
-          label: names[value],
-        }),
-      )}
-    />
-  </div>
-{/if}
 <div class={["chart-box", { short: instead !== null }]}>
   <Periods />
   {#if instead !== null}
     <p class="empty">{instead}</p>
   {:else if loaded.failure}
     <p class="error">{errorText(loaded.failure.error)}</p>
-  {:else if !loaded.value}
+  {:else if !loaded.value || !drawn}
     <p class="empty">{t().loading}</p>
   {:else}
     {const { points } = $derived(zoom)}
     {const several = $derived(scope.asset === undefined)}
-    {const dashed = $derived(points.map(({ old }) => several && !!old))}
-    {const nothing = $derived(
-      points.some(({ old }) => old) ? texts.onlyOld : texts.nothing,
-    )}
     {const start = $derived(loaded.value.points[0]?.date ?? "")}
     {const worthNotes = $derived([
       ...(entities.items.length === 0 ||
@@ -146,7 +236,8 @@
       dates: points.map((point) => point.date),
       remarks: dayRemarks(points, several),
       notes: [
-        ...seriesNotes(zoom.visible, several),
+        // How many days apart the values are is told beside the zoom, which changes it.
+        ...seriesNotes({ ...zoom.visible, step: 1 }, several),
         ...(isWorth ? worthNotes : []),
         ...(measure === "gain" || measure === "return"
           ? [
@@ -157,96 +248,44 @@
         ...(zoom.failure ? [errorText(zoom.failure.error)] : []),
       ],
     })}
-    {const values = $derived(points.map((point) => point.value))}
-    {#if measure === "value"}
-      {const hasShort = $derived(
-        values.some((value) => isSome(value?.soldShort ?? "0")),
-      )}
-      {const isOnlyShort = $derived(
-        hasShort &&
-          !values.some((value) => isSome(value?.investedCapital ?? "0")),
-      )}
-      <Chart
-        {...common}
-        unit={currency}
-        format={(value: string) => formatMoney(value, currency, language())}
-        empty={texts.nothing}
-        lines={[
-          {
-            name: texts.marketValue,
-            values: values.map((value) => value?.marketValue ?? null),
-            dashed,
-            stepped: false,
-          },
-          ...(isOnlyShort
-            ? []
-            : [
-                {
-                  name: texts.investedCapital,
-                  values: values.map((value) => value?.investedCapital ?? null),
-                  stepped: true,
-                },
-              ]),
-          ...(hasShort
-            ? [
-                {
-                  name: texts.soldShort,
-                  values: values.map((value) => value?.soldShort ?? null),
-                  stepped: true,
-                },
-              ]
-            : []),
-        ]}
-      />
-    {:else if measure === "worth"}
-      <Chart
-        {...common}
-        unit={currency}
-        format={(value: string) => formatMoney(value, currency, language())}
-        empty={texts.nothing}
-        lines={[
-          {
-            name: texts.netWorth,
-            values: values.map((value) => value?.netWorth ?? null),
-            dashed,
-            stepped: false,
-          },
-        ]}
-      />
-    {:else if measure === "gain"}
-      <Chart
-        {...common}
-        unit={currency}
-        format={(value: string) => formatGain(value, currency, language())}
-        fromZero
-        empty={nothing}
-        lines={[
-          {
-            name: names.gain,
-            values: values.map((value) => value?.netGain ?? null),
-            dashed,
-            stepped: false,
-          },
-        ]}
-      />
-    {:else}
-      <Chart
-        {...common}
-        unit="percent"
-        format={(value: string) => formatPercent(value, language())}
-        fromZero
-        empty={values.some((value) => value?.netGain)
-          ? texts.noReturn
-          : nothing}
-        lines={[
-          {
-            name: names.return,
-            values: values.map((value) => value?.returnPercent ?? null),
-            dashed,
-            stepped: false,
-          },
-        ]}
-      />
-    {/if}
+    {#key measure}
+      <Chart {...common} {...drawn} bare {low} bind:asTable bind:day />
+    {/key}
+  {/if}
+  {#if instead !== null}
+    {@render beside?.()}
+  {:else}
+    <p class="hint" role="status">{zoomedDays}</p>
+    <div class="chart-foot">
+      <details class={["chart-options", { first: asTable }]} bind:open={isOpen}>
+        <summary>{texts.options}</summary>
+        <Choice
+          label={texts.measure}
+          bind:value={
+            () => measure,
+            (value) => {
+              wanted = value;
+              day = null;
+            }
+          }
+          options={[...MEASURES, ...(hasWorth ? ["worth" as const] : [])].map(
+            (value) => ({
+              value,
+              label: names[value],
+            }),
+          )}
+        />
+        {#if hasLines}
+          <button type="button" onclick={() => (asTable = !asTable)}>
+            {asTable ? texts.chart : texts.table}
+          </button>
+          <ZoomBar {zoom} day={day ?? zoom.view.last} onview={look} />
+          {#if zoom.visible.step > 1}
+            <p class="hint">{texts.step(zoom.visible.step)}</p>
+          {/if}
+        {/if}
+      </details>
+      {@render beside?.()}
+    </div>
   {/if}
 </div>

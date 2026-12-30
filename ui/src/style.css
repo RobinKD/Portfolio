@@ -2190,3 +2190,277 @@ ul.holdings > li > small {
   width: 100%;
   padding: 0.25rem 0;
 }
+
+/* The first screen of the home: small tools beside its title, and nothing around the chart. */
+.head {
+  container-type: inline-size;
+}
+
+/* On one line whatever the size of the texts: its width is counted in letters. */
+.head > button {
+  gap: 0.25em;
+  font-size: min(2.25rem, 100cqi / 8);
+}
+
+.head > .long {
+  font-size: min(2.25rem, 100cqi / 9.5);
+}
+
+.head > .longest {
+  font-size: min(2.25rem, 100cqi / 16);
+}
+
+.head > button > .icon {
+  width: min(1.5rem, 0.8em);
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  justify-content: flex-end;
+}
+
+.tools button {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  padding: 0.25rem;
+  border: 0;
+  background: none;
+  color: var(--accent);
+}
+
+.tools span {
+  overflow: hidden;
+  max-width: 7rem;
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home > header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.home .attention {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.home .attention > :not(dialog) {
+  margin: 0;
+}
+
+/* On a line of its own if the title and the tools leave it too little room. */
+.home > header > p {
+  flex: 1 1 14rem;
+  order: 1;
+}
+
+.home > header > p:empty {
+  display: none;
+}
+
+/* What waits for an answer stands out from the rows that only open more. */
+.todo.waits {
+  gap: 0.25rem;
+  padding-inline: 0.75rem 0.25rem;
+  border-left: 4px solid var(--accent);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+/* The dialog is their frame, and gives it the focus only to keep the keyboard inside. */
+dialog .missing {
+  padding: 0;
+  border: 0;
+}
+
+dialog .missing:focus-visible {
+  outline: none;
+}
+
+.home .main > section > .chart-box {
+  gap: 0.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.home .main {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.home .periods {
+  flex-wrap: wrap;
+}
+
+/* The day beside the first value. */
+.home .readout > span:first-child {
+  width: auto;
+}
+
+/* Beside each other where both fit; what is open takes the whole line. */
+.chart-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  align-items: start;
+  justify-content: space-between;
+}
+
+.chart-foot > details[open] {
+  flex: 1 0 100%;
+}
+
+.chart-options > * + * {
+  margin-top: 0.75rem;
+}
+
+.chart-options[open] {
+  padding-bottom: 0.5rem;
+}
+
+.chart-options > label {
+  max-width: 19rem;
+}
+
+.chart-options summary {
+  color: var(--accent);
+}
+
+/* Above a long table, but below a chart. */
+.chart-options.first {
+  order: -1;
+}
+
+.plot.low {
+  height: 152px;
+}
+
+@media (width < 48rem), (height < 30rem) {
+  .home {
+    gap: 0.5rem;
+    margin-top: -0.5rem;
+  }
+
+  .home .main {
+    gap: 0;
+  }
+
+  .home .main > section {
+    margin-top: 0.5rem;
+  }
+
+  .home .chart-box:not(.short) {
+    min-height: 18rem;
+  }
+
+  .home .readout {
+    min-height: 3rem;
+  }
+
+  .home .chart-foot {
+    column-gap: 0.5rem;
+    font-size: 0.875rem;
+  }
+
+  .home .chart-foot .todo {
+    gap: 0.25rem;
+    font-size: inherit;
+  }
+
+  .home .chart {
+    gap: 0.25rem;
+  }
+
+  /* What tells that this is a demonstration goes below the name and the account. */
+  .bar > .badge {
+    order: 1;
+  }
+}
+
+/* A wide window: the value and the chart, what needs attention and the net worth on their right,
+   and the table below. The same limits as in Overview.svelte. */
+@media (width >= 68rem) and (height >= 30rem) {
+  .home {
+    grid-template-rows: auto auto 1fr;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+
+  .home > * {
+    grid-column: 1 / -1;
+  }
+
+  .home > .main {
+    grid-row: 2 / span 2;
+    grid-column: 1;
+    align-content: start;
+    padding: 1.25rem;
+    border-radius: 0.75rem;
+    background: var(--surface);
+  }
+
+  .home > :is(.attention, .worth-box) {
+    grid-column: 2;
+  }
+
+  .home > .attention {
+    grid-row: 2;
+  }
+
+  .home > .worth-box {
+    grid-row: 3;
+    align-self: start;
+    padding: 1.25rem;
+    border-radius: 0.75rem;
+    background: var(--surface);
+  }
+
+  .home:not(:has(> .attention > *)) > .worth-box {
+    grid-row: 2 / span 2;
+  }
+
+  /* Nothing on the right: the chart takes all the width. */
+  .home:not(:has(> .worth-box, > .attention > *)) > .main {
+    grid-column: 1 / -1;
+  }
+
+  .home .main .chart-box:not(.short) {
+    min-height: 25rem;
+  }
+
+  .worth-box .figures {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .worth-box .figures > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1rem;
+    align-items: baseline;
+    justify-content: space-between;
+    padding-block: 0.375rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .worth-box .figures dd {
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  .worth-box .figures > div:first-child dd {
+    font-size: 1.5rem;
+  }
+}

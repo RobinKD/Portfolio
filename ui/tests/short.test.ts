@@ -420,7 +420,8 @@ describe("the forms", () => {
   it("confirm a dividend owed to the lender as a cost", async () => {
     answers["overview"] = () => ({ ...overview(), dividends: [PROPOSED] });
     await open();
-    await screen.findByText(/^To pay to the lender/);
+    await click("1 dividend to confirm");
+    screen.getByText(/^To pay to the lender/);
     await click(/^Confirm…/);
     within(front()).getByText(/^To pay to the lender/);
     expect(within(front()).queryByLabelText(/^Tax/)).toBeNull();

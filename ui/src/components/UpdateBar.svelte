@@ -1,13 +1,7 @@
 <script lang="ts">
   import type { Asset } from "../lib/api";
   import { settings } from "../lib/settings.svelte";
-  import {
-    assetName,
-    entities,
-    errorText,
-    t,
-    timeText,
-  } from "../lib/state.svelte";
+  import { assetName, entities, errorText, t } from "../lib/state.svelte";
   import {
     keepListing,
     startUpdate,
@@ -15,6 +9,10 @@
     withoutHistory,
   } from "../lib/update.svelte";
   import LinkForm from "./LinkForm.svelte";
+  import UpdateStatus from "./UpdateStatus.svelte";
+
+  /** How the updates went. Their button and the last time can be elsewhere on the page. */
+  let { withButton = true }: { withButton?: boolean } = $props();
 
   const texts = $derived(t().update);
 
@@ -43,25 +41,14 @@
 </script>
 
 {#if update.available}
-  <div class="update">
-    <p class="hint" role="status">
-      {#if update.running}
-        {texts.running(update.done, update.total)}
-      {:else if update.revision > 0 && update.nothing && problems.length === 0}
-        {texts.nothing}
-      {:else if settings.updated}
-        {(settings.incomplete ? texts.incomplete : texts.last)(
-          timeText(settings.updated),
-        )}
-      {/if}
-      {#if !update.running && update.pricesChecked > settings.updated}
-        <br />{texts.checked(timeText(update.pricesChecked))}
-      {/if}
-    </p>
-    <button disabled={update.running} onclick={() => startUpdate()}>
-      {texts.start}
-    </button>
-  </div>
+  {#if withButton}
+    <div class="update">
+      <UpdateStatus />
+      <button disabled={update.running} onclick={() => startUpdate()}>
+        {texts.start}
+      </button>
+    </div>
+  {/if}
   {#each problems as [reason, names] (reason)}
     <p class="error" role="alert">{names.join(", ")}<br />{reason}</p>
   {/each}

@@ -2,7 +2,13 @@
   import type { Snippet } from "svelte";
 
   import type { Trade } from "../lib/api";
-  import { dayNumber, extremes, type Line, nearest } from "../lib/chart";
+  import {
+    dayNumber,
+    extremes,
+    isBlank,
+    type Line,
+    nearest,
+  } from "../lib/chart";
   import type { Unit } from "../lib/format";
   import { formatHeld, formatPrice } from "../lib/format";
   import { language } from "../lib/settings.svelte";
@@ -44,6 +50,11 @@
     rowActions?: Snippet<[string]>;
     /** What to know about the values. */
     notes: string[];
+    /** Whether the page has the zoom bar and the button of the table elsewhere. */
+    bare?: boolean;
+    asTable?: boolean;
+    /** Leaves room on a phone for what follows. */
+    low?: boolean;
     /** Said instead of the chart if it has no value at all. */
     empty: string;
   }
@@ -66,6 +77,9 @@
     dayActions,
     rowActions,
     notes,
+    bare = false,
+    asTable = $bindable(false),
+    low = false,
     empty,
   }: Props = $props();
 
@@ -102,14 +116,9 @@
   function look(view: View | null) {
     zoom.show(view);
     if (day !== null) day = inside(day, zoom.view);
-    if (kept !== null) kept = inside(kept, zoom.view);
   }
-  let asTable = $state(false);
 
-  const isEmpty = $derived(
-    !trades?.length &&
-      lines.every(({ values }) => values.every((value) => value === null)),
-  );
+  const isEmpty = $derived(!trades?.length && isBlank(lines));
   const show = (value: string | null | undefined) =>
     typeof value === "string" ? format(value) : "–";
 
@@ -190,13 +199,15 @@
   {#if isEmpty}
     <p class="empty">{empty}</p>
   {:else}
-    <button
-      type="button"
-      class={{ below: !asTable }}
-      onclick={() => (asTable = !asTable)}
-    >
-      {asTable ? texts.chart : texts.table}
-    </button>
+    {#if !bare}
+      <button
+        type="button"
+        class={{ below: !asTable }}
+        onclick={() => (asTable = !asTable)}
+      >
+        {asTable ? texts.chart : texts.table}
+      </button>
+    {/if}
     {#if asTable}
       <Pages items={rows.toReversed()}>
         {#snippet children(shown: typeof rows)}
@@ -275,6 +286,7 @@
         trades={shownTrades}
         marks={shownMarks.length > MAX_MARKS ? [] : shownMarks}
         {unit}
+        {low}
         {fromZero}
         {current}
         {isRead}
@@ -282,7 +294,7 @@
           const target = days[index];
           if (target !== undefined) read(target, keep);
         }}
-        onleave={() => (day = kept)}
+        onleave={() => (day = kept === null ? null : inside(kept, zoom.view))}
         onview={look}
         {label}
         text={spoken}
@@ -321,7 +333,9 @@
         read(day, true);
       })}
     {/if}
-    <ZoomBar {zoom} day={days[current] ?? 0} onview={look} />
+    {#if !bare}
+      <ZoomBar {zoom} day={days[current] ?? 0} onview={look} />
+    {/if}
   {/if}
   {#each notes as note (note)}<p class="hint note">{note}</p>{/each}
 </div>

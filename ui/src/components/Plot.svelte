@@ -30,6 +30,8 @@
     /** Values to point out, all visible. */
     marks: { date: string; value: string }[];
     unit: Unit;
+    /** Leaves room on a phone for what follows. */
+    low: boolean;
     fromZero: boolean;
     /** Index of the day to read. */
     current: number;
@@ -54,6 +56,7 @@
     trades,
     marks,
     unit,
+    low,
     fromZero,
     current,
     isRead,
@@ -66,9 +69,9 @@
   }: Props = $props();
 
   const id = $props.id();
-  const HEIGHT = 240;
+  const HEIGHT = $derived(low ? 152 : 240);
   const TOP = 12;
-  const BOTTOM = HEIGHT - 28;
+  const BOTTOM = $derived(HEIGHT - 28);
   /** About the width of a digit of the labels, on the wide side. */
   const LETTER = 7.5;
   /** Names fit next to the ends of the lines from this width on. */
@@ -399,7 +402,7 @@
 
 <p {id} class="spoken">{description}</p>
 <div
-  class="plot"
+  class={["plot", { low }]}
   role="slider"
   tabindex="0"
   aria-label={label}

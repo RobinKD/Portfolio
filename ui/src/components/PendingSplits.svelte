@@ -3,15 +3,17 @@
   import { formatHeld, isSome } from "../lib/format";
   import { language } from "../lib/settings.svelte";
   import { assetName, dateText, errorText, t } from "../lib/state.svelte";
+  import FormDialog from "./FormDialog.svelte";
 
   interface Props {
     splits: PendingSplit[];
     /** Whether a single account is shown, while a split is about all of them. */
     ofAccount: boolean;
     onsaved: () => void;
+    onclose: () => void;
   }
 
-  let { splits, ofAccount, onsaved }: Props = $props();
+  let { splits, ofAccount, onsaved, onclose }: Props = $props();
 
   const texts = $derived(t().reportedSplit);
   let error = $state.raw<unknown>(null);
@@ -40,41 +42,53 @@
   }
 </script>
 
-<div class="missing">
-  {#if error !== null}<p class="error" role="alert">{errorText(error)}</p>{/if}
-  <ul>
-    {#each splits as split (keyOf(split))}
-      <li>
-        <span>
-          {describe(split)}
-          {#if isSome(split.heldBefore) || !isSome(split.owedBefore)}
-            {texts.effect(
-              formatHeld(split.heldBefore, language()),
-              formatHeld(split.heldAfter, language()),
-            )}
-          {/if}
-          {#if isSome(split.owedBefore)}
-            {texts.owedEffect(
-              formatHeld(split.owedBefore, language()),
-              formatHeld(split.owedAfter, language()),
-            )}
-          {/if}
-        </span>
-        <span>
-          {#each [true, false] as apply (apply)}
-            {const label = $derived(apply ? texts.apply : texts.ignore)}
-            <button
-              aria-label={t().actions.of(label, describe(split))}
-              disabled={answered.includes(keyOf(split))}
-              onclick={() => answer(split, apply)}
-            >
-              {label}
-            </button>
-          {/each}
-        </span>
-      </li>
-    {/each}
-  </ul>
-  {#if ofAccount}<p class="hint">{texts.everywhere}</p>{/if}
-  <p class="hint">{texts.hint}</p>
-</div>
+<FormDialog
+  title={texts.title}
+  cancelLabel={t().actions.close}
+  submitLabel={null}
+  informative
+  submit={() => undefined}
+  {onclose}
+>
+  <div class="missing">
+    {#if error !== null}<p class="error" role="alert">
+        {errorText(error)}
+      </p>{/if}
+    <ul>
+      {#each splits as split (keyOf(split))}
+        <li>
+          <span>
+            {describe(split)}
+            {#if isSome(split.heldBefore) || !isSome(split.owedBefore)}
+              {texts.effect(
+                formatHeld(split.heldBefore, language()),
+                formatHeld(split.heldAfter, language()),
+              )}
+            {/if}
+            {#if isSome(split.owedBefore)}
+              {texts.owedEffect(
+                formatHeld(split.owedBefore, language()),
+                formatHeld(split.owedAfter, language()),
+              )}
+            {/if}
+          </span>
+          <span>
+            {#each [true, false] as apply (apply)}
+              {const label = $derived(apply ? texts.apply : texts.ignore)}
+              <button
+                type="button"
+                aria-label={t().actions.of(label, describe(split))}
+                disabled={answered.includes(keyOf(split))}
+                onclick={() => answer(split, apply)}
+              >
+                {label}
+              </button>
+            {/each}
+          </span>
+        </li>
+      {/each}
+    </ul>
+    {#if ofAccount}<p class="hint">{texts.everywhere}</p>{/if}
+    <p class="hint">{texts.hint}</p>
+  </div>
+</FormDialog>

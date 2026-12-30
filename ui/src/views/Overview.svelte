@@ -3,6 +3,7 @@
   import { MediaQuery } from "svelte/reactivity";
 
   import AssetDialog from "../components/AssetDialog.svelte";
+  import Attention from "../components/Attention.svelte";
   import Evolution from "../components/Evolution.svelte";
   import FiredAlerts from "../components/FiredAlerts.svelte";
   import Figures from "../components/Figures.svelte";
@@ -10,14 +11,12 @@
   import Head from "../components/Head.svelte";
   import HoldingDialog from "../components/HoldingDialog.svelte";
   import HoldingRows from "../components/HoldingRows.svelte";
+  import HomeTools from "../components/HomeTools.svelte";
   import Icon from "../components/Icon.svelte";
   import Missing from "../components/Missing.svelte";
   import NetWorth from "../components/NetWorth.svelte";
-  import PendingDividends from "../components/PendingDividends.svelte";
-  import PendingSplits from "../components/PendingSplits.svelte";
   import Results from "../components/Results.svelte";
   import TransactionForm from "../components/TransactionForm.svelte";
-  import SyncButtons from "../components/SyncButtons.svelte";
   import UpdateBar from "../components/UpdateBar.svelte";
   import WatchList from "../components/WatchList.svelte";
   import { checkAlerts } from "../lib/alerts.svelte";
@@ -55,7 +54,10 @@
 
   /** Where the style sheet makes cards of the rows of a table. */
   const isNarrow = new MediaQuery("(width < 68rem), (height < 30rem)");
+  /** Where the navigation is at the bottom, and the first screen is short. */
+  const isPhone = new MediaQuery("(width < 48rem), (height < 30rem)");
 
+  let title = $state<HTMLElement>();
   let opened = $state.raw<Holding | null>(null);
   /** An asset held in several accounts, to choose one. */
   let shared = $state.raw<AssetRow | null>(null);
@@ -187,35 +189,42 @@
   }
 </script>
 
+{#snippet allFigures()}
+  <button
+    type="button"
+    class="todo plain"
+    aria-haspopup="dialog"
+    onclick={() => (showsAll = true)}
+  >
+    {texts.allFigures}
+    <Icon name="next" />
+  </button>
+{/snippet}
+
 {#if watched}
   <Market asset={watched} onback={closeAsset} />
 {:else}
   <div class="home">
     <header>
-      <h1>{t().nav.overview}</h1>
+      <h1 tabindex="-1" bind:this={title}>{t().nav.overview}</h1>
+      <HomeTools />
     </header>
 
     <div class="attention">
       <FiredAlerts />
-      <UpdateBar />
-      <SyncButtons />
+      <UpdateBar withButton={false} />
       <Missing {missing} onsaved={refresh} />
       {#if loaded.failure}
         <p class="error" role="alert">{errorText(loaded.failure.error)}</p>
       {:else if shown}
-        {#if shown.splits.length > 0}
-          <PendingSplits
-            splits={shown.splits}
-            ofAccount={account !== ""}
-            onsaved={refresh}
-          />
-        {/if}
-        {#if shown.dividends.length > 0}
-          <PendingDividends
-            dividends={shown.dividends}
-            onsaved={() => (result = load())}
-          />
-        {/if}
+        <Attention
+          splits={shown.splits}
+          dividends={shown.dividends}
+          ofAccount={account !== ""}
+          onsplit={refresh}
+          ondividend={() => (result = load())}
+          ondone={() => title?.focus({ preventScroll: true })}
+        />
       {/if}
     </div>
 
@@ -242,20 +251,13 @@
           {hasWorth}
           itemNotes={oldItemNotes(shown?.oldItems ?? [])}
           worthFirst={!hasResults}
+          low={isPhone.current}
+          beside={shown && "performance" in shown.portfolio
+            ? allFigures
+            : undefined}
           {instead}
         />
       </section>
-      {#if shown && "performance" in shown.portfolio}
-        <button
-          type="button"
-          class="todo plain"
-          aria-haspopup="dialog"
-          onclick={() => (showsAll = true)}
-        >
-          {texts.allFigures}
-          <Icon name="next" />
-        </button>
-      {/if}
     </div>
 
     {#if shown && !loaded.failure}

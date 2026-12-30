@@ -360,13 +360,21 @@ export const fr: Messages = {
       percent: "les gains en pourcentage",
       money: "les gains en argent",
     },
-    gainsHint: "Touchez un montant pour voir les gains en argent ou en %.",
+    gainsHint: "Touchez un montant : gains en argent ou en %.",
     since: {
       held: "depuis l’achat",
       short: "depuis la vente à découvert",
       mixed: "depuis l’achat ou la vente à découvert",
     },
     accounts: (count) => `${String(count)} comptes`,
+    dividendsToConfirm: (count) =>
+      count === 1
+        ? "1 dividende à confirmer"
+        : `${String(count)} dividendes à confirmer`,
+    splitsToDecide: (count) =>
+      count === 1
+        ? "1 fractionnement attend votre réponse"
+        : `${String(count)} fractionnements attendent votre réponse`,
     inAccounts:
       "Cet actif est dans plusieurs comptes. Choisissez-en un pour ses chiffres, son évolution et sa vente.",
     byAccount: "Par compte",
@@ -440,6 +448,7 @@ export const fr: Messages = {
   chart: {
     title: "Évolution",
     measure: "Graphique",
+    options: "Options du graphique",
     none: "Rien à tracer pour cette période.",
     measures: {
       value: "Valeur",
@@ -599,6 +608,7 @@ export const fr: Messages = {
       "Les cours automatiques d’une autre source sont remplacés. Les transactions et les cours saisis à la main sont conservés.",
   },
   reportedSplit: {
+    title: "Fractionnements signalés",
     found: (asset: string, ratio: string, date: string) =>
       `${asset} : fractionnement de ${ratio} le ${date}.`,
     effect: (before: string, after: string) =>

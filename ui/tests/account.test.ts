@@ -438,6 +438,11 @@ describe("the overview", () => {
     expect(asked("overview")).toHaveLength(1);
   });
 
+  const ATTENTION = [
+    ["1 split waits for your answer", 1],
+    ["1 dividend to confirm", 0],
+  ] as const;
+
   it("shows only what concerns the account", async () => {
     settings.account = "a1";
     await open();
@@ -448,9 +453,16 @@ describe("the overview", () => {
     expect(within(holdings).getAllByRole("rowheader").map(text)).toEqual([
       expect.stringMatching(/^World PEA, 2/),
     ]);
-    expect(within(total).getAllByText(/World/).length).toBeGreaterThan(0);
-    expect(within(total).queryByText(/Motors/)).toBeNull();
-    expect(within(total).getByText(/for all accounts together/)).toBeTruthy();
+    for (const [row, others] of ATTENTION) {
+      await userEvent.click(within(total).getByText(row));
+      const waiting = within(screen.getByRole("dialog"));
+      expect(waiting.getAllByText(/World/).length).toBeGreaterThan(0);
+      expect(waiting.queryByText(/Motors/)).toBeNull();
+      expect(waiting.queryAllByText(/for all accounts together/)).toHaveLength(
+        others,
+      );
+      await userEvent.click(waiting.getByRole("button", { name: "Close" }));
+    }
 
     const worth = await section("Net worth: PEA");
     expect(await figures("Net worth: PEA")).toMatchObject({

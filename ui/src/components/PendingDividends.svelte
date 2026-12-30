@@ -19,14 +19,15 @@
   interface Props {
     dividends: ProposedDividend[];
     onsaved: () => void;
+    onclose: () => void;
   }
 
-  let { dividends, onsaved }: Props = $props();
+  /** In a dialog, whose questions open above it rather than inside its form. */
+  let { dividends, onsaved, onclose }: Props = $props();
 
   /** Years of dividends can be found at once. */
   const SHOWN = 3;
 
-  const id = $props.id();
   const texts = $derived(t().reportedDividend);
   let error = $state.raw<unknown>(null);
   /** A second click would answer again. */
@@ -104,71 +105,81 @@
   }
 </script>
 
-<section
-  class="missing"
-  aria-labelledby="{id}-title"
-  tabindex="-1"
-  bind:this={box}
+<FormDialog
+  title={texts.title}
+  cancelLabel={t().actions.close}
+  submitLabel={null}
+  informative
+  submit={() => undefined}
+  {onclose}
 >
-  <h3 id="{id}-title">{texts.title}</h3>
-  <p class="hint">{texts.hint}</p>
-  {#if error !== null}<p class="error" role="alert">{errorText(error)}</p>{/if}
-  <Pages items={newestFirst} size={SHOWN}>
-    {#snippet children(shown: ProposedDividend[])}
-      <ul>
-        {#each shown as dividend (`${dividend.account} ${dividend.asset} ${dividend.exDate}`)}
-          <li>
-            <span>
-              {describe(dividend)}
-              <small>{amounts(dividend)}</small>
-              {#if dividend.owed}<small>{texts.owed}</small>{/if}
-              {#if dividend.entered !== null}
-                <small>{texts.entered(dateText(dividend.entered))}</small>
-              {/if}
-            </span>
-            <span>
-              <button
-                aria-label={t().actions.of(texts.confirm, describe(dividend))}
-                disabled={busy}
-                onclick={() => (confirming = dividend)}
-              >
-                {texts.confirm}
-              </button>
-              <button
-                aria-label={t().actions.of(texts.ignore, describe(dividend))}
-                disabled={busy}
-                onclick={() => ignore(dividend)}
-              >
-                {texts.ignore}
-              </button>
-            </span>
-          </li>
-        {/each}
-      </ul>
-    {/snippet}
-  </Pages>
-  {#if dividends.length > 1}
-    <div class="actions">
-      {#if sure.length > 0}
+  <div class="missing" tabindex="-1" bind:this={box}>
+    <p class="hint">{texts.hint}</p>
+    {#if error !== null}<p class="error" role="alert">
+        {errorText(error)}
+      </p>{/if}
+    <Pages items={newestFirst} size={SHOWN}>
+      {#snippet children(shown: ProposedDividend[])}
+        <ul>
+          {#each shown as dividend (`${dividend.account} ${dividend.asset} ${dividend.exDate}`)}
+            <li>
+              <span>
+                {describe(dividend)}
+                <small>{amounts(dividend)}</small>
+                {#if dividend.owed}<small>{texts.owed}</small>{/if}
+                {#if dividend.entered !== null}
+                  <small>{texts.entered(dateText(dividend.entered))}</small>
+                {/if}
+              </span>
+              <span>
+                <button
+                  type="button"
+                  aria-label={t().actions.of(texts.confirm, describe(dividend))}
+                  disabled={busy}
+                  onclick={() => (confirming = dividend)}
+                >
+                  {texts.confirm}
+                </button>
+                <button
+                  type="button"
+                  aria-label={t().actions.of(texts.ignore, describe(dividend))}
+                  disabled={busy}
+                  onclick={() => ignore(dividend)}
+                >
+                  {texts.ignore}
+                </button>
+              </span>
+            </li>
+          {/each}
+        </ul>
+      {/snippet}
+    </Pages>
+    {#if dividends.length > 1}
+      <div class="actions">
+        {#if sure.length > 0}
+          <button
+            type="button"
+            onclick={() =>
+              (all = {
+                answer: "confirm",
+                chosen: sure,
+                left: dividends.length - sure.length,
+              })}
+          >
+            {texts.all(sure.length)}
+          </button>
+        {/if}
         <button
+          type="button"
           onclick={() =>
-            (all = {
-              answer: "confirm",
-              chosen: sure,
-              left: dividends.length - sure.length,
-            })}
+            (all = { answer: "ignore", chosen: dividends, left: 0 })}
         >
-          {texts.all(sure.length)}
+          {texts.ignoreAll(dividends.length)}
         </button>
-      {/if}
-      <button
-        onclick={() => (all = { answer: "ignore", chosen: dividends, left: 0 })}
-      >
-        {texts.ignoreAll(dividends.length)}
-      </button>
-    </div>
-  {/if}
-</section>
+      </div>
+    {/if}
+  </div>
+</FormDialog>
 
 {#if confirming}
   <IncomeForm

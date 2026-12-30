@@ -162,13 +162,20 @@ beforeEach(() => {
   }));
 });
 
-const show = () =>
-  render(Evolution, { scope: {}, currency: "EUR", version: {} });
+/** With the options of the chart open: they have the zoom bar and the table. */
+async function show() {
+  const shown = render(Evolution, { scope: {}, currency: "EUR", version: {} });
+  await userEvent.click(screen.getByText("Chart options"));
+  await waitFor(() => {
+    expect(document.querySelector("details")?.open).toBe(true);
+  });
+  return shown;
+}
 
 describe("the zoom of a chart", () => {
   it("shows more days with the buttons, and says which", async () => {
     answer(({ visible }) => series(visible));
-    show();
+    await show();
     await slider();
     expect(range()).toBe(WHOLE);
     screen.getByText("One value every 8 days");
@@ -207,9 +214,27 @@ describe("the zoom of a chart", () => {
     screen.getByText("One value every 8 days");
   });
 
+  it("works with the options closed, and then says which days are shown", async () => {
+    answer(({ visible }) => series(visible));
+    await show();
+    await userEvent.click(screen.getByText("Chart options"));
+    await waitFor(() => {
+      expect(document.querySelector("details")?.open).toBe(false);
+    });
+    const told = () =>
+      screen
+        .getAllByRole("status")
+        .filter((status) => !status.closest("details"))
+        .map((status) => status.textContent);
+    expect(told()).toEqual([""]);
+    (await slider()).focus();
+    await userEvent.keyboard("+");
+    expect(told()).toEqual(["From Feb 9, 2024 to Mar 19, 2028"]);
+  });
+
   it("follows the day being read with the keyboard", async () => {
     answer(({ visible }) => series(visible));
-    show();
+    await show();
     (await slider()).focus();
     await userEvent.keyboard("{Home}");
     for (let press = 0; press < 9; press += 1) await userEvent.keyboard("+");
@@ -220,7 +245,7 @@ describe("the zoom of a chart", () => {
         end: "2021-02-03",
       });
     });
-    await screen.findByRole("status");
+    await screen.findAllByRole("status");
     await waitFor(async () => {
       await userEvent.keyboard("{Home}{ArrowRight}");
       expect(await spoken()).toContain("Jan 2, 2020, Market value €1.00");
@@ -237,7 +262,7 @@ describe("the zoom of a chart", () => {
 
   it("zooms at the pointer with Ctrl, and leaves a plain wheel to the page", async () => {
     answer(({ visible }) => series(visible));
-    show();
+    await show();
     const chart = await slider();
     const wheel = async (init: WheelEventInit) => {
       const event = createEvent.wheel(chart, init);
@@ -272,7 +297,7 @@ describe("the zoom of a chart", () => {
           })
         : series(),
     );
-    show();
+    await show();
     await slider();
     await click("Zoom in");
     await waitFor(() => {
@@ -301,7 +326,7 @@ describe("the zoom of a chart", () => {
   it("starts again with another period or account, not with another measure or an update", async () => {
     let factor = 1;
     answer(({ visible }) => series(visible, factor));
-    const { rerender } = show();
+    const { rerender } = await show();
     await slider();
     await click("Zoom in");
     const zoomed = range();
@@ -346,7 +371,7 @@ describe("the zoom of a chart", () => {
       if (visible) throw { code: "overflow" } as unknown as Error;
       return series();
     });
-    show();
+    await show();
     await slider();
     await click("Zoom in");
     await screen.findByText(/too large/);
@@ -357,7 +382,7 @@ describe("the zoom of a chart", () => {
 
   it("stops asking once the chart is closed", async () => {
     answer(({ visible }) => series(visible));
-    const { unmount } = show();
+    const { unmount } = await show();
     await slider();
     await click("Zoom in");
     await screen.findByText("One value every 4 days");
@@ -374,7 +399,7 @@ describe("the zoom of a chart", () => {
       new DOMRect(0, 0, 700, 240),
     );
     answer(({ visible }) => series(visible));
-    show();
+    await show();
     const chart = await slider();
     const finger = async (type: string, pointerId: number, clientX: number) => {
       const event = new MouseEvent(type, { bubbles: true, clientX });

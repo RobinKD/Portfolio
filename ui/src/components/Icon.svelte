@@ -30,6 +30,8 @@
     next: "M9 5l7 7-7 7",
     previousBusy: "M18 5l-7 7 7 7M5 12h.01",
     nextBusy: "M6 5l7 7-7 7M19 12h.01",
+    refresh: "M20 12a8 8 0 1 1-2.5-5.8L20 8.5M20 3v5.5h-5.5",
+    sync: "M7 3h10v18H7zM10 18h4M2 9v6M22 9v6",
     edit: "M4 20l1-4L16 5l3 3L8 19zM13.5 7.5l3 3",
     delete: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
   };

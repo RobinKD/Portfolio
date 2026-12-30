@@ -275,8 +275,11 @@ Le fichier JSON contient `format` (`portfolio-exchange`), `version` (`1`, `2` s'
 ### Accueil
 
 - **Valeur** : la valeur de marché des positions, puis le gain et le rendement depuis l'achat, puis ceux de la période. Touchez la valeur pour passer des euros aux dollars, et retour ; ce choix est aussi dans *Réglages*.
-- **Voir tous les chiffres** : capital investi, gain réalisé, frais, dividendes et le reste, avec les dates de la période.
-- **Positions** : une ligne par actif, la plus grande valeur d'abord. Un actif détenu dans plusieurs comptes a une seule ligne, avec son total ; l'ouvrir montre chaque compte, à choisir pour ses détails ou pour vendre. S'il manque un cours ou un taux, la ligne nomme le compte concerné.
+- **À traiter** : les dividendes à confirmer et les fractionnements signalés prennent chacun une ligne, qui ouvre la liste et ses réponses.
+- **Options du graphique** : la mesure affichée (valeur, gain, rendement, patrimoine net), le tableau et les boutons de zoom.
+- **En haut** : les petits boutons mettent à jour les cours et synchronisent avec un appareil associé, qui est nommé.
+- **Voir tous les chiffres** : capital investi, gain réalisé, frais, dividendes et le reste, avec les dates de la période. Le coût d'une unité a au plus quatre décimales à partir de 1.
+- **Positions** : une ligne par actif, la plus grande valeur d'abord. Un actif détenu dans plusieurs comptes a une seule ligne, avec son total et le nombre des comptes qui le détiennent encore ; l'ouvrir montre chaque compte, à choisir pour ses détails ou pour vendre. S'il manque un cours ou un taux, la ligne nomme le compte concerné.
 - **Gains en % ou en argent** : sur un écran étroit, touchez les montants d'une ligne pour changer toutes les lignes. Le reste de la ligne ouvre les détails. Un écran large montre les deux.
 
 La devise et la forme des gains sont gardées sur cet appareil, sans être sauvegardées ni synchronisées.
@@ -291,7 +294,7 @@ Le zoom choisit les jours affichés, jusqu'à une semaine environ. **Il ne chang
 | Zoomer, dézoomer | Écarter ou rapprocher deux doigts | Ctrl + molette | `+` et `-` |
 | Se déplacer | Deux doigts de côté | Maj + molette, ou molette horizontale | Flèches, au bord |
 
-Les boutons *+*, *−* et *Tout voir* font de même. Le zoom repart de la période entière si vous changez de période, de compte ou d'actif ; il reste après une mise à jour, une correction ou un changement de mesure ou de devise.
+Les boutons *+*, *−* et *Tout voir*, dans *Options du graphique* sur l'*Accueil* et dans les détails d'une position, font de même. Le zoom repart de la période entière si vous changez de période, de compte ou d'actif ; il reste après une mise à jour, une correction ou un changement de mesure ou de devise.
 
 ### Corriger un cours
 

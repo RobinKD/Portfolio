@@ -866,7 +866,8 @@ describe("dividends and interest", () => {
       overview: () => ({ ...OVERVIEW, dividends }),
       confirm_dividends: () => ((dividends = []), null),
     });
-    await screen.findByText("Dividends to confirm");
+    await userEvent.click(await screen.findByText("1 dividend to confirm"));
+    screen.getByRole("dialog", { name: "Dividends to confirm" });
     expect(screen.getByText("$8.53 gross: 25 × $0.341")).toBeTruthy();
     expect(screen.queryByText(/^Confirm all/)).toBeNull();
     const confirm = `Confirm…: ${named("May 6, 2024")}`;
@@ -890,7 +891,12 @@ describe("dividends and interest", () => {
     expect(calls).toEqual([["confirm_dividends", { dividends: [received] }]]);
     await waitFor(() => {
       expect(screen.queryByText("Dividends to confirm")).toBeNull();
+      // Its row is gone too: the keyboard goes on from the top.
+      expect(document.activeElement).toBe(
+        screen.getByRole("heading", { level: 1 }),
+      );
     });
+    expect(screen.queryByText(/dividends? to confirm/)).toBeNull();
   });
 
   it("are confirmed or ignored together, except doubtful ones", async () => {
@@ -908,13 +914,14 @@ describe("dividends and interest", () => {
         return null;
       },
     });
-    await screen.findByText(/already entered: a dividend on Apr 12, 2024/);
+    await userEvent.click(await screen.findByText("4 dividends to confirm"));
+    screen.getByText(/already entered: a dividend on Apr 12, 2024/);
     // From the newest, a few at a time.
     expect(screen.queryByText(new RegExp(named("Jan 5, 2024")))).toBeNull();
     await click("Confirm all (3)");
     expect(screen.getByText(/^3 dividends .* no tax withheld/)).toBeTruthy();
     expect(screen.getByText(/already entered: 1\./)).toBeTruthy();
-    await click("Confirm", screen.getByRole("dialog"));
+    await click("Confirm", screen.getAllByRole("dialog").at(-1));
     const { account, asset, gross, currency } = PROPOSED;
     const received = ["2024-03-05", "2024-02-05", "2024-01-05"].map((day) => ({
       ...{ account, asset, owed: false, gross, currency },
@@ -925,11 +932,12 @@ describe("dividends and interest", () => {
     await click(`Ignore: ${named("Apr 5, 2024")}`);
     await screen.findByText("Ignore all (3)");
     // The others can still be answered, and the keyboard is still there.
-    expect(document.activeElement).toBe(
-      screen.getByRole("region", { name: "Dividends to confirm" }),
+    expect(document.activeElement?.className).toBe("missing");
+    expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(
+      true,
     );
     await click("Ignore all (3)");
-    await click("Ignore", screen.getByRole("dialog"));
+    await click("Ignore", screen.getAllByRole("dialog").at(-1));
     const key = (exDate: string) => ({ account, asset, exDate });
     expect(calls).toEqual([
       ["ignore_dividends", { dividends: [key("2024-04-05")] }],
@@ -1222,6 +1230,7 @@ describe("sources", () => {
     });
     expect((await screen.findByRole("alert")).textContent).toContain("World");
     await screen.findByText("Old price: Jan 5, 2024");
+    await click("1 split waits for your answer");
     expect(screen.getByText(/10 units become 100/)).toBeTruthy();
     // The holding, its account and the total.
     expect(screen.getAllByText(/^Uncertain result/)).toHaveLength(3);
@@ -1252,7 +1261,9 @@ describe("sources", () => {
       screen.getByRole<HTMLButtonElement>("button", {
         name: `${action}: World: split 10 for 1 on Jun ${String(day)}, 2024.`,
       });
-    await screen.findByText(/on Jun 10/);
+    await userEvent.click(
+      await screen.findByText("2 splits wait for your answer"),
+    );
     await userEvent.click(button("Apply", 10));
     // A second answer about the same split would be refused.
     expect(button("Apply", 10).disabled).toBe(true);

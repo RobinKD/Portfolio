@@ -364,13 +364,21 @@ export const en = {
       percent: "the gains in percent",
       money: "the gains in money",
     },
-    gainsHint: "Touch an amount to see the gains in money or in percent.",
+    gainsHint: "Touch an amount: gains in money or in percent.",
     since: {
       held: "since purchase",
       short: "since the short sale",
       mixed: "since purchase or short sale",
     },
     accounts: (count: number) => `${String(count)} accounts`,
+    dividendsToConfirm: (count: number) =>
+      count === 1
+        ? "1 dividend to confirm"
+        : `${String(count)} dividends to confirm`,
+    splitsToDecide: (count: number) =>
+      count === 1
+        ? "1 split waits for your answer"
+        : `${String(count)} splits wait for your answer`,
     inAccounts:
       "This asset is in several accounts. Choose one for its figures, its evolution and its sale.",
     byAccount: "By account",
@@ -449,6 +457,7 @@ export const en = {
   chart: {
     title: "Evolution",
     measure: "Chart",
+    options: "Chart options",
     none: "Nothing to draw for this period.",
     measures: {
       value: "Value",
@@ -612,6 +621,7 @@ export const en = {
       "Automatic prices of another source are replaced. Transactions and prices entered by hand are kept.",
   },
   reportedSplit: {
+    title: "Reported splits",
     found: (asset: string, ratio: string, date: string) =>
       `${asset}: split ${ratio} on ${date}.`,
     effect: (before: string, after: string) =>
