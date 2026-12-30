@@ -123,6 +123,11 @@ describe("formatting", () => {
     expect(plain(formatUnitCost("0.0000123456", "EUR", "fr"))).toBe(
       "0,00001235 €",
     );
+    // Above 1, a cost has at most four decimals.
+    const cost = (value: string) => plain(formatUnitCost(value, "EUR", "fr"));
+    expect(["84.52432432", "84.5", "1", "0.99999999"].map(cost)).toEqual([
+      ...["84,5243 €", "84,50 €", "1,00 €", "0,99999999 €"],
+    ]);
   });
 
   it("gives gains a sign, except when they round to zero", () => {

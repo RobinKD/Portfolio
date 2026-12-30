@@ -27,6 +27,10 @@
       ? formatMoney(performance.marketValue, settings.currency, language())
       : settings.currency,
   );
+  /** A long number gets smaller letters rather than a break. */
+  const size = $derived(
+    value.length > 15 ? "longest" : value.length > 12 ? "long" : undefined,
+  );
   const gain = (amount: string) =>
     formatGain(amount, settings.currency, language());
   const percent = (amount: string) => formatPercent(amount, language());
@@ -42,6 +46,7 @@
   <h2>{title}</h2>
   <button
     type="button"
+    class={size}
     aria-label={texts.switches(
       performance ? t().actions.of(texts.marketValue, value) : value,
       texts.inCurrency[other],

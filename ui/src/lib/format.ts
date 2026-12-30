@@ -81,6 +81,8 @@ function format(
 const ALL_DIGITS = 28;
 /** Enough for any real holding, and short when a split left an endless fraction. */
 const RESULT_DIGITS = 8;
+/** Enough for the cost of a unit, unless it is worth less than 1. */
+const COST_DIGITS = 4;
 
 export function formatQuantity(value: string, language: Language): string {
   return format(value, language, { maximumFractionDigits: ALL_DIGITS });
@@ -99,7 +101,9 @@ export function formatUnitCost(
 ): string {
   return format(value, language, {
     ...money(currency),
-    maximumFractionDigits: RESULT_DIGITS,
+    maximumFractionDigits: /^-?0*(\.|$)/.test(value)
+      ? RESULT_DIGITS
+      : COST_DIGITS,
   });
 }
 
