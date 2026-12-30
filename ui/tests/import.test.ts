@@ -356,7 +356,7 @@ it("does not keep a file chosen after the settings were left", async () => {
   answers["open_import"] = () => new Promise((resolve) => (choose = resolve));
   await open();
   await click("Import data");
-  await click("Overview");
+  await click("Home");
   choose({ table: TABLE, choices: SUGGESTED });
   await waitFor(() => {
     expect(calls).toEqual([["forget_import", {}]]);

@@ -38,6 +38,8 @@
     /** The evolution is computed again when this is another object. */
     version: unknown;
     currency: Currency;
+    /** What to know about its result, such as the day of its price. */
+    notes?: string[];
     onsell: () => void;
     /** Called when the sales of the holding were corrected here. */
     oncorrected: () => void;
@@ -50,6 +52,7 @@
     loaded,
     version,
     currency,
+    notes = [],
     onsell,
     oncorrected,
     onclose,
@@ -164,7 +167,9 @@
         {:else if current.parts}
           <p class="hint">{whyWhole(current.parts.error)}</p>
         {/if}
-        {#each oldRates as note (note)}<p class="hint">{note}</p>{/each}
+        {#each [...notes, ...oldRates] as note (note)}<p class="hint">
+            {note}
+          </p>{/each}
         {#if current.short}<p class="hint">{texts.shortHint}</p>{/if}
       {:else}
         {#if current.quantity !== null}

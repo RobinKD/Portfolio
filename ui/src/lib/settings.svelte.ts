@@ -7,6 +7,8 @@ export const AUTOMATIC_CHOICES = ["on", "off"] as const;
 export const THEME_CHOICES = ["system", "light", "dark"] as const;
 /** `accepted` when the user was asked: these checks then follow the automatic updates. */
 export const BACKGROUND_CHOICES = ["unasked", "accepted", "on", "off"] as const;
+/** How the rows of the holdings tell a gain. */
+export const GAIN_CHOICES = ["percent", "money"] as const;
 export const TRANSACTION_VIEWS = ["calendar", "list"] as const;
 
 const KEY = "settings";
@@ -39,6 +41,8 @@ const DEFAULTS = {
   /** Custom period. */
   start: `${today().slice(0, 4)}-01-01`,
   end: today(),
+  /** Empty until the user switched it once: a hint then tells how, and it is in percent. */
+  gains: "" as (typeof GAIN_CHOICES)[number] | "",
   /** How the transactions are shown. */
   transactions: "calendar" as (typeof TRANSACTION_VIEWS)[number],
 };
@@ -84,6 +88,7 @@ function load(): typeof DEFAULTS {
     period: pick(PERIODS, "period", DEFAULTS.period),
     start: day("start", DEFAULTS.start),
     end: day("end", DEFAULTS.end),
+    gains: pick(["", ...GAIN_CHOICES], "gains", DEFAULTS.gains),
     transactions: pick(
       TRANSACTION_VIEWS,
       "transactions",

@@ -1,9 +1,16 @@
 <script lang="ts">
-  import Choice from "../components/Choice.svelte";
+  import { tick } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
+
+  import AssetDialog from "../components/AssetDialog.svelte";
   import Evolution from "../components/Evolution.svelte";
   import FiredAlerts from "../components/FiredAlerts.svelte";
   import Figures from "../components/Figures.svelte";
+  import FormDialog from "../components/FormDialog.svelte";
+  import Head from "../components/Head.svelte";
   import HoldingDialog from "../components/HoldingDialog.svelte";
+  import HoldingRows from "../components/HoldingRows.svelte";
+  import Icon from "../components/Icon.svelte";
   import Missing from "../components/Missing.svelte";
   import NetWorth from "../components/NetWorth.svelte";
   import PendingDividends from "../components/PendingDividends.svelte";
@@ -12,16 +19,19 @@
   import TransactionForm from "../components/TransactionForm.svelte";
   import SyncButtons from "../components/SyncButtons.svelte";
   import UpdateBar from "../components/UpdateBar.svelte";
+  import WatchList from "../components/WatchList.svelte";
   import { checkAlerts } from "../lib/alerts.svelte";
-  import {
-    api,
-    CURRENCIES,
-    type Holding,
-    type Outcome,
-    type Overview,
-  } from "../lib/api";
+  import { api, type Asset, type Holding, type Overview } from "../lib/api";
   import type { MissingData } from "../lib/errors";
-  import { formatHeld, formatMoney, isSome } from "../lib/format";
+  import { isSome } from "../lib/format";
+  import {
+    type AssetRow,
+    assetRows,
+    detailNotes,
+    ratesOf,
+    shortNotes,
+    totalNotes,
+  } from "../lib/holdings";
   import { latest } from "../lib/latest.svelte";
   import {
     cashNotes,
@@ -30,10 +40,9 @@
     worthNotes,
   } from "../lib/notes";
   import { ofAccount } from "../lib/account";
-  import { language, saveSettings, settings } from "../lib/settings.svelte";
+  import { settings } from "../lib/settings.svelte";
   import {
     accountName,
-    assetName,
     chosenAccount,
     dateText,
     entities,
@@ -41,14 +50,29 @@
     t,
     titleOf,
   } from "../lib/state.svelte";
-  import { afterUpdates, updateRates } from "../lib/update.svelte";
+  import { afterUpdates } from "../lib/update.svelte";
+  import Market from "./Market.svelte";
+
+  /** Where the style sheet makes cards of the rows of a table. */
+  const isNarrow = new MediaQuery("(width < 68rem), (height < 30rem)");
 
   let opened = $state.raw<Holding | null>(null);
+  /** An asset held in several accounts, to choose one. */
+  let shared = $state.raw<AssetRow | null>(null);
+  /** A followed asset, shown instead of the home, and where the home was. */
+  let watched = $state.raw<Asset | null>(null);
+  let position = 0;
+  let showsAll = $state(false);
   /** What is left to sell, or to buy back. */
   let sale = $state.raw<(Holding & { quantity: string; date: string }) | null>(
     null,
   );
   const texts = $derived(t().overview);
+  const name = $derived(
+    chosenAccount()
+      ? titleOf(t().fields.account, chosenAccount())
+      : texts.total,
+  );
   // Computed again when a setting changes or an update ends, and assigned after a change of the data.
   let result = $derived(load());
 
@@ -140,189 +164,209 @@
     return Object.values(missing);
   }
 
-  const ratesOf = (outcome: Outcome) =>
-    "error" in outcome ? [] : oldRateNotes(outcome.performance.oldRates);
-
-  function notes(
-    { asset, price, oldOpening, outcome }: Holding,
-    { splits }: Overview,
-  ): string[] {
-    const day = price && dateText(price.date);
-    return [
-      ...shortNotes(outcome),
-      day && (price.old ? texts.oldPrice(day) : texts.priceOf(day)),
-      oldOpening && texts.oldOpening(dateText(oldOpening)),
-      ...ratesOf(outcome),
-      splits.some((split) => split.asset === asset) && texts.uncertain,
-    ].filter((note) => typeof note === "string");
+  /** The dialog of the asset gives the focus back before the next one takes it. */
+  async function openHolding(holding: Holding) {
+    shared = null;
+    await tick();
+    opened = holding;
   }
 
-  /** The notes of a total: it is as uncertain as what it adds up. */
-  function totalNotes({ splits }: Overview, holdings: Holding[]): string[] {
-    const assets = new Set(splits.map((split) => split.asset));
-    return holdings.some(({ asset }) => assets.has(asset))
-      ? [texts.uncertain]
-      : [];
+  async function openAsset(asset: Asset) {
+    position = scrollY;
+    watched = asset;
+    await tick();
+    scrollTo(0, 0);
   }
 
-  function detail({ account, quantity, short }: Holding): string {
-    const name = accountName(account);
-    if (quantity === null) return name;
-    const units = formatHeld(quantity, language());
-    return `${name}, ${short ? texts.owedUnits(units) : units}`;
-  }
-
-  /** What was sold short is no invested capital: it is told under the name. */
-  function shortNotes(outcome: Outcome): string[] {
-    if ("error" in outcome) return [];
-    const { sold, buyBackCost } = outcome.performance.short;
-    const money = (value: string) =>
-      formatMoney(value, settings.currency, language());
-    return isSome(sold)
-      ? [texts.shortNote(money(sold), money(buyBackCost))]
-      : [];
+  async function closeAsset() {
+    watched = null;
+    // Its prices can have changed there.
+    refresh();
+    await tick();
+    scrollTo(0, position);
   }
 </script>
 
-<header>
-  <h1>{t().nav.overview}</h1>
-</header>
-<FiredAlerts />
-<UpdateBar />
-<SyncButtons />
-<div class="filters">
-  <Choice
-    label={t().fields.currency}
-    bind:value={settings.currency}
-    options={CURRENCIES.map((code) => ({ value: code, label: code }))}
-    onchange={() => {
-      saveSettings();
-      updateRates();
-    }}
-  />
-</div>
-
-<Missing {missing} onsaved={refresh} />
-{#if loaded.failure}
-  <p class="error" role="alert">{errorText(loaded.failure.error)}</p>
-{:else if !shown}
-  <p class="empty">{t().loading}</p>
+{#if watched}
+  <Market asset={watched} onback={closeAsset} />
 {:else}
-  {const overview = $derived(shown)}
-  {const { start, end, portfolio, holdings } = $derived(overview)}
-  <div class={{ waiting: !loaded.isCurrent }}>
-    <p class="hint">{texts.range(dateText(start), dateText(end))}</p>
-    <section>
-      <header>
-        <h2>{account ? titleOf(t().fields.account, account) : texts.total}</h2>
-      </header>
-      {#if overview.splits.length > 0}
-        <PendingSplits
-          splits={overview.splits}
-          ofAccount={account !== ""}
-          onsaved={refresh}
-        />
+  <div class="home">
+    <header>
+      <h1>{t().nav.overview}</h1>
+    </header>
+
+    <div class="attention">
+      <FiredAlerts />
+      <UpdateBar />
+      <SyncButtons />
+      <Missing {missing} onsaved={refresh} />
+      {#if loaded.failure}
+        <p class="error" role="alert">{errorText(loaded.failure.error)}</p>
+      {:else if shown}
+        {#if shown.splits.length > 0}
+          <PendingSplits
+            splits={shown.splits}
+            ofAccount={account !== ""}
+            onsaved={refresh}
+          />
+        {/if}
+        {#if shown.dividends.length > 0}
+          <PendingDividends
+            dividends={shown.dividends}
+            onsaved={() => (result = load())}
+          />
+        {/if}
       {/if}
-      {#if overview.dividends.length > 0}
-        <PendingDividends
-          dividends={overview.dividends}
-          onsaved={() => (result = load())}
+    </div>
+
+    <div class="main">
+      <div class={{ waiting: shown && !loaded.isCurrent }}>
+        <Head
+          title={name}
+          outcome={loaded.failure ? undefined : shown?.portfolio}
+          notes={shown && !loaded.failure
+            ? [
+                ...totalNotes(shown, shown.holdings),
+                ...ratesOf(shown.portfolio),
+              ]
+            : []}
         />
-      {/if}
-      {#if "performance" in portfolio}
-        {#each [...totalNotes(overview, holdings), ...ratesOf(portfolio)] as note (note)}
-          <p class="hint">{note}</p>
-        {/each}
-        <Figures
-          performance={portfolio.performance}
+      </div>
+      <!-- Outside the results: the period can be chosen even if there is none. -->
+      <section>
+        <h2 class="unseen">{titleOf(t().chart.title, account)}</h2>
+        <Evolution
+          scope={account ? { account } : {}}
           currency={settings.currency}
+          version={result}
+          {hasWorth}
+          itemNotes={oldItemNotes(shown?.oldItems ?? [])}
+          worthFirst={!hasResults}
+          {instead}
         />
-      {:else if portfolio.error.code !== "missing_data"}
-        <p class="error">{errorText(portfolio.error)}</p>
+      </section>
+      {#if shown && "performance" in shown.portfolio}
+        <button
+          type="button"
+          class="todo plain"
+          aria-haspopup="dialog"
+          onclick={() => (showsAll = true)}
+        >
+          {texts.allFigures}
+          <Icon name="next" />
+        </button>
       {/if}
-    </section>
-    {#if overview.netWorth}
-      <NetWorth
-        title={titleOf(t().worth.title, account)}
-        cash={account ? cashNotes(overview.accounts[0]?.cash ?? []) : []}
-        withoutItems={account !== "" && entities.items.length > 0}
-        worth={overview.netWorth}
-        currency={settings.currency}
-        day={dateText(end)}
-        notes={[
-          ...totalNotes(overview, holdings),
-          ...("worth" in overview.netWorth
-            ? oldRateNotes(overview.netWorth.worth.oldRates)
-            : []),
-          ...oldItemNotes(overview.oldItems),
-        ]}
-      />
+    </div>
+
+    {#if shown && !loaded.failure}
+      {const overview = $derived(shown)}
+      {const { end, accounts, holdings } = $derived(overview)}
+      <div class={["holdings-box", { waiting: !loaded.isCurrent }]}>
+        <section>
+          <header><h2>{texts.holdings}</h2></header>
+          {#if holdings.length === 0}
+            <p class="empty">{texts.empty}</p>
+          {:else}
+            {#if isNarrow.current && settings.gains === ""}
+              <p class="hint">{texts.gainsHint}</p>
+            {/if}
+            <HoldingRows
+              label={texts.holdings}
+              rows={assetRows(overview)}
+              currency={settings.currency}
+              asTable={!isNarrow.current}
+              onopen={(row: AssetRow) => {
+                const [only, ...others] = row.holdings;
+                if (others.length > 0) shared = row;
+                else if (only) opened = only;
+              }}
+            />
+          {/if}
+        </section>
+      </div>
+      {#if entities.watched.length > 0}
+        <div class="watched-box"><WatchList onopen={openAsset} /></div>
+      {/if}
+      {#if overview.netWorth}
+        <div class={["worth-box", { waiting: !loaded.isCurrent }]}>
+          <NetWorth
+            title={titleOf(t().worth.title, account)}
+            cash={account ? cashNotes(accounts[0]?.cash ?? []) : []}
+            withoutItems={account !== "" && entities.items.length > 0}
+            worth={overview.netWorth}
+            currency={settings.currency}
+            day={dateText(end)}
+            notes={[
+              ...totalNotes(overview, holdings),
+              ...("worth" in overview.netWorth
+                ? oldRateNotes(overview.netWorth.worth.oldRates)
+                : []),
+              ...oldItemNotes(overview.oldItems),
+            ]}
+          />
+        </div>
+      {/if}
+      {#if account === "" && accounts.length > 0}
+        <section class={["accounts-box", { waiting: !loaded.isCurrent }]}>
+          <header><h2>{texts.byAccount}</h2></header>
+          <Results
+            label={texts.byAccount}
+            currency={settings.currency}
+            rows={accounts.map(({ account, outcome, cash, netWorth }) => ({
+              key: account,
+              name: accountName(account),
+              notes: [
+                ...shortNotes(outcome),
+                ...totalNotes(
+                  overview,
+                  holdings.filter((holding) => holding.account === account),
+                ),
+                ...ratesOf(outcome),
+                ...worthNotes(cash, netWorth),
+              ],
+              outcome,
+            }))}
+          />
+        </section>
+      {/if}
     {/if}
   </div>
 {/if}
 
-<!-- Outside the results: the period can be chosen even if there is none. -->
-<section>
-  <header><h2>{titleOf(t().chart.title, account)}</h2></header>
-  <Evolution
-    scope={account ? { account } : {}}
-    currency={settings.currency}
-    version={result}
-    {hasWorth}
-    itemNotes={oldItemNotes(shown?.oldItems ?? [])}
-    worthFirst={!hasResults}
-    {instead}
-  />
-</section>
+{#if showsAll && shown && "performance" in shown.portfolio}
+  {const { start, end, holdings } = $derived(shown)}
+  <FormDialog
+    title={texts.figuresOf(name)}
+    cancelLabel={t().actions.close}
+    submitLabel={null}
+    informative
+    submit={() => undefined}
+    onclose={() => (showsAll = false)}
+  >
+    <p class="hint">{texts.range(dateText(start), dateText(end))}</p>
+    <Figures
+      performance={shown.portfolio.performance}
+      currency={settings.currency}
+    />
+    {#each [...totalNotes(shown, holdings), ...ratesOf(shown.portfolio)] as note (note)}
+      <p class="hint">{note}</p>
+    {/each}
+  </FormDialog>
+{/if}
 
-{#if shown}
-  {const overview = $derived(shown)}
-  {const { accounts, holdings } = $derived(overview)}
-  <div class={{ waiting: !loaded.isCurrent }}>
-    <section>
-      <header><h2>{texts.holdings}</h2></header>
-      {#if holdings.length === 0}
-        <p class="empty">{texts.empty}</p>
-      {:else}
-        <Results
-          label={texts.holdings}
-          currency={settings.currency}
-          rows={holdings.map((holding) => ({
-            key: `${holding.account} ${holding.asset}`,
-            name: assetName(holding.asset),
-            badge: holding.short ? texts.short : undefined,
-            detail: detail(holding),
-            notes: notes(holding, overview),
-            outcome: holding.outcome,
-            onopen: () => (opened = holding),
-          }))}
-        />
-      {/if}
-    </section>
-    {#if account === "" && accounts.length > 0}
-      <section>
-        <header><h2>{texts.byAccount}</h2></header>
-        <Results
-          label={texts.byAccount}
-          currency={settings.currency}
-          rows={accounts.map(({ account, outcome, cash, netWorth }) => ({
-            key: account,
-            name: accountName(account),
-            notes: [
-              ...shortNotes(outcome),
-              ...totalNotes(
-                overview,
-                holdings.filter((holding) => holding.account === account),
-              ),
-              ...ratesOf(outcome),
-              ...worthNotes(cash, netWorth),
-            ],
-            outcome,
-          }))}
-        />
-      </section>
-    {/if}
-  </div>
+{#if shared && shown}
+  {const { asset } = $derived(shared)}
+  <!-- With the results of now, which an update can change. -->
+  {const row = $derived(
+    assetRows(shown).find((row) => row.asset === asset) ?? shared,
+  )}
+  <AssetDialog
+    {row}
+    overview={shown}
+    currency={settings.currency}
+    onchoose={openHolding}
+    onclose={() => (shared = null)}
+  />
 {/if}
 
 {#if opened}
@@ -333,6 +377,7 @@
     {loaded}
     version={result}
     currency={settings.currency}
+    notes={current && loaded.value ? detailNotes(current, loaded.value) : []}
     onsell={() => {
       const quantity = current?.quantity;
       if (current && quantity && loaded.value)

@@ -503,7 +503,7 @@ describe("a holding that a merge left with too many sales", () => {
       computed += 1;
       return result(outcome);
     };
-    await open("Overview");
+    await open("Home");
     await click(/^Details: World/);
     const before = computed;
     await click("Correct the sales", front());

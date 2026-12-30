@@ -2,7 +2,7 @@
 export const en = {
   nav: {
     label: "Sections",
-    overview: "Overview",
+    overview: "Home",
     transactions: "Transactions",
     assets: "Assets",
     accounts: "Accounts",
@@ -92,7 +92,7 @@ export const en = {
     chooseAccount: (name: string) => `${name}: which account?`,
     apart: "Total and what has no share",
     apartHint:
-      "Shares are only of what is owned. What is owed is told here, so that the last line is the total of the overview.",
+      "Shares are only of what is owned. What is owed is told here, so that the last line is the total of the home page.",
     counted: "Total shared out",
     shortOf: (asset: string, account: string) =>
       `${asset}, sold short (${account})`,
@@ -115,7 +115,7 @@ export const en = {
   ranking: {
     title: "Best and worst assets",
     sharedPeriod:
-      "The period is shared: changing it here also changes that of the overview and of the comparison with an index, and the other way round.",
+      "The period is shared: changing it here also changes that of the home page and of the comparison with an index, and the other way round.",
     order: "Order by",
     orders: { byGain: "Net gain", byReturn: "Return" },
     best: "Best",
@@ -297,9 +297,9 @@ export const en = {
     shown: "Account shown",
     shownAs: (name: string) => `Account shown: ${name}`,
     choiceHint:
-      "The overview, the transactions and the analysis show only the account chosen here.",
+      "The home page, the transactions and the analysis show only the account chosen here.",
     elsewhereHint:
-      "This choice applies to the overview, the transactions and the analysis. The section you are in does not depend on it.",
+      "This choice applies to the home page, the transactions and the analysis. The section you are in does not depend on it.",
     titleOf: (title: string, name: string) => `${title}: ${name}`,
     only: (name: string) => `Only the account “${name}” is shown.`,
     noEntry: (name: string) => `No transaction in “${name}”.`,
@@ -330,6 +330,24 @@ export const en = {
     end: "Last day",
     range: (start: string, end: string) => `From ${start} to ${end}`,
     total: "Portfolio",
+    allFigures: "See all the figures",
+    figuresOf: (title: string) => `All the figures: ${title}`,
+    /** The name of an amount that switches when it is touched. */
+    switches: (what: string, to: string) => `${what}. Show ${to}`,
+    inCurrency: { EUR: "in euros", USD: "in dollars" },
+    gainsAs: {
+      percent: "the gains in percent",
+      money: "the gains in money",
+    },
+    gainsHint: "Touch an amount to see the gains in money or in percent.",
+    since: {
+      held: "since purchase",
+      short: "since the short sale",
+      mixed: "since purchase or short sale",
+    },
+    accounts: (count: number) => `${String(count)} accounts`,
+    inAccounts:
+      "This asset is in several accounts. Choose one for its figures, its evolution and its sale.",
     byAccount: "By account",
     holdings: "Holdings",
     empty: "Nothing was held during this period.",
@@ -672,7 +690,7 @@ export const en = {
     oldTrades: (count: number, day: string, price: string) =>
       `Purchases or sales with an old price of the index: ${String(count)}. The first, of ${day}, uses the price of ${price}.`,
     leftOut: (names: string) =>
-      `Not compared, on either side: ${names}. These figures can then differ from those of the overview.`,
+      `Not compared, on either side: ${names}. These figures can then differ from those of the home page.`,
     parts: {
       short: "short sales",
       cash: "cash",
@@ -933,7 +951,7 @@ export const en = {
       "Cash is an estimate: amounts in the other currency are converted with the rate of their day. A new known balance corrects them.",
     estimate: (amount: string) => `${amount} (estimate)`,
     missingRate: (currency: string) =>
-      `${currency}: an exchange rate is missing, see the overview`,
+      `${currency}: an exchange rate is missing, see the home page`,
     tooLarge: (currency: string) =>
       `${currency}: an amount is too large to calculate with`,
     disputed: (currency: string, date: string) =>
@@ -985,7 +1003,7 @@ export const en = {
     delays:
       "Android chooses the moment and can delay a check, above all with the battery saver, or prevent them all if its settings restrict the battery use of the application.",
     session:
-      "A timer of your session (systemd) starts each check, only while you are logged in, the computer is awake and the window is closed. While the window is open, even minimised, the application checks by itself about every hour, and only notifies you if you are using another window: otherwise, the overview tells you. The notification comes from your desktop, which can show it on a locked screen. Turning the checks off removes this timer.",
+      "A timer of your session (systemd) starts each check, only while you are logged in, the computer is awake and the window is closed. While the window is open, even minimised, the application checks by itself about every hour, and only notifies you if you are using another window: otherwise, the home page tells you. The notification comes from your desktop, which can show it on a locked screen. Turning the checks off removes this timer.",
     accept: "Check in the background",
     decline: "Not now",
   },
@@ -1062,7 +1080,7 @@ export const en = {
         `the latest price of ${asset}, of ${date}, is more than a week old`,
       no_rate: () => "an exchange rate is missing",
       pending_split: (asset: string) =>
-        `a split of ${asset} waits for your answer in the overview`,
+        `a split of ${asset} waits for your answer on the home page`,
       split: (asset: string, date: string) =>
         `a price from after the split of ${asset} on ${date} is needed`,
       other_currency: () =>
@@ -1079,7 +1097,7 @@ export const en = {
   /** Things without a market price, and debts. */
   property: {
     explained:
-      "Optional. What you own without a market price, and what you owe, count in the net worth of the overview, but not in the net gain or the return.",
+      "Optional. What you own without a market price, and what you owe, count in the net worth of the home page, but not in the net gain or the return.",
     empty: "Nothing yet. Add a home, a savings account or a loan, for example.",
     add: "New property or debt",
     edit: "Edit property or debt",
@@ -1204,6 +1222,7 @@ export const en = {
   },
   settings: {
     language: "Language",
+    currency: "Displayed currency",
     theme: "Theme",
     system: "System",
     light: "Light",

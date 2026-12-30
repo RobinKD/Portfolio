@@ -113,6 +113,10 @@ function figures(inside: HTMLElement): Record<string, string> {
   ) as Record<string, string>;
 }
 
+/** Touching the value shows it in euros. */
+const switchCurrency = () =>
+  userEvent.click(screen.getByRole("button", { name: /Show in euros$/ }));
+
 async function openHolding() {
   await userEvent.click(
     screen.getByRole("button", { name: /^(Details|Détails)/ }),
@@ -148,13 +152,17 @@ it.each<[PeriodKind, string, string]>([
   ] as const) {
     settings.language = language;
     const [gainName, name] = [`${gain} ${words}`, `${percent} ${words}`];
+    await userEvent.click(
+      screen.getByRole("button", { name: /all the figures|tous les chiffres/ }),
+    );
     await waitFor(() => {
-      const shown = figures(document.body);
+      const shown = figures(screen.getByRole("dialog"));
       expect(shown[name]).toMatch(/^[-−]38[.,]83/);
       expect(shown[since]).toMatch(/^[-−]54[.,]27/);
       expect(shown[gainName]).toBeTruthy();
     });
-    const table = screen.getAllByRole("table")[0] ?? document.body;
+    await userEvent.click(screen.getByRole("button", { name: /Close|Fermer/ }));
+    const table = screen.getByRole("table", { name: /By account|Par compte/ });
     const columns = within(table).getAllByRole("columnheader");
     const names = columns.map((column) => column.textContent.trim());
     expect(names).toEqual(expect.arrayContaining([gainName, name, since]));
@@ -212,8 +220,7 @@ it("warns about old exchange rates wherever they count", async () => {
 it("asks for the rates alone when the displayed currency changes", async () => {
   settings.automatic = "on";
   await open();
-  const select = screen.getByLabelText("Currency");
-  await userEvent.selectOptions(select, "EUR");
+  await switchCurrency();
   await waitFor(() => {
     expect(steps).toEqual([{ step: { kind: "rates" }, currency: "EUR" }]);
     expect(update.running).toBe(false);
@@ -229,7 +236,7 @@ it("keeps what the last update could not get when only the rates are asked", asy
     failures: [ofPrice, ofRates],
     onlyCurrent: [COIN.id],
   });
-  await userEvent.selectOptions(screen.getByLabelText("Currency"), "EUR");
+  await switchCurrency();
   await waitFor(() => {
     expect(steps).toHaveLength(1);
     expect(update.running).toBe(false);
@@ -246,7 +253,7 @@ it.each([
   settings.automatic = automatic;
   await open({ demo });
   const { revision } = update;
-  await userEvent.selectOptions(screen.getByLabelText("Currency"), "EUR");
+  await switchCurrency();
   await screen.findByRole("slider");
   expect([steps, update.revision]).toEqual([[], revision]);
 });

@@ -224,8 +224,8 @@ describe.each(Object.entries(WAYS))("leaving with %s", (_, leave) => {
     ["Transactions", "Edit: Sale, 1.5 × World, Jan 2, 2024"],
     ["Transactions", "Add income"],
     ["Transactions", "Edit: Interest, Broker, Jan 5, 2024"],
-    ["Overview", `Confirm…: ${DIVIDENDS[0]}`],
-    ["Overview", "Confirm all (2)"],
+    ["Home", `Confirm…: ${DIVIDENDS[0]}`],
+    ["Home", "Confirm all (2)"],
     ["Accounts", "Add cash"],
     ["Accounts", "Edit: Known balance, €398.00, Broker, Jan 5, 2024"],
     ["Alerts", "Add"],
@@ -284,7 +284,7 @@ const FORMS: [string, string, string, () => Promise<void>][] = [
     () => user.type(field("Gross amount"), "4"),
   ],
   [
-    "Overview",
+    "Home",
     `Confirm…: ${DIVIDENDS[0]}`,
     "Tax withheld (USD)",
     () => user.type(field("Tax withheld (USD)"), "1"),
@@ -535,7 +535,7 @@ it("keeps a form open when an update brings what it asks for", async () => {
     },
     update_steps: [],
   };
-  await show("Overview", answers);
+  await show("Home", answers);
   await click(
     "Enter: EUR/USD exchange rate on Jan 2, 2024, or the last one before",
   );
@@ -551,7 +551,7 @@ it("keeps a form open when an update brings what it asks for", async () => {
 });
 
 it("never asks about the period chosen in the details of a holding", async () => {
-  await show("Overview");
+  await show("Home");
   await click("Details: World, Broker, 1.5");
   const dialog = dialogs()[0];
   if (!dialog) throw new Error("no dialog");

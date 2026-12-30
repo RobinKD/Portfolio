@@ -45,6 +45,7 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M5.6 | Simulateur d'indépendance financière (FIRE) | Terminé |
 | M5.7 | Humeur du marché, désactivée par défaut | Terminé |
 | M5.4 | Étiquettes, notes et filtres des transactions | Terminé |
+| M6.1 | Accueil : la valeur d'abord, une ligne par actif | En cours |
 
 ## Installation
 
@@ -145,7 +146,7 @@ Sous Linux, *Fusionner les données de Portfolio* remplace les étapes 1 et 2.
 3. Sur le téléphone, *Scanner le code de l'autre appareil* et viser le code QR affiché par l'ordinateur ou l'autre téléphone. Ou saisir sur l'un le code écrit affiché par l'autre, dans le sens de votre choix : sur un ordinateur, c'est la seule façon d'entrer un code. Un code est valable 10 minutes et une seule fois. Ne le montrez à personne.
 4. Vérifier le nom de l'appareil associé. Si ce n'est pas le vôtre, *Oublier*.
 
-**Ensuite, un seul bouton** : *Synchroniser*, dans la vue d'ensemble ou dans les réglages, sur l'un ou l'autre appareil. L'application doit être ouverte sur les deux, et au premier plan sur le téléphone. Un message dit alors sur chacun ce qui a changé, avec le détail de ce qui a été remplacé ou supprimé.
+**Ensuite, un seul bouton** : *Synchroniser*, dans l'*Accueil* ou dans les réglages, sur l'un ou l'autre appareil. L'application doit être ouverte sur les deux, et au premier plan sur le téléphone. Un message dit alors sur chacun ce qui a changé, avec le détail de ce qui a été remplacé ou supprimé.
 
 | Question | Réponse |
 |---|---|
@@ -245,9 +246,9 @@ Le fichier JSON contient `format` (`portfolio-exchange`), `version` (`1`, `2` s'
 - [Alertes](#alertes) sur un cours, sa variation du jour, le gain depuis l'achat ou la valeur du portefeuille, vérifiées quand l'application est ouverte et, si vous le voulez, [environ toutes les heures](#alertes-en-arrière-plan) quand elle est fermée
 - [Comparaison avec un indice](#comparaison-avec-un-indice) de votre choix, sur la même période
 - [Actifs suivis](#actifs-suivis) sans les détenir, avec leur dernier cours et sa variation du jour
-- [Choix du compte affiché](#choisir-le-compte-affiché), ou de tous les comptes, dans la vue d'ensemble, les transactions et l'analyse
+- [Choix du compte affiché](#choisir-le-compte-affiché), ou de tous les comptes, dans l'*Accueil*, les transactions et l'analyse
 - [Répartition](#répartition) des positions ou du patrimoine net par actif, type, compte ou devise, en liste et en carte
-- Vue d'ensemble du portefeuille, des comptes et des positions, en euros ou en dollars, sur la période choisie avec les boutons du graphique : un mois, année en cours, un an, cinq ans, tout, ou des dates au choix
+- [Accueil](#accueil) : portefeuille, comptes et positions, en euros ou en dollars, sur la période choisie avec les boutons du graphique : un mois, année en cours, un an, cinq ans, tout, ou des dates au choix
 - Signalement des cours et des taux manquants ou anciens, et des fractionnements à confirmer
 - Sauvegarde, restauration et échange du portefeuille complet
 - [Synchronisation chiffrée](#synchroniser-deux-appareils) entre un téléphone et un ordinateur par wifi
@@ -256,6 +257,15 @@ Le fichier JSON contient `format` (`portfolio-exchange`), `version` (`1`, `2` s'
 - Sur téléphone, navigation en bas de l'écran ; l'analyse, les alertes, les biens et dettes, les taux de change et les réglages sont dans *Plus*
 - Mode démo sur des données fictives
 - Français et anglais, thème clair ou sombre, au choix ou selon le système
+
+### Accueil
+
+- **Valeur** : la valeur de marché des positions, puis le gain et le rendement depuis l'achat, puis ceux de la période. Touchez la valeur pour passer des euros aux dollars, et retour ; ce choix est aussi dans *Réglages*.
+- **Voir tous les chiffres** : capital investi, gain réalisé, frais, dividendes et le reste, avec les dates de la période.
+- **Positions** : une ligne par actif, la plus grande valeur d'abord. Un actif détenu dans plusieurs comptes a une seule ligne, avec son total ; l'ouvrir montre chaque compte, à choisir pour ses détails ou pour vendre. S'il manque un cours ou un taux, la ligne nomme le compte concerné.
+- **Gains en % ou en argent** : sur un écran étroit, touchez les montants d'une ligne pour changer toutes les lignes. Le reste de la ligne ouvre les détails. Un écran large montre les deux.
+
+La devise et la forme des gains sont gardées sur cet appareil, sans être sauvegardées ni synchronisées.
 
 ### Zoomer sur un graphique
 
@@ -309,9 +319,9 @@ Seules les cotations en euros ou en dollars sont utilisables. Les cours sont les
 
 *Analyse* répond à la question : et si le même argent avait été placé dans un indice ? Choisissez-en un parmi vos [actifs suivis](#actifs-suivis), par exemple un ETF qui réplique le MSCI World et réinvestit ses dividendes (« capitalisant » ou « Acc »). Tant qu'aucun n'est choisi, rien n'est calculé ni demandé en plus. Le choix est gardé sur cet appareil.
 
-- **Le calcul** : chaque achat et chaque vente sont refaits le même jour avec l'indice, pour le même montant hors frais ; une vente partielle vend la même part des deux côtés. La valeur, le gain net et le rendement suivent ensuite les [mêmes règles](#comment-lire-les-résultats), sur la période et pour le compte choisis. La période est la même que dans la vue d'ensemble ; la répartition et le simulateur n'en dépendent pas.
+- **Le calcul** : chaque achat et chaque vente sont refaits le même jour avec l'indice, pour le même montant hors frais ; une vente partielle vend la même part des deux côtés. La valeur, le gain net et le rendement suivent ensuite les [mêmes règles](#comment-lire-les-résultats), sur la période et pour le compte choisis. La période est la même que dans l'*Accueil* ; la répartition et le simulateur n'en dépendent pas.
 - **Ce qui diffère entre les deux côtés** : vos positions comptent leurs frais, leurs dividendes et l'impôt retenu ; l'indice n'en a aucun. Un indice qui distribue ses dividendes est donc désavantagé.
-- **Ce qui n'est comparé d'aucun côté** : espèces, biens et dettes, ventes à découvert et intérêts d'un compte. L'écran dit lesquels vous avez ; les chiffres peuvent alors différer de ceux de la vue d'ensemble.
+- **Ce qui n'est comparé d'aucun côté** : espèces, biens et dettes, ventes à découvert et intérêts d'un compte. L'écran dit lesquels vous avez ; les chiffres peuvent alors différer de ceux de l'*Accueil*.
 - **Un indice trop récent** : la comparaison commence le lendemain de son premier cours connu, et le dit.
 - **Les cours demandés** : la première mise à jour après le choix demande ses cours depuis votre première transaction. Si les mises à jour automatiques sont désactivées, un bouton le propose.
 
@@ -321,7 +331,7 @@ La comparaison ne regarde que le passé et n'est pas un conseil en investissemen
 
 Ils se saisissent dans *Transactions*, avec *Ajouter un revenu* : le montant brut et l'impôt retenu, en euros ou en dollars. Des intérêts peuvent être ceux d'un compte, sans actif.
 
-Pour un actif associé à Yahoo Finance, l'application propose dans la vue d'ensemble les dividendes des unités que vous déteniez la veille du détachement, y compris les anciens. **Aucun ne compte avant votre réponse.**
+Pour un actif associé à Yahoo Finance, l'application propose dans l'*Accueil* les dividendes des unités que vous déteniez la veille du détachement, y compris les anciens. **Aucun ne compte avant votre réponse.**
 
 | Réponse | Effet |
 |---|---|
@@ -410,7 +420,7 @@ Un rendement constant n'existe pas, les impôts et les prélèvements sociaux ne
 | Gain depuis l'achat, gain ou perte d'au moins x % | Le dernier cours et le prix de revient moyen des unités détenues, tous comptes réunis, sans les frais. Pour une [vente à découvert](#vente-à-découvert), le prix de vente moyen ; la perte peut alors dépasser 100 % |
 | Valeur du portefeuille, au moins ou au plus | La valeur de marché de toutes les positions, en comptant le gain latent des ventes à découvert, en euros ou en dollars, sans les espèces, les biens ni les dettes |
 
-- **Quand elles sont vérifiées** : à l'ouverture de l'application, après chaque mise à jour des cours et après chaque modification ; sous Linux, aussi [environ toutes les heures](#fenêtre-ouverte-sous-linux) tant que la fenêtre reste ouverte. Elles peuvent aussi l'être [en arrière-plan](#alertes-en-arrière-plan) ; sous Linux, rien n'est vérifié quand l'application est fermée tant que vous ne l'avez pas activé. Une alerte atteinte s'affiche en haut de la vue d'ensemble jusqu'à ce que vous la marquiez comme vue.
+- **Quand elles sont vérifiées** : à l'ouverture de l'application, après chaque mise à jour des cours et après chaque modification ; sous Linux, aussi [environ toutes les heures](#fenêtre-ouverte-sous-linux) tant que la fenêtre reste ouverte. Elles peuvent aussi l'être [en arrière-plan](#alertes-en-arrière-plan) ; sous Linux, rien n'est vérifié quand l'application est fermée tant que vous ne l'avez pas activé. Une alerte atteinte s'affiche en haut de l'*Accueil* jusqu'à ce que vous la marquiez comme vue.
 - **Une seule fois** : une alerte prévient quand sa condition devient vraie, puis se réarme dès qu'une vérification la trouve fausse. Elle prévient au plus une fois par jour, et une variation du jour au plus une fois par jour de cours.
 - **Déjà vraie** : une alerte nouvelle, modifiée ou reprise après une pause ne prévient qu'après avoir été fausse une fois. Le formulaire le dit avant d'enregistrer.
 - **Données insuffisantes** : s'il manque un cours ou un taux de change, si le dernier cours d'un actif concerné a plus d'une semaine, ou si un fractionnement attend votre réponse, l'alerte ne prévient pas et la liste dit pourquoi. Pour la valeur du portefeuille, un seul cours manquant ou ancien suffit.
@@ -432,7 +442,7 @@ L'application peut vérifier les alertes environ toutes les heures quand elle es
 **Sous Linux**, il faut une session gérée par systemd, comme sur la plupart des distributions ; sinon, les réglages disent que ce n'est pas possible. Un minuteur de votre session lance l'application sans fenêtre, puis elle s'arrête : rien ne reste en mémoire entre deux vérifications.
 
 - **Quand** : seulement si votre session est ouverte, que l'ordinateur n'est pas en veille et que la fenêtre est fermée. [Une fenêtre ouverte](#fenêtre-ouverte-sous-linux) vérifie elle-même. Une vérification manquée pendant une veille se fait au réveil ; sans réseau à ce moment, les cours attendent la suivante.
-- **Notification** : une par alerte, 20 au plus à la fois. Cliquer dessus n'ouvre pas l'application. Si le bureau n'affiche pas de notifications, l'alerte vous attend dans la vue d'ensemble.
+- **Notification** : une par alerte, 20 au plus à la fois. Cliquer dessus n'ouvre pas l'application. Si le bureau n'affiche pas de notifications, l'alerte vous attend dans l'*Accueil*.
 - **Ce qui est créé**, dans `~/.config/systemd/user/` : `io.github.robinkd.portfolio.alerts.service`, `io.github.robinkd.portfolio.alerts.timer` et un lien vers ce dernier dans `timers.target.wants/`. Pour Portfolio Dev, les noms commencent par `io.github.robinkd.portfolio.dev`. Le choix est noté dans `background.json`, à côté des données. Désactiver supprime ces fichiers.
 - **Application déplacée, mise à jour ou supprimée** : ouvrez l'application une fois après avoir déplacé ou remplacé l'AppImage, et le minuteur suit. S'il ne trouve plus l'application, il se supprime lui-même à la vérification suivante. Sur un disque externe débranché à ce moment, les vérifications s'arrêtent donc aussi, sans message, jusqu'à la prochaine ouverture de l'application. Installée dans un profil Nix ou avec NixOS, elle est retrouvée après une mise à jour ; lancée avec `nix run`, elle ne l'est que jusqu'au prochain nettoyage de Nix.
 
@@ -453,7 +463,7 @@ Tant que la fenêtre est ouverte, même réduite, l'application vérifie elle-m�
 
 - **Condition** : la mise à jour automatique des cours (*Réglages > Cours et taux de change*) ou les vérifications en arrière-plan sont activées. Si les deux sont désactivées, ou sans alerte active, rien n'est demandé.
 - **Ce qui est contacté** : la même chose qu'en arrière-plan, seulement pour ce que vos alertes surveillent. *Dernière mise à jour* garde donc l'heure de la dernière mise à jour complète, et l'heure des *cours pour les alertes* s'affiche dessous.
-- **Où l'alerte apparaît** : tout de suite dans la vue d'ensemble, ou dès que la souris et le clavier sont au repos depuis 2 secondes si la page est tout en haut, sans toucher à un formulaire en cours. Si les vérifications en arrière-plan sont activées, une notification la signale aussi quand vous utilisez une autre fenêtre. Le système ne dit pas si la fenêtre est cachée ou si l'écran est verrouillé : une fenêtre visible à côté de celle que vous utilisez donne donc une notification, et une fenêtre restée active derrière un écran verrouillé peut ne pas en donner.
+- **Où l'alerte apparaît** : tout de suite dans l'*Accueil*, ou dès que la souris et le clavier sont au repos depuis 2 secondes si la page est tout en haut, sans toucher à un formulaire en cours. Si les vérifications en arrière-plan sont activées, une notification la signale aussi quand vous utilisez une autre fenêtre. Le système ne dit pas si la fenêtre est cachée ou si l'écran est verrouillé : une fenêtre visible à côté de celle que vous utilisez donne donc une notification, et une fenêtre restée active derrière un écran verrouillé peut ne pas en donner.
 - **Après une veille** : une seule vérification, dans la minute qui suit le réveil. Sans réseau à ce moment, les cours attendent la suivante.
 - **Plus tard** : pendant une mise à jour, une synchronisation, ou tant qu'un fichier à importer, à restaurer ou à fusionner est ouvert, la vérification attend la fin.
 
@@ -479,7 +489,7 @@ Elle n'est ni enregistrée, ni sauvegardée, ni synchronisée, et ne change aucu
 |---|---|
 | Positions (par défaut) | La valeur de marché des unités détenues. |
 | Patrimoine net | Aussi les espèces et les biens. |
-| Sans part | Ventes à découvert, dettes et espèces négatives : elles sont indiquées à côté, et l'addition donne le total de la vue d'ensemble au même jour. |
+| Sans part | Ventes à découvert, dettes et espèces négatives : elles sont indiquées à côté, et l'addition donne le total de l'*Accueil* au même jour. |
 | Devise | Celle du cours, pas de ce qu'un fonds contient : un ETF monde coté en euros compte en euros. |
 | Cours ou taux manquant | L'actif est nommé et laissé de côté ; le total et les parts sont alors incomplets. |
 | Carte | La surface d'un rectangle est sa valeur, sa couleur le rendement depuis l'achat, avec son signe. Un toucher, la souris ou les flèches du clavier donnent le détail. Un groupe qui contient des espèces ou des biens n'a pas de rendement. |
@@ -488,7 +498,7 @@ Tout est calculé sur l'appareil : rien n'est demandé ni envoyé. Ceci n'est pa
 
 ### Meilleurs et moins bons actifs
 
-*Analyse* montre les cinq actifs qui ont le plus aidé et les cinq qui ont le plus pesé, par gain net ou par rendement. La période est commune avec la vue d'ensemble et la comparaison avec un indice : la changer à un endroit la change partout.
+*Analyse* montre les cinq actifs qui ont le plus aidé et les cinq qui ont le plus pesé, par gain net ou par rendement. La période est commune avec l'*Accueil* et la comparaison avec un indice : la changer à un endroit la change partout.
 
 | | |
 |---|---|
@@ -498,7 +508,7 @@ Tout est calculé sur l'appareil : rien n'est demandé ni envoyé. Ceci n'est pa
 | Vente à découvert | Elle compte pour son gain ou sa perte, et l'actif porte une marque. |
 | Sans rendement | Sans capital investi pendant la période, par exemple un dividende reçu après la vente, l'actif est nommé à part. |
 | Cours ou taux manquant | L'actif est nommé à part avec la raison, et le gain net est dit incomplet. |
-| Total | La somme des actifs et les intérêts des comptes donnent le gain net de la vue d'ensemble. |
+| Total | La somme des actifs et les intérêts des comptes donnent le gain net de l'*Accueil*. |
 
 Tout est calculé sur l'appareil : rien n'est demandé ni envoyé. Ceci n'est pas un conseil en investissement.
 
@@ -531,11 +541,11 @@ Une version de l'application qui ne connaît pas les étiquettes refuse la base 
 
 ### Choisir le compte affiché
 
-Avec au moins deux comptes, la vue d'ensemble, les transactions et l'analyse montrent **tous les comptes**, ou un seul. Le choix se fait dans *Comptes*, ou depuis les autres rubriques avec la bulle en haut à droite, qui porte le nom du compte affiché. Il est gardé sur cet appareil et n'est ni sauvegardé ni synchronisé. Si le compte choisi est supprimé, tous les comptes sont affichés.
+Avec au moins deux comptes, l'*Accueil*, les transactions et l'analyse montrent **tous les comptes**, ou un seul. Le choix se fait dans *Comptes*, ou depuis les autres rubriques avec la bulle en haut à droite, qui porte le nom du compte affiché. Il est gardé sur cet appareil et n'est ni sauvegardé ni synchronisé. Si le compte choisi est supprimé, tous les comptes sont affichés.
 
 | Avec un seul compte | |
 |---|---|
-| Vue d'ensemble | Total, espèces, patrimoine net, graphique, positions, cours manquants et dividendes à confirmer de ce compte. Les chiffres sont ceux de sa ligne dans le tableau *Par compte*, qui n'apparaît qu'avec tous les comptes. |
+| Accueil | Total, espèces, patrimoine net, graphique, positions, cours manquants et dividendes à confirmer de ce compte. Les chiffres sont ceux de sa ligne dans le tableau *Par compte*, qui n'apparaît qu'avec tous les comptes. |
 | Analyse | Répartition de ce compte seul, sans le regroupement par compte, et comparaison de ses positions avec l'indice. Le simulateur FIRE part toujours de tous les comptes. |
 | Biens et dettes | Ils n'appartiennent à aucun compte : ils ne comptent qu'avec tous les comptes. |
 | Fractionnements à confirmer | Ceux des actifs du compte. Les unités et la réponse valent pour tous les comptes. |
@@ -651,8 +661,8 @@ Sans heure, c'est la clôture du jour, ou le dernier cours si c'est aujourd'hui.
 - **Rendement sur 1 an, depuis le 1er janvier…** : gain net divisé par le capital moyen des jours où une position était ouverte. Ce capital part lui aussi de la valeur au début de la période. **Il porte le nom de la période et n'est pas le rendement depuis l'achat**, même sur tout l'historique : il compte aussi les frais, les ventes et les revenus, et le capital y est une moyenne.
 - **En euros ou en dollars** : tout est converti dans la devise affichée, chaque achat au taux de son jour et la valeur au taux du dernier jour. Un même placement a donc deux rendements différents en euros et en dollars. Dans les détails d'une position dont l'actif est dans l'autre devise, le gain latent est séparé en deux montants : la variation de l'actif dans sa devise, convertie au taux du dernier jour, et l'effet du taux de change, qui est le reste.
 - **Taux de change ancien** : si le taux utilisé pour un achat, un revenu ou la fin de la période date de plus d'une semaine avant ce jour, comme pour un cours, le résultat le signale.
-- **Graphiques** : chaque point donne les chiffres de la période allant de son premier jour à ce jour-là, donc le dernier point est égal à la vue d'ensemble. Une longue période montre au plus 400 jours, à intervalles réguliers ; le zoom en montre davantage. Un jour sans cours ou sans taux de change reprend le dernier connu, comme la vue d'ensemble ; s'il n'en existe aucun avant, le graphique laisse un trou, jamais une estimation.
-- **Jours sans cours récent** : quand le dernier cours connu date de plus d'une semaine, le graphique d'un seul actif laisse un trou, et seul le capital investi reste tracé. Celui du portefeuille, d'un compte ou du patrimoine continue en pointillés et nomme les actifs concernés. Les week-ends et les jours fériés ne sont pas concernés. Les chiffres de la vue d'ensemble utilisent toujours le dernier cours connu, et le signalent s'il est ancien à la fin ou au début de la période.
+- **Graphiques** : chaque point donne les chiffres de la période allant de son premier jour à ce jour-là, donc le dernier point est égal à l'*Accueil*. Une longue période montre au plus 400 jours, à intervalles réguliers ; le zoom en montre davantage. Un jour sans cours ou sans taux de change reprend le dernier connu, comme l'*Accueil* ; s'il n'en existe aucun avant, le graphique laisse un trou, jamais une estimation.
+- **Jours sans cours récent** : quand le dernier cours connu date de plus d'une semaine, le graphique d'un seul actif laisse un trou, et seul le capital investi reste tracé. Celui du portefeuille, d'un compte ou du patrimoine continue en pointillés et nomme les actifs concernés. Les week-ends et les jours fériés ne sont pas concernés. Les chiffres de l'*Accueil* utilisent toujours le dernier cours connu, et le signalent s'il est ancien à la fin ou au début de la période.
 
 Les gains réalisé et latent, moins les frais, plus les dividendes et intérêts nets, ne donnent donc le gain net que si la période commence avant le premier achat. Convertir un ancien achat demande le taux de change de sa date : s'il manque, l'application propose de le saisir.
 

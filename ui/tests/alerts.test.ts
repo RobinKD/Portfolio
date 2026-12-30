@@ -290,7 +290,7 @@ it("shows at the top of the overview what fired until it is seen", async () => {
       { unseen },
     ),
   );
-  await open("Overview");
+  await open("Home");
   const box = screen.getByRole("region", { name: "Alerts reached" });
   const told = within(box).getAllByRole("alert");
   expect(told).toHaveLength(5);

@@ -87,5 +87,5 @@ it("closes a dialog, then returns to the overview", async () => {
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(title()).toBe("Accounts");
   await back();
-  expect(title()).toBe("Overview");
+  expect(title()).toBe("Home");
 });

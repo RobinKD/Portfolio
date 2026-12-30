@@ -834,11 +834,17 @@ describe("dividends and interest", () => {
         holdings: [{ ...HOLDING, outcome }],
       }),
     });
-    const row = await screen.findByRole("row", { name: /World/ });
-    expect(within(row).getByText("€10.20")).toBeTruthy();
-    expect(screen.getByText("€1.80")).toBeTruthy();
-    // The total and the column of the holdings, but not that of the account without any.
-    expect(screen.getAllByText(total)).toHaveLength(2);
+    await screen.findByRole("row", { name: /World/ });
+    // The account, which is alone in its table, has none.
+    expect(screen.queryByText(total)).toBeNull();
+    for (const name of ["See all the figures", /^Details: World/]) {
+      await userEvent.click(screen.getByRole("button", { name }));
+      const dialog = within(screen.getByRole("dialog"));
+      expect(dialog.getByText("€10.20")).toBeTruthy();
+      expect(dialog.getByText("€1.80")).toBeTruthy();
+      expect(dialog.getByText(total)).toBeTruthy();
+      await click("Close");
+    }
   });
 
   it("have a chart without any holding", async () => {
@@ -939,15 +945,17 @@ describe("overview", () => {
     });
     const row = await screen.findByRole("row", { name: /World/ });
     const cells = within(row).getAllByRole("cell");
-    expect(cells.slice(0, 7).map((cell) => cell.textContent.trim())).toEqual([
+    expect(cells.map((cell) => cell.textContent.trim())).toEqual([
       "€1,500.00",
       "€1,200.00",
       "+€300.00",
       "+25.00%",
-      "-€12.50",
-      "+24.26%",
-      "€0.00",
     ]);
+    // The other figures are in the details.
+    await click("Details: World, Broker, 3.33333333");
+    for (const amount of ["-€12.50", "+24.26%", "€0.00", "€2.50"])
+      within(screen.getByRole("dialog")).getByText(amount);
+    await click("Close");
     const periods = screen.getByRole("group", { name: "Period" });
     const buttons = within(periods).getAllByRole("button");
     expect(buttons.map((button) => button.textContent.trim())).toEqual([
@@ -965,7 +973,7 @@ describe("overview", () => {
       "true",
     ]);
     screen.getByLabelText("First day");
-    await userEvent.selectOptions(screen.getByLabelText("Currency"), "USD");
+    await click("Market value: €1,500.00. Show in dollars");
     expect(asked.at(0)).toMatchObject({
       period: { kind: "all" },
       currency: "EUR",
@@ -1042,7 +1050,7 @@ describe("overview", () => {
     const total = () => screen.getByRole("heading", { name: "Portfolio" });
     await screen.findByRole("slider");
     expect(total().closest(".waiting")).toBeNull();
-    await userEvent.selectOptions(screen.getByLabelText("Currency"), "USD");
+    await click("Market value: €1,500.00. Show in dollars");
     expect(total().closest(".waiting")).not.toBeNull();
     finish(OVERVIEW);
     await waitFor(() => {
@@ -1508,7 +1516,7 @@ describe("backups", () => {
     expect(calls.slice(1)).toEqual([["restore_backup", { id: 3 }]]);
     // Those were the prices of the other portfolio.
     expect(update.pricesChecked).toBe("");
-    await screen.findByRole("heading", { name: "Overview" });
+    await screen.findByRole("heading", { name: "Home" });
     await click("Accounts");
     expect(screen.getByRole("rowheader", { name: "Restored" })).toBeTruthy();
   });
@@ -1553,7 +1561,7 @@ describe("backups", () => {
     });
     await click("Settings");
     await click("Import a backup");
-    await click("Overview");
+    await click("Home");
     answer(COMPARISON);
     await waitFor(() => {
       expect(calls).toEqual([["forget_backup", {}]]);
@@ -1666,7 +1674,7 @@ describe("backups", () => {
     await screen.findByText("Note: From 0 instead of nothing");
     expect(calls).toEqual([["merge_backup", { id: 3 }]]);
     await click("Close");
-    await screen.findByRole("heading", { name: "Overview" });
+    await screen.findByRole("heading", { name: "Home" });
     await click("Accounts");
     screen.getByRole("rowheader", { name: "Merged" });
   });

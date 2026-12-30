@@ -16,6 +16,7 @@ export function ofAccount(all: Overview, account: string): Overview | null {
     netWorth: own.netWorth,
     accounts: [own],
     holdings,
+    assets: [],
     // Property and debts belong to no account.
     oldItems: [],
     splits: all.splits.filter(({ asset }) => assets.has(asset)),

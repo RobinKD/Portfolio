@@ -36,7 +36,7 @@ const current = () =>
 
 it("shows every section on a wide screen", async () => {
   expect(names(await open(false))).toEqual([
-    "Overview",
+    "Home",
     "Transactions",
     "Assets",
     "Accounts",
@@ -51,13 +51,13 @@ it("shows every section on a wide screen", async () => {
 it("shows at most five entries on a phone, and the others one step further", async () => {
   const bar = await open(true);
   expect(names(bar)).toEqual([
-    "Overview",
+    "Home",
     "Transactions",
     "Assets",
     "Accounts",
     "More",
   ]);
-  expect(current()).toEqual(["Overview"]);
+  expect(current()).toEqual(["Home"]);
 
   const more = within(bar).getByRole("button", { name: "More" });
   await userEvent.click(more);
@@ -100,7 +100,7 @@ it("closes the other sections with the back button, then goes to the overview", 
   expect(title()).toBe("Accounts");
   await back();
   await waitFor(() => {
-    expect(title()).toBe("Overview");
+    expect(title()).toBe("Home");
   });
   expect(history.state).toBeNull();
 });

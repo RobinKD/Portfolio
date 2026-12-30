@@ -383,6 +383,15 @@ export interface AccountResult {
   netWorth: NetWorth | null;
 }
 
+/** One asset over all the accounts that hold it. */
+export interface AssetTotal {
+  asset: string;
+  outcome: Outcome;
+  /** Units held, and units owed in other accounts. `null` without a result. */
+  held: string | null;
+  owed: string | null;
+}
+
 export interface Overview {
   start: string;
   end: string;
@@ -391,6 +400,8 @@ export interface Overview {
   netWorth: NetWorth | null;
   accounts: AccountResult[];
   holdings: Holding[];
+  /** Those with holdings in several accounts. */
+  assets: AssetTotal[];
   /** Manual items that count with a value of more than a year before the end, from the oldest. */
   oldItems: { item: string; date: string }[];
   splits: PendingSplit[];

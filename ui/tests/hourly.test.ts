@@ -60,7 +60,7 @@ async function open() {
     return [];
   });
   render(App);
-  await screen.findByRole("heading", { name: "Overview" });
+  await screen.findByRole("heading", { name: "Home" });
 }
 const click = async (name: string) => {
   await userEvent.click(await screen.findByRole("button", { name }));
