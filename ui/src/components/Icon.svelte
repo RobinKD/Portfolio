@@ -28,8 +28,9 @@
     // Those of the calendar. The dot stands for an operation.
     previous: "M15 5l-7 7 7 7",
     next: "M9 5l7 7-7 7",
-    previousBusy: "M18 5l-7 7 7 7M5 12h.01",
-    nextBusy: "M6 5l7 7-7 7M19 12h.01",
+    previousBusy: "M19 5l-7 7 7 7M4 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0",
+    nextBusy: "M5 5l7 7-7 7M18 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0",
+    filter: "M4 6h16M7 12h10M10 18h4",
     edit: "M4 20l1-4L16 5l3 3L8 19zM13.5 7.5l3 3",
     delete: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
   };

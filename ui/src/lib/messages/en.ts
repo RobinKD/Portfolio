@@ -191,6 +191,13 @@ export const en = {
     `${length.toLocaleString("en")} of ${most.toLocaleString("en")} characters`,
   filters: {
     search: "Search",
+    searchHint: "Asset or note",
+    open: "Filter",
+    /** Contains the text of the button. */
+    openActive: (count: number) =>
+      count === 1
+        ? "Filter, 1 active filter"
+        : `Filter, ${String(count)} active filters`,
     searched: (text: string) => `Text: ${text}`,
     anyAsset: "All assets",
     tag: "Tag",
@@ -799,6 +806,7 @@ export const en = {
     },
     shortHint:
       "You sell units borrowed from your broker, to buy them back later. You gain if the price falls. If it rises, the loss can exceed the amount sold. This is not investment advice.",
+    noTotal: "Total too large",
     buyBackHint: "You buy units sold short, to give them back to their lender.",
     hint: "Enter the price and the quantity as they were on that day, even if a split followed.",
   },
@@ -841,8 +849,8 @@ export const en = {
     views: { calendar: "Calendar", list: "List" },
     previous: "Previous month",
     next: "Next month",
-    previousBusy: "Previous with operations",
-    nextBusy: "Next with operations",
+    previousBusy: "Previous month with operations",
+    nextBusy: "Next month with operations",
     month: "Month",
     year: "Year",
     operations: {
@@ -909,6 +917,9 @@ export const en = {
       owed_dividend: "Dividend owed to the lender",
     },
     paid: (amount: string) => `${amount} paid`,
+    /** Under a gross amount. */
+    withheld: (tax: string | null) =>
+      tax === null ? "gross, no tax" : `gross, with ${tax} of tax`,
     costHints: {
       borrow_fee:
         "What your broker asks for lending you units sold short, on the day it is charged.",

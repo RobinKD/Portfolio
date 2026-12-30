@@ -12,6 +12,7 @@
   import { entities, t } from "../lib/state.svelte";
   import { tagName } from "../lib/tags";
   import Choice from "./Choice.svelte";
+  import Icon from "./Icon.svelte";
 
   /** The filters of the transactions. What is active always stays visible. */
   interface Props {
@@ -30,12 +31,17 @@
 
   const texts = $derived(t().filters);
   const active = $derived(activeFilters());
-  const isActive = $derived(
-    active.words.length > 0 ||
-      active.asset !== undefined ||
-      active.tags.length > 0 ||
-      filters.kind !== "all",
+  /** Of those behind the button: the text to search stays on screen. */
+  const count = $derived(
+    Number(filters.kind !== "all") +
+      Number(active.asset !== undefined) +
+      active.tags.length,
   );
+  const isActive = $derived(active.words.length > 0 || count > 0);
+  const hasKinds = $derived(kinds.length > 1 || filters.kind !== "all");
+  const hasAssets = $derived(assets.size > 1 || active.asset !== undefined);
+  const hasTags = $derived(entities.tags.length > 0);
+  let isOpen = $state(false);
   const choices = $derived.by(() => {
     const several = isMixed ? (["trades", "incomes"] as const) : [];
     // Also the chosen one, if the account shown has nothing of it.
@@ -82,55 +88,72 @@
   </li>
 {/snippet}
 
-<div class="filters">
+<div class="find">
   <label>
-    {texts.search}
+    <span class="spoken">{texts.search}</span>
     <input
       type="search"
       autocomplete="off"
       enterkeyhint="search"
+      placeholder={texts.searchHint}
       bind:value={filters.text}
       bind:this={search}
       oninput={onchange}
     />
   </label>
-  {#if kinds.length > 1 || filters.kind !== "all"}
-    <Choice
-      label={t().income.show}
-      bind:value={filters.kind}
-      options={choices.map((value) => ({ value, label: kindName(value) }))}
-    />
-  {/if}
-  {#if assets.size > 1 || active.asset}
-    <Choice
-      label={t().fields.asset}
-      bind:value={() => active.asset?.id ?? "", (id) => (filters.asset = id)}
-      options={[
-        { value: "", label: texts.anyAsset },
-        ...entities.assets
-          .filter(({ id }) => assets.has(id) || id === active.asset?.id)
-          .map(({ id, name }) => ({ value: id, label: isolated(name) })),
-      ]}
-      {onchange}
-    />
-  {/if}
-  {#if entities.tags.length > 0}
-    <Choice
-      label={texts.tag}
-      bind:value={() => added, (id) => void add(id)}
-      options={[
-        {
-          value: "",
-          label: active.tags.length > 0 ? texts.anotherTag : texts.anyTag,
-        },
-        ...entities.tags
-          .filter(({ id }) => !active.tags.includes(id))
-          .map(({ id, name }) => ({ value: id, label: isolated(name) })),
-      ]}
-      {onchange}
-    />
+  {#if hasKinds || hasAssets || hasTags}
+    <button
+      type="button"
+      aria-expanded={isOpen}
+      aria-label={count > 0 ? texts.openActive(count) : undefined}
+      onclick={() => (isOpen = !isOpen)}
+    >
+      <Icon name="filter" />
+      {texts.open}
+      {#if count > 0}<strong>{count}</strong>{/if}
+    </button>
   {/if}
 </div>
+{#if isOpen}
+  <div class="filters">
+    {#if hasKinds}
+      <Choice
+        label={t().income.show}
+        bind:value={filters.kind}
+        options={choices.map((value) => ({ value, label: kindName(value) }))}
+      />
+    {/if}
+    {#if hasAssets}
+      <Choice
+        label={t().fields.asset}
+        bind:value={() => active.asset?.id ?? "", (id) => (filters.asset = id)}
+        options={[
+          { value: "", label: texts.anyAsset },
+          ...entities.assets
+            .filter(({ id }) => assets.has(id) || id === active.asset?.id)
+            .map(({ id, name }) => ({ value: id, label: isolated(name) })),
+        ]}
+        {onchange}
+      />
+    {/if}
+    {#if hasTags}
+      <Choice
+        label={texts.tag}
+        bind:value={() => added, (id) => void add(id)}
+        options={[
+          {
+            value: "",
+            label: active.tags.length > 0 ? texts.anotherTag : texts.anyTag,
+          },
+          ...entities.tags
+            .filter(({ id }) => !active.tags.includes(id))
+            .map(({ id, name }) => ({ value: id, label: isolated(name) })),
+        ]}
+        {onchange}
+      />
+    {/if}
+  </div>
+{/if}
 <!-- Always there, so that a screen reader follows it. -->
 <div class={["active-filters", { spaced: isActive }]}>
   <p role="status">

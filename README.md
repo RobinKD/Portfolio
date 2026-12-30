@@ -45,7 +45,7 @@ Le projet est en développement. **Aucune version stable n'est publiée.** Les p
 | M5.6 | Simulateur d'indépendance financière (FIRE) | Terminé |
 | M5.7 | Humeur du marché, désactivée par défaut | Terminé |
 | M5.4 | Étiquettes, notes et filtres des transactions | Terminé |
-| M6.2 | Moins de rubriques, un seul bouton pour ajouter | En cours : les opérations plus compactes suivent |
+| M6.2 | Moins de rubriques, un seul bouton pour ajouter, opérations plus compactes | Terminé |
 
 ## Installation
 
@@ -558,9 +558,11 @@ Avec au moins deux comptes, la vue d'ensemble, les transactions et l'analyse mon
 
 ### Calendrier des transactions
 
-*Opérations* s'ouvre sur un calendrier : le mois en cours, ou le dernier qui a des opérations. Un achat, une vente, un dividende et des intérêts y ont chacun leur marque. Les ventes à découvert, les rachats et leurs coûts ont les mêmes marques, creuses. Les opérations du jour choisi sont dessous, à modifier ou à supprimer, et *Ajouter ce jour-là* en saisit une à cette date ; le bouton [*Ajouter*](#rubriques-et-bouton-ajouter) propose toujours aujourd'hui.
+*Opérations* s'ouvre sur un calendrier : le mois en cours, ou le dernier qui a des opérations. Un achat, une vente, un dividende et des intérêts y ont chacun leur marque. Les ventes à découvert, les rachats et leurs coûts ont les mêmes marques, creuses. Les opérations du jour choisi sont dessous, suivies d'*Ajouter ce jour-là*, qui en saisit une à cette date ; le bouton [*Ajouter*](#rubriques-et-bouton-ajouter) propose toujours aujourd'hui.
 
-*Précédent avec opérations* et *Suivant avec opérations* sautent les mois vides. *Liste* montre toutes les opérations à la suite ; ce choix est gardé sur l'appareil. Les filtres valent pour les deux.
+De chaque côté du mois et de l'année, une flèche simple change de mois, et celle qui a un point va au mois le plus proche qui a des opérations. *Liste*, à côté du titre, montre toutes les opérations à la suite ; ce choix est gardé sur l'appareil. La recherche et les autres filtres, derrière *Filtrer*, valent pour les deux.
+
+Dans une fenêtre large, les opérations forment un tableau. Ailleurs, chacune tient en deux lignes : l'actif et le montant, puis le type, la date, le compte et la quantité × le prix ; les frais, la note et les étiquettes suivent s'il y en a. Le montant est sans les frais, et celui d'un dividende ou d'intérêts est brut. Touchez une opération pour la modifier ; *Supprimer* est en bas de son formulaire.
 
 | Filtre | Ce qu'il garde |
 |---|---|

@@ -174,6 +174,7 @@ describe("the list", () => {
       ],
     ];
     expect(rows()).toEqual(all);
+    await click("Filter");
     const show = screen.getByLabelText("Show");
     await user.selectOptions(show, "Purchases and sales");
     expect(rows()).toEqual([all[1], all[2]]);
@@ -319,16 +320,16 @@ describe("the calendar", () => {
     await click("Previous month");
     await click("Previous month");
     expect(chosen()).toBe("Thursday, November 30, 2023");
-    await click("Previous with operations");
+    await click("Previous month with operations");
     expect(chosen()).toBe("Tuesday, June 20, 2023, 1 purchase");
     const previous = screen.getByRole("button", {
-      name: "Previous with operations",
+      name: "Previous month with operations",
     });
     // It keeps the focus, but there is nothing before.
     expect(previous.getAttribute("aria-disabled")).toBe("true");
     await user.click(previous);
     expect(chosen()).toBe("Tuesday, June 20, 2023, 1 purchase");
-    await click("Next with operations");
+    await click("Next month with operations");
     expect(chosen()).toBe("Sunday, December 31, 2023, 1 interest payment");
     await click("Next month");
     expect(chosen()).toBe("Tuesday, January 2, 2024, 1 purchase");
@@ -379,7 +380,7 @@ describe("the calendar", () => {
     expect(chosen()).toBe(
       "lundi 5 février 2024, 2 achats, 1 vente, 1 dividende",
     );
-    await click("Précédent avec opérations");
+    await click("Mois précédent avec opérations");
     await click("Mois précédent");
     expect(chosen()).toBe("dimanche 31 décembre 2023, 1 versement d’intérêts");
     await click("Mois suivant");
@@ -389,10 +390,11 @@ describe("the calendar", () => {
 
   it("follows the filter, and shows again what it hides once saved", async () => {
     await open();
+    await click("Filter");
     await user.selectOptions(field("Show"), "Dividends and interest");
     expect(chosen()).toBe("Monday, February 5, 2024, 1 dividend");
     expect(edits()).toEqual([DIVIDEND]);
-    await click("Previous with operations");
+    await click("Previous month with operations");
     expect(chosen()).toBe("Sunday, December 31, 2023, 1 interest payment");
     await click("Add on this day");
     await typeIn("Quantity", "3");
@@ -481,13 +483,14 @@ describe("the calendar", () => {
     trades = [...trades, trade("t10", "2024-05-02")];
     await reload();
     expect(chosen()).toBe("Monday, April 1, 2024, 1 purchase");
-    await click("Next with operations");
+    await click("Next month with operations");
     expect(chosen()).toBe("Thursday, May 2, 2024, 1 purchase");
   });
 
   it("does not call a day empty when the filter hides its operations", async () => {
     await open();
-    await click("Previous with operations");
+    await click("Previous month with operations");
+    await click("Filter");
     await user.selectOptions(field("Show"), "Dividends and interest");
     expect(chosen()).toBe("Tuesday, January 2, 2024");
     expect(screen.queryByText("No operation on this day.")).toBeNull();
