@@ -17,16 +17,19 @@
   let error = $state.raw<unknown>(null);
   let busy = $state(false);
   let isLeft = false;
-  let section: HTMLElement;
 
   onDestroy(() => (isLeft = true));
 
   $effect(() => {
     if (!asked.import) return;
     asked.import = false;
-    section.scrollIntoView();
     void open();
   });
+
+  /** An import started from elsewhere can end far from here. */
+  function reveal(message: HTMLElement) {
+    message.scrollIntoView({ block: "nearest" });
+  }
 
   /** One at a time: the dialogs of the system do not block this window. */
   async function open() {
@@ -66,7 +69,7 @@
   }
 </script>
 
-<section aria-labelledby="exchange-title" bind:this={section}>
+<section aria-labelledby="exchange-title">
   <h2 id="exchange-title">{t().exchange.title}</h2>
   <p>{t().exchange.explained}</p>
   <p>{t().exchange.importHint}</p>
@@ -84,10 +87,10 @@
     <button disabled={busy} onclick={open}>{t().exchange.import}</button>
   </div>
   <div role="status">
-    {#each result as line (line)}<p>{line}</p>{/each}
+    {#each result as line (line)}<p {@attach reveal}>{line}</p>{/each}
   </div>
   {#if error !== null}
-    <p class="error" role="alert">{errorText(error)}</p>
+    <p class="error" role="alert" {@attach reveal}>{errorText(error)}</p>
   {/if}
 </section>
 

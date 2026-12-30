@@ -17,6 +17,8 @@ let lists: Record<string, unknown[]>;
 let calls: [string, unknown][];
 /** Whether what is held can no longer be read. */
 let isBroken: boolean;
+/** Answers the choice of a file to import. */
+let choose: (file: unknown) => void;
 
 async function open(isPhone = false) {
   vi.stubGlobal("matchMedia", (query: string) => ({
@@ -45,7 +47,9 @@ async function open(isPhone = false) {
       return null;
     }
     calls.push([command, args]);
-    if (["overview", "allocation", "open_import"].includes(command))
+    if (command === "open_import")
+      return new Promise((resolve) => (choose = resolve));
+    if (["overview", "allocation"].includes(command))
       return new Promise(() => undefined);
     if (isBroken && command === "assets")
       return Promise.reject(new Error("database"));
@@ -191,6 +195,11 @@ describe("the button that adds", () => {
     await waitFor(() => {
       expect(told("open_import")).toHaveLength(1);
     });
+    // The lists above can arrive meanwhile and push it away.
+    const reveal = vi.spyOn(Element.prototype, "scrollIntoView").mockClear();
+    choose(null);
+    const result = await screen.findByText(/^No file was chosen/);
+    expect(reveal.mock.contexts).toContain(result);
   });
 });
 
