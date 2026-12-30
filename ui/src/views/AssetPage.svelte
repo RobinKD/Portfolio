@@ -5,11 +5,14 @@
   import AlertForm from "../components/AlertForm.svelte";
   import AssetForm from "../components/AssetForm.svelte";
   import AssetHoldings from "../components/AssetHoldings.svelte";
+  import AssetOperations from "../components/AssetOperations.svelte";
   import DatedList from "../components/DatedList.svelte";
   import DeleteDialog from "../components/DeleteDialog.svelte";
   import Gain from "../components/Gain.svelte";
   import Icon from "../components/Icon.svelte";
+  import IncomeForm from "../components/IncomeForm.svelte";
   import LinkForm from "../components/LinkForm.svelte";
+  import OperationForm from "../components/OperationForm.svelte";
   import PriceEvolution from "../components/PriceEvolution.svelte";
   import RowActions from "../components/RowActions.svelte";
   import SplitForm from "../components/SplitForm.svelte";
@@ -27,6 +30,7 @@
     type TransactionKind,
   } from "../lib/api";
   import { onBack } from "../lib/back";
+  import type { Entry } from "../lib/entry";
   import { formatPercent, formatPrice, today } from "../lib/format";
   import { isHeld } from "../lib/holdings";
   import { latest } from "../lib/latest.svelte";
@@ -82,6 +86,8 @@
     account?: string | undefined;
     sale?: Holding & { quantity: string; date: string };
   } | null>(null);
+  let addingIncome = $state(false);
+  let operation = $state.raw<Entry | null>(null);
   let showsSettings = $state(false);
   let title = $state<HTMLElement>();
   /** What was just added from here. */
@@ -243,6 +249,8 @@
   function closeForm() {
     dialog = null;
     trade = null;
+    addingIncome = false;
+    operation = null;
     if (entities.transactions !== before) refresh();
   }
 
@@ -490,6 +498,15 @@
     onsell={sellAll}
     oncorrected={refresh}
   />
+  <AssetOperations
+    asset={asset.id}
+    onopen={(entry: Entry) => {
+      open(() => (operation = entry));
+    }}
+    onaddincome={() => {
+      open(() => (addingIncome = true));
+    }}
+  />
   {#if tags || note}
     <section aria-labelledby="notes-title">
       <h2 id="notes-title">{texts.notes}</h2>
@@ -539,6 +556,17 @@
     onsaved={onadded}
     onclose={closeForm}
   />
+{/if}
+{#if addingIncome}
+  <IncomeForm
+    asset={asset.id}
+    account={holdings.length === 1 ? holdings[0]?.account : undefined}
+    onsaved={onadded}
+    onclose={closeForm}
+  />
+{/if}
+{#if operation}
+  <OperationForm entry={operation} onclose={closeForm} />
 {/if}
 {#if editingPrice}
   {const { price, date } = $derived(editingPrice)}

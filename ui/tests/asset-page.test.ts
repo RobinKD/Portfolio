@@ -20,6 +20,10 @@ const trade = (id: string, account: string, date: string, more = {}) => ({
   ...{ quantity: "2", unitPrice: "50", priceCurrency: "EUR", total: "100" },
   ...{ fee: "0", feeCurrency: "EUR", ...more },
 });
+const DIVIDEND = {
+  ...{ id: "i1", account: "a2", asset: "s1", kind: "dividend", tax: "0" },
+  ...{ date: "2024-03-01", gross: "7", currency: "EUR", note: null },
+};
 const result = (marketValue: string, more = {}) => ({
   performance: {
     ...{ marketValue, unrealisedGain: "30", unrealisedPercent: "11" },
@@ -55,6 +59,7 @@ async function open(
   mockIPC((command, args) => {
     if (/^(save|delete|set)_/.test(command)) calls.push([command, args]);
     if (command === "delete_asset") answers["assets"] = [];
+    if (command === "delete_income") answers["incomes"] = [];
     return answers[command] ?? [];
   });
   render(App);
@@ -67,6 +72,8 @@ const click = async (name: string | RegExp) => {
 const words = (element: Element | null | undefined) =>
   element?.textContent.replaceAll(/\s+/g, " ").trim();
 const field = (label: string) => screen.getByLabelText(label);
+const operations = () =>
+  [...assetPage().querySelectorAll(".operations button")].map(words);
 const trading = () =>
   [...assetPage().querySelectorAll(".trading button")].map(words);
 
@@ -82,6 +89,7 @@ beforeEach(() => {
       trade("t1", "a1", "2024-01-02"),
       trade("t2", "a2", "2024-02-02", { kind: "sell" }),
     ],
+    incomes: [DIVIDEND],
     overview: overview([PEA, BROKER]),
     prices: [
       { date: "2024-06-27", price: "99", fetched: true },
@@ -108,6 +116,8 @@ it("tells everything about an asset, in order", async () => {
     "World",
     "Evolution",
     "What you have",
+    "Operations",
+    "Dividends and interest",
     "Tags and note",
   ]);
   const terms = [...assetPage().querySelectorAll(".held dl > div")];
@@ -116,6 +126,11 @@ it("tells everything about an asset, in order", async () => {
     "Return since purchase +11.00%",
     "Quantity 4",
     "Average unit cost €7.25",
+  ]);
+  expect(operations()).toEqual([
+    "Edit Sale Feb 2, 2024, Broker €100.00 2 × €50.00",
+    "Edit Purchase Jan 2, 2024, PEA €100.00 2 × €50.00",
+    "Edit Dividend Mar 1, 2024, Broker €7.00 gross, no tax",
   ]);
   screen.getByText(/^Tags: .*Fund/);
   screen.getByText("For later", { selector: ".asset-page bdi" });
@@ -162,6 +177,28 @@ it("buys back what was sold short", async () => {
   expect(field("Type")).toHaveProperty("value", "buy_back");
 });
 
+it("corrects and deletes its operations", async () => {
+  await open();
+  await click(/^Edit Sale/);
+  expect(field("Type")).toHaveProperty("value", "sell");
+  await click("Cancel");
+  await click(/^Edit Dividend/);
+  await click("Delete");
+  const dialogs = screen.getAllByRole("dialog");
+  await userEvent.click(
+    within(dialogs.at(-1) as HTMLElement).getByRole("button", {
+      name: "Delete",
+    }),
+  );
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  expect(calls).toEqual([["delete_income", { id: "i1" }]]);
+  expect(operations()).toHaveLength(2);
+  await click("Add a dividend");
+  expect(field("Asset")).toHaveProperty("value", "s1");
+});
+
 it("follows the chosen account, and says so", async () => {
   settings.account = "a1";
   await open();
@@ -169,6 +206,9 @@ it("follows the chosen account, and says so", async () => {
     selector: ".asset-page *",
   });
   await click("Market value: €300.00. Show in dollars");
+  expect(operations()).toEqual([
+    "Edit Purchase Jan 2, 2024, PEA €100.00 2 × €50.00",
+  ]);
   const page = await openFigures();
   within(page).getByRole("region", { name: "World, PEA" });
   within(page).getByRole("button", { name: "Sell all" });

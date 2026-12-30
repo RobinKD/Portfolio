@@ -37,6 +37,9 @@
     proposed?: ProposedDividend | null;
     /** The kind of a new entry, instead of the most likely one. */
     kind?: IncomeKind;
+    /** The asset and the account of a new entry. */
+    asset?: string;
+    account?: string | undefined;
     /** Day of a new entry, instead of today. */
     date?: string | undefined;
     /** Asks to delete what is edited. */
@@ -50,6 +53,8 @@
     income = null,
     proposed = null,
     kind,
+    asset,
+    account,
     date,
     ondelete,
     onsaved,
@@ -70,9 +75,11 @@
         : known || entities.assets.length > 0
           ? "dividend"
           : "interest"),
-    account: known?.account ?? accountOfNew(),
+    account: known?.account ?? account ?? accountOfNew(),
     // Empty for interest that is not of an asset.
-    asset: known ? (known.asset ?? "") : (assetsToEnter()[0]?.id ?? ""),
+    asset: known
+      ? (known.asset ?? "")
+      : (asset ?? assetsToEnter()[0]?.id ?? ""),
     date: income?.date ?? proposed?.exDate ?? date ?? today(),
     gross: editDecimal(known?.gross ?? "", language()),
     tax: editDecimal(income?.tax ?? proposed?.usualTax ?? "0", language()),

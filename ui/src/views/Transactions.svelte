@@ -3,23 +3,24 @@
   import { MediaQuery } from "svelte/reactivity";
 
   import Calendar from "../components/Calendar.svelte";
-  import DeleteDialog from "../components/DeleteDialog.svelte";
   import IncomeForm from "../components/IncomeForm.svelte";
+  import OperationDeletion from "../components/OperationDeletion.svelte";
   import OperationFilters from "../components/OperationFilters.svelte";
+  import OperationForm from "../components/OperationForm.svelte";
   import OperationRows from "../components/OperationRows.svelte";
   import Pages from "../components/Pages.svelte";
   import RowActions from "../components/RowActions.svelte";
   import RowLabels from "../components/RowLabels.svelte";
   import SavedElsewhere from "../components/SavedElsewhere.svelte";
   import TransactionForm from "../components/TransactionForm.svelte";
-  import { api, type Income, type Transaction } from "../lib/api";
+  import type { Income, Transaction } from "../lib/api";
   import {
     countByDay,
     formatDay,
     openingDay,
     OPERATIONS,
   } from "../lib/calendar";
-  import type { Entry } from "../lib/entry";
+  import { describe, type Entry, newestFirst as sorted } from "../lib/entry";
   import { activeFilters, clearFilters, filters } from "../lib/filters.svelte";
   import {
     focusAdd,
@@ -48,17 +49,12 @@
     t,
   } from "../lib/state.svelte";
 
-  /** The date is that of a new entry, today without one. */
-  let editing = $state.raw<{
-    transaction: Transaction | null;
-    date?: string;
-  } | null>(null);
-  let editingIncome = $state.raw<{
-    income: Income | null;
-    date?: string;
-  } | null>(null);
+  let editing = $state.raw<Entry | null>(null);
+  /** The day of a new one. */
+  let adding = $state.raw<{ kind: "trade" | "income"; date: string } | null>(
+    null,
+  );
   let deleting = $state.raw<Entry | null>(null);
-  let isDeleted = false;
   /** Where the table would become cards of labels. The style sheet has the same limits. */
   const isNarrow = new MediaQuery("(width < 79rem), (height < 30rem)");
 
@@ -68,22 +64,9 @@
   const ready = $derived(
     entities.accounts.length > 0 && entities.assets.length > 0,
   );
-  const trades = $derived(
-    entities.transactions
-      .filter(isShown)
-      .map((transaction): Entry => ({ date: transaction.date, transaction })),
-  );
-  const incomes = $derived(
-    entities.incomes
-      .filter(isShown)
-      .map((income): Entry => ({ date: income.date, income })),
-  );
-  // Both lists are sorted by date already, and those of one day keep their order.
-  const all = $derived(
-    [...trades, ...incomes]
-      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
-      .reverse(),
-  );
+  const trades = $derived(entities.transactions.filter(isShown));
+  const incomes = $derived(entities.incomes.filter(isShown));
+  const all = $derived(sorted(trades, incomes));
   /** Only prepared once a search or a tag needs it: it takes a while for thousands of operations. */
   const looks = $derived.by(() => {
     const names = searchedNames();
@@ -211,54 +194,24 @@
     dayBox?.firstElementChild?.scrollIntoView({ block: "nearest" });
   }
 
-  function edit(entry: Entry) {
-    if (entry.income) editingIncome = entry;
-    else editing = entry;
+  /** The day of a new operation is the one being shown. */
+  const add = (kind: "trade" | "income") => (adding = { kind, date: day });
+
+  function onadded(date: string, account: string) {
+    onsaved({ date, account, id: null });
   }
 
-  function askDeletion(entry: Entry) {
-    isDeleted = false;
-    deleting = entry;
-  }
-
-  /** The form it was asked from has nothing left to change, even if the refresh then failed. */
-  async function closeDeletion() {
+  function onclose() {
+    editing = null;
+    adding = null;
     deleting = null;
-    if (isDeleted) {
-      // One after the other, so that the focus ends on what opened the form.
-      await tick();
-      editing = null;
-      editingIncome = null;
-    }
-    await keepFocus();
-  }
-
-  const describe = (entry: Entry) =>
-    entry.income
-      ? describeIncome(entry.income)
-      : describeTransaction(entry.transaction);
-
-  function describeIncome({ kind, asset, account, date }: Income): string {
-    return t().income.deleteText(
-      t().income.kinds[kind],
-      asset === null ? accountName(account) : assetName(asset),
-      dateText(date),
-    );
+    void keepFocus();
   }
 
   function amounts({ kind, gross, tax, currency }: Income): string {
     const money = (value: string) => formatPrice(value, currency, language());
     if (isCost(kind)) return t().income.paid(money(gross));
     return t().income.amounts(money(gross), isSome(tax) ? money(tax) : null);
-  }
-
-  function describeTransaction(transaction: Transaction): string {
-    return t().transactions.deleteText(
-      t().transactions.kinds[transaction.kind],
-      formatQuantity(transaction.quantity, language()),
-      assetName(transaction.asset),
-      dateText(transaction.date),
-    );
   }
 </script>
 
@@ -312,7 +265,11 @@
   <Pages items={entries} {question}>
     {#snippet children(page: Entry[])}
       {#if isNarrow.current}
-        <OperationRows entries={page} {ofOneDay} onopen={edit} />
+        <OperationRows
+          entries={page}
+          {ofOneDay}
+          onopen={(entry: Entry) => (editing = entry)}
+        />
       {:else}
         <table>
           <thead>
@@ -338,12 +295,8 @@
                 <td class="row-actions">
                   <RowActions
                     name={describe(entry)}
-                    onedit={() => {
-                      edit(entry);
-                    }}
-                    ondelete={() => {
-                      askDeletion(entry);
-                    }}
+                    onedit={() => (editing = entry)}
+                    ondelete={() => (deleting = entry)}
                   />
                 </td>
               </tr>
@@ -422,15 +375,12 @@
         {/key}
       {/if}
       <div class="actions start">
-        <button
-          disabled={!ready}
-          onclick={() => (editing = { transaction: null, date: day })}
-        >
+        <button disabled={!ready} onclick={() => add("trade")}>
           {t().calendar.add}
         </button>
         <button
           disabled={entities.accounts.length === 0}
-          onclick={() => (editingIncome = { income: null, date: day })}
+          onclick={() => add("income")}
         >
           {hasShortSales() ? t().calendar.addAnyIncome : t().calendar.addIncome}
         </button>
@@ -440,60 +390,18 @@
 {/if}
 
 {#if editing}
-  {const { transaction } = $derived(editing)}
-  <TransactionForm
-    {transaction}
-    date={editing.date}
-    ondelete={transaction
-      ? () => {
-          askDeletion({ date: transaction.date, transaction });
-        }
-      : undefined}
-    onsaved={(date: string, account: string) => {
-      onsaved({ date, account, id: editing?.transaction?.id ?? null });
-    }}
-    onclose={() => {
-      editing = null;
-      void keepFocus();
-    }}
-  />
+  <OperationForm entry={editing} {onsaved} {onclose} />
 {/if}
-{#if editingIncome}
-  {const { income } = $derived(editingIncome)}
-  <IncomeForm
-    {income}
-    date={editingIncome.date}
-    ondelete={income
-      ? () => {
-          askDeletion({ date: income.date, income });
-        }
-      : undefined}
-    onsaved={(date: string, account: string) => {
-      onsaved({ date, account, id: editingIncome?.income?.id ?? null });
-    }}
-    onclose={() => {
-      editingIncome = null;
-      void keepFocus();
-    }}
+{#if adding?.kind === "trade"}
+  <TransactionForm
+    transaction={null}
+    date={adding.date}
+    onsaved={onadded}
+    {onclose}
   />
+{:else if adding}
+  <IncomeForm date={adding.date} onsaved={onadded} {onclose} />
 {/if}
 {#if deleting}
-  {const entry = $derived(deleting)}
-  {const { income } = $derived(entry)}
-  <DeleteDialog
-    title={income ? t().income.delete : t().transactions.delete}
-    text={income?.kind === "dividend" || income?.kind === "owed_dividend"
-      ? `${describe(entry)}. ${t().income.staysDeleted}`
-      : describe(entry)}
-    remove={() =>
-      entry.income
-        ? api.deleteIncome(entry.income.id)
-        : api.deleteTransaction(entry.transaction.id)}
-    change={entry.transaction && { kind: "delete", id: entry.transaction.id }}
-    onremoved={() => {
-      isDeleted = true;
-      return Promise.resolve();
-    }}
-    onclose={closeDeletion}
-  />
+  <OperationDeletion entry={deleting} {onclose} />
 {/if}

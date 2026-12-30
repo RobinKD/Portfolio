@@ -294,6 +294,7 @@ Elle s'ouvre depuis les positions et les actifs suivis de l'*Accueil*, depuis *A
 | En haut | Dernier cours avec son jour, et variation du jour si l'actif est suivi |
 | Évolution | Cours, avec vos achats et vos ventes |
 | Ce que vous avez | Valeur, gain, quantité et prix de revient. Touchez la valeur pour changer de devise, le gain pour le voir en % ou en argent. *Voir tous les chiffres* ajoute le reste, l'effet du taux de change et les graphiques, compte par compte |
+| Opérations, dividendes | Les plus récents d'abord. Touchez une ligne pour la modifier ou la supprimer |
 | *Vendre*, *Acheter* | En bas sur un téléphone, à la place des rubriques, sinon en haut. *Racheter* pour une vente à découvert ; *Tout vendre* est à côté de ce que vous avez |
 | *Réglages de l'actif* | Modifier, supprimer, suivre, associer à une source, créer une alerte, cours saisis à la main, fractionnements |
 
