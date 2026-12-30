@@ -36,8 +36,9 @@
   import { isHeld } from "../lib/holdings";
   import { latest } from "../lib/latest.svelte";
   import { closeAsset } from "../lib/navigation.svelte";
+  import { askOverview } from "../lib/results";
   import { rememberSaved } from "../lib/saved.svelte";
-  import { language, settings } from "../lib/settings.svelte";
+  import { language } from "../lib/settings.svelte";
   import {
     accountName,
     accountOfNew,
@@ -101,7 +102,7 @@
 
   const texts = $derived(t().assetPage);
   const account = $derived(chosenAccount());
-  const result = $derived(loadResults());
+  const result = $derived(askOverview());
   const loaded = latest(() => result);
   const overview = $derived(loaded.value && ofAccount(loaded.value, account));
   const holdings = $derived(
@@ -144,12 +145,6 @@
     // A failure is shown when the asset is opened again.
     load().catch(() => undefined);
   });
-
-  function loadResults() {
-    afterUpdates();
-    const { period: kind, start, end } = settings;
-    return api.overview({ kind, start, end }, settings.currency);
-  }
 
   /** The results, here and in the section behind this page. */
   function refresh() {
@@ -262,9 +257,8 @@
   /** The button that opened a form can be gone, at once or with the new results. */
   async function keepFocus() {
     await tick();
-    // The asset was deleted.
-    if (!title) return;
-    await result.catch(() => undefined);
+    // Unless the asset was deleted.
+    if (title) await result.catch(() => undefined);
     await tick();
     if (document.activeElement === document.body)
       title?.focus({ preventScroll: true });

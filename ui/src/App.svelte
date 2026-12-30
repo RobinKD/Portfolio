@@ -5,6 +5,7 @@
   import AccountBubble from "./components/AccountBubble.svelte";
   import Adding from "./components/Adding.svelte";
   import BackgroundDialog from "./components/BackgroundDialog.svelte";
+  import Behind from "./components/Behind.svelte";
   import Backups from "./components/Backups.svelte";
   import Icon from "./components/Icon.svelte";
   import Menu from "./components/Menu.svelte";
@@ -255,7 +256,7 @@
     {/if}
     {#if View}
       <!-- Kept behind the page of an asset, so that the way back leads where the user was. -->
-      <div class="view" hidden={asset !== undefined}><View /></div>
+      <Behind isBehind={asset !== undefined}><View /></Behind>
     {:else if showsRates}
       <Rates onback={closeRates} />
     {:else}

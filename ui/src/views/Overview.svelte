@@ -16,7 +16,7 @@
   import UpdateBar from "../components/UpdateBar.svelte";
   import WatchList from "../components/WatchList.svelte";
   import { checkAlerts } from "../lib/alerts.svelte";
-  import { api, type Asset, type Overview } from "../lib/api";
+  import { type Asset, type Overview } from "../lib/api";
   import type { MissingData } from "../lib/errors";
   import { isSome } from "../lib/format";
   import {
@@ -34,6 +34,7 @@
     oldRateNotes,
     worthNotes,
   } from "../lib/notes";
+  import { askOverview } from "../lib/results";
   import { ofAccount } from "../lib/account";
   import { settings } from "../lib/settings.svelte";
   import {
@@ -45,7 +46,6 @@
     t,
     titleOf,
   } from "../lib/state.svelte";
-  import { afterUpdates } from "../lib/update.svelte";
 
   /** Where the style sheet makes cards of the rows of a table. */
   const isNarrow = new MediaQuery("(width < 79rem), (height < 30rem)");
@@ -61,9 +61,9 @@
       : texts.total,
   );
   // Computed again when a setting changes or an update ends, and assigned after a change of the data.
-  let result = $derived(load());
+  let result = $derived(askOverview());
 
-  const loaded = latest(() => result);
+  const loaded = latest(() => result, { evenBehind: true });
   const account = $derived(chosenAccount());
   /** The answer has every account: choosing another one asks for nothing. */
   const shown = $derived(loaded.value && ofAccount(loaded.value, account));
@@ -109,15 +109,9 @@
     return hasResults || hasWorth ? null : t().chart.none;
   });
 
-  function load() {
-    afterUpdates();
-    const { period: kind, start, end } = settings;
-    return api.overview({ kind, start, end }, settings.currency);
-  }
-
   /** After something the results need was entered here. */
   function refresh() {
-    result = load();
+    result = askOverview();
     void checkAlerts();
   }
 
@@ -174,7 +168,7 @@
         dividends={shown.dividends}
         ofAccount={account !== ""}
         onsplit={refresh}
-        ondividend={() => (result = load())}
+        ondividend={() => (result = askOverview())}
         ondone={() => title?.focus({ preventScroll: true })}
       />
     {/if}

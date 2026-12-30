@@ -51,6 +51,8 @@ const overview = (holdings: object[]) => ({
 
 let answers: Record<string, unknown>;
 let calls: [string, unknown][];
+/** What was read. */
+let asked: string[];
 
 async function open(
   section = "Home",
@@ -58,9 +60,12 @@ async function open(
 ) {
   mockIPC((command, args) => {
     if (/^(save|delete|set)_/.test(command)) calls.push([command, args]);
+    asked.push(command);
     if (command === "delete_asset") answers["assets"] = [];
     if (command === "delete_income") answers["incomes"] = [];
-    return answers[command] ?? [];
+    const answer = answers[command] ?? [];
+    // Another list each time, as from the application.
+    return Array.isArray(answer) ? [...(answer as unknown[])] : answer;
   });
   render(App);
   await click(section);
@@ -81,6 +86,7 @@ beforeEach(() => {
   Object.assign(settings, { language: "en", currency: "EUR", gains: "" });
   Object.assign(settings, { account: "", period: "all", automatic: "off" });
   calls = [];
+  asked = [];
   answers = {
     app_info: { name: "Test", demo: true },
     accounts: ACCOUNTS,
@@ -288,6 +294,42 @@ it("goes back to where the user was, also with the button of Android", async () 
     expect(scroll).toHaveBeenLastCalledWith(0, 420);
   });
   expect(document.activeElement?.ariaLabel).toMatch(/^Details: World/);
+});
+
+it("asks once for the results, and for the chart behind only on the way back", async () => {
+  const count = (command: string) =>
+    asked.filter((one) => one === command).length;
+  await open();
+  await waitFor(() => {
+    expect(count("price_evolution")).toBe(1);
+  });
+  asked = [];
+  await userEvent.click(
+    within(assetPage()).getByRole("button", { name: "One month" }),
+  );
+  await waitFor(() => {
+    expect(count("overview")).toBe(1);
+  });
+  // The chart behind, which takes long with many transactions.
+  expect(count("evolution")).toBe(0);
+  expect(count("price_evolution")).toBe(1);
+
+  asked = [];
+  await click("Buy");
+  await userEvent.type(field("Quantity"), "2");
+  await userEvent.type(field("Unit price"), "10");
+  await click("Save");
+  await screen.findByText("The transaction is added.");
+  await waitFor(() => {
+    expect([count("overview"), count("price_evolution")]).toEqual([1, 1]);
+  });
+  expect(count("evolution")).toBe(0);
+
+  asked = [];
+  await click("Back");
+  await waitFor(() => {
+    expect([count("overview"), count("evolution")]).toEqual([0, 1]);
+  });
 });
 
 it("goes back when the asset is deleted", async () => {

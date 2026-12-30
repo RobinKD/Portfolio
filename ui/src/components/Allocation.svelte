@@ -54,7 +54,7 @@
   let isWhole = $state(false);
 
   const result = $derived(load());
-  const loaded = latest(() => result);
+  const loaded = latest(() => result, { evenBehind: true });
   const found = $derived(loaded.value);
 
   /** Everything known of the groups on screen, in the list and in the map. */

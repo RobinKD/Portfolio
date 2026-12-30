@@ -47,18 +47,20 @@
   }: Props = $props();
 
   const texts = $derived(t().chart);
+  // The asset is another object each time everything is read again.
+  const id = $derived(asset.id);
   const request = $derived({
     version: prices,
     period: { kind: settings.period, start: settings.start, end: settings.end },
   });
-  const result = $derived(api.priceEvolution(asset.id, request.period));
+  const result = $derived(api.priceEvolution(id, request.period));
   const loaded = latest(() => result);
   const zoom = zoomed({
-    key: () => JSON.stringify([asset.id, request.period]),
+    key: () => JSON.stringify([id, request.period]),
     whole: () => loaded.value?.prices ?? null,
     isCurrent: () => loaded.isCurrent,
     ask: async (visible) => {
-      const part = await api.priceEvolution(asset.id, request.period, visible);
+      const part = await api.priceEvolution(id, request.period, visible);
       return part.prices;
     },
   });

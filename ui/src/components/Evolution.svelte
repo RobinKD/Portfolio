@@ -89,11 +89,12 @@
     return: returnName(),
   });
   const request = $derived({
-    version,
     scope,
     period: { kind: settings.period, start: settings.start, end: settings.end },
   });
-  const result = $derived(instead === null ? ask() : NEVER);
+  /** Apart from the request, which the zoom reads even when nothing is to be asked. */
+  const asked = $derived({ version, instead });
+  const result = $derived(asked.instead === null ? ask() : NEVER);
   const loaded = latest(() => result);
   // Another measure, an update or another currency keeps the zoom: the days stay the same.
   const zoom = zoomed({
