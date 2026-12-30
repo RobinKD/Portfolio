@@ -53,7 +53,7 @@ const missing = (date: string) => ({
 });
 
 /** Shows the home, on a phone unless told otherwise. */
-async function open(overview: object = OVERVIEW, isPhone = true) {
+async function open(overview: unknown = OVERVIEW, isPhone = true) {
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: isPhone && query.includes("width <"),
     addEventListener: vi.fn(),
@@ -68,7 +68,8 @@ async function open(overview: object = OVERVIEW, isPhone = true) {
       links: {},
       evolution: { step: 1, points: [], old: [], oldRates: [], oldOpening: [] },
     };
-    return answers[command] ?? [];
+    const answer = answers[command] ?? [];
+    return typeof answer === "function" ? (answer as () => unknown)() : answer;
   });
   render(App);
   return within(await screen.findByRole(isPhone ? "list" : "table", HELD));
@@ -178,4 +179,31 @@ it("shows a table of the holdings on a computer", async () => {
     ["€1,000.00", "€100.00", "+€10.00", "+1.01%"],
     ["€50.00", "€100.00", "+€5.00", "+10.00%"],
   ]);
+});
+
+it("switches with the keyboard, and never names an amount in the wrong currency", async () => {
+  const user = userEvent.setup();
+  let answer: (overview: object) => void = () => undefined;
+  let asked = 0;
+  // The first answer comes at once, the next one when the test wants.
+  const later = () =>
+    asked++ === 0 ? OVERVIEW : new Promise((resolve) => (answer = resolve));
+  const list = await open(later);
+  const amounts = list.getByRole("button", { name: /^Small: €50/ });
+  amounts.focus();
+  await user.keyboard("{Enter}");
+  expect(amounts.ariaLabel).toContain("Show the gains in percent");
+  await user.keyboard(" ");
+  expect(amounts.ariaLabel).toContain("Show the gains in money");
+  expect(document.activeElement).toBe(amounts);
+
+  const value = screen.getByRole("button", { name: /Show in dollars$/ });
+  value.focus();
+  await user.keyboard("{Enter}");
+  expect(value.ariaLabel).toBe("USD. Show in euros");
+  answer({ ...OVERVIEW, portfolio: result("1200", "17", "1.45") });
+  await waitFor(() => {
+    expect(value.ariaLabel).toBe("Market value: $1,200.00. Show in euros");
+  });
+  expect(document.activeElement).toBe(value);
 });

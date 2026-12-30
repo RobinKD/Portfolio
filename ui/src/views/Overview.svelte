@@ -223,6 +223,7 @@
       <div class={{ waiting: shown && !loaded.isCurrent }}>
         <Head
           title={name}
+          isCurrent={loaded.isCurrent}
           outcome={loaded.failure ? undefined : shown?.portfolio}
           notes={shown && !loaded.failure
             ? [
