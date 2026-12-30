@@ -49,3 +49,5 @@ One-line rules added after a finding this role should have caught. Keep them sho
 - Measure the size of the change along the way (`git diff --shortstat`), not only at the end, and propose the split before passing the limit.
 - Sections that share a page refresh each other after an entry, and each one keeps its tests independent of the others.
 - Test the network between two namespaces with a real link: the loopback hides full buffers, silent addresses and slowness.
+- A form can be open while a synchronisation changes the same record: send what the user changed, not the whole list, and test it.
+- What asks the same server as the prices (quota, pause after an error) must never delay or block them.
